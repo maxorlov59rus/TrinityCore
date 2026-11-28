@@ -106,8 +106,32 @@
 - `instance_nyalotha.cpp` содержит только телепорт при `DATA_WRATHION == DONE` и `RegisterInstanceScript(..., 2217)`; без шаблона инстанса и спавнов в БД не работает.
 - В нашем `origin/master` в `Shadowlands/**` и `BrokenIsles/**` нет почти пустых заглушек (только заголовки и script loader) — восполнять нечего.
 
-## 9. Открытые работы
+## 9. Текущая версия 12.1.5.70961: инвентаризация и адаптации
 
+| Проверка | Результат |
+|---|---|
+| `playercreateinfo` в живой БД | 281 строка |
+| Комбинаций раса/класс в клиенте | 308 |
+| Реальные пропуски | только `24:6` и `29:12`; шаблоны скопированы из `26:6` и `10:12`, по 6 действий каждый |
+| Классы `14`/`15` | client-only service псевдоклассы, не входят в `CLASSMASK_ALL_PLAYABLE`; строк не добавлено |
+| `player_xp_for_level` | пустая таблица допустима: XP берётся из `sXpGameTable`/клиентских `gt/` |
+| `quest_template` / `quest_template_addon` / `quest_details` / `quest_offer_reward` / `quest_objectives` / `quest_template_locale` | 48469 / 15251 / 11708 / 21113 / 61510 / 416867 строк |
+| Квестовые хуки в `.cpp` | 29 файлов, 9 подклассов `QuestScript` |
+| Диалоги квестов | `AcceptConversationID`/`RewardConversationID` добавлены в `quest_template_addon` и базовую схему; для всех существующих квестов `NULL`, поведение не меняется |
+| Локаль | только `dbc/ruRU`; `worldserver.conf`: `DBC.Locale = 8`; enUS-база новых текстов хранится в SQL |
+| Runtime | `dbc`/`maps`/`gt` скопированы, `vmaps` собраны из клиентских `Buildings`, `worldserver` доходит до `ready...`; фатальных ошибок по квесту `42269` нет |
+
+Квест `42269` «The Soultakers»: Warcraft Wiki подтверждает `start=Automatic`, Epic Elite World Quest, +500 Valarjar и цели `106981/106984/106982`; в живой БД уже есть награда репутацией (`faction 1948`, `value 7`), в клиенте — `QuestV2CliTask 42269`, `QuestObjective 283998/283999/284000` и `QuestPOIBlob 42928/47332` на `map 1220`. Готовых записей в клиентском `BroadcastText.db2` и `hotfix_blob` нет; тексты есть в `hotfixes.broadcast_text` и `broadcast_text_locale`: `111177`/`111179` с EN-базой и RU-переводом. Дубли в `quest_request_items`/`quest_offer_reward` и их `*_locale` отсутствуют.
+
+Поскольку ядро не заполняет `WorldQuestUpdateResponse`, добавлен `PlayerScript` `player_quest_42269_soultakers`: он выдает квест при `OnLogin`/`OnMapChanged`/`OnUpdateZone`, если игрок на `map 1220` в пределах 100 ярдов от подтверждённого спавна Soultrapper (`4878.42, 520.09`), квест не взят/не награждён и проходит `CanAddQuest`/`CanTakeQuest`. Новых NPC, координат и текстов нет. `SpecialFlags=4` отражает Automatic; диалоговые ID остаются `NULL`, потому что локальные DB2 не содержат `ConversationActor`/`ConversationTemplate`.
+
+## 10. Открытые работы
+
+- [x] Стартовые шаблоны `24:6` и `29:12` добавлены и проверены `VERIFY`.
+- [x] Колонки `AcceptConversationID`/`RewardConversationID` добавлены в базовую схему и живую БД.
+- [x] Квест `42269` получить/сдать можно через серверную адаптацию; SQL и текст проверены.
+- [ ] Полноценный world-quest UI (`WorldQuestUpdateResponse`), POI и actor/conversation ID для `42269` — нет авторитетного источника в доступных DB2.
+- [ ] enUS-файлы `dbc` для локального сервера — локально доступен только `dbc/ruRU`.
 - [ ] Проверка, что пять NPC без `Creature.csv` (102075, 107338, 107353, 109456, 112128) корректно отображаются в рантайме 12.1.5 (решение — оставить).
 - [x] Решение по Ny'alotha / Castle Nathria: порт как новый контент разрешён и выполнен без правок `game/**` (локальные обёртки в `raid_port_helpers.h`), SQL применён.
 - [ ] Если появится снифф 9.1.5: добавить спавны NPC, тексты/лут и actor ID для разговоров Wrathion.
