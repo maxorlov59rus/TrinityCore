@@ -15,6 +15,8 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "raid_port_helpers.h"
+
 // This is where scripts' loading functions should be declared:
 void AddSC_covenant_spell_scripts();
 void AddSC_torghast_spell_scripts();
@@ -31,6 +33,34 @@ void AddSC_boss_doctor_ickus();
 void AddSC_boss_domina_venomblade();
 void AddSC_boss_margrave_stradama();
 void AddSC_instance_plaguefall();
+
+// Ny'alotha
+void AddSC_wrathion();
+void AddSC_maut();
+void AddSC_prophet_skitra();
+void AddSC_xanesh();
+void AddSC_hivemind();
+void AddSC_shadhar();
+void AddSC_drestagath();
+void AddSC_ilgynoth_n();
+void AddSC_vexiona();
+void AddSC_raden();
+void AddSC_carapace();
+void AddSC_nzoth();
+void AddSC_instance_nyalotha();
+
+// Castle Nathria
+void AddSC_boss_shriekwing();
+void AddSC_boss_huntsman_altimor();
+void AddSC_boss_hungering_destroyer();
+void AddSC_boss_lady_inerva_darkvein();
+void AddSC_boss_artificer_xymox();
+void AddSC_boss_sun_kings_salvation();
+void AddSC_boss_council_of_blood();
+void AddSC_boss_sludgefist();
+void AddSC_boss_stone_legion_generals();
+void AddSC_boss_sire_denathrius();
+void AddSC_instance_castle_nathria();
 
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
@@ -53,4 +83,35 @@ void AddShadowlandsScripts()
     AddSC_boss_domina_venomblade();
     AddSC_boss_margrave_stradama();
     AddSC_instance_plaguefall();
+
+    // Ny'alotha
+    AddSC_wrathion();
+    AddSC_maut();
+    AddSC_prophet_skitra();
+    AddSC_xanesh();
+    AddSC_hivemind();
+    AddSC_shadhar();
+    AddSC_drestagath();
+    AddSC_ilgynoth_n();
+    AddSC_vexiona();
+    AddSC_raden();
+    AddSC_carapace();
+    AddSC_nzoth();
+    AddSC_instance_nyalotha();
+
+    // Shared compatibility scheduler for ported 9.x raid scripts
+    new RaidPortSchedulerWorldScript();
+
+    // Castle Nathria
+    AddSC_boss_shriekwing();
+    AddSC_boss_huntsman_altimor();
+    AddSC_boss_hungering_destroyer();
+    AddSC_boss_lady_inerva_darkvein();
+    AddSC_boss_artificer_xymox();
+    AddSC_boss_sun_kings_salvation();
+    AddSC_boss_council_of_blood();
+    AddSC_boss_sludgefist();
+    AddSC_boss_stone_legion_generals();
+    AddSC_boss_sire_denathrius();
+    AddSC_instance_castle_nathria();
 }
