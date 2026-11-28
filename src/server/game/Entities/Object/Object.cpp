@@ -1910,6 +1910,13 @@ SpellMissInfo WorldObject::MagicSpellHitResult(Unit* victim, SpellInfo const* sp
         if (Player* modOwner = GetSpellModOwner())
             modOwner->ApplySpellMod(spellInfo, SpellModOp::HitChance, modHitChance);
 
+        // В клиенте 12.1.5 аура SPELL_AURA_MOD_INCREASES_SPELL_PCT_TO_HIT (234) удалена:
+        // её заменяет SPELL_AURA_MOD_SPELL_HIT_CHANCE (55), уже учтённый ниже через
+        // Unit::m_modSpellHitChance (StatSystem.cpp). Повторный учёт давал бы двойной бонус.
+        // Аура SPELL_AURA_MOD_AOE_AVOIDANCE также удалена; её преемник
+        // SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE (229) влияет на получаемый урон
+        // (Unit::ApplyDamageMods), а не на шанс попадания, поэтому здесь не вычитается.
+
         // Spells with SPELL_ATTR3_IGNORE_HIT_RESULT will ignore target's avoidance effects
         if (!spellInfo->HasAttribute(SPELL_ATTR3_ALWAYS_HIT))
         {
