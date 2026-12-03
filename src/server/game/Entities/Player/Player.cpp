@@ -16,6 +16,7 @@
  */
 
 #include "Player.h"
+#include "Config.h"
 #include "AreaTrigger.h"
 #include "Account.h"
 #include "AccountMgr.h"
@@ -419,10 +420,14 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
         return false;
     }
 
-    PlayerInfo::CreatePosition const& position = createInfo->UseNPE && info->createPositionNPE ? *info->createPositionNPE : info->createPosition;
+    bool useNpePosition = createInfo->UseNPE && info->createPositionNPE;
+    if (!useNpePosition && info->createPositionNPE && sConfigMgr->GetBoolDefault("AlliedRaces.ForceNpeStart", false))
+        useNpePosition = true;
+
+    PlayerInfo::CreatePosition const& position = useNpePosition ? *info->createPositionNPE : info->createPosition;
 
     m_createTime = GameTime::GetGameTime();
-    m_createMode = createInfo->UseNPE && info->createPositionNPE ? PlayerCreateMode::NPE : PlayerCreateMode::Normal;
+    m_createMode = useNpePosition ? PlayerCreateMode::NPE : PlayerCreateMode::Normal;
 
     Relocate(position.Loc);
 

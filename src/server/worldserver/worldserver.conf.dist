@@ -4450,4 +4450,5 @@ AlliedRaces.AutoRewardQuests = 0
 ###################################################################################################
 
 AlliedRaces.CustomStartPositions = 1
-AlliedRaces.CustomStartRaces = "27,28,35,36,29,30,31,34,37"
+AlliedRaces.CustomStartRaces = "27,28,35,36,29,30,31,34,37,84,85,86,91"
+AlliedRaces.IntroQuests = 1
