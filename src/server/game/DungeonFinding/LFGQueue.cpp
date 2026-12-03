@@ -20,6 +20,7 @@
 #include "GameTime.h"
 #include "Group.h"
 #include "LFGMgr.h"
+#include "Config.h"
 #include "Log.h"
 #include <sstream>
 
@@ -421,7 +422,7 @@ LfgCompatibility LFGQueue::CheckCompatibility(GuidList check)
     }
 
     // Group with less that MAX_GROUP_SIZE members always compatible
-    if (check.size() == 1 && numPlayers != MAX_GROUP_SIZE)
+    if (check.size() == 1 && numPlayers != MAX_GROUP_SIZE && !sConfigMgr->GetBoolDefault("LFG.SoloMode", false))
     {
         TC_LOG_DEBUG("lfg.queue.match.compatibility.check", "Guids: ({}) single group. Compatibles", GetDetailedMatchRoles(check));
         LfgQueueDataContainer::iterator itQueue = QueueDataStore.find(check.front());
@@ -519,7 +520,7 @@ LfgCompatibility LFGQueue::CheckCompatibility(GuidList check)
     }
 
     // Enough players?
-    if (numPlayers != MAX_GROUP_SIZE)
+    if (numPlayers != MAX_GROUP_SIZE && !sConfigMgr->GetBoolDefault("LFG.SoloMode", false))
     {
         TC_LOG_DEBUG("lfg.queue.match.compatibility.check", "Guids: ({}) Compatibles but not enough players({})", GetDetailedMatchRoles(check), numPlayers);
         LfgCompatibilityData data(LFG_COMPATIBLES_WITH_LESS_PLAYERS);

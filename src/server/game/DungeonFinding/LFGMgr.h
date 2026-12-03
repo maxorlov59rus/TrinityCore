@@ -329,6 +329,8 @@ class TC_GAME_API LFGMgr
 
         static LFGMgr* instance();
 
+        LFGDungeonData const* GetDungeonData(uint32 id) { return GetLFGDungeon(id); }
+
         // Functions used outside lfg namespace
         void Update(uint32 diff);
 
