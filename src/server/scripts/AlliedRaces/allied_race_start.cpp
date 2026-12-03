@@ -97,10 +97,8 @@ namespace AlliedRaces
                 pos.Z = fields[4].GetFloat();
                 pos.O = fields[5].GetFloat();
 
-                if (pos.MapId)
-                    result[fields[0].GetUInt8()] = pos;
+                result[fields[0].GetUInt8()] = pos;
             } while (qr->NextRow());
-
             return result;
         }
     }
