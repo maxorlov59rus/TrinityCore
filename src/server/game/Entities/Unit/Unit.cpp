@@ -13443,7 +13443,20 @@ void Unit::SetFacingTo(float ori, bool force /*= true*/, uint32 movementId /*= E
     if (!force && (!IsStopped() || !movespline->Finalized()))
         return;
 
+<<<<<<< ours
     GetMotionMaster()->MoveFace(ori, movementId);
+=======
+    Movement::MoveSplineInit init(this);
+    init.MoveTo(GetPositionX(), GetPositionY(), GetPositionZ(), false);
+    if (GetTransport())
+        init.DisableTransportPathTransformations(); // It makes no sense to target global orientation
+    init.SetFacing(ori);
+
+    //GetMotionMaster()->LaunchMoveSpline(std::move(init), EVENT_FACE, MOTION_PRIORITY_HIGHEST);
+    UpdateSplineMovement(init.Launch());
+    if (Creature* creature = ToCreature())
+        creature->AI()->MovementInform(EFFECT_MOTION_TYPE, EVENT_FACE);
+>>>>>>> theirs
 }
 
 void Unit::SetFacingToObject(WorldObject const* object, bool force /*= true*/, uint32 movementId /*= EVENT_FACE*/)
@@ -13452,7 +13465,19 @@ void Unit::SetFacingToObject(WorldObject const* object, bool force /*= true*/, u
     if (!force && (!IsStopped() || !movespline->Finalized()))
         return;
 
+<<<<<<< ours
     GetMotionMaster()->MoveFace(object, movementId);
+=======
+    /// @todo figure out under what conditions creature will move towards object instead of facing it where it currently is.
+    Movement::MoveSplineInit init(this);
+    init.MoveTo(GetPositionX(), GetPositionY(), GetPositionZ(), false);
+    init.SetFacing(GetAbsoluteAngle(object));   // when on transport, GetAbsoluteAngle will still return global coordinates (and angle) that needs transforming
+
+    //GetMotionMaster()->LaunchMoveSpline(std::move(init), EVENT_FACE, MOTION_PRIORITY_HIGHEST);
+    UpdateSplineMovement(init.Launch());
+    if (Creature* creature = ToCreature())
+        creature->AI()->MovementInform(EFFECT_MOTION_TYPE, EVENT_FACE);
+>>>>>>> theirs
 }
 
 void Unit::SetFacingToPoint(Position const& point, bool force)
