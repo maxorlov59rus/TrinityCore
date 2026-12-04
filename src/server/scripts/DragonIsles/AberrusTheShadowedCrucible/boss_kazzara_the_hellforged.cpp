@@ -283,6 +283,7 @@ struct boss_kazzara_the_hellforged : public BossAI
                 case EVENT_DREAD_RIFT:
                     DoCastSelf(SPELL_DREAD_RIFTS);
                     events.ScheduleEvent(EVENT_DREAD_RIFT, 34s);
+                    [[fallthrough]];
                 default:
                     break;
             }
@@ -305,13 +306,13 @@ struct npc_dread_rift : public ScriptedAI
     {
         me->SetReactState(REACT_PASSIVE);
     }
-/*
-    void SpellHit(WorldObject* /*caster*, SpellInfo const* spellInfo) override
-    {
-        if (spellInfo->Id == SPELL_RAYS_OF_ANGUISH_RIFTS_CHECK)
-            DoCastSelf(SPELL_RAY_OF_ANGUISH_AREA);
-    }
-*/
+    // Disabled: SpellHit for SPELL_RAYS_OF_ANGUISH_RIFTS_CHECK is not implemented yet
+    //
+    // void SpellHit(WorldObject* caster, SpellInfo const* spellInfo) override
+    // {
+    //     if (spellInfo->Id == SPELL_RAYS_OF_ANGUISH_RIFTS_CHECK)
+    //         DoCastSelf(SPELL_RAY_OF_ANGUISH_AREA);
+    // }
     void JustAppeared() override
     {
         Creature* kazzara = me->GetInstanceScript()->GetCreature(DATA_KAZZARA_THE_HELLFORGED);
