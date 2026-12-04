@@ -32,6 +32,14 @@ void AddSC_zone_invasion_point();
 void AddSC_legion_profession_jewelcrafting();
 void AddSC_zone_mardum();
 
+// Cathedral of Eternal Night
+void AddSC_boss_agronox();
+void AddSC_boss_thrashbite_the_scornful();
+void AddSC_boss_domatrax();
+void AddSC_boss_mephistroth();
+void AddSC_cathedral_of_eternal_night();
+void AddSC_instance_cathedral_of_eternal_night();
+
 // Maw of Souls
 void AddSC_boss_ymiron_the_fallen_king();
 void AddSC_instance_maw_of_souls();
@@ -74,6 +82,14 @@ void AddBrokenIslesScripts()
     AddSC_zone_invasion_point();
     AddSC_legion_profession_jewelcrafting();
     AddSC_zone_mardum();
+
+    // Cathedral of Eternal Night
+    AddSC_boss_agronox();
+    AddSC_boss_thrashbite_the_scornful();
+    AddSC_boss_domatrax();
+    AddSC_boss_mephistroth();
+    AddSC_cathedral_of_eternal_night();
+    AddSC_instance_cathedral_of_eternal_night();
 
     // Maw of Souls
     AddSC_boss_ymiron_the_fallen_king();
