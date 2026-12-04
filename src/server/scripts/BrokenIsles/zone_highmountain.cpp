@@ -452,119 +452,119 @@ struct npc_spiritwalker_ebonhorn_99153 : public ScriptedAI
     }
 };
 //250916,250978,250979
-class go_quest_40219_highmountain_brazier : public GameObjectScript
+struct go_quest_40219_highmountain_brazier : public GameObjectAI
 {
-public:
-    go_quest_40219_highmountain_brazier() : GameObjectScript("go_quest_40219_highmountain_brazier") { }
+    go_quest_40219_highmountain_brazier(GameObject* go) : GameObjectAI(go) { }
+go_quest_40219_highmountain_brazier() : GameObjectScript("go_quest_40219_highmountain_brazier") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+bool bool GossipHello(Player* player) override
+{
+    if (me->GetEntry() == 250916)
     {
-        if (go->GetEntry() == 250916)
+        //VisiГіn de escala
+        Creature* Igrul = player->SummonCreature(96387, Position(3547.78f, 4373.75f, 663.031f, 0.977324f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Huln = player->SummonCreature(96318, Position(3550.959f, 4379.73f, 663.475f, 4.30743f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Warbrave01 = player->SummonCreature(98788, Position(3551.889f, 4382.259f, 663.932f, 3.94186f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Warbrave02 = player->SummonCreature(98788, Position(3555.33f, 4380.189f, 663.773f, 3.5473f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Igrul->Say(100465);
+        player->GetScheduler().Schedule(Milliseconds(10000), [Huln](TaskContext context)
         {
-            //Visión de escala
-            Creature* Igrul = player->SummonCreature(96387, Position(3547.78f, 4373.75f, 663.031f, 0.977324f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Huln = player->SummonCreature(96318, Position(3550.959f, 4379.73f, 663.475f, 4.30743f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Warbrave01 = player->SummonCreature(98788, Position(3551.889f, 4382.259f, 663.932f, 3.94186f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Warbrave02 = player->SummonCreature(98788, Position(3555.33f, 4380.189f, 663.773f, 3.5473f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Igrul->Say(100465);
-            player->GetScheduler().Schedule(Milliseconds(10000), [Huln](TaskContext context)
-            {
-                Huln->Say(100467);
-            });
-            player->GetScheduler().Schedule(Milliseconds(20000), [Igrul](TaskContext context)
-            {
-                Igrul->Say(100468);
-            });
-            Igrul->DespawnOrUnsummon(25000);
-            Huln->DespawnOrUnsummon(25000);
-            Warbrave01->DespawnOrUnsummon(25000);
-            Warbrave02->DespawnOrUnsummon(25000);
-            player->GetScheduler().Schedule(Milliseconds(24000), [player](TaskContext context)
-            {
-                player->RemoveAurasDueToSpell(194669);
-            });
-        }
-        if (go->GetEntry() == 250978)
+            Huln->Say(100467);
+        });
+        player->GetScheduler().Schedule(Milliseconds(20000), [Igrul](TaskContext context)
         {
-            //ID - 195111 Visión del martillo
-            Creature* Igrul = player->SummonCreature(96387, Position(3649.409f, 4265.33f, 665.0189f, 1.53473f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Huln = player->SummonCreature(96318, Position(3644.1f, 4270.6f, 665.405f, 0.4333f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            player->CastSpell(player, 195111, true);
-            player->GetScheduler().Schedule(Milliseconds(20000), [player](TaskContext context)
-            {
-                player->RemoveAurasDueToSpell(194669);
-            });
-            Igrul->DespawnOrUnsummon(25000);
-            Huln->DespawnOrUnsummon(25000);
-        }
-        if (go->GetEntry() == 250979)
+            Igrul->Say(100468);
+        });
+        Igrul->DespawnOrUnsummon(25000);
+        Huln->DespawnOrUnsummon(25000);
+        Warbrave01->DespawnOrUnsummon(25000);
+        Warbrave02->DespawnOrUnsummon(25000);
+        player->GetScheduler().Schedule(Milliseconds(24000), [player](TaskContext context)
         {
-            //ID - 195117 Visión de esperanza
-            Creature* Igrul = player->SummonCreature(96387, Position(3508.34f, 4295.92f, 682.3648f, 5.6015f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Huln = player->SummonCreature(96318, Position(3514.82f, 4297.66f, 681.512f, 2.66739f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Warbrave01 = player->SummonCreature(98788, Position(3507.429f, 4288.99f, 681.276f, 1.34693f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Warbrave02 = player->SummonCreature(98788, Position(3519.07f, 4295.7f, 680.42f, 2.621f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Igrul->Say(100831);
-            player->GetScheduler().Schedule(Milliseconds(10000), [Huln](TaskContext context)
-            {
-                Huln->Say(100832);
-            });
-            player->GetScheduler().Schedule(Milliseconds(20000), [player](TaskContext context)
-            {
-                player->RemoveAurasDueToSpell(194669);
-            });
-            Igrul->DespawnOrUnsummon(25000);
-            Huln->DespawnOrUnsummon(25000);
-            Warbrave01->DespawnOrUnsummon(25000);
-            Warbrave02->DespawnOrUnsummon(25000);
-        }
-
-        return false;
+            player->RemoveAurasDueToSpell(194669);
+        });
     }
-};
+    if (me->GetEntry() == 250978)
+    {
+        //ID - 195111 VisiГіn del martillo
+        Creature* Igrul = player->SummonCreature(96387, Position(3649.409f, 4265.33f, 665.0189f, 1.53473f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Huln = player->SummonCreature(96318, Position(3644.1f, 4270.6f, 665.405f, 0.4333f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        player->CastSpell(player, 195111, true);
+        player->GetScheduler().Schedule(Milliseconds(20000), [player](TaskContext context)
+        {
+            player->RemoveAurasDueToSpell(194669);
+        });
+        Igrul->DespawnOrUnsummon(25000);
+        Huln->DespawnOrUnsummon(25000);
+    }
+    if (me->GetEntry() == 250979)
+    {
+        //ID - 195117 VisiГіn de esperanza
+        Creature* Igrul = player->SummonCreature(96387, Position(3508.34f, 4295.92f, 682.3648f, 5.6015f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Huln = player->SummonCreature(96318, Position(3514.82f, 4297.66f, 681.512f, 2.66739f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Warbrave01 = player->SummonCreature(98788, Position(3507.429f, 4288.99f, 681.276f, 1.34693f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Warbrave02 = player->SummonCreature(98788, Position(3519.07f, 4295.7f, 680.42f, 2.621f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Igrul->Say(100831);
+        player->GetScheduler().Schedule(Milliseconds(10000), [Huln](TaskContext context)
+        {
+            Huln->Say(100832);
+        });
+        player->GetScheduler().Schedule(Milliseconds(20000), [player](TaskContext context)
+        {
+            player->RemoveAurasDueToSpell(194669);
+        });
+        Igrul->DespawnOrUnsummon(25000);
+        Huln->DespawnOrUnsummon(25000);
+        Warbrave01->DespawnOrUnsummon(25000);
+        Warbrave02->DespawnOrUnsummon(25000);
+    }
+
+    return false;
+}
+};;
 //250994
-class go_quest_39578_highmountain_brazier : public GameObjectScript
+struct go_quest_39578_highmountain_brazier : public GameObjectAI
 {
-public:
-    go_quest_39578_highmountain_brazier() : GameObjectScript("go_quest_39578_highmountain_brazier") { }
+    go_quest_39578_highmountain_brazier(GameObject* go) : GameObjectAI(go) { }
+go_quest_39578_highmountain_brazier() : GameObjectScript("go_quest_39578_highmountain_brazier") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+bool bool GossipHello(Player* player) override
+{
+    if (me->GetEntry() == 250994)
     {
-        if (go->GetEntry() == 250994)
+        player->RemoveAurasDueToSpell(191564);
+        Creature* Ebonhorn = player->SummonCreature(99190, Position(3419.129f, 4297.44f, 704.041f, 4.68f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Igrul = player->SummonCreature(96387, Position(3427.0f, 4254.979f, 704.059f, 1.551f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Huln = player->SummonCreature(96318, Position(3425.44f, 4296.27f, 704.379f, 4.53f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Mayla = player->SummonCreature(96523, Position(3430.49f, 4295.62f, 703.898f, 4.34947f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+
+        Creature* Deathwing = player->SummonCreature(97056, Position(3427.34f, 4272.229f, 704.005f, 1.57f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Deathwing->Say(98359);
+        //ID - 191254 Exilio de Alamuerte
+        player->GetScheduler().Schedule(Milliseconds(5000), [Deathwing, player](TaskContext context)
         {
-            player->RemoveAurasDueToSpell(191564);
-            Creature* Ebonhorn = player->SummonCreature(99190, Position(3419.129f, 4297.44f, 704.041f, 4.68f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Igrul = player->SummonCreature(96387, Position(3427.0f, 4254.979f, 704.059f, 1.551f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Huln = player->SummonCreature(96318, Position(3425.44f, 4296.27f, 704.379f, 4.53f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Mayla = player->SummonCreature(96523, Position(3430.49f, 4295.62f, 703.898f, 4.34947f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+            Deathwing->CastSpell(Deathwing, 191254, true);
+            player->KilledMonsterCredit(97056);
+        });
+        player->GetScheduler().Schedule(Milliseconds(10000), [Deathwing](TaskContext context)
+        {
+            Deathwing->DespawnOrUnsummon();
+        });
 
-            Creature* Deathwing = player->SummonCreature(97056, Position(3427.34f, 4272.229f, 704.005f, 1.57f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Deathwing->Say(98359);
-            //ID - 191254 Exilio de Alamuerte
-            player->GetScheduler().Schedule(Milliseconds(5000), [Deathwing, player](TaskContext context)
-            {
-                Deathwing->CastSpell(Deathwing, 191254, true);
-                player->KilledMonsterCredit(97056);
-            });
-            player->GetScheduler().Schedule(Milliseconds(10000), [Deathwing](TaskContext context)
-            {
-                Deathwing->DespawnOrUnsummon();
-            });
+        Creature* Drogbar01 = player->SummonCreature(99138, Position(3410.1f, 4272.1098f, 704.4719f, 0.0069f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Creature* Drogbar02 = player->SummonCreature(99138, Position(3412.22f, 4263.99f, 705.056f, 0.49896f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
+        Huln->CastSpell(Huln, 193622, true);
 
-            Creature* Drogbar01 = player->SummonCreature(99138, Position(3410.1f, 4272.1098f, 704.4719f, 0.0069f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Creature* Drogbar02 = player->SummonCreature(99138, Position(3412.22f, 4263.99f, 705.056f, 0.49896f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0);
-            Huln->AddAura(193622, Huln);
-
-            Drogbar02->DespawnOrUnsummon(25000);
-            Drogbar01->DespawnOrUnsummon(25000);
-            Igrul->DespawnOrUnsummon(25000);
-            Huln->DespawnOrUnsummon(65000);
-            Mayla->DespawnOrUnsummon(25000);
-            Ebonhorn->DespawnOrUnsummon(65000);
-        }
-        return false;
+        Drogbar02->DespawnOrUnsummon(25000);
+        Drogbar01->DespawnOrUnsummon(25000);
+        Igrul->DespawnOrUnsummon(25000);
+        Huln->DespawnOrUnsummon(65000);
+        Mayla->DespawnOrUnsummon(25000);
+        Ebonhorn->DespawnOrUnsummon(65000);
     }
-};
+    return false;
+}
+};;
 
 struct npc_spiritwalker_ebonhorn_99190 : public ScriptedAI
 {
@@ -584,54 +584,54 @@ struct npc_spiritwalker_ebonhorn_99190 : public ScriptedAI
     }
 };
 //251031
-class go_quest_39577_highmountain_brazier : public GameObjectScript
+struct go_quest_39577_highmountain_brazier : public GameObjectAI
 {
-public:
-    go_quest_39577_highmountain_brazier() : GameObjectScript("go_quest_39577_highmountain_brazier") { }
+    go_quest_39577_highmountain_brazier(GameObject* go) : GameObjectAI(go) { }
+go_quest_39577_highmountain_brazier() : GameObjectScript("go_quest_39577_highmountain_brazier") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+bool bool GossipHello(Player* player) override
+{
+    if (me->GetEntry() == 251031)
     {
-        if (go->GetEntry() == 251031)
+        //108199,96270
+        if (Creature* Igrul = player->SummonCreature(96387, Position(3547.78f, 4373.75f, 663.031f, 0.977324f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0))
         {
-            //108199,96270
-            if (Creature* Igrul = player->SummonCreature(96387, Position(3547.78f, 4373.75f, 663.031f, 0.977324f), TEMPSUMMON_MANUAL_DESPAWN, 0, 0))
+            Igrul->AI()->Talk(0);
+            me->GetScheduler().Schedule(10s, [Igrul, player](TaskContext /*context*/)
             {
-                Igrul->AI()->Talk(0);
-                go->GetScheduler().Schedule(10s, [Igrul, player](TaskContext /*context*/)
-                {
-                    Igrul->AI()->Talk(1);
-                    Igrul->DespawnOrUnsummon(5000);
-                });
-            }
-            player->GetScheduler().Schedule(12s, [player](TaskContext /*context*/)
-            {
-                std::list<Creature*> _list;
-                player->GetCreatureListWithEntryInGrid(_list, 96242, 50.0f);
-                if (!_list.empty())
-                    for (Creature* mob : _list)
-                        mob->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));
+                Igrul->AI()->Talk(1);
+                Igrul->DespawnOrUnsummon(5000);
             });
-            if (Creature * Huln = player->FindNearestCreature(96318, 50.0f, true))
-            {
-                Huln->GetScheduler().Schedule(5s, [Huln](TaskContext /*context*/)
-                {
-                    Huln->Say(113354);
-                });
-            }
-
-            //ID - 214960 Matar：Abby Xian Flashback： //ID - 195135 Diálogo de Abby Sian
-            player->GetScheduler().Schedule(15s, [player](TaskContext /*context*/)
-            {
-                player->RemoveAurasDueToSpell(191564);
-                player->CastSpell(player, 214960, true);
-                player->KilledMonsterCredit(96270);
-                player->CastSpell(player, 195135, true);
-            });
-            //99190 cast 81908
         }
-        return false;
+        player->GetScheduler().Schedule(12s, [player](TaskContext /*context*/)
+        {
+            std::list<Creature*> _list;
+            player->GetCreatureListWithEntryInGrid(_list, 96242, 50.0f);
+            if (!_list.empty())
+                for (Creature* mob : _list)
+                    mob->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));
+        });
+        if (Creature * Huln = player->FindNearestCreature(96318, 50.0f, true))
+        {
+            Huln->GetScheduler().Schedule(5s, [Huln](TaskContext /*context*/)
+            {
+                Huln->Say(113354);
+            });
+        }
+
+        //ID - 214960 MatarпјљAbby Xian Flashbackпјљ //ID - 195135 DiГЎlogo de Abby Sian
+        player->GetScheduler().Schedule(15s, [player](TaskContext /*context*/)
+        {
+            player->RemoveAurasDueToSpell(191564);
+            player->CastSpell(player, 214960, true);
+            player->KilledMonsterCredit(96270);
+            player->CastSpell(player, 195135, true);
+        });
+        //99190 cast 81908
     }
-};
+    return false;
+}
+};;
 //106191,106153,106115
 struct npc_quest_evacuate_snowmane_42088 : public ScriptedAI
 {
@@ -742,7 +742,7 @@ struct npc_windmaster_julan_95403 : public ScriptedAI
         if (player->HasQuest(QUEST_NURSING_THE_WOUNDS))
         {
             player->KilledMonsterCredit(me->GetEntry());
-            //ID - 189182 Tótem de viento ID - 189168 Viento opresivo
+            //ID - 189182 TГіtem de viento ID - 189168 Viento opresivo
             player->RemoveAurasDueToSpell(189182);
             player->CastSpell(player, 189182, true);
         }
@@ -751,42 +751,31 @@ struct npc_windmaster_julan_95403 : public ScriptedAI
     }
 };
 // 189168 Viento opresivo target 95261 aura ID - 188911 Skyhorn Fire
-class spell_suppressing_wind_189168 : public SpellScriptLoader
+class spell_suppressing_wind_189168_SpellScript : public SpellScript
 {
-public:
-    spell_suppressing_wind_189168() : SpellScriptLoader("spell_suppressing_wind_189168") { }
+PrepareSpellScript(spell_suppressing_wind_189168_SpellScript);
 
-    class spell_suppressing_wind_189168_SpellScript : public SpellScript
+    void HandleHitTarget(SpellEffIndex /*effIndex*/)
     {
-        PrepareSpellScript(spell_suppressing_wind_189168_SpellScript);
+        if (!GetHitUnit() || !GetCaster() || GetHitUnit()->IsPlayer())
+            return;
 
-        void HandleHitTarget(SpellEffIndex /*effIndex*/)
+        if (GetHitUnit()->GetEntry() == 95261 && GetHitUnit()->HasAura(188911))
         {
-            if (!GetHitUnit() || !GetCaster() || GetHitUnit()->IsPlayer())
-                return;
-
-            if (GetHitUnit()->GetEntry() == 95261 && GetHitUnit()->HasAura(188911))
-            {
-                GetCaster()->ToPlayer()->KilledMonsterCredit(95261);
-                GetHitUnit()->RemoveAurasDueToSpell(188911);
-                //GetHitUnit()->GetScheduler().Schedule(Milliseconds(15000), [](TaskContext context)
-               // {
-                 //   GetContextCreature()->AddAura(188911);
-               // });
-            }
+            GetCaster()->ToPlayer()->KilledMonsterCredit(95261);
+            GetHitUnit()->RemoveAurasDueToSpell(188911);
+            //GetHitUnit()->GetScheduler().Schedule(Milliseconds(15000), [](TaskContext context)
+           // {
+             //   GetContextCreature()->AddAura(188911);
+           // });
         }
-
-        void Register()
-        {
-            OnEffectHitTarget += SpellEffectFn(spell_suppressing_wind_189168_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_DUMMY);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new spell_suppressing_wind_189168_SpellScript();
     }
-};
+
+    void Register()
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_suppressing_wind_189168_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};;
 
 
 struct npc_captive_great_eagle_94991 : public ScriptedAI
@@ -886,28 +875,28 @@ struct npc_highmountain_elder_94547 : public ScriptedAI
 };
 
 //244564 Altar QUEST_CAVE_OF_THE_BLOOD_TRIAL
-class go_quest_39455_altar : public GameObjectScript
+struct go_quest_39455_altar : public GameObjectAI
 {
-public:
-    go_quest_39455_altar() : GameObjectScript("go_quest_39455_altar") { }
+    go_quest_39455_altar(GameObject* go) : GameObjectAI(go) { }
+go_quest_39455_altar() : GameObjectScript("go_quest_39455_altar") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+bool bool GossipHello(Player* player) override
+{
+    if (me->GetEntry() == 244564)
     {
-        if (go->GetEntry() == 244564)
+        if (player->HasQuest(QUEST_CAVE_OF_THE_BLOOD_TRIAL))
         {
-            if (player->HasQuest(QUEST_CAVE_OF_THE_BLOOD_TRIAL))
+            if (Creature* mobs = player->FindNearestCreature(97544, 25.0f, true))
             {
-                if (Creature* mobs = player->FindNearestCreature(97544, 25.0f, true))
-                {
-                    mobs->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
-                    mobs->AI()->Talk(0);
-                    mobs->Attack(player, true);
-                }
+                mobs->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
+                mobs->AI()->Talk(0);
+                mobs->Attack(player, true);
             }
         }
-        return false;
     }
-};
+    return false;
+}
+};;
 //97418 QUEST_RITE_OF_BLOOD
 struct npc_marakhan_97418 : public ScriptedAI
 {
@@ -1049,10 +1038,10 @@ void AddSC_highmountain()
     RegisterCreatureAI(npc_spiritwalker_ebonhorn_98825);
 
     RegisterCreatureAI(npc_spiritwalker_ebonhorn_99153); //QUEST_IN_DEFIANCE_OF_DEATHWING
-    new go_quest_40219_highmountain_brazier();
-    new go_quest_39578_highmountain_brazier();
+    RegisterGameObjectAI(go_quest_40219_highmountain_brazier);
+    RegisterGameObjectAI(go_quest_39578_highmountain_brazier);
     RegisterCreatureAI(npc_spiritwalker_ebonhorn_99190);
-    new go_quest_39577_highmountain_brazier();
+    RegisterGameObjectAI(go_quest_39577_highmountain_brazier);
     RegisterCreatureAI(npc_quest_evacuate_snowmane_42088);
     RegisterCreatureAI(npc_dargrul_107704);
     RegisterCreatureAI(npc_war_eagle_100712);
@@ -1060,14 +1049,14 @@ void AddSC_highmountain()
     RegisterCreatureAI(npc_the_hammer_of_khazgoroth_107587);
 
     RegisterCreatureAI(npc_windmaster_julan_95403);
-    new spell_suppressing_wind_189168();
+    RegisterSpellScript(spell_suppressing_wind_189168_SpellScript);
     RegisterCreatureAI(npc_captive_great_eagle_94991);
 
     RegisterCreatureAI(npc_warbrave_oro_95051);
     RegisterCreatureAI(npc_spiritwalker_ebonhorn_93805);
     RegisterCreatureAI(npc_highmountain_elder_94547);
 
-    new go_quest_39455_altar();
+    RegisterGameObjectAI(go_quest_39455_altar);
     RegisterCreatureAI(npc_marakhan_97418);
     RegisterCreatureAI(npc_navarrogg_95259);
     RegisterCreatureAI(npc_quest_pet_rocks);

@@ -32,86 +32,77 @@
 #include "ObjectMgr.h"
 
 // 240600 - Volatile Barrel
-class go_volatile_barrel_stormheim : public GameObjectScript
+struct go_volatile_barrel_stormheim : public GameObjectAI
 {
+    go_volatile_barrel_stormheim(GameObject* go) : GameObjectAI(go) { }
+
 public:
-    go_volatile_barrel_stormheim() : GameObjectScript("go_volatile_barrel_stormheim") { }
+go_volatile_barrel_stormheim() : GameObjectScript("go_volatile_barrel_stormheim") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
-    {
-        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(181981, DIFFICULTY_NONE);
-
-        player->SetPower(POWER_ALTERNATE_POWER, player->GetPower(POWER_ALTERNATE_POWER) + spellInfo->GetEffect(EFFECT_0)->BasePoints);
-
-        for (int32 i = 0; i < spellInfo->GetEffect(EFFECT_0)->BasePoints; ++i)
-            player->KilledMonsterCredit(91693, ObjectGuid::Empty);
-
-        if (player->GetPower(POWER_ALTERNATE_POWER) >= 100)
-            player->CastSpell(player, 181981, true);
-
-        return true;
-    }
-};
-
-class npc_grapple_point : public CreatureScript
+bool bool GossipHello(Player* player) override
 {
-public:
-    npc_grapple_point() : CreatureScript("npc_grapple_point") { }
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(181981, DIFFICULTY_NONE);
 
-    bool OnGossipHello(Player* player, Creature* creature) override
+    player->SetPower(POWER_ALTERNATE_POWER, player->GetPower(POWER_ALTERNATE_POWER) + spellInfo->GetEffect(EFFECT_0)->BasePoints);
+
+    for (int32 i = 0; i < spellInfo->GetEffect(EFFECT_0)->BasePoints; ++i)
+        player->KilledMonsterCredit(91693, ObjectGuid::Empty);
+
+    if (player->GetPower(POWER_ALTERNATE_POWER) >= 100)
+        player->CastSpell(player, 181981, true);
+
+    return true
+};;
+
+struct npc_grapple_point : public ScriptedAI
+{
+    npc_grapple_point(Creature* creature) : ScriptedAI(creature) { }
+
+public:
+npc_grapple_point() : CreatureScript("npc_grapple_point") { }
+
+bool bool GossipHello(Player* player) override
+{
+    if (player->GetQuestStatus(38613) == QUEST_STATUS_INCOMPLETE)
     {
-        if (player->GetQuestStatus(38613) == QUEST_STATUS_INCOMPLETE)
-        {
-            player->CastSpell(creature, 182467, true);
-            player->GetMotionMaster()->MoveJump(creature->GetPosition(), 15.0f, 15.0f, 0, false);
-            player->KilledMonsterCredit(91484, ObjectGuid::Empty);
-        }
-        return true;
+        player->CastSpell(me, 182467, true);
+        player->GetMotionMaster()->MoveJump(me->GetPosition(), 15.0f, 15.0f, 0, false);
+        player->KilledMonsterCredit(91484, ObjectGuid::Empty);
     }
-};
+    return true
+};;
 
 // 181981
-class spell_pump : public SpellScriptLoader
+class spell_pump_SpellScript : public SpellScript
 {
-public:
-    spell_pump() : SpellScriptLoader("spell_pump") { }
 
-    class spell_pump_SpellScript : public SpellScript
+    PrepareSpellScript(spell_pump_SpellScript);
+
+    void HandleEnergize(SpellEffIndex /*effIndex*/)
     {
-        PrepareSpellScript(spell_pump_SpellScript);
-
-        void HandleEnergize(SpellEffIndex /*effIndex*/)
+        if (Unit* caster = GetCaster())
         {
-            if (Unit* caster = GetCaster())
-            {
-                caster->EnergizeBySpell(caster, GetSpellInfo(), GetSpellInfo()->GetEffect(EFFECT_0)->BasePoints, POWER_ALTERNATE_POWER);
-                if (Quest const* quest = sObjectMgr->GetQuestTemplate(38358))
-                    for (QuestObjective const& obj : quest->GetObjectives())
-                        if (obj.ObjectID == 91590)
-                        {
-                            caster->ToPlayer()->SetQuestObjectiveData(obj, 1);
-                            caster->ToPlayer()->SendQuestUpdateAddCredit(quest, ObjectGuid::Empty, obj, 1);
-                        }
+            caster->EnergizeBySpell(caster, GetSpellInfo(), GetSpellInfo()->GetEffect(EFFECT_0)->BasePoints, POWER_ALTERNATE_POWER);
+            if (Quest const* quest = sObjectMgr->GetQuestTemplate(38358))
+                for (QuestObjective const& obj : quest->GetObjectives())
+                    if (obj.ObjectID == 91590)
+                    {
+                        caster->ToPlayer()->SetQuestObjectiveData(obj, 1);
+                        caster->ToPlayer()->SendQuestUpdateAddCredit(quest, ObjectGuid::Empty, obj, 1);
+                    }
 
-                if (caster->GetPower(POWER_ALTERNATE_POWER) >= 100)
-                    caster->ToPlayer()->KilledMonsterCredit(91590, ObjectGuid::Empty);
+            if (caster->GetPower(POWER_ALTERNATE_POWER) >= 100)
+                caster->ToPlayer()->KilledMonsterCredit(91590, ObjectGuid::Empty);
 
-                if (caster->ToPlayer()->CanCompleteQuest(38358))
-                    caster->ToPlayer()->CompleteQuest(38358);
-            }
+            if (caster->ToPlayer()->CanCompleteQuest(38358))
+                caster->ToPlayer()->CompleteQuest(38358);
         }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(spell_pump_SpellScript::HandleEnergize, EFFECT_0, SPELL_EFFECT_KILL_CREDIT);
-        }
-    };
-
-    SpellScript* GetSpellScript() const override
-    {
-        return new spell_pump_SpellScript();
     }
-};
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_pump_SpellScript::HandleEnergize, EFFECT_0, SPELL_EFFECT_KILL_CREDIT)
+};;
 
 struct npc_apothecary_withers_91590 : public ScriptedAI
 {
@@ -131,48 +122,38 @@ struct npc_apothecary_withers_91590 : public ScriptedAI
 };
 
 // 180645/transponder_pack
-class spell_transponder_pack_180645 : public SpellScriptLoader
+class spell_transponder_pack_180645_AuraScript : public AuraScript
 {
-public:
-    spell_transponder_pack_180645() : SpellScriptLoader("spell_transponder_pack_180645") { }
+    PrepareAuraScript(spell_transponder_pack_180645_AuraScript);
 
-    class spell_transponder_pack_180645_AuraScript : public AuraScript
+    void OnPeriodic(AuraEffect const* /*aurEff*/)
     {
-        PrepareAuraScript(spell_transponder_pack_180645_AuraScript);
-
-        void OnPeriodic(AuraEffect const* aurEff)
+        if (Unit* caster = GetCaster())
         {
-            if (Unit* caster = GetCaster())
+            if (caster->ToPlayer()->GetQuestStatus(38058) == QUEST_STATUS_INCOMPLETE)
             {
-                if (caster->ToPlayer()->GetQuestStatus(38058) == QUEST_STATUS_INCOMPLETE)
+                if (caster->GetPower(POWER_ALTERNATE_POWER) > caster->ToPlayer()->GetQuestObjectiveData(38058, 1))
+                    for (int32 i = 0; i < (std::min(caster->GetPower(POWER_ALTERNATE_POWER), 100) - caster->ToPlayer()->GetQuestObjectiveData(38058, 1)); ++i)
+                        caster->ToPlayer()->KilledMonsterCredit(90903, ObjectGuid::Empty);
+
+                if (caster->GetPower(POWER_ALTERNATE_POWER) >= 100)
+                    caster->ToPlayer()->KilledMonsterCredit(90866, ObjectGuid::Empty);
+
+                if (caster->ToPlayer()->CanCompleteQuest(38058))
                 {
-                    if (caster->GetPower(POWER_ALTERNATE_POWER) > caster->ToPlayer()->GetQuestObjectiveData(38058, 1))
-                        for (int32 i = 0; i < (std::min(caster->GetPower(POWER_ALTERNATE_POWER), 100) - caster->ToPlayer()->GetQuestObjectiveData(38058, 1)); ++i)
-                            caster->ToPlayer()->KilledMonsterCredit(90903, ObjectGuid::Empty);
-
-                    if (caster->GetPower(POWER_ALTERNATE_POWER) >= 100)
-                        caster->ToPlayer()->KilledMonsterCredit(90866, ObjectGuid::Empty);
-
-                    if (caster->ToPlayer()->CanCompleteQuest(38058))
-                    {
-                        caster->ToPlayer()->CompleteQuest(38058);
-                        caster->ToPlayer()->SetPower(POWER_ALTERNATE_POWER, 0);
-                    }
+                    caster->ToPlayer()->CompleteQuest(38058);
+                    caster->ToPlayer()->SetPower(POWER_ALTERNATE_POWER, 0);
                 }
             }
         }
+    }
 
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_transponder_pack_180645_AuraScript::OnPeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    AuraScript* GetAuraScript() const override
+    void Register() override
     {
-        return new spell_transponder_pack_180645_AuraScript();
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_transponder_pack_180645_AuraScript::OnPeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
     }
 };
+
 
 struct npc_titan_console_96139 : public ScriptedAI
 {
@@ -200,83 +181,83 @@ struct npc_titan_console_96139 : public ScriptedAI
 };
 //96122
 //243802 Powered Console
-class go_powered_console_stormheim_243802 : public GameObjectScript
+struct go_powered_console_stormheim_243802 : public GameObjectAI
 {
-public:
-    go_powered_console_stormheim_243802() : GameObjectScript("go_powered_console_stormheim_243802") { }
-    bool OnGossipHello(Player* player, GameObject* go) override
-    {
-        if (Creature* drugen = player->SummonCreature(96067, Position(3333.486f, 2230.95f, 315.7818f, 4.712389f), TEMPSUMMON_MANUAL_DESPAWN))
-        {
-            if (Creature* npc = player->SummonCreature(96144, Position(3333.486f, 2230.95f, 315.7818f, 4.712389f), TEMPSUMMON_MANUAL_DESPAWN))
-            {
-                drugen->AddAura(190758, drugen);
-                drugen->AddAura(190549, drugen);
-
-                npc->CastSpell(npc, 190715, true);
-                drugen->DespawnOrUnsummon(30000);
-                npc->DespawnOrUnsummon(30000);
-            }
-        }
-
-        player->CastSpell(player, 197658, true);
-        player->GetScheduler().Schedule(Milliseconds(5000), [player](TaskContext context)
-        {
-            player->CastSpell(player, 197659, true);
-        });
-        player->GetScheduler().Schedule(Milliseconds(10000), [player](TaskContext context)
-        {
-            player->CastSpell(player, 197660, true);
-        });
-        player->GetScheduler().Schedule(Milliseconds(15000), [player](TaskContext context)
-        {
-            player->CastSpell(player, 197661, true);
-        });
-        player->GetScheduler().Schedule(Milliseconds(20000), [player](TaskContext context)
-        {
-            player->CastSpell(player, 197662, true);
-        });
-        player->GetScheduler().Schedule(Milliseconds(25000), [player](TaskContext context)
-        {
-            player->CastSpell(player, 197663, true);
-        });
-        return true;
-    }
-};
-//243817
-class go_powered_console_stormheim_243817 : public GameObjectScript
+    go_powered_console_stormheim_243802(GameObject* go) : GameObjectAI(go) { }
+go_powered_console_stormheim_243802() : GameObjectScript("go_powered_console_stormheim_243802") { }
+bool bool GossipHello(Player* player) override
 {
-public:
-    go_powered_console_stormheim_243817() : GameObjectScript("go_powered_console_stormheim_243817") { }
-    bool OnGossipHello(Player* player, GameObject* go) override
+    if (Creature* drugen = player->SummonCreature(96067, Position(3333.486f, 2230.95f, 315.7818f, 4.712389f), TEMPSUMMON_MANUAL_DESPAWN))
     {
-        if (Creature* npc = player->SummonCreature(96176, Position(3546.223f, 2163.617f, 233.61f, 3.11f), TEMPSUMMON_MANUAL_DESPAWN))
+        if (Creature* npc = player->SummonCreature(96144, Position(3333.486f, 2230.95f, 315.7818f, 4.712389f), TEMPSUMMON_MANUAL_DESPAWN))
         {
-            npc->AI()->Talk(0);
+            drugen->CastSpell(drugen, 190758, true);
+            drugen->CastSpell(drugen, 190549, true);
+
+            npc->CastSpell(npc, 190715, true);
+            drugen->DespawnOrUnsummon(30000);
             npc->DespawnOrUnsummon(30000);
         }
-        if (Creature* yotnar = player->FindNearestCreature(96175, 100.0f, true))
-        {
-            player->GetScheduler().Schedule(Milliseconds(5000), [yotnar](TaskContext context)
-            {
-                yotnar->AI()->Talk(0);
-            });
-            player->GetScheduler().Schedule(Milliseconds(10000), [yotnar](TaskContext context)
-            {
-                yotnar->AI()->Talk(1);
-            });
-            player->GetScheduler().Schedule(Milliseconds(15000), [yotnar, player](TaskContext context)
-            {
-                yotnar->AI()->Talk(2);
-                player->CastSpell(player, 190908, true);
-
-                yotnar->SetReactState(REACT_AGGRESSIVE);
-                yotnar->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC));
-            });
-        }
-        return true;
     }
-};
+
+    player->CastSpell(player, 197658, true);
+    player->GetScheduler().Schedule(Milliseconds(5000), [player](TaskContext context)
+    {
+        player->CastSpell(player, 197659, true);
+    });
+    player->GetScheduler().Schedule(Milliseconds(10000), [player](TaskContext context)
+    {
+        player->CastSpell(player, 197660, true);
+    });
+    player->GetScheduler().Schedule(Milliseconds(15000), [player](TaskContext context)
+    {
+        player->CastSpell(player, 197661, true);
+    });
+    player->GetScheduler().Schedule(Milliseconds(20000), [player](TaskContext context)
+    {
+        player->CastSpell(player, 197662, true);
+    });
+    player->GetScheduler().Schedule(Milliseconds(25000), [player](TaskContext context)
+    {
+        player->CastSpell(player, 197663, true);
+    });
+    return true;
+}
+};;
+//243817
+struct go_powered_console_stormheim_243817 : public GameObjectAI
+{
+    go_powered_console_stormheim_243817(GameObject* go) : GameObjectAI(go) { }
+go_powered_console_stormheim_243817() : GameObjectScript("go_powered_console_stormheim_243817") { }
+bool bool GossipHello(Player* player) override
+{
+    if (Creature* npc = player->SummonCreature(96176, Position(3546.223f, 2163.617f, 233.61f, 3.11f), TEMPSUMMON_MANUAL_DESPAWN))
+    {
+        npc->AI()->Talk(0);
+        npc->DespawnOrUnsummon(30000);
+    }
+    if (Creature* yotnar = player->FindNearestCreature(96175, 100.0f, true))
+    {
+        player->GetScheduler().Schedule(Milliseconds(5000), [yotnar](TaskContext context)
+        {
+            yotnar->AI()->Talk(0);
+        });
+        player->GetScheduler().Schedule(Milliseconds(10000), [yotnar](TaskContext context)
+        {
+            yotnar->AI()->Talk(1);
+        });
+        player->GetScheduler().Schedule(Milliseconds(15000), [yotnar, player](TaskContext context)
+        {
+            yotnar->AI()->Talk(2);
+            player->CastSpell(player, 190908, true);
+
+            yotnar->SetReactState(REACT_AGGRESSIVE);
+            yotnar->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC));
+        });
+    }
+    return true;
+}
+};;
 
 struct npc_yotnar_96258 : public ScriptedAI
 {
@@ -744,21 +725,21 @@ struct npc_vethir_91767 : public ScriptedAI
     }
 };
 //251257 Tideskorn Harpoon Launcher kill 113891
-class go_tideskorn_harpoon_launcher_251257 : public GameObjectScript
+struct go_tideskorn_harpoon_launcher_251257 : public GameObjectAI
 {
-public:
-    go_tideskorn_harpoon_launcher_251257() : GameObjectScript("go_tideskorn_harpoon_launcher_251257") { }
+    go_tideskorn_harpoon_launcher_251257(GameObject* go) : GameObjectAI(go) { }
+go_tideskorn_harpoon_launcher_251257() : GameObjectScript("go_tideskorn_harpoon_launcher_251257") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
-    {
-        if (!player || !go)
-            return false;
-
-        if (player->HasQuest(41451))
-            player->KilledMonsterCredit(113891);
+bool bool GossipHello(Player* player) override
+{
+    if (!player || !me)
         return false;
-    }
-};
+
+    if (player->HasQuest(41451))
+        player->KilledMonsterCredit(113891);
+    return false;
+}
+};;
 
 struct npc_havi_92539 : public ScriptedAI
 {
@@ -926,21 +907,21 @@ class spell_returning_spirit_quest_39791 : public SpellScript
     }
 };
 //244450 Rune of Reformation
-class go_rune_of_reformation_244450 : public GameObjectScript
+struct go_rune_of_reformation_244450 : public GameObjectAI
 {
-public:
-    go_rune_of_reformation_244450() : GameObjectScript("go_rune_of_reformation_244450") { }
+    go_rune_of_reformation_244450(GameObject* go) : GameObjectAI(go) { }
+go_rune_of_reformation_244450() : GameObjectScript("go_rune_of_reformation_244450") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
-    {
-        if (!player || !go)
-            return false;
-
-        if (player->HasQuest(38815))
-            player->KilledMonsterCredit(97281);
+bool bool GossipHello(Player* player) override
+{
+    if (!player || !me)
         return false;
-    }
-};
+
+    if (player->HasQuest(38815))
+        player->KilledMonsterCredit(97281);
+    return false;
+}
+};;
 
 struct npc_lady_sylvanas_windrunner_97695 : public ScriptedAI
 {
@@ -986,63 +967,63 @@ struct npc_lady_sylvanas_windrunner_97695 : public ScriptedAI
     }
 };
 //244559 Helya's Altar    98487
-class go_helyas_altar_244559 : public GameObjectScript
+struct go_helyas_altar_244559 : public GameObjectAI
 {
-public:
-    go_helyas_altar_244559() : GameObjectScript("go_helyas_altar_244559") { }
+    go_helyas_altar_244559(GameObject* go) : GameObjectAI(go) { }
+go_helyas_altar_244559() : GameObjectScript("go_helyas_altar_244559") { }
 
-    bool OnGossipSelect(Player* player, GameObject* go, uint32 /*sender*/, uint32 /*action*/) override
+bool OnGossipSelect(Player* player, GameObject* me, uint32 /*sender*/, uint32 /*action*/) override
+{
+    if (!player || !me)
+        return false;
+
+    if (player->HasQuest(39848))
     {
-        if (!player || !go)
-            return false;
+        if (Creature* helyas = player->FindNearestCreature(91387, 200.0f, true))
+            helyas->Say(98487);
+        player->KilledMonsterCredit(97479);
+    }
 
-        if (player->HasQuest(39848))
+    if (player->HasQuest(39855))
+    {
+        if (Creature* ashildir = player->FindNearestCreature(97664, 200.0f, true))
         {
-            if (Creature* helyas = player->FindNearestCreature(91387, 200.0f, true))
-                helyas->Say(98487);
-            player->KilledMonsterCredit(97479);
-        }
-
-        if (player->HasQuest(39855))
-        {
-            if (Creature* ashildir = player->FindNearestCreature(97664, 200.0f, true))
+            ashildir->AI()->Talk(0);
+            ashildir->GetScheduler().Schedule(Milliseconds(5000), [this, player, ashildir](TaskContext context)
             {
-                ashildir->AI()->Talk(0);
-                ashildir->GetScheduler().Schedule(Milliseconds(5000), [this, player, ashildir](TaskContext context)
-                {
-                    ashildir->AI()->Talk(1);
-                });
-                ashildir->GetScheduler().Schedule(Milliseconds(10000), [this, player, ashildir](TaskContext context)
-                {
-                    ashildir->AI()->Talk(2);
-                });
-                ashildir->GetScheduler().Schedule(Milliseconds(15000), [this, player](TaskContext context)
-                {
-                    player->CastSpell(player, 212919, true);
-                    player->KilledMonsterCredit(97487);
-                });
-                ashildir->GetScheduler().Schedule(Milliseconds(17000), [this, player](TaskContext context)
-                {
-                    player->CastSpell(player, 192669, true);
-                });
-                ashildir->GetScheduler().Schedule(Milliseconds(18000), [this, player](TaskContext context)
-                {
-                    player->CastSpell(player, 192670, true);
-                });
-            }
+                ashildir->AI()->Talk(1);
+            });
+            ashildir->GetScheduler().Schedule(Milliseconds(10000), [this, player, ashildir](TaskContext context)
+            {
+                ashildir->AI()->Talk(2);
+            });
+            ashildir->GetScheduler().Schedule(Milliseconds(15000), [this, player](TaskContext context)
+            {
+                player->CastSpell(player, 212919, true);
+                player->KilledMonsterCredit(97487);
+            });
+            ashildir->GetScheduler().Schedule(Milliseconds(17000), [this, player](TaskContext context)
+            {
+                player->CastSpell(player, 192669, true);
+            });
+            ashildir->GetScheduler().Schedule(Milliseconds(18000), [this, player](TaskContext context)
+            {
+                player->CastSpell(player, 192670, true);
+            });
         }
-
-        return false;
     }
 
-    bool OnQuestAccept(Player* player, GameObject* /*go*/, Quest const* quest) override
-    {
-        if (quest->GetQuestId() == 39857)
-            if (Creature* helyas = player->FindNearestCreature(91387, 200.0f, true))
-                helyas->Say(98489);
-        return false;
-    }
-};
+    return false;
+}
+
+bool OnQuestAccept(Player* player, GameObject* /*me*/, Quest const* quest) override
+{
+    if (quest->GetQuestId() == 39857)
+        if (Creature* helyas = player->FindNearestCreature(91387, 200.0f, true))
+            helyas->Say(98489);
+    return false;
+}
+};;
 //97480 97558
 struct npc_ashildir_97480 : public ScriptedAI
 {
@@ -1158,18 +1139,18 @@ struct npc_lady_sylvanas_windrunner_94227 : public ScriptedAI
 };
 
 //251561,251560,251559,251558,251557,242673
-class go_engraved_shield_quest_38878 : public GameObjectScript
+struct go_engraved_shield_quest_38878 : public GameObjectAI
 {
-public:
-    go_engraved_shield_quest_38878() : GameObjectScript("go_engraved_shield_quest_38878") { }
+    go_engraved_shield_quest_38878(GameObject* go) : GameObjectAI(go) { }
+go_engraved_shield_quest_38878() : GameObjectScript("go_engraved_shield_quest_38878") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
-    {
-        if (player->HasQuest(38878))
-            player->KilledMonsterCredit(109346);
-        return false;
-    }
-};
+bool bool GossipHello(Player* player) override
+{
+    if (player->HasQuest(38878))
+        player->KilledMonsterCredit(109346);
+    return false;
+}
+};;
 
 struct npc_statue_94393 : public ScriptedAI
 {
@@ -1255,21 +1236,21 @@ struct npc_vethir_98190 : public ScriptedAI
 
 void AddSC_stormheim()
 {
-    new go_volatile_barrel_stormheim();
-    new npc_grapple_point();
-    new spell_pump();
+    RegisterCreatureAI(go_volatile_barrel_stormheim);
+    RegisterCreatureAI(npc_grapple_point);
+    RegisterSpellScript(spell_pump_SpellScript);
     
     RegisterCreatureAI(npc_apothecary_withers_91590);
-    new spell_transponder_pack_180645();
+    RegisterAuraScript(spell_transponder_pack_180645_AuraScript);
 
     RegisterCreatureAI(npc_titan_console_96139);
-    new go_powered_console_stormheim_243802();
-    new go_powered_console_stormheim_243817();
+    RegisterCreatureAI(go_powered_console_stormheim_243802);
+    RegisterCreatureAI(go_powered_console_stormheim_243817);
     RegisterCreatureAI(npc_yotnar_96258);
     RegisterCreatureAI(npc_yotnar_96175);
 
     RegisterCreatureAI(npc_vault_guardian_96282);
-    new stormheimOnCastSpellByPlayers();
+    RegisterCreatureAI(stormheimOnCastSpellByPlayers);
     RegisterCreatureAI(npc_grapple_point_92017);
     RegisterCreatureAI(npc_dread_rider_cullen_92566);
     RegisterCreatureAI(npc_vethir_91249);
@@ -1278,20 +1259,20 @@ void AddSC_stormheim()
     RegisterCreatureAI(npc_thrymjaris_92218);
     RegisterCreatureAI(npc_vethir_92302);
     RegisterCreatureAI(npc_vethir_91767);
-    new go_tideskorn_harpoon_launcher_251257();
+    RegisterCreatureAI(go_tideskorn_harpoon_launcher_251257);
     RegisterCreatureAI(npc_havi_92539);
     RegisterCreatureAI(npc_ironhorn_buck_98230);
     RegisterCreatureAI(npc_vydhar_93231);
     RegisterCreatureAI(npc_runestone_93343);
     RegisterSpellScript(spell_returning_spirit_quest_39791);
-    new go_rune_of_reformation_244450();
+    RegisterCreatureAI(go_rune_of_reformation_244450);
     RegisterCreatureAI(npc_lady_sylvanas_windrunner_97695);
-    new go_helyas_altar_244559();
+    RegisterCreatureAI(go_helyas_altar_244559);
     RegisterCreatureAI(npc_ashildir_97480);
     RegisterCreatureAI(npc_drowning_valkyra_97469);
     RegisterCreatureAI(npc_forsaken_catapult_95212);
     RegisterCreatureAI(npc_lady_sylvanas_windrunner_94227);
-    new go_engraved_shield_quest_38878();
+    RegisterCreatureAI(go_engraved_shield_quest_38878);
     RegisterCreatureAI(npc_statue_94393);
     RegisterCreatureAI(npc_vethir_97979);
 

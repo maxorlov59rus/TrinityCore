@@ -238,95 +238,68 @@ struct npc_gondolier_107225 : public ScriptedAI
 };
 
 // quest 42487
-class npc_thallyssra_97140 : public CreatureScript
+// 97140
+struct npc_thallyssra_97140 : public ScriptedAI
 {
-public:
-    npc_thallyssra_97140() : CreatureScript("npc_thallyssra_97140") { }
-    struct npc_thallyssra_97140AI : public ScriptedAI
+    npc_thallyssra_97140(Creature* creature) : ScriptedAI(creature) { }
+    void MoveInLineOfSight(Unit* who) override
     {
-        npc_thallyssra_97140AI(Creature* creature) : ScriptedAI(creature) { }
-        void MoveInLineOfSight(Unit* who) override
+        if (Player* player = who->ToPlayer())
         {
-            if (Player* player = who->ToPlayer())
+            if (player->GetQuestStatus(42487) == QUEST_STATUS_INCOMPLETE)
             {
-                if (player->GetQuestStatus(42487) == QUEST_STATUS_INCOMPLETE)
+                if (player->IsInDist(me, 12.0f))
                 {
-                    if (player->IsInDist(me, 12.0f))
-                    {
-                        player->KilledMonsterCredit(97140);
-                    }
+                    player->KilledMonsterCredit(97140);
                 }
             }
         }
-    };
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_thallyssra_97140AI(creature);
     }
 };
 
 // quest 40010
-class npc_zoneexplorer_113893 : public CreatureScript
+struct npc_zoneexplorer_113893 : public ScriptedAI
 {
-public:
-    npc_zoneexplorer_113893() : CreatureScript("npc_zoneexplorer_113893") { }
-    struct npc_zoneexplorer_113893AI : public ScriptedAI
+    npc_zoneexplorer_113893(Creature* creature) : ScriptedAI(creature) { }
+    void MoveInLineOfSight(Unit* who) override
     {
-        npc_zoneexplorer_113893AI(Creature* creature) : ScriptedAI(creature) { }
-        void MoveInLineOfSight(Unit* who) override
+        if (Player* player = who->ToPlayer())
         {
-            if (Player* player = who->ToPlayer())
+            if (player->GetQuestStatus(40010) == QUEST_STATUS_INCOMPLETE)
             {
-                if (player->GetQuestStatus(40010) == QUEST_STATUS_INCOMPLETE)
+                if (player->IsInDist(me, 12.0f))
                 {
-                    if (player->IsInDist(me, 12.0f))
-                    {
-                        player->KilledMonsterCredit(113893);
-                    }
+                    player->KilledMonsterCredit(113893);
                 }
             }
         }
-    };
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_zoneexplorer_113893AI(creature);
     }
 };
 
-class npc_zoneexplorer_113894 : public CreatureScript
+struct npc_zoneexplorer_113894 : public ScriptedAI
 {
-public:
-    npc_zoneexplorer_113894() : CreatureScript("npc_zoneexplorer_113894") { }
-    struct npc_zoneexplorer_113894AI : public ScriptedAI
+    npc_zoneexplorer_113894(Creature* creature) : ScriptedAI(creature) { }
+    void MoveInLineOfSight(Unit* who) override
     {
-        npc_zoneexplorer_113894AI(Creature* creature) : ScriptedAI(creature) { }
-        void MoveInLineOfSight(Unit* who) override
+        if (Player* player = who->ToPlayer())
         {
-            if (Player* player = who->ToPlayer())
+            if (player->GetQuestStatus(40010) == QUEST_STATUS_INCOMPLETE)
             {
-                if (player->GetQuestStatus(40010) == QUEST_STATUS_INCOMPLETE)
+                if (player->IsInDist(me, 2.0f))
                 {
-                    if (player->IsInDist(me, 2.0f))
-                    {
-                        player->KilledMonsterCredit(113894);
-                    }
+                    player->KilledMonsterCredit(113894);
                 }
             }
         }
-    };
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_zoneexplorer_113894AI(creature);
     }
 };
 
 // 102600
-class npc_gossip_102600 : public CreatureScript
+struct npc_gossip_102600 : public ScriptedAI
 {
-public:
-    npc_gossip_102600() : CreatureScript("npc_gossip_102600") { }
+    npc_gossip_102600(Creature* creature) : ScriptedAI(creature) { }
 
-    bool OnGossipHello(Player* player, Creature* creature) override
+    bool GossipHello(Player* player) override
     {
         if (player->GetQuestStatus(40010) == QUEST_STATUS_INCOMPLETE)
         {
@@ -359,14 +332,14 @@ struct npc_astoril : public ScriptedAI
 
 void AddSC_suramar()
 {
-    new Player_Spell_Masquerade();
+    RegisterPlayerScript(Player_Spell_Masquerade);
     RegisterCreatureAI(npc_cyrille_107350);
     RegisterCreatureAI(npc_astoril);
     RegisterCreatureAI(npc_lorin_107349);
     RegisterCreatureAI(npc_sylessa_107348);
     RegisterCreatureAI(npc_gondolier_107225);
-    new npc_thallyssra_97140();
-    new npc_zoneexplorer_113893();
-    new npc_zoneexplorer_113894();
-    new npc_gossip_102600();
+    RegisterCreatureAI(npc_thallyssra_97140);
+    RegisterCreatureAI(npc_zoneexplorer_113893);
+    RegisterCreatureAI(npc_zoneexplorer_113894);
+    RegisterCreatureAI(npc_gossip_102600);
 }

@@ -136,111 +136,101 @@ enum
  ** ARGUS INTRO - ALLIANCE SIDE **
 \*********************************/
 
-class npc_vereesa_windrunner_121754 : public CreatureScript
+struct npc_vereesa_windrunner_121754 : public ScriptedAI
 {
-public:
-    npc_vereesa_windrunner_121754() : CreatureScript("npc_vereesa_windrunner_121754") { }
+    npc_vereesa_windrunner_121754(Creature* creature) : ScriptedAI(creature) { }
+bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 /*action*/) override
+{
+{
+    if (!player)
+        return false;
 
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 /*action*/) override
+    CloseGossipMenuFor(player);
+
+    if (player->HasQuest(QUEST_A_TWO_IF_BY_SEA))
     {
+        player->KilledMonsterCredit(KILLED_MONSTER_CREDIT_TWO_IF_BY_SEA);
+        player->TeleportTo(1750, -4235.34f, -11335.4f, 8.85f, 4.432787f);
+    }
+
+    return true;
+}
+bool OnQuestReward(Player* player, Creature* /*creature*/, Quest const* quest, uint32 /*item*/) override
+{
+{
+    if (quest->GetQuestId() == QUEST_THE_DREAMWAY)
+        player->RemoveAurasDueToSpell(SPELL_ASSIGN_DRUID_SPELL_BAR);
+
+    return true;
+}
+
+    npc_vereesa_windrunner_121754(Creature* creature) : ScriptedAI(creature) { }
+
+    bool Intr;
+    uint32 checkTimer = 4000;
+
+    void Reset() override
+    {
+        Intr = false;
+    }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        if (!who || !who->IsInWorld())
+            return;
+
+        if (!me->IsWithinDist(who, 15.0f, false))
+            return;
+
+        Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
+
         if (!player)
-            return false;
+            return;
 
-        CloseGossipMenuFor(player);
-
-        if (player->HasQuest(QUEST_A_TWO_IF_BY_SEA))
+        if (player->HasQuest(QUEST_A_THE_HAND_OF_FATE))
         {
-            player->KilledMonsterCredit(KILLED_MONSTER_CREDIT_TWO_IF_BY_SEA);
-            player->TeleportTo(1750, -4235.34f, -11335.4f, 8.85f, 4.432787f);
-        }
-
-        return true;
-    }
-
-    struct npc_vereesa_windrunner_121754AI : public ScriptedAI
-    {
-        npc_vereesa_windrunner_121754AI(Creature* creature) : ScriptedAI(creature) { }
-
-        bool Intr;
-        uint32 checkTimer = 4000;
-
-        void Reset() override
-        {
-            Intr = false;
-        }
-
-        void MoveInLineOfSight(Unit* who) override
-        {
-            if (!who || !who->IsInWorld())
-                return;
-
-            if (!me->IsWithinDist(who, 15.0f, false))
-                return;
-
-            Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
-
-            if (!player)
-                return;
-
-            if (player->HasQuest(QUEST_A_THE_HAND_OF_FATE))
+            if (!player->GetQuestObjectiveData(QUEST_A_THE_HAND_OF_FATE, 0))
             {
-                if (!player->GetQuestObjectiveData(QUEST_A_THE_HAND_OF_FATE, 0))
-                {
-                    if (!Intr)
-                        Intr = true;
+                if (!Intr)
+                    Intr = true;
 
-                    player->KilledMonsterCredit(KILLED_MONSTER_CREDIT_THE_HAND_OF_FATE);
-                }
+                player->KilledMonsterCredit(KILLED_MONSTER_CREDIT_THE_HAND_OF_FATE);
             }
         }
+    }
 
-        void UpdateAI(uint32 diff) override
+    void UpdateAI(uint32 diff) override
+    {
+        if (checkTimer <= diff)
         {
-            if (checkTimer <= diff)
+            if (Intr)
             {
-                if (Intr)
+                me->AI()->Talk(SAY_EVENT);
+
+                if (Creature* arator_the_redeemer = me->FindNearestCreature(NPC_ARATOR_THE_REDEEMER, me->GetVisibilityRange()))
                 {
-                    me->AI()->Talk(SAY_EVENT);
 
-                    if (Creature* arator_the_redeemer = me->FindNearestCreature(NPC_ARATOR_THE_REDEEMER, me->GetVisibilityRange()))
+                    arator_the_redeemer->GetScheduler().Schedule(4s, [arator_the_redeemer](TaskContext context)
                     {
-
-                        arator_the_redeemer->GetScheduler().Schedule(4s, [arator_the_redeemer](TaskContext context)
-                        {
-                            arator_the_redeemer->AI()->Talk(SAY_EVENT);
-                        });
-                    }
-
-                    if (Creature* vindicator_boros = me->FindNearestCreature(NPC_VINDICATOR_BOROS, me->GetVisibilityRange()))
-                    {
-
-                        vindicator_boros->GetScheduler().Schedule(5s, [vindicator_boros](TaskContext context)
-                        {
-                            vindicator_boros->AI()->Talk(SAY_EVENT);
-                        });
-                    }
-
-                    Intr = false;
+                        arator_the_redeemer->AI()->Talk(SAY_EVENT);
+                    });
                 }
-                checkTimer = 4000;
+
+                if (Creature* vindicator_boros = me->FindNearestCreature(NPC_VINDICATOR_BOROS, me->GetVisibilityRange()))
+                {
+
+                    vindicator_boros->GetScheduler().Schedule(5s, [vindicator_boros](TaskContext context)
+                    {
+                        vindicator_boros->AI()->Talk(SAY_EVENT);
+                    });
+                }
+
+                Intr = false;
             }
-            else checkTimer -= diff;
+            checkTimer = 4000;
         }
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_vereesa_windrunner_121754AI(creature);
-    }
-
-    bool OnQuestReward(Player* player, Creature* /*creature*/, Quest const* quest, uint32 /*item*/) override
-    {
-        if (quest->GetQuestId() == QUEST_THE_DREAMWAY)
-            player->RemoveAurasDueToSpell(SPELL_ASSIGN_DRUID_SPELL_BAR);
-
-        return true;
-    }
-};
+        else checkTimer -= diff
+};;
 
 enum QuestLightsExodus
 {
@@ -258,95 +248,92 @@ enum QuestLightsExodus
     SAY_BOROS_TEXT_01 = 1,
 };
 
-class npc_vindicator_boros_121756 : public CreatureScript
+struct npc_vindicator_boros_121756 : public ScriptedAI
 {
+    npc_vindicator_boros_121756(Creature* creature) : ScriptedAI(creature) { }
+
 public:
-    npc_vindicator_boros_121756() : CreatureScript("npc_vindicator_boros_121756") { }
+npc_vindicator_boros_121756() : CreatureScript("npc_vindicator_boros_121756") { }
 
-    bool OnQuestAccept(Player* player, Creature* creature, Quest const* quest) override
+bool void QuestAccept(Player* player, Quest const* quest) override
+{
+    ObjectGuid _playerGUID = player->GetGUID();
+
+    if (quest->GetQuestId() == QUEST_LIGHTS_EXODUS)
+        me->AI()->DoAction(ACTION_START_ANIMATION);
+
+    return true;
+}
+
+bool OnQuestReward(Player* player, me* /*me*/, Quest const* quest, uint32 /*item*/) override
+{
+    if (quest->GetQuestId() == QUEST_THE_DREAMWAY)
+        player->RemoveAurasDueToSpell(SPELL_ASSIGN_DRUID_SPELL_BAR);
+
+    return true;
+}
+
+struct npc_vindicator_boros_121756AI : public EscortAI
+{
+    npc_vindicator_boros_121756AI(me* me) : EscortAI(me) { }
+
+    void Reset() override
     {
-        ObjectGuid _playerGUID = player->GetGUID();
-
-        if (quest->GetQuestId() == QUEST_LIGHTS_EXODUS)
-            creature->AI()->DoAction(ACTION_START_ANIMATION);
-
-        return true;
+        events.Reset();
+        _playerGUID = ObjectGuid::Empty;
     }
 
-    bool OnQuestReward(Player* player, Creature* /*creature*/, Quest const* quest, uint32 /*item*/) override
+    void DoAction(int32 action)
     {
-        if (quest->GetQuestId() == QUEST_THE_DREAMWAY)
-            player->RemoveAurasDueToSpell(SPELL_ASSIGN_DRUID_SPELL_BAR);
-
-        return true;
+        if (action == ACTION_START_ANIMATION)
+            events.ScheduleEvent(EVENT_STEP_01, 1s);
     }
 
-    struct npc_vindicator_boros_121756AI : public EscortAI
+    void WaypointReached(uint32 Point, uint32 /*pathid*/) override
     {
-        npc_vindicator_boros_121756AI(Creature* creature) : EscortAI(creature) { }
+        if (Point == 5)
+            events.ScheduleEvent(EVENT_STEP_04, 1s);
+    }
 
-        void Reset() override
+    void UpdateAI(uint32 diff) override
+    {
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
         {
-            events.Reset();
-            _playerGUID = ObjectGuid::Empty;
-        }
-
-        void DoAction(int32 action)
-        {
-            if (action == ACTION_START_ANIMATION)
-                events.ScheduleEvent(EVENT_STEP_01, 1s);
-        }
-
-        void WaypointReached(uint32 Point, uint32 /*pathid*/) override
-        {
-            if (Point == 5)
-                events.ScheduleEvent(EVENT_STEP_04, 1s);
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            events.Update(diff);
-
-            while (uint32 eventId = events.ExecuteEvent())
+            switch (eventId)
             {
-                switch (eventId)
-                {
-                case EVENT_STEP_01:
-                    if (Player* player = ObjectAccessor::GetPlayer(*me, _playerGUID))
-                        me->SetFacingToObject(player);
-                    events.ScheduleEvent(EVENT_STEP_02, 3s);
-                    break;
-                case EVENT_STEP_02:
-                    Talk(SAY_BOROS_TEXT_01);
-                    events.ScheduleEvent(EVENT_STEP_03, 2s);
-                    break;
-                case EVENT_STEP_03:
-                {
-                    AddWaypoint(1, -4242.758301f, -11345.727539f, 8.943564f, 0);
-                    AddWaypoint(2, -4247.899902f, -11348.519742f, 10.034762f, 0);
-                    AddWaypoint(3, -4258.516602f, -11349.978516f, 4.728858f, 0);
-                    AddWaypoint(4, -4264.603027f, -11354.836914f, 4.856225f, 0);
-                    AddWaypoint(5, -4261.898926f, -11360.919922f, 5.132911f, 0);
+            case EVENT_STEP_01:
+                if (Player* player = ObjectAccessor::GetPlayer(*me, _playerGUID))
+                    me->SetFacingToObject(player);
+                events.ScheduleEvent(EVENT_STEP_02, 3s);
+                break;
+            case EVENT_STEP_02:
+                Talk(SAY_BOROS_TEXT_01);
+                events.ScheduleEvent(EVENT_STEP_03, 2s);
+                break;
+            case EVENT_STEP_03:
+            {
+                AddWaypoint(1, -4242.758301f, -11345.727539f, 8.943564f, 0);
+                AddWaypoint(2, -4247.899902f, -11348.519742f, 10.034762f, 0);
+                AddWaypoint(3, -4258.516602f, -11349.978516f, 4.728858f, 0);
+                AddWaypoint(4, -4264.603027f, -11354.836914f, 4.856225f, 0);
+                AddWaypoint(5, -4261.898926f, -11360.919922f, 5.132911f, 0);
 
-                    Start(true, true, ObjectGuid::Empty, nullptr, false, false);
-                    break;
-                }
-                case EVENT_STEP_04:
-                    break;
-                }
+                Start(true, true, ObjectGuid::Empty, nullptr, false, false);
+                break;
+            }
+            case EVENT_STEP_04:
+                break;
             }
         }
-
-    private:
-        EventMap events;
-        ObjectGuid _playerGUID;
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_vindicator_boros_121756AI(creature);
     }
-};
+
+private:
+    EventMap events;
+    ObjectGuid _playerGUID;
+}
+};;
 
 struct npc_lady_liadrin_122065 : public ScriptedAI
 {
@@ -440,37 +427,26 @@ private:
 };
 
 // npc_lightforged_beacon_122045
-class npc_lightforged_beacon_122045 : public CreatureScript
+struct npc_lightforged_beacon_122045 : public ScriptedAI
 {
-public:
-    npc_lightforged_beacon_122045() : CreatureScript("npc_lightforged_beacon_122045") { }
+    npc_lightforged_beacon_122045(Creature* creature) : ScriptedAI(creature) { }
 
-    struct npc_lightforged_beacon_122045AI : public ScriptedAI
+    npc_lightforged_beacon_122045(Creature* creature) : ScriptedAI(creature) {}
+
+    void OnSpellClick(Unit* who, bool& /*result*/) override
     {
-        npc_lightforged_beacon_122045AI(Creature* creature) : ScriptedAI(creature) {}
 
-        void OnSpellClick(Unit* who, bool& /*result*/) override
-        {
+        if (!who || !who->IsInWorld())
+            return;
+        if (!who->ToPlayer() || who->ToPlayer()->IsBeingTeleported())
+            return;
+        Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
 
-            if (!who || !who->IsInWorld())
-                return;
-            if (!who->ToPlayer() || who->ToPlayer()->IsBeingTeleported())
-                return;
-            Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
-
-            if (!player)
-                return;
-            player->KilledMonsterCredit(120981);
-            player->TeleportTo(1750, -3961.16f, -11977.3f, 158.64f, 2.645221f);
-        }
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_lightforged_beacon_122045AI(creature);
-    }
-
-};
+        if (!player)
+            return;
+        player->KilledMonsterCredit(120981);
+        player->TeleportTo(1750, -3961.16f, -11977.3f, 158.64f, 2.645221f)
+};;
 enum
 {
     MOVIE_TO_ARGUS = 678,
@@ -499,528 +475,469 @@ enum {
     NPC_TEXT_TO_ARGUS = 31708,
 };
 // npc_prophet_velen_120977
-class npc_prophet_velen_120977 : public CreatureScript
+struct npc_prophet_velen_120977 : public ScriptedAI
 {
-public:
-    npc_prophet_velen_120977() : CreatureScript("npc_prophet_velen_120977") { }
-
-    bool OnGossipHello(Player* player, Creature* creature)
+    npc_prophet_velen_120977(Creature* creature) : ScriptedAI(creature) { }
+bool bool GossipHello(Player* player)
+{
+{
+    TC_LOG_ERROR("server.worldserver", "OnGossipHello ");
+    if (player->GetQuestStatus(QUEST_LIGHTS_EXODUS) == QUEST_STATUS_COMPLETE)
     {
-        TC_LOG_ERROR("server.worldserver", "OnGossipHello ");
-        if (player->GetQuestStatus(QUEST_LIGHTS_EXODUS) == QUEST_STATUS_COMPLETE)
-        {
-            //TC_LOG_ERROR("server.worldserver", "QUEST_LIGHTS_EXODUS OnGossipHello ");
-            if (creature->IsQuestGiver())
-                player->PrepareQuestMenu(creature->GetGUID()); /* return true*/
-            SendGossipMenuFor(player, player->GetGossipTextId(creature), creature->GetGUID());
-        }
-        else if (player->GetMapId() == 1750 && (player->GetQuestStatus(QUEST_INTO_THE_NIGHT) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(QUEST_INTO_THE_NIGHT) == QUEST_STATUS_COMPLETE || player->GetQuestStatus(QUEST_INTO_THE_NIGHT) == QUEST_STATUS_REWARDED))
-        {
-            //TC_LOG_ERROR("server.worldserver", "QUEST_INTO_THE_NIGHT OnGossipHello ");
-            ClearGossipMenuFor(player);
-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, GOSSIP_VEREESA_READY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-            SendGossipMenuFor(player, NPC_TEXT_TO_ARGUS, creature->GetGUID());
-        }
-        else
-        {
-            if (creature->IsQuestGiver())
-                player->PrepareQuestMenu(creature->GetGUID()); /* return true*/
-            SendGossipMenuFor(player, player->GetGossipTextId(creature), creature->GetGUID());
-        }
-
-        return true;
+        //TC_LOG_ERROR("server.worldserver", "QUEST_LIGHTS_EXODUS OnGossipHello ");
+        if (me->IsQuestGiver())
+            player->PrepareQuestMenu(me->GetGUID()); /* return true*/
+        SendGossipMenuFor(player, player->GetGossipTextId(me), me->GetGUID());
+    }
+    else if (player->GetMapId() == 1750 && (player->GetQuestStatus(QUEST_INTO_THE_NIGHT) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(QUEST_INTO_THE_NIGHT) == QUEST_STATUS_COMPLETE || player->GetQuestStatus(QUEST_INTO_THE_NIGHT) == QUEST_STATUS_REWARDED))
+    {
+        //TC_LOG_ERROR("server.worldserver", "QUEST_INTO_THE_NIGHT OnGossipHello ");
+        ClearGossipMenuFor(player);
+        AddGossipItemFor(player, GOSSIP_ICON_CHAT, GOSSIP_VEREESA_READY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+        SendGossipMenuFor(player, NPC_TEXT_TO_ARGUS, me->GetGUID());
+    }
+    else
+    {
+        if (me->IsQuestGiver())
+            player->PrepareQuestMenu(me->GetGUID()); /* return true*/
+        SendGossipMenuFor(player, player->GetGossipTextId(me), me->GetGUID());
     }
 
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action) override
+    return true;
+}
+bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action) override
+{
+{
+    if (!player)
+        return false;
+
+
+    switch (action)
     {
+    case GOSSIP_ACTION_INFO_DEF + 1:
+        CloseGossipMenuFor(player);
+        player->CastSpell(player, SPELL_PLAY_MOVIE_TO_ARGUS, true);
+        break;
+    }
+    return true;
+}
+
+    npc_prophet_velen_120977(Creature* creature) : ScriptedAI(creature) { Initialize(); }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        if (!who || !who->IsInWorld())
+            return;
+        if (!me->IsWithinDist(who, me->GetVisibilityRange(), false))
+            return;
+
+        Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
+
         if (!player)
-            return false;
+            return;
 
-
-        switch (action)
+        if (player->HasQuest(QUEST_LIGHTS_EXODUS))
         {
-        case GOSSIP_ACTION_INFO_DEF + 1:
-            CloseGossipMenuFor(player);
-            player->CastSpell(player, SPELL_PLAY_MOVIE_TO_ARGUS, true);
-            break;
+            if (!Intr)
+            {
+                Intr = true;
+                Conversation::CreateConversation(CONVERSATION_NEAR_TO_VELEN, player, *player, { player->GetGUID() });
+                //talk
+            }
+
+            if (!NearIntr)
+            {
+                events.Reset();
+                events.ScheduleEvent(EVENT_TALK_01, 2s);
+            }
         }
-        return true;
+        if (player->HasQuest(QUEST_THE_VINDICAAR))
+        {
+            if (!NearIntr3)
+            {
+                NearIntr3 = true;
+                events.Reset();
+                events.ScheduleEvent(EVENT_TALK_07, 1s);
+            }
+        }
+
+        if (player->HasQuest(QUEST_INTO_THE_NIGHT))
+        {
+            if (!NearIntr2)
+            {
+                Conversation::CreateConversation(CONVERSATION_ACCEPT_INTO_THE_NIGHT, player, *player, { player->GetGUID() });
+                NearIntr2 = true;
+                events.Reset();
+                events.ScheduleEvent(EVENT_TALK_09, 1s);
+            }
+        }
+
     }
 
-
-    enum
+    void DoAction(int32 param)
     {
-        TALK_01 = 0,
-        TALK_02 = 1,
-        TALK_03 = 2,
-        TALK_04 = 3,
-        TALK_05 = 4,
-        TALK_06 = 5,
-        TALK_07 = 6,
-        TALK_08 = 7,
+        if (param == EVENT_TALK_04)
+            events.ScheduleEvent(EVENT_TALK_04, 1s);
+    }
 
-        EVENT_TALK_01 = 1,
-        EVENT_TALK_02 = 2,
-        EVENT_TALK_03 = 3,
-        EVENT_TALK_04 = 4,
-        EVENT_TALK_05 = 5,
-        EVENT_TALK_06 = 6,
-        EVENT_TALK_07 = 7,
-        EVENT_TALK_08 = 8,
-        EVENT_TALK_09 = 9,
-    };
-    struct npc_prophet_velen_120977AI : public ScriptedAI
+    void OnQuestAccept(Player* player, Quest const* quest)
     {
-        npc_prophet_velen_120977AI(Creature* creature) : ScriptedAI(creature) { Initialize(); }
-
-        void MoveInLineOfSight(Unit* who) override
-        {
-            if (!who || !who->IsInWorld())
-                return;
-            if (!me->IsWithinDist(who, me->GetVisibilityRange(), false))
-                return;
-
-            Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
-
-            if (!player)
-                return;
-
-            if (player->HasQuest(QUEST_LIGHTS_EXODUS))
-            {
-                if (!Intr)
-                {
-                    Intr = true;
-                    Conversation::CreateConversation(CONVERSATION_NEAR_TO_VELEN, player, *player, { player->GetGUID() });
-                    //talk
-                }
-
-                if (!NearIntr)
-                {
-                    events.Reset();
-                    events.ScheduleEvent(EVENT_TALK_01, 2s);
-                }
-            }
-            if (player->HasQuest(QUEST_THE_VINDICAAR))
-            {
-                if (!NearIntr3)
-                {
-                    NearIntr3 = true;
-                    events.Reset();
-                    events.ScheduleEvent(EVENT_TALK_07, 1s);
-                }
-            }
-
-            if (player->HasQuest(QUEST_INTO_THE_NIGHT))
-            {
-                if (!NearIntr2)
-                {
-                    Conversation::CreateConversation(CONVERSATION_ACCEPT_INTO_THE_NIGHT, player, *player, { player->GetGUID() });
-                    NearIntr2 = true;
-                    events.Reset();
-                    events.ScheduleEvent(EVENT_TALK_09, 1s);
-                }
-            }
-
-        }
-
-        void DoAction(int32 param)
-        {
-            if (param == EVENT_TALK_04)
-                events.ScheduleEvent(EVENT_TALK_04, 1s);
-        }
-
-        void OnQuestAccept(Player* player, Quest const* quest)
-        {
-            if (quest->GetQuestId() == QUEST_THE_VINDICAAR)
-            {
-                events.Reset();
-                events.ScheduleEvent(EVENT_TALK_03, 1s);
-            }
-            else if (quest->GetQuestId() == QUEST_INTO_THE_NIGHT)
-            {
-                events.Reset();
-                events.ScheduleEvent(EVENT_TALK_08, 1s);
-            }
-        }
-
-        void Initialize()
+        if (quest->GetQuestId() == QUEST_THE_VINDICAAR)
         {
             events.Reset();
-            Intr = false;
-            NearIntr = false;
-            NearIntr2 = false;
-            NearIntr3 = false;
+            events.ScheduleEvent(EVENT_TALK_03, 1s);
         }
-
-
-        void UpdateAI(uint32 diff) override
+        else if (quest->GetQuestId() == QUEST_INTO_THE_NIGHT)
         {
-            ScriptedAI::UpdateAI(diff);
-            events.Update(diff);
-            Creature* velen = me;
-            while (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
-                {
-                case EVENT_TALK_01:
-                    TC_LOG_ERROR("server.worldserver", "EVENT_TALK_01");
-                    //ILLIDAN SAY
-                    if (Creature* illidan_stormrage = me->FindNearestCreature(NPC_ILLIDAN_STORMRAGE_120978, me->GetVisibilityRange()))
-                    {
-
-                        illidan_stormrage->GetScheduler().Schedule(1s, 2s, [illidan_stormrage](TaskContext context)
-                        {
-                            illidan_stormrage->AI()->Talk(TALK_01);///???????????????????????????????
-                        });
-                    }
-                    events.ScheduleEvent(EVENT_TALK_02, 3s);
-                    events.ScheduleEvent(EVENT_TALK_02, 3s);
-                    break;
-                case EVENT_TALK_02:
-                    me->AI()->Talk(TALK_01);///??,????????????????????
-                    break;
-                case EVENT_TALK_03:
-                    me->AI()->Talk(TALK_02);///??????,$p??????????
-                    break;
-
-                case EVENT_TALK_04:
-                    me->AI()->Talk(TALK_03);///????????????????????????
-                    events.ScheduleEvent(EVENT_TALK_05, 8s);
-                    break;
-                case EVENT_TALK_05:
-                    me->AI()->Talk(TALK_04);///?????????????????.????????????.
-                    //?????????
-                    PhasingHandler::AddPhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
-                    events.ScheduleEvent(EVENT_TALK_06, 3s);
-                    break;
-                case EVENT_TALK_06:
-                    Talk(TALK_05);///?????.???,???,???,?????????!
-                    PhasingHandler::RemovePhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
-                    break;
-                case EVENT_TALK_07:
-                    //???? talk
-                    if (Creature* lothraxion = me->FindNearestCreature(NPC_LOTHRAXION_121261, me->GetVisibilityRange()))
-                    {
-
-                        lothraxion->GetScheduler().Schedule(1s, 2s, [lothraxion](TaskContext context)
-                        {
-                            lothraxion->AI()->Talk(SAY_EVENT);///???????????????????????????
-                        });
-                    }
-
-                    velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
-                    {
-                        velen->AI()->Talk(TALK_06);///??????????????,???????,???????,?????
-                    });
-                    //?????? talk
-                    if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
-                    {
-
-                        grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
-                        {
-                            grand_artificer_romuul->AI()->Talk(SAY_EVENT);///??,????????
-                        });
-                    }
-                    break;
-                case EVENT_TALK_08:
-                    me->AI()->Talk(TALK_07);///??????????????
-                    break;
-                case EVENT_TALK_09:
-
-                    break;
-                }
-            }
+            events.Reset();
+            events.ScheduleEvent(EVENT_TALK_08, 1s);
         }
-
-    private:
-        EventMap events;
-
-        bool Intr;
-        bool NearIntr;
-        bool NearIntr2;
-        bool NearIntr3;
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_prophet_velen_120977AI(creature);
     }
 
-};
-
-class npc_light_crystal_122052 : public CreatureScript
-{
-public:
-    npc_light_crystal_122052() : CreatureScript("npc_light_crystal_122052") { }
-
-    enum
+    void Initialize()
     {
-        EVENT_UPDATE_PHASES = 1
-    };
+        events.Reset();
+        Intr = false;
+        NearIntr = false;
+        NearIntr2 = false;
+        NearIntr3 = false;
+    }
 
 
-
-    struct npc_light_crystal_122052AI : public ScriptedAI
+    void UpdateAI(uint32 diff) override
     {
-        npc_light_crystal_122052AI(Creature* creature) : ScriptedAI(creature) { events.Reset(); }
-
-        void OnSpellClick(Unit* who, bool& /*result*/) override
+        ScriptedAI::UpdateAI(diff);
+        events.Update(diff);
+        Creature* velen = me;
+        while (uint32 eventId = events.ExecuteEvent())
         {
-            if (!who || !who->IsInWorld())
-                return;
-            if (!who->ToPlayer())
-                return;
-            //quest accept ?? ??????,  . ????????
-            //3s ?? ???????????????????????.
-            //11s ?? ?????????????????.????????????.
-            //13s ???
-            //14s ?? ?????.???,???,???,?????????!
-            //TC_LOG_ERROR("server.worldserver", "OnSpellClick");
-            if (Creature* prophet_velen = me->FindNearestCreature(NPC_PROPHET_VELEN_120977, me->GetVisibilityRange()))
+            switch (eventId)
             {
-                prophet_velen->GetScheduler().Schedule(1s, 2s, [prophet_velen](TaskContext context)
+            case EVENT_TALK_01:
+                TC_LOG_ERROR("server.worldserver", "EVENT_TALK_01");
+                //ILLIDAN SAY
+                if (Creature* illidan_stormrage = me->FindNearestCreature(NPC_ILLIDAN_STORMRAGE_120978, me->GetVisibilityRange()))
                 {
-                    prophet_velen->AI()->DoAction(4);
+
+                    illidan_stormrage->GetScheduler().Schedule(1s, 2s, [illidan_stormrage](TaskContext context)
+                    {
+                        illidan_stormrage->AI()->Talk(TALK_01);///???????????????????????????????
+                    });
+                }
+                events.ScheduleEvent(EVENT_TALK_02, 3s);
+                events.ScheduleEvent(EVENT_TALK_02, 3s);
+                break;
+            case EVENT_TALK_02:
+                me->AI()->Talk(TALK_01);///??,????????????????????
+                break;
+            case EVENT_TALK_03:
+                me->AI()->Talk(TALK_02);///??????,$p??????????
+                break;
+
+            case EVENT_TALK_04:
+                me->AI()->Talk(TALK_03);///????????????????????????
+                events.ScheduleEvent(EVENT_TALK_05, 8s);
+                break;
+            case EVENT_TALK_05:
+                me->AI()->Talk(TALK_04);///?????????????????.????????????.
+                //?????????
+                PhasingHandler::AddPhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
+                events.ScheduleEvent(EVENT_TALK_06, 3s);
+                break;
+            case EVENT_TALK_06:
+                Talk(TALK_05);///?????.???,???,???,?????????!
+                PhasingHandler::RemovePhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
+                break;
+            case EVENT_TALK_07:
+                //???? talk
+                if (Creature* lothraxion = me->FindNearestCreature(NPC_LOTHRAXION_121261, me->GetVisibilityRange()))
+                {
+
+                    lothraxion->GetScheduler().Schedule(1s, 2s, [lothraxion](TaskContext context)
+                    {
+                        lothraxion->AI()->Talk(SAY_EVENT);///???????????????????????????
+                    });
+                }
+
+                velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
+                {
+                    velen->AI()->Talk(TALK_06);///??????????????,???????,???????,?????
                 });
+                //?????? talk
+                if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
+                {
+
+                    grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
+                    {
+                        grand_artificer_romuul->AI()->Talk(SAY_EVENT);///??,????????
+                    });
+                }
+                break;
+            case EVENT_TALK_08:
+                me->AI()->Talk(TALK_07);///??????????????
+                break;
+            case EVENT_TALK_09:
+
+                break;
             }
-            events.ScheduleEvent(EVENT_UPDATE_PHASES, 13000);
+        }
+    }
+
+private:
+    EventMap events;
+
+    bool Intr;
+    bool NearIntr;
+    bool NearIntr2;
+    bool NearIntr3
+};;
+
+struct npc_light_crystal_122052 : public ScriptedAI
+{
+    npc_light_crystal_122052(Creature* creature) : ScriptedAI(creature) { }
+
+    npc_light_crystal_122052(Creature* creature) : ScriptedAI(creature) { events.Reset(); }
+
+    void OnSpellClick(Unit* who, bool& /*result*/) override
+    {
+        if (!who || !who->IsInWorld())
+            return;
+        if (!who->ToPlayer())
+            return;
+        //quest accept ?? ??????,  . ????????
+        //3s ?? ???????????????????????.
+        //11s ?? ?????????????????.????????????.
+        //13s ???
+        //14s ?? ?????.???,???,???,?????????!
+        //TC_LOG_ERROR("server.worldserver", "OnSpellClick");
+        if (Creature* prophet_velen = me->FindNearestCreature(NPC_PROPHET_VELEN_120977, me->GetVisibilityRange()))
+        {
+            prophet_velen->GetScheduler().Schedule(1s, 2s, [prophet_velen](TaskContext context)
+            {
+                prophet_velen->AI()->DoAction(4);
+            });
+        }
+        events.ScheduleEvent(EVENT_UPDATE_PHASES, 13000);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        events.Update(diff);
+        switch (events.ExecuteEvent())
+        {
+        case EVENT_UPDATE_PHASES:
+            std::list<Player*> players;
+            me->GetPlayerListInGrid(players, me->GetVisibilityRange());
+            for (std::list<Player*>::const_iterator itr = players.begin(); itr != players.end(); ++itr)
+            {
+                if ((*itr)->ToPlayer()->GetQuestStatus(QUEST_THE_VINDICAAR) == QUEST_STATUS_INCOMPLETE && (*itr)->ToPlayer()->GetQuestObjectiveData(QUEST_THE_VINDICAAR, 2))
+                {
+                    TC_LOG_ERROR("server.worldserver", "EVENT_UPDATE_PHASES");
+                    PhasingHandler::AddPhase(*itr, DB_PHASE_AFTER_THE_VINDICAAR, true);
+                    PhasingHandler::RemovePhase(*itr, DB_PHASE_THE_VINDICAAR, true);
+                }
+            }
+            break;
         }
 
-        void UpdateAI(uint32 diff) override
+    }
+    private:
+        EventMap events
+};;
+///NPC_PROPHET_VELEN_126307
+struct npc_prophet_velen_126307 : public ScriptedAI
+{
+    npc_prophet_velen_126307(Creature* creature) : ScriptedAI(creature) { }
+bool void QuestAccept(Player* player, Quest const* quest)
+{
+{
+    if (quest->GetQuestId() == QUEST_INTO_THE_NIGHT)
+    {
+        Conversation::CreateConversation(CONVERSATION_ACCEPT_INTO_THE_NIGHT, player, *player, { player->GetGUID() });
+    }
+    return true;
+}
+
+    npc_prophet_velen_126307(Creature* creature) : ScriptedAI(creature) { Initialize(); }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        if (!who || !who->IsInWorld())
+            return;
+        if (!me->IsWithinDist(who, me->GetVisibilityRange(), false))
+            return;
+
+        Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
+
+        if (!player)
+            return;
+
+
+        if (player->HasQuest(QUEST_INTO_THE_NIGHT))
         {
-            events.Update(diff);
-            switch (events.ExecuteEvent())
+            if (!Intr)
             {
-            case EVENT_UPDATE_PHASES:
-                std::list<Player*> players;
-                me->GetPlayerListInGrid(players, me->GetVisibilityRange());
-                for (std::list<Player*>::const_iterator itr = players.begin(); itr != players.end(); ++itr)
+                Intr = true;
+                events.Reset();
+                events.ScheduleEvent(EVENT_TALK_01, 1s);
+            }
+        }
+
+    }
+
+    void DoAction(int32 param)
+    {
+        if (param == EVENT_TALK_04)
+            events.ScheduleEvent(EVENT_TALK_04, 1s);
+    }
+
+    void OnQuestAccept(Player* player, Quest const* quest)
+    {
+
+        if (quest->GetQuestId() == QUEST_THE_VINDICAAR)
+        {
+            events.Reset();
+            events.ScheduleEvent(EVENT_TALK_03, 1s);
+        }
+        else if (quest->GetQuestId() == QUEST_INTO_THE_NIGHT)
+        {
+            events.Reset();
+            events.ScheduleEvent(EVENT_TALK_08, 1s);
+        }
+    }
+
+    void Initialize()
+    {
+        events.Reset();
+        Intr = false;
+        NearIntr = false;
+        NearIntr2 = false;
+        NearIntr3 = false;
+    }
+
+
+    void UpdateAI(uint32 diff) override
+    {
+        ScriptedAI::UpdateAI(diff);
+        events.Update(diff);
+        Creature* velen = me;
+        while (uint32 eventId = events.ExecuteEvent())
+        {
+            switch (eventId)
+            {
+            case EVENT_TALK_01:
+                //illidan_stormrage talk
+                if (Creature* illidan_stormrage = me->FindNearestCreature(NPC_ILLIDAN_STORMRAGE_126408, me->GetVisibilityRange()))
                 {
-                    if ((*itr)->ToPlayer()->GetQuestStatus(QUEST_THE_VINDICAAR) == QUEST_STATUS_INCOMPLETE && (*itr)->ToPlayer()->GetQuestObjectiveData(QUEST_THE_VINDICAAR, 2))
+
+                    illidan_stormrage->GetScheduler().Schedule(1s, 2s, [illidan_stormrage](TaskContext context)
                     {
-                        TC_LOG_ERROR("server.worldserver", "EVENT_UPDATE_PHASES");
-                        PhasingHandler::AddPhase(*itr, DB_PHASE_AFTER_THE_VINDICAAR, true);
-                        PhasingHandler::RemovePhase(*itr, DB_PHASE_THE_VINDICAAR, true);
-                    }
+                        illidan_stormrage->AI()->Talk(TALK_01);///????????????--???????
+                    });
+                }
+
+                velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
+                {
+                    velen->AI()->Talk(TALK_01);///????????????????!???,??????!
+                });
+                //?????? talk
+                if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
+                {
+
+                    grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
+                    {
+                        grand_artificer_romuul->AI()->Talk(TALK_02);///??,????????
+                    });
+                }
+                break;
+            case EVENT_TALK_02:
+                me->AI()->Talk(TALK_01);///??,????????????????????
+                break;
+            case EVENT_TALK_03:
+                me->AI()->Talk(TALK_02);///??????,$p??????????
+                break;
+
+            case EVENT_TALK_04:
+                me->AI()->Talk(TALK_03);///????????????????????????
+                events.ScheduleEvent(EVENT_TALK_05, 8s);
+                break;
+            case EVENT_TALK_05:
+                me->AI()->Talk(TALK_04);///?????????????????.????????????.
+                                        //?????????
+                PhasingHandler::AddPhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
+                events.ScheduleEvent(EVENT_TALK_06, 3s);
+                break;
+            case EVENT_TALK_06:
+                Talk(TALK_05);///?????.???,???,???,?????????!
+                PhasingHandler::RemovePhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
+                break;
+            case EVENT_TALK_07:
+
+                //???? talk
+                if (Creature* lothraxion = me->FindNearestCreature(NPC_LOTHRAXION_121261, me->GetVisibilityRange()))
+                {
+
+                    lothraxion->GetScheduler().Schedule(1s, 2s, [lothraxion](TaskContext context)
+                    {
+                        lothraxion->AI()->Talk(SAY_EVENT);///???????????????????????????
+                    });
+                }
+
+                velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
+                {
+                    velen->AI()->Talk(TALK_06);///??????????????,???????,???????,?????
+                });
+                //?????? talk
+                if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
+                {
+
+                    grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
+                    {
+                        grand_artificer_romuul->AI()->Talk(SAY_EVENT);///??,????????
+                    });
+                }
+                break;
+            case EVENT_TALK_08:
+                me->AI()->Talk(TALK_07);///??????????????
+                break;
+            case EVENT_TALK_09:
+                //illidan_stormrage talk
+
+                if (Creature* illidan_stormrage = me->FindNearestCreature(NPC_ILLIDAN_STORMRAGE_126408, me->GetVisibilityRange()))
+                {
+
+                    illidan_stormrage->GetScheduler().Schedule(1s, 2s, [illidan_stormrage](TaskContext context)
+                    {
+                        illidan_stormrage->AI()->Talk(TALK_01);///????????????--???????
+                    });
+                }
+
+                velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
+                {
+                    velen->AI()->Talk(TALK_08);///????????????????!???,??????!
+                });
+                //?????? talk
+                if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
+                {
+
+                    grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
+                    {
+                        grand_artificer_romuul->AI()->Talk(TALK_02);///??,????????
+                    });
                 }
                 break;
             }
-
         }
-        private:
-            EventMap events;
-
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_light_crystal_122052AI(creature);
     }
 
-};
-///NPC_PROPHET_VELEN_126307
-class npc_prophet_velen_126307 : public CreatureScript
-{
-public:
-    npc_prophet_velen_126307() : CreatureScript("npc_prophet_velen_126307") { }
+private:
+    EventMap events;
 
-    bool OnQuestAccept(Player* player, Creature* creature, Quest const* quest)
-    {
-        if (quest->GetQuestId() == QUEST_INTO_THE_NIGHT)
-        {
-            Conversation::CreateConversation(CONVERSATION_ACCEPT_INTO_THE_NIGHT, player, *player, { player->GetGUID() });
-        }
-        return true;
-    }
-    struct npc_prophet_velen_126307AI : public ScriptedAI
-    {
-        npc_prophet_velen_126307AI(Creature* creature) : ScriptedAI(creature) { Initialize(); }
-
-        void MoveInLineOfSight(Unit* who) override
-        {
-            if (!who || !who->IsInWorld())
-                return;
-            if (!me->IsWithinDist(who, me->GetVisibilityRange(), false))
-                return;
-
-            Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
-
-            if (!player)
-                return;
-
-
-            if (player->HasQuest(QUEST_INTO_THE_NIGHT))
-            {
-                if (!Intr)
-                {
-                    Intr = true;
-                    events.Reset();
-                    events.ScheduleEvent(EVENT_TALK_01, 1s);
-                }
-            }
-
-        }
-
-        void DoAction(int32 param)
-        {
-            if (param == EVENT_TALK_04)
-                events.ScheduleEvent(EVENT_TALK_04, 1s);
-        }
-    
-        void OnQuestAccept(Player* player, Quest const* quest)
-        {
-
-            if (quest->GetQuestId() == QUEST_THE_VINDICAAR)
-            {
-                events.Reset();
-                events.ScheduleEvent(EVENT_TALK_03, 1s);
-            }
-            else if (quest->GetQuestId() == QUEST_INTO_THE_NIGHT)
-            {
-                events.Reset();
-                events.ScheduleEvent(EVENT_TALK_08, 1s);
-            }
-        }
-
-        void Initialize()
-        {
-            events.Reset();
-            Intr = false;
-            NearIntr = false;
-            NearIntr2 = false;
-            NearIntr3 = false;
-        }
-
-
-        void UpdateAI(uint32 diff) override
-        {
-            ScriptedAI::UpdateAI(diff);
-            events.Update(diff);
-            Creature* velen = me;
-            while (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
-                {
-                case EVENT_TALK_01:
-                    //illidan_stormrage talk
-                    if (Creature* illidan_stormrage = me->FindNearestCreature(NPC_ILLIDAN_STORMRAGE_126408, me->GetVisibilityRange()))
-                    {
-
-                        illidan_stormrage->GetScheduler().Schedule(1s, 2s, [illidan_stormrage](TaskContext context)
-                        {
-                            illidan_stormrage->AI()->Talk(TALK_01);///????????????--???????
-                        });
-                    }
-
-                    velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
-                    {
-                        velen->AI()->Talk(TALK_01);///????????????????!???,??????!
-                    });
-                    //?????? talk
-                    if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
-                    {
-
-                        grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
-                        {
-                            grand_artificer_romuul->AI()->Talk(TALK_02);///??,????????
-                        });
-                    }
-                    break;
-                case EVENT_TALK_02:
-                    me->AI()->Talk(TALK_01);///??,????????????????????
-                    break;
-                case EVENT_TALK_03:
-                    me->AI()->Talk(TALK_02);///??????,$p??????????
-                    break;
-
-                case EVENT_TALK_04:
-                    me->AI()->Talk(TALK_03);///????????????????????????
-                    events.ScheduleEvent(EVENT_TALK_05, 8s);
-                    break;
-                case EVENT_TALK_05:
-                    me->AI()->Talk(TALK_04);///?????????????????.????????????.
-                                            //?????????
-                    PhasingHandler::AddPhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
-                    events.ScheduleEvent(EVENT_TALK_06, 3s);
-                    break;
-                case EVENT_TALK_06:
-                    Talk(TALK_05);///?????.???,???,???,?????????!
-                    PhasingHandler::RemovePhase(me, DB_PHASE_AFTER_THE_VINDICAAR, true);
-                    break;
-                case EVENT_TALK_07:
-
-                    //???? talk
-                    if (Creature* lothraxion = me->FindNearestCreature(NPC_LOTHRAXION_121261, me->GetVisibilityRange()))
-                    {
-
-                        lothraxion->GetScheduler().Schedule(1s, 2s, [lothraxion](TaskContext context)
-                        {
-                            lothraxion->AI()->Talk(SAY_EVENT);///???????????????????????????
-                        });
-                    }
-
-                    velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
-                    {
-                        velen->AI()->Talk(TALK_06);///??????????????,???????,???????,?????
-                    });
-                    //?????? talk
-                    if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
-                    {
-
-                        grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
-                        {
-                            grand_artificer_romuul->AI()->Talk(SAY_EVENT);///??,????????
-                        });
-                    }
-                    break;
-                case EVENT_TALK_08:
-                    me->AI()->Talk(TALK_07);///??????????????
-                    break;
-                case EVENT_TALK_09:
-                    //illidan_stormrage talk
-
-                    if (Creature* illidan_stormrage = me->FindNearestCreature(NPC_ILLIDAN_STORMRAGE_126408, me->GetVisibilityRange()))
-                    {
-
-                        illidan_stormrage->GetScheduler().Schedule(1s, 2s, [illidan_stormrage](TaskContext context)
-                        {
-                            illidan_stormrage->AI()->Talk(TALK_01);///????????????--???????
-                        });
-                    }
-
-                    velen->GetScheduler().Schedule(2s, 3s, [velen](TaskContext context)
-                    {
-                        velen->AI()->Talk(TALK_08);///????????????????!???,??????!
-                    });
-                    //?????? talk
-                    if (Creature* grand_artificer_romuul = me->FindNearestCreature(NPC_GRAND_ARTIFICER_ROMUUL_121263, me->GetVisibilityRange()))
-                    {
-
-                        grand_artificer_romuul->GetScheduler().Schedule(3s, 4s, [grand_artificer_romuul](TaskContext context)
-                        {
-                            grand_artificer_romuul->AI()->Talk(TALK_02);///??,????????
-                        });
-                    }
-                    break;
-                }
-            }
-        }
-
-    private:
-        EventMap events;
-
-        bool Intr;
-        bool NearIntr;
-        bool NearIntr2;
-        bool NearIntr3;
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_prophet_velen_126307AI(creature);
-    }
-
-};
+    bool Intr;
+    bool NearIntr;
+    bool NearIntr2;
+    bool NearIntr3
+};;
 
 // 125820
 struct npc_imp_mother_laglath : public ScriptedAI
@@ -1063,49 +980,40 @@ struct npc_imp_mother_laglath : public ScriptedAI
     }
 };
 
-class npc_quest_48560 : public CreatureScript
+struct npc_quest_48560 : public ScriptedAI
 {
-public:
-    npc_quest_48560() : CreatureScript("npc_quest_48560") { }
-
-    bool OnQuestReward(Player* player, Creature* creature, const Quest *_Quest, uint32 /*slot*/) override
+    npc_quest_48560(Creature* creature) : ScriptedAI(creature) { }
+bool OnQuestReward(Player* player, Creature* creature, const Quest *_Quest, uint32 /*slot*/) override
+{
+{
+    if (_Quest->GetQuestId() == 48560)
     {
-        if (_Quest->GetQuestId() == 48560)
+        if (AchievementEntry const *ForgedforBattle = sAchievementStore.LookupEntry(12072))
         {
-            if (AchievementEntry const *ForgedforBattle = sAchievementStore.LookupEntry(12072))
-            {
-                player->CompletedAchievement(ForgedforBattle);
-            }
+            player->CompletedAchievement(ForgedforBattle);
         }
-
-        return true;
     }
 
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_quest_48560AI(creature);
-    }
+    return true;
+}
 
-    struct npc_quest_48560AI : public ScriptedAI
-    {
-        npc_quest_48560AI(Creature* creature) : ScriptedAI(creature) { }
-    };
-};
+    npc_quest_48560(Creature* creature) : ScriptedAI(creature) {
+};;
 
 void AddSC_zone_argus_krokuun()
 {
-    new zone_argus_krokuun();
+    RegisterZoneScript(zone_argus_krokuun);
     RegisterSpellScript(spell_garothi_obliterator_fiery_mortars);
 
-    new npc_vereesa_windrunner_121754();
+    RegisterCreatureAI(npc_vereesa_windrunner_121754);
     RegisterCreatureAI(npc_lady_liadrin_122065);
-    new npc_vindicator_boros_121756();
-    new npc_quest_48560();
-    new npc_lightforged_beacon_122045();
-    new play_to_argus_cast_to_argus();
-    new npc_prophet_velen_120977();
-    new npc_light_crystal_122052();
-    new npc_prophet_velen_126307();
+    RegisterCreatureAI(npc_vindicator_boros_121756);
+    RegisterCreatureAI(npc_quest_48560);
+    RegisterCreatureAI(npc_lightforged_beacon_122045);
+    RegisterPlayerScript(play_to_argus_cast_to_argus);
+    RegisterCreatureAI(npc_prophet_velen_120977);
+    RegisterCreatureAI(npc_light_crystal_122052);
+    RegisterCreatureAI(npc_prophet_velen_126307);
 
     RegisterCreatureAI(npc_imp_mother_laglath);
 }
