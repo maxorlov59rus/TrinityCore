@@ -841,17 +841,7 @@ void Spell::EffectForceCast()
             return;
     }
 
-<<<<<<< ours
     CastSpellExtraArgs args(TRIGGERED_FULL_MASK & ~(TRIGGERED_IGNORE_POWER_COST | TRIGGERED_CAST_DIRECTLY | TRIGGERED_IGNORE_REAGENT_COST));
-=======
-    CastSpellExtraArgs args = CastSpellExtraArgs();
-    if (effectInfo->Effect != SPELL_EFFECT_FORCE_CAST_2)
-    {
-        args.SetTriggerFlags(TRIGGERED_FULL_MASK & ~(TRIGGERED_IGNORE_POWER_COST | TRIGGERED_IGNORE_REAGENT_COST));
-        args.SetTriggeringSpell(this);
-    }
-
->>>>>>> theirs
     if (effectInfo->Effect == SPELL_EFFECT_FORCE_CAST_WITH_VALUE)
         for (std::size_t i = 0; i < spellInfo->GetEffects().size(); ++i)
             args.AddSpellMod(SpellValueModFloat(SPELLVALUE_BASE_POINT0 + i), effectValue);
