@@ -542,7 +542,7 @@ class spell_kazzara_rays_of_anguish : public AuraScript
         amplitude = float(GetAura()->GetDuration() / _targetsAffectedNum);
     }
 
-    void UpdateSpecAura(AuraEffect const* aurEff)
+    void UpdateSpecAura(AuraEffect const* /*aurEff*/)
     {
     }
 
