@@ -313,11 +313,11 @@ struct npc_ultrasafe_personnel_launcher : public VehicleAI
 {
     npc_ultrasafe_personnel_launcher(Creature* creature) : VehicleAI(creature) { }
 
-    void PassengerBoarded(Unit* passenger, int8 /*seat*/, bool apply) override
+    void PassengerBoarded(Unit* /*passenger*/, int8 /*seat*/, bool apply) override
     {
         if (apply)
         {
-            _scheduler.Schedule(2s, [this](TaskContext task)
+            _scheduler.Schedule(2s, [this](TaskContext /*task*/)
             {
                 Unit* passenger = me->GetVehicleKit()->GetPassenger(SEAT_PLAYER);
 
