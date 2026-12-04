@@ -5604,6 +5604,7 @@ void SpellMgr::LoadSpellInfoTargetCaps()
     ApplySpellFix({ 1239127 }, [](SpellInfo* spellInfo)
     {
         spellInfo->_LoadSqrtTargetLimit(8, 0, 1239123, EFFECT_1, {}, {});
+    });
 
     // Ravager
     ApplySpellFix({ 156287 }, [](SpellInfo* spellInfo)
