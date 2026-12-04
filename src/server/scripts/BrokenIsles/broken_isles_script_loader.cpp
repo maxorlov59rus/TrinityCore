@@ -18,6 +18,16 @@
 // This is where scripts' loading functions should be declared:
 
 void AddSC_zone_dalaran_broken_isle();
+void AddSC_azsuna();
+void AddSC_stormheim();
+void AddSC_highmountain();
+void AddSC_suramar();
+void AddSC_valsharah();
+void AddSC_zone_argus();
+void AddSC_zone_argus_krokuun();
+void AddSC_zone_argus_macaree();
+void AddSC_zone_argus_antoran_wastes();
+void AddSC_broken_shore();
 void AddSC_zone_mardum();
 
 // Maw of Souls
@@ -49,6 +59,16 @@ void AddSC_orderhall_rogue();
 void AddBrokenIslesScripts()
 {
     AddSC_zone_dalaran_broken_isle();
+    AddSC_azsuna();
+    AddSC_stormheim();
+    AddSC_highmountain();
+    AddSC_suramar();
+    AddSC_valsharah();
+    AddSC_zone_argus();
+    AddSC_zone_argus_krokuun();
+    AddSC_zone_argus_macaree();
+    AddSC_zone_argus_antoran_wastes();
+    AddSC_broken_shore();
     AddSC_zone_mardum();
 
     // Maw of Souls
