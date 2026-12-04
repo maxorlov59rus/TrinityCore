@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -288,7 +288,7 @@ struct boss_kazzara_the_hellforged : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 private:
     bool _under80Percent;
@@ -646,7 +646,7 @@ struct at_kazzara_dread_rift : AreaTriggerAI
         unit->ApplyMovementForce(at->GetGUID(), at->GetPosition(), -0.5f, MovementForceType::Gravity);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (!unit->IsPlayer())
             return;
@@ -669,7 +669,7 @@ struct at_kazzara_molten_scar : AreaTriggerAI
         unit->CastSpell(unit, SPELL_MOLTEN_SCAR_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (!unit->IsPlayer())
             return;
@@ -691,7 +691,7 @@ struct at_kazzara_ray_of_anguish : AreaTriggerAI
         unit->CastSpell(unit, SPELL_RAY_OF_ANGUISH_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (!unit->IsPlayer())
             return;
@@ -713,7 +713,7 @@ struct at_kazzara_wings_of_extinction : AreaTriggerAI
         unit->ApplyMovementForce(at->GetGUID(), at->GetPosition(), -20.0f, MovementForceType::Gravity);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (!unit->IsPlayer())
             return;

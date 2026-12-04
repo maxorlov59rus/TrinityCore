@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -1524,7 +1524,7 @@ class spell_mage_lit_fuse : public AuraScript
         if (AuraEffect const* explosiveIngenuity = caster->GetAuraEffect(SPELL_MAGE_EXPLOSIVE_INGENUITY, EFFECT_0))
             amount += explosiveIngenuity->GetAmount();
 
-        if (roll_chance_i(amount))
+        if (roll_chance(amount))
             caster->CastSpell(caster, SPELL_MAGE_LIT_FUSE_AURA, CastSpellExtraArgsInit{
                 .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
                 .TriggeringSpell = eventInfo.GetProcSpell()
@@ -1581,7 +1581,7 @@ class spell_mage_living_bomb_explosion : public SpellScript
         caster->CastSpell(GetHitUnit(), SPELL_MAGE_LIVING_BOMB_PERIODIC_NO_SPREAD, CastSpellExtraArgsInit{
             .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
             .TriggeringSpell = GetSpell(),
-            .SpellValueOverrides = { { SPELLVALUE_MAX_TARGETS, litFuse->GetAmount() } }
+            .SpellValueOverrides = { CastSpellExtraArgsInit::SpellValueOverride(SPELLVALUE_MAX_TARGETS, litFuse->GetAmount()) }
         });
     }
 
@@ -1693,7 +1693,7 @@ struct at_mage_meteor_burn : public AreaTriggerAI
                 caster->CastSpell(unit, SPELL_MAGE_METEOR_BURN_DAMAGE, TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         unit->RemoveAurasDueToSpell(SPELL_MAGE_METEOR_BURN_DAMAGE, at->GetCasterGuid());
     }
