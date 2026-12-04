@@ -28,6 +28,8 @@ void AddSC_zone_argus_krokuun();
 void AddSC_zone_argus_macaree();
 void AddSC_zone_argus_antoran_wastes();
 void AddSC_broken_shore();
+void AddSC_zone_invasion_point();
+void AddSC_legion_profession_jewelcrafting();
 void AddSC_zone_mardum();
 
 // Maw of Souls
@@ -69,6 +71,8 @@ void AddBrokenIslesScripts()
     AddSC_zone_argus_macaree();
     AddSC_zone_argus_antoran_wastes();
     AddSC_broken_shore();
+    AddSC_zone_invasion_point();
+    AddSC_legion_profession_jewelcrafting();
     AddSC_zone_mardum();
 
     // Maw of Souls
