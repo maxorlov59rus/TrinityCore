@@ -1483,6 +1483,8 @@ class TC_GAME_API Unit : public WorldObject
         bool IsNonMeleeSpellCast(bool withDelayed, bool skipChanneled = false, bool skipAutorepeat = false, bool isAutoshoot = false,
             bool skipInstant = true, bool skipChanneledAllowingActions = false) const;
 
+        bool CanDefendWhileCasting() const;
+
         // set withDelayed to true to interrupt delayed spells too
         // delayed+channeled spells are always interrupted
         void InterruptNonMeleeSpells(bool withDelayed, uint32 spellid = 0, bool withInstant = true);
