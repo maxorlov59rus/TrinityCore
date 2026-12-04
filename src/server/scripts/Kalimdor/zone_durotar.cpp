@@ -18,6 +18,7 @@
 #include "CreatureAIImpl.h"
 #include "GameObject.h"
 #include "MotionMaster.h"
+#include "WaypointManager.h"
 #include "Player.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
