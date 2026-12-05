@@ -15,6 +15,12 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "SceneDefines.h"
+#include "SceneMgr.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+
 // #include "Creature.h"
 // #include "Player.h"
 // #include "ScriptMgr.h"
@@ -431,3 +437,40 @@
     // RegisterCreatureAI(npc_mada_renkala_142765);
     // RegisterCreatureAI(npc_rastari_spirit_136384);
 // }
+
+// Zandalar Forever: Gonk at the bridge to Dazar'alor
+enum ScenarioZuldazarGonk
+{
+    NPC_GONK_AT_THE_BRIDGE  = 134492,
+
+    CRITERIA_JOIN_GONK_PACK = 65494,
+    SCENE_ZUL_REVEAL        = 2084
+};
+
+struct npc_gonk_134492 : public ScriptedAI
+{
+    npc_gonk_134492(Creature* creature) : ScriptedAI(creature) { }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        Player* player = who->ToPlayer();
+        if (!player || _scenePlayed)
+            return;
+
+        if (!me->IsWithinDist(player, 15.0f, false))
+            return;
+
+        _scenePlayed = true;
+
+        player->CompletedCriteriaTreeId(CRITERIA_JOIN_GONK_PACK);
+        player->GetSceneMgr().PlaySceneByPackageId(SCENE_ZUL_REVEAL, SceneFlag::None);
+    }
+
+private:
+    bool _scenePlayed = false;
+};
+
+void AddSC_scenario_zuldazar()
+{
+    RegisterCreatureAI(npc_gonk_134492);
+}
