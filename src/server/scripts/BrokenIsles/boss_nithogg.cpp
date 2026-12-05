@@ -82,7 +82,7 @@ struct boss_nithogg : public WorldBossAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* who) override
+    void JustEngagedWith(Unit* who) override
     {
         if (!who)
             return;
@@ -103,12 +103,12 @@ struct boss_nithogg : public WorldBossAI
         Reset();
     }
 
-    void DamageTaken(Unit* /*unit*/, uint32& damage) override
+    void DamageTaken(Unit* /*unit*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (me->HealthBelowPctDamaged(80, damage))
         {
             events.SetPhase(PHASE_80PCT);
-            //events.ScheduleEvent(EVENT_CRACKLING_JOLT, 1000);
+            //events.ScheduleEvent(EVENT_CRACKLING_JOLT, 1000ms);
         }
         else if (me->HealthBelowPctDamaged(60, damage))
         {
@@ -153,59 +153,57 @@ struct boss_nithogg : public WorldBossAI
             {
                 case EVENT_TAIL_LASH:
                 {
-                    for (auto itr : me->getThreatManager().getThreatList())
+                    for (auto itr : me->GetThreatManager().GetUnsortedThreatList())
                     {
-                        if (!itr->getTarget())
+                        if (!itr->GetVictim())
                             continue;
 
-                        if (me->isInBack(itr->getTarget(), float(M_PI) / 6))
+                        if (me->isInBack(itr->GetVictim(), float(M_PI) / 6))
                         {
                             DoCastAOE(SPELL_TAIL_LASH);
                             break;
                         }
                     }
-                    events.ScheduleEvent(EVENT_TAIL_LASH, urand(7, 8) * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_TAIL_LASH, Milliseconds(urand(7, 8) * IN_MILLISECONDS));
                     break;
                 }
                 case EVENT_CRACKLING_JOLT:
                 {
                     //DoCast(me, SPELL_CRACKLING_JOLT_TARGET_PICKER);
                     //What I do here is make the cast happen from higher up, making the missiles travel more than they do at the moment.
-                    if (Creature* tempSumm = me->SummonCreature(WORLD_TRIGGER, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 14, 0, TEMPSUMMON_TIMED_DESPAWN, 10000))
+                    if (TempSummon* tempSumm = me->SummonCreature(WORLD_TRIGGER, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 14, 0, TEMPSUMMON_TIMED_DESPAWN, 10s))
                     {
-                        tempSumm->setFaction(me->getFaction());
-                        tempSumm->SetGuidValue(UNIT_FIELD_SUMMONEDBY, me->GetGUID());
                         PhasingHandler::InheritPhaseShift(tempSumm, me);
-                        tempSumm->SetLevel(me->getLevel());
+                        tempSumm->SetLevel(me->GetLevel());
                         tempSumm->SetName(me->GetName());
-                        tempSumm->CastSpell(tempSumm, SPELL_CRACKLING_JOLT_TARGET_PICKER, true, nullptr, nullptr, me->GetGUID()); //If any of you knows how to make the game think Nithogg launched the spell, please tell me
+                        tempSumm->CastSpell(tempSumm, SPELL_CRACKLING_JOLT_TARGET_PICKER, true); //If any of you knows how to make the game think Nithogg launched the spell, please tell me
                     }
-                    events.ScheduleEvent(EVENT_CRACKLING_JOLT, urand(10000, 15000));
+                    events.ScheduleEvent(EVENT_CRACKLING_JOLT, Milliseconds(urand(10000, 15000)));
                     break;
                 }
                 case EVENT_ELECTRICAL_STORM:
                 {
                     DoCastAOE(SPELL_ELECTRICAL_STORM_TARGET);
-                    events.ScheduleEvent(EVENT_ELECTRICAL_STORM, 30500);
+                    events.ScheduleEvent(EVENT_ELECTRICAL_STORM, 30500ms);
                     break;
                 }
                 case EVENT_STORM_BREATH:
                 {
                     DoCastVictim(SPELL_STORM_BREATH);
-                    events.ScheduleEvent(EVENT_STORM_BREATH, 23100);
+                    events.ScheduleEvent(EVENT_STORM_BREATH, 23100ms);
                     break;
                 }
                 case EVENT_STATIC_CHARGE:
                 {
-                    Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0f, true);
+                    Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true);
                     DoCast(target, SPELL_STATIC_CHARGE);
-                    events.ScheduleEvent(EVENT_STATIC_CHARGE, 40200);
+                    events.ScheduleEvent(EVENT_STATIC_CHARGE, 40200ms);
                     break;
                 }
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -216,13 +214,13 @@ class spell_nithogg_electrical_storm_target : public SpellScript
 
     bool Validate(SpellInfo const* info) override
     {
-        return ValidateSpellInfo({ (uint32)info->GetEffect(EFFECT_0)->BasePoints });
+        return ValidateSpellInfo({ (uint32)info->GetEffect(EFFECT_0).BasePoints });
     }
 
     void HandleHitTarget(SpellEffIndex effIndex)
     {
         if (Unit* target = GetHitUnit())
-            GetCaster()->CastSpell(target, GetSpellInfo()->GetEffect(effIndex)->BasePoints, true);
+            GetCaster()->CastSpell(target, GetSpellInfo()->GetEffect(effIndex).BasePoints, true);
     }
 
     void Register() override
@@ -299,7 +297,7 @@ struct at_nithogg_electrical_storm : AreaTriggerAI
         timeInterval -= 2000;
     }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*spell*/) override
     {
         Unit* caster = at->GetCaster(); //Caster should be the electrical storm NPC
 
@@ -309,7 +307,7 @@ struct at_nithogg_electrical_storm : AreaTriggerAI
         caster->CastSpell(caster, SPELL_ELECTRICAL_STORM_DAMAGE, true); //Applies an aura that damages everything
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (!unit)
             return;
@@ -344,7 +342,7 @@ class spell_nithogg_static_charge_summon : public SpellScript
         if (!caster || !target)
             return;
 
-        if (Unit* summoned = caster->SummonCreature(NPC_STATIC_ORB, *caster, TEMPSUMMON_TIMED_DESPAWN, 12 * IN_MILLISECONDS))
+        if (TempSummon* summoned = caster->SummonCreature(NPC_STATIC_ORB, *caster, TEMPSUMMON_TIMED_DESPAWN, 12s))
         {
             summoned->SetTarget(target->GetGUID());
             summoned->CastSpell(target, SPELL_STATIC_CHARGE_TARGETED, true);
@@ -392,15 +390,10 @@ class spell_nithogg_crackling_jolt_damage : public SpellScript
         if(!caster || !target)
             return;
 
-        if(GetTriggeringSpell() == sSpellMgr->GetSpellInfo(SPELL_CRACKLING_JOLT_MISSILE))
+        if (GetTriggeringSpell() == sSpellMgr->GetSpellInfo(SPELL_CRACKLING_JOLT_MISSILE, DIFFICULTY_NONE))
         {
             PreventHitEffect(effIndex);
-            ObjectGuid targetGuid = target->GetGUID();
-            caster->GetScheduler().Schedule(2500ms, [targetGuid](TaskContext context)
-            {
-                if (Unit* target = ObjectAccessor::GetUnit(*GetContextUnit(), targetGuid))
-                    GetContextUnit()->CastSpell(target, SPELL_CRACKLING_JOLT_DAMAGE, false);
-            });
+            caster->CastSpell(target, SPELL_CRACKLING_JOLT_DAMAGE, false);
         }
     }
 
@@ -470,10 +463,10 @@ class spell_nithogg_tail_lash : public SpellScript
             p_Targets.clear();
 
             std::list<Unit*> targets;
-            caster->GetAttackableUnitListInRange(targets, 30.0f);
-            for (auto itr : targets)
+            caster->GetPartyMembers(targets);
+            for (Unit* itr : targets)
             {
-                if (caster->IsValidAttackTarget(itr))
+                if (itr->IsPlayer() && caster->GetDistance(itr) <= 30.0f)
                     if (caster->isInBack(itr, float(M_PI) / 6))
                         p_Targets.push_back(itr);
             }

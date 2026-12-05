@@ -25,31 +25,6 @@ enum
 };
 
 // Zone 8701
-class zone_argus_macaree : public ZoneScript
-{
-public:
-    zone_argus_macaree() : ZoneScript("zone_argus_macaree") { }
-
-    void OnPlayerEnter(Player* player) override
-    {
-        player->GetScheduler().Schedule(Milliseconds(2s), ZONE_MACARE, [](TaskContext context)
-        {
-            if (Player* player = GetContextPlayer())
-                if (player->GetAreaId() == AREA_MACAREE_VINDICAAR)
-                    if (player->GetPositionZ() <= 0.0f)
-                        player->NearTeleportTo(4600.83f, 9831.83f, 70.0f, 0.213662f);
-
-            context.Repeat();
-        });
-    }
-
-    void OnPlayerExit(Player* player) override
-    {
-        player->GetScheduler().CancelGroup(ZONE_MACARE);
-    }
-};
-
 void AddSC_zone_argus_macaree()
 {
-    new zone_argus_macaree();
 }

@@ -30,7 +30,7 @@ struct boss_sharthos : public WorldBossAI
 {
     boss_sharthos(Creature* creature) : WorldBossAI(creature) { }
 
-    void ScheduleTasks() override
+    void JustEnteredCombat(Unit* /*who*/) override
     {
         events.ScheduleEvent(SPELL_TAIL_LASH,               5s, 7s);
         events.ScheduleEvent(SPELL_NIGHTMARE_BREATH,        5s);
@@ -39,7 +39,12 @@ struct boss_sharthos : public WorldBossAI
         events.ScheduleEvent(SPELL_CRY_OF_THE_TORMENTED,    55s);
     }
 
-    void ExecuteEvent(uint32 eventId) override
+    void UpdateAI(uint32 diff) override
+    {
+        WorldBossAI::UpdateAI(diff);
+    }
+
+    void ExecuteEvent(uint32 eventId)
     {
         switch (eventId)
         {
@@ -52,11 +57,13 @@ struct boss_sharthos : public WorldBossAI
                 events.Repeat(30s);
                 break;
             case SPELL_BURNING_EARTH:
-                DoCastRandom(SPELL_BURNING_EARTH, 0.f);
+                if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
+                    DoCast(target, SPELL_BURNING_EARTH);
                 events.Repeat(20s);
                 break;
             case SPELL_DREAD_FLAME:
-                DoCastRandom(SPELL_DREAD_FLAME, 0.f);
+                if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
+                    DoCast(target, SPELL_DREAD_FLAME);
                 events.Repeat(10s, 20s);
                 break;
             case SPELL_CRY_OF_THE_TORMENTED:

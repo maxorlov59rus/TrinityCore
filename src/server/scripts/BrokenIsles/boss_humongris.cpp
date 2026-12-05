@@ -89,7 +89,7 @@ public:
             Reset();
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             if (!who)
                 return;
@@ -97,11 +97,11 @@ public:
             me->setActive(true);
             DoZoneInCombat();
             me->SetFullHealth();
-            events.ScheduleEvent(EVENT_FIRE_BOOM, 14000);
-            events.ScheduleEvent(EVENT_EARTHSHAKE_STOMP, 28800);
-            events.ScheduleEvent(EVENT_ICE_FIST, 29000);
-            events.ScheduleEvent(EVENT_MAKE_SNOW, 35000);
-            events.ScheduleEvent(EVENT_YOU_GO_BANG, 24400);
+            events.ScheduleEvent(EVENT_FIRE_BOOM, 14000ms);
+            events.ScheduleEvent(EVENT_EARTHSHAKE_STOMP, 28800ms);
+            events.ScheduleEvent(EVENT_ICE_FIST, 29000ms);
+            events.ScheduleEvent(EVENT_MAKE_SNOW, 35000ms);
+            events.ScheduleEvent(EVENT_YOU_GO_BANG, 24400ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -118,11 +118,11 @@ public:
             {
                 if (events.Empty())
                 {
-                    events.ScheduleEvent(EVENT_FIRE_BOOM, 14000);
-                    events.ScheduleEvent(EVENT_EARTHSHAKE_STOMP, 28800);
-                    events.ScheduleEvent(EVENT_ICE_FIST, 29000);
-                    events.ScheduleEvent(EVENT_MAKE_SNOW, 35000);
-                    events.ScheduleEvent(EVENT_YOU_GO_BANG, 24400);
+                    events.ScheduleEvent(EVENT_FIRE_BOOM, 14000ms);
+                    events.ScheduleEvent(EVENT_EARTHSHAKE_STOMP, 28800ms);
+                    events.ScheduleEvent(EVENT_ICE_FIST, 29000ms);
+                    events.ScheduleEvent(EVENT_MAKE_SNOW, 35000ms);
+                    events.ScheduleEvent(EVENT_YOU_GO_BANG, 24400ms);
                 }
             }
 
@@ -134,24 +134,24 @@ public:
                 {
                     me->AI()->Talk(TALK_H_FIRE_BOOM);
                     DoCastAOE(SPELL_FIRE_BOOM_TARGET);
-                    events.ScheduleEvent(EVENT_FIRE_BOOM, 14000);
+                    events.ScheduleEvent(EVENT_FIRE_BOOM, 14000ms);
                     break;
                 }
                 case EVENT_EARTHSHAKE_STOMP:
                 {
                     DoCastAOE(SPELL_EARTHSHAKE_STOMP, false);
-                    events.ScheduleEvent(EVENT_EARTHSHAKE_STOMP, 28800);
+                    events.ScheduleEvent(EVENT_EARTHSHAKE_STOMP, 28800ms);
                     break;
                 }
                 case EVENT_ICE_FIST:
                 {
-                    Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0.0f, 10.0f, true);
+                    Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 10.0f, true);
                     if (!target)
                         break;
 
                     me->AI()->Talk(TALK_H_ICE_FIST);
                     DoCast(target, SPELL_ICE_FIST_DAMAGE);
-                    events.ScheduleEvent(EVENT_ICE_FIST, 29000);
+                    events.ScheduleEvent(EVENT_ICE_FIST, 29000ms);
                     break;
                 }
                 case EVENT_MAKE_SNOW:
@@ -159,22 +159,22 @@ public:
                     me->AI()->Talk(TALK_H_MAKE_THE_SNOW_1);
 
                     DoCast(SPELL_MAKE_SNOW_CAST);
-                    events.ScheduleEvent(EVENT_MAKE_SNOW, 35000);
+                    events.ScheduleEvent(EVENT_MAKE_SNOW, 35000ms);
                     break;
                 }
                 case EVENT_YOU_GO_BANG:
                 {
-                    Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0.0, 0.0, true);
+                    Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 0.0f, true);
                     if (!target)
                         break;
                     DoCast(target, SPELL_YOU_GO_BANG_TARGET, false);
-                    events.ScheduleEvent(EVENT_YOU_GO_BANG, 24400);
+                    events.ScheduleEvent(EVENT_YOU_GO_BANG, 24400ms);
                     break;
                 }
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
     };
@@ -225,14 +225,13 @@ public:
     {
         at_humongris_make_the_snowAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-        void OnCreate() override
+        void OnCreate(Spell const* /*spell*/) override
         {
             Unit* caster = at->GetCaster();
 
             if (!caster)
                 return;
 
-            at->SetUInt32Value(AREATRIGGER_DECAL_PROPERTIES_ID, 13);
 
             for (auto guid : at->GetInsideUnits())
                 if (Unit* unit = ObjectAccessor::GetUnit(*caster, guid))
@@ -254,7 +253,7 @@ public:
                 unit->CastSpell(unit, SPELL_MAKE_SNOW_DAMAGE, true);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             if (!unit)
                 return;

@@ -61,13 +61,13 @@ struct boss_levantus : public ScriptedAI
         _events.Reset();
     }
 
-    void EnterCombat(Unit* who) override
+    void JustEngagedWith(Unit* who) override
     {
-        _events.ScheduleEvent(1, 5000);
-        _events.ScheduleEvent(2, 8000);
-        _events.ScheduleEvent(4, 35000);
-        _events.ScheduleEvent(5, 15000);
-        _events.ScheduleEvent(6, 25000);
+        _events.ScheduleEvent(1, 5s);
+        _events.ScheduleEvent(2, 8s);
+        _events.ScheduleEvent(4, 35s);
+        _events.ScheduleEvent(5, 15s);
+        _events.ScheduleEvent(6, 25s);
     }
 
     void EnterEvadeMode(EvadeReason /*why*/) override
@@ -98,210 +98,126 @@ struct boss_levantus : public ScriptedAI
             {
                 for (uint32 i = 1; i < 7; i++) // +1
                 {
-                    me->CastSpell(Waypointspawn[i].GetPositionX() + urand(0, 25), Waypointspawn[i].GetPositionY() + urand(0, 25), Waypointspawn[i].GetPositionZ(), 217212, true);
+                    me->CastSpell(Position(Waypointspawn[i].GetPositionX() + urand(0, 25), Waypointspawn[i].GetPositionY() + urand(0, 25), Waypointspawn[i].GetPositionZ()), 217212, true);
                 }
 
-                _events.ScheduleEvent(1, 10000);
+                _events.ScheduleEvent(1, 10s);
                 break;
             }
             case 2:
-                if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                     me->CastSpell(target, 217361, true);
-                _events.ScheduleEvent(2, 5000);
+                _events.ScheduleEvent(2, 5s);
                 break;
             case 3:
-                if (Unit* target = SelectTarget(SELECT_TARGET_FARTHEST))
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance))
                     me->CastSpell(target, 217229, true);
                 break;
             case 4:
-                if (Unit* target = SelectTarget(SELECT_TARGET_NEAREST))
+                if (Unit* target = SelectTarget(SelectTargetMethod::MinDistance))
                 {
                     if (target->GetDistance(me) < 30)
                         me->CastSpell(target, 217249, true); // todo
                     else
-                        _events.ScheduleEvent(3, 1000);
+                        _events.ScheduleEvent(3, 1s);
                 }
-                _events.ScheduleEvent(4, 60000);
+                _events.ScheduleEvent(4, 60s);
                 break;
             case 5:
             {
                 DoCast(217344);
-                _events.ScheduleEvent(5, 30000);
+                _events.ScheduleEvent(5, 30s);
                 break;
             }
             case 6:
             {
                 DoCast(217235);
-                _events.ScheduleEvent(6, 30000);
+                _events.ScheduleEvent(6, 30s);
                 break;
             }
             default:
                 break;
             }
         }
-        DoMeleeAttackIfReady();
-    }
-{
-public:
-    areatrigger_gen_gust_of_wind() : AreaTriggerEntityScript("areatrigger_gen_gust_of_wind") { }
-
-    struct areatrigger_gen_gust_of_windAI : AreaTriggerAI
-    {
-        areatrigger_gen_gust_of_windAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger), _areatrigger(areatrigger) { }
-
-        void OnInitialize() override
-        {
-            timer = 0.5 * IN_MILLISECONDS;
-        }
-
-        void OnUpdate(uint32 diff) override
-        {
-            Unit* caster = at->GetCaster();
-            if (!caster)
-                return;
-
-            if (timer <= diff)
-            {
-                std::list<Unit*> targetList;
-                float radius = 5.0f;
-
-                Trinity::AnyFriendlyUnitInObjectRangeCheck u_check(_areatrigger, caster, radius);
-                Trinity::UnitListSearcher<Trinity::AnyFriendlyUnitInObjectRangeCheck> searcher(_areatrigger, targetList, u_check);
-                Cell::VisitAllObjects(_areatrigger, searcher, radius);
-
-                if (!targetList.empty())
-                    for (auto itr : targetList)
-                    {
-                        if (!itr->HasAura(217206))
-                            itr->CastSpell(itr, 217206, true);
-                    }
-
-                timer = 0.5 * IN_MILLISECONDS;
-            }
-            else
-                timer -= diff;
-        }
-
-    private:
-        uint32 timer;
-        AreaTrigger* _areatrigger;
-    };
-
-    AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override
-    {
-        return new areatrigger_gen_gust_of_windAI(areatrigger);
+        me->DoMeleeAttackIfReady();
     }
 };
 
-class areatrigger_gen_electrify : public AreaTriggerEntityScript
+struct at_levantus_electrify : public AreaTriggerAI
 {
-public:
-    areatrigger_gen_electrify() : AreaTriggerEntityScript("areatrigger_gen_electrify") { }
+    at_levantus_electrify(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    struct areatrigger_gen_electrifyAI : AreaTriggerAI
+    void OnInitialize() override
     {
-        areatrigger_gen_electrifyAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger), _areatrigger(areatrigger) { }
-
-        void OnInitialize() override
-        {
-            timer = 2 * IN_MILLISECONDS;
-        }
-
-        void OnUpdate(uint32 diff) override
-        {
-            Unit* caster = at->GetCaster();
-            if (!caster)
-                return;
-
-            if (timer <= diff)
-            {
-                std::list<Unit*> targetList;
-                float radius = 100.0f;
-
-                caster->GetAttackableUnitListInRange(targetList, radius);
-
-                if (!targetList.empty())
-
-                    for (auto itr : targetList)
-                    {
-                        if (!itr->HasAura(217352) && itr->IsInWater())
-                            itr->CastSpell(itr, 217352, true);
-                    }
-                _areatrigger->Remove();
-            }
-            else
-                timer -= diff;
-        }
-
-    private:
-        uint32 timer;
-        AreaTrigger* _areatrigger;
-    };
-
-    AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override
-    {
-        return new areatrigger_gen_electrifyAI(areatrigger);
+        _timer = 2 * IN_MILLISECONDS;
     }
+
+    void OnUpdate(uint32 diff) override
+    {
+        Unit* caster = at->GetCaster();
+        if (!caster)
+            return;
+
+        if (_timer <= diff)
+        {
+            std::list<Unit*> targetList;
+            caster->GetPartyMembers(targetList);
+
+            for (Unit* itr : targetList)
+            {
+                if (!itr->HasAura(217352) && itr->IsInWater())
+                    itr->CastSpell(itr, 217352, true);
+            }
+
+            at->Remove();
+        }
+        else
+            _timer -= diff;
+    }
+
+private:
+    uint32 _timer = 0;
 };
 
-class areatrigger_gen_massive_spout : public AreaTriggerEntityScript
- {
-public:
-    areatrigger_gen_massive_spout() : AreaTriggerEntityScript("areatrigger_gen_massive_spout") { }
+struct at_levantus_massive_spout : public AreaTriggerAI
+{
+    at_levantus_massive_spout(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    struct areatrigger_gen_massive_spoutAI : AreaTriggerAI
+    void OnInitialize() override
     {
-        areatrigger_gen_massive_spoutAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger), _areatrigger(areatrigger) { }
-
-        void OnInitialize() override
-        {
-            timer = 2 * IN_MILLISECONDS;
-        }
-
-        void OnUpdate(uint32 diff) override
-        {
-            Unit* caster = at->GetCaster();
-            if (!caster)
-                return;
-
-
-            if (timer <= diff)
-            {
-                std::list<Unit*> targetList;
-                float radius = 200.0f; // 217277
-
-                caster->GetAttackableUnitListInRange(targetList, radius);
- 
-                if (!targetList.empty())
-                    for (auto itr : targetList)
-                    {
-                        if (caster->isInFront(itr))
-                            caster->CastSpell(itr, 217277, true);
-                    }
-                timer = 2 * IN_MILLISECONDS;
-            }
-            else
-                timer -= diff;
-
-        }
-
-    private:
-        uint32 timer;
-        AreaTrigger* _areatrigger;
-    };
-
-    AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override
-
-    {
-        return new areatrigger_gen_massive_spoutAI(areatrigger);
+        _timer = 2 * IN_MILLISECONDS;
     }
+
+    void OnUpdate(uint32 diff) override
+    {
+        Unit* caster = at->GetCaster();
+        if (!caster)
+            return;
+
+        if (_timer <= diff)
+        {
+            std::list<Unit*> targetList;
+            caster->GetPartyMembers(targetList);
+
+            for (Unit* itr : targetList)
+            {
+                if (caster->isInFront(itr))
+                    caster->CastSpell(itr, 217277, true);
+            }
+
+            _timer = 2 * IN_MILLISECONDS;
+        }
+        else
+            _timer -= diff;
+    }
+
+private:
+    uint32 _timer = 0;
 };
 
 void AddSC_boss_levantus()
 {
-    new boss_levantus();
-    new areatrigger_gen_gust_of_wind();
-    new areatrigger_gen_electrify();
-    new areatrigger_gen_massive_spout();
-
+    RegisterCreatureAI(boss_levantus);
+    RegisterAreaTriggerAI(at_levantus_electrify);
+    RegisterAreaTriggerAI(at_levantus_massive_spout);
 }

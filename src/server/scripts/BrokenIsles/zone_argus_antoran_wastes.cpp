@@ -25,31 +25,6 @@ enum
 };
 
 // Zone 8899
-class zone_argus_antoran_wastes : public ZoneScript
-{
-public:
-    zone_argus_antoran_wastes() : ZoneScript("zone_argus_antoran_wastes") { }
-
-    void OnPlayerEnter(Player* player) override
-    {
-        player->GetScheduler().Schedule(Milliseconds(2s), ZONE_ANTORAN_WASTES, [](TaskContext context)
-        {
-            if (Player* player = GetContextPlayer())
-                if (player->GetAreaId() == AREA_ANTORAN_WASTES_VINDICAAR)
-                    if (player->GetPositionZ() <= -125.0f)
-                        player->NearTeleportTo(-2602.05f, 8573.32f, -66.0f, 1.816547f);
-
-            context.Repeat();
-        });
-    }
-
-    void OnPlayerExit(Player* player) override
-    {
-        player->GetScheduler().CancelGroup(ZONE_ANTORAN_WASTES);
-    }
-};
-
 void AddSC_zone_argus_antoran_wastes()
 {
-    new zone_argus_antoran_wastes();
 }

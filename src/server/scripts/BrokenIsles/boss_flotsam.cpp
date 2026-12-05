@@ -88,12 +88,12 @@ public:
             me->SetPowerType(POWER_MANA);
             me->SetMaxPower(POWER_MANA, 100);
             me->SetPower(POWER_MANA, 0);
-            me->RemoveFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_REGENERATE_POWER);
+            me->RemoveUnitFlag2(UNIT_FLAG2_REGENERATE_POWER);
             events.SetPhase(PHASE_ASLEEP);
             events.Reset();
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             if (!who)
                 return;
@@ -102,7 +102,7 @@ public:
             me->SetFullHealth();
             events.Reset();
             events.SetPhase(PHASE_COMBAT);
-            events.ScheduleEvent(EVENT_JETSAM, 10000);
+            events.ScheduleEvent(EVENT_JETSAM, 10000ms);
             //me->AI()->Talk(88247); //On aggro text
             me->SetPower(POWER_MANA, 0);
             getsamCount = 0;
@@ -124,7 +124,7 @@ public:
 
             if (events.Empty())
             {
-                events.ScheduleEvent(EVENT_JETSAM, 1000);
+                events.ScheduleEvent(EVENT_JETSAM, 1000ms);
             }
 
             if (me->IsInCombat())
@@ -135,7 +135,7 @@ public:
                     if (me->GetPower(POWER_MANA) < 100)
                         me->ModifyPower(POWER_MANA, +2);
                     else
-                        events.ScheduleEvent(EVENT_GETSAM, 200);
+                        events.ScheduleEvent(EVENT_GETSAM, 200ms);
 
                     manaTimer = 0;
                 }
@@ -151,34 +151,34 @@ public:
                 {
                     if (me->IsInCombat())
                     {
-                        Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0f, true);
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true);
                         if (!target)
                             break;
 
                         DoCast(target, SPELL_JETSAM_TARGET, false);
                         getsamCount++;
-                        events.ScheduleEvent(EVENT_BREAKSAM, 5000);
+                        events.ScheduleEvent(EVENT_BREAKSAM, 5000ms);
                     }
                     break;
                 }
                 case EVENT_BREAKSAM:
                 {
-                    me->CastSpell(SelectTarget(SELECT_TARGET_TOPAGGRO), SPELL_BREAKSAM_CAST, false);
+                    me->CastSpell(SelectTarget(SelectTargetMethod::MaxThreat), SPELL_BREAKSAM_CAST, false);
 
                     if (getsamCount >= 4)
                     {
-                        events.ScheduleEvent(EVENT_YAKSAM, 5000);
+                        events.ScheduleEvent(EVENT_YAKSAM, 5000ms);
                         getsamCount = 0;
                     } else
-                        events.ScheduleEvent(EVENT_JETSAM, 10000);
+                        events.ScheduleEvent(EVENT_JETSAM, 10000ms);
 
                     break;
                 }
                 case EVENT_YAKSAM:
                 {
-                    me->CastSpell(SelectTarget(SELECT_TARGET_TOPAGGRO), SPELL_YAKSAM_CAST, false);
-                    events.ScheduleEvent(EVENT_JETSAM, 5000);
-                    events.ScheduleEvent(EVENT_YAKSAM_SUMMON, 200);
+                    me->CastSpell(SelectTarget(SelectTargetMethod::MaxThreat), SPELL_YAKSAM_CAST, false);
+                    events.ScheduleEvent(EVENT_JETSAM, 5000ms);
+                    events.ScheduleEvent(EVENT_YAKSAM_SUMMON, 200ms);
                     break;
                 }
                 case EVENT_GETSAM:
@@ -196,7 +196,7 @@ public:
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -225,9 +225,8 @@ public:
             if (!hit || !caster)
                 return;
 
-            if (Creature* tempSumm = caster->SummonCreature(NPC_JETSAM, hit->GetPositionX(), hit->GetPositionY(), hit->GetPositionZ(), 0, TEMPSUMMON_TIMED_DESPAWN, 120000))
+            if (TempSummon* tempSumm = caster->SummonCreature(NPC_JETSAM, hit->GetPositionX(), hit->GetPositionY(), hit->GetPositionZ(), 0, TEMPSUMMON_TIMED_DESPAWN, 120s))
             {
-                tempSumm->SetGuidValue(UNIT_FIELD_SUMMONEDBY, caster->GetGUID());
                 PhasingHandler::InheritPhaseShift(tempSumm, caster);
                 tempSumm->SetName(caster->GetName());
                 caster->AddAura(SPELL_JETSAM_TARGET, tempSumm);
@@ -378,13 +377,18 @@ public:
 
         void Reset() override
         {
+            Unit* target = nullptr;
             std::list<Unit*> targets;
-            me->GetAttackableUnitListInRange(targets, 30.0f);
-            targets.resize(1);
-            Unit* target = targets.front();
+            me->GetPartyMembers(targets);
+            for (Unit* candidate : targets)
+                if (candidate->IsPlayer() && me->GetDistance(candidate) <= 30.0f)
+                {
+                    target = candidate;
+                    break;
+                }
             if (target)
             {
-                me->CombatStart(target);
+                me->EngageWithTarget(target);
                 me->GetMotionMaster()->MoveFollow(target, 0.0f, 0);
             }
             ApplyBuff();

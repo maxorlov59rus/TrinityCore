@@ -25,7 +25,7 @@ struct npc_legionfall_soldier_119141 : public ScriptedAI
 {
     npc_legionfall_soldier_119141(Creature* creature) : ScriptedAI(creature) { }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*result*/) override
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -53,7 +53,7 @@ struct npc_bone_crawler_grub_116951 : public ScriptedAI
         Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
         if (!player)
             return;
-        if (player->HasQuest(46821))
+        if (player->GetQuestStatus(46821) == QUEST_STATUS_INCOMPLETE)
         {
             player->KilledMonsterCredit(me->GetEntry());
             me->CastSpell(me, 37989, true);
@@ -74,7 +74,7 @@ struct npc_treasure_master_iksreeged_121302 : public ScriptedAI
         if (!player)
             return;
         ///HAVE MORE QUEST IN THE SAME CODE
-        if ( player->HasQuest(46499)|| player->HasQuest(46501)|| player->HasQuest(46509) || player->HasQuest(46510))
+        if ( player->GetQuestStatus(46499) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(46501) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(46509) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(46510) == QUEST_STATUS_INCOMPLETE)
         {
             //talk and runaway
             me->AI()->Talk(0);
@@ -97,8 +97,8 @@ struct npc_legionfall_construction_table_119305 : public ScriptedAI
         Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
         if (!player)
             return;
-        if (player->HasQuest(46245) )
-            player->ForceCompleteQuest(46245);
+        if (player->GetQuestStatus(46245) == QUEST_STATUS_INCOMPLETE )
+            player->CompleteQuest(46245);
     }
 
 };

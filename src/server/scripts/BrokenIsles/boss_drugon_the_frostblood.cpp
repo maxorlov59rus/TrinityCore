@@ -56,17 +56,17 @@ public:
             _events.Reset();
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            _events.ScheduleEvent(1, 10000);
-            _events.ScheduleEvent(3, 15000);
-            _events.ScheduleEvent(4, 5000);
-            _events.ScheduleEvent(5, 30000);
+            _events.ScheduleEvent(1, 10000ms);
+            _events.ScheduleEvent(3, 15000ms);
+            _events.ScheduleEvent(4, 5000ms);
+            _events.ScheduleEvent(5, 30000ms);
         }
 
         void EnterEvadeMode(EvadeReason why) override
         {
-            if (why == EVADE_REASON_NO_HOSTILES)
+            if (why == EvadeReason::NoHostiles)
                 me->GetMotionMaster()->MoveTargetedHome();
             Reset();
 
@@ -108,45 +108,45 @@ public:
                 switch (eventId)
                 {
                 case 1:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                         me->CastSpell(target, 219803, true);
-                    me->SetFlag(UNIT_NPC_FLAGS, UNIT_FLAG_REMOVE_CLIENT_CONTROL);
-                    _events.ScheduleEvent(2, 2000);
-                    _events.ScheduleEvent(1, urand(4000, 7000));
+                    me->SetUnitFlag(UNIT_FLAG_REMOVE_CLIENT_CONTROL);
+                    _events.ScheduleEvent(2, 2000ms);
+                    _events.ScheduleEvent(1, Milliseconds(urand(4000, 7000)));
                     break;
                 case 2:
-                    me->RemoveFlag(UNIT_NPC_FLAGS, UNIT_FLAG_REMOVE_CLIENT_CONTROL);
+                    me->RemoveUnitFlag(UNIT_FLAG_REMOVE_CLIENT_CONTROL);
                     break;
                 case 3:
                     DoCast(219493);
-                    _events.ScheduleEvent(3, 30000);
+                    _events.ScheduleEvent(3, 30000ms);
                     break;
                 case 4:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                         me->CastSpell(target, 219542, true);
-                    _events.ScheduleEvent(4, urand(17000, 22000));
+                    _events.ScheduleEvent(4, Milliseconds(urand(17000, 22000)));
                     break;
                 case 5:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                     {
                         me->CastSpell(target, 219602, true);
                         me->GetMotionMaster()->MovePoint(1, target->GetPosition());
-                        _events.ScheduleEvent(6, 3000);
-                        _events.ScheduleEvent(6, 4000);
-                        _events.ScheduleEvent(6, 5000);
-                        _events.ScheduleEvent(6, 6000);
-                        _events.ScheduleEvent(6, 7000);
-                        _events.ScheduleEvent(6, 8000);
-                        _events.ScheduleEvent(6, 9000);
-                        _events.ScheduleEvent(6, 10000);
+                        _events.ScheduleEvent(6, 3000ms);
+                        _events.ScheduleEvent(6, 4000ms);
+                        _events.ScheduleEvent(6, 5000ms);
+                        _events.ScheduleEvent(6, 6000ms);
+                        _events.ScheduleEvent(6, 7000ms);
+                        _events.ScheduleEvent(6, 8000ms);
+                        _events.ScheduleEvent(6, 9000ms);
+                        _events.ScheduleEvent(6, 10000ms);
                     }
-                    _events.ScheduleEvent(5, 60000);
+                    _events.ScheduleEvent(5, 60000ms);
                     break;
                 case 6:
                 {
                     std::list<Unit*> targetList;
                     float radius = 7.f;
-                    me->GetAttackableUnitListInRange(targetList, radius);
+                    me->GetPartyMembers(targetList);
 
                     if (!targetList.empty())
                     {
@@ -171,7 +171,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -199,8 +199,8 @@ public:
             {
                 if (WorldLocation* dest = GetHitDest())
                 {
-                    caster->CastSpell(dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ(), 219497, true);
-                    caster->CastSpell(dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ(), 219520, true);
+                    caster->CastSpell(Position(dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ()), 219497, true);
+                    caster->CastSpell(Position(dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ()), 219520, true);
                 }
             }
         }

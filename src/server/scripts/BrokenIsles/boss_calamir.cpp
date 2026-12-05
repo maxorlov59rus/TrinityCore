@@ -121,7 +121,7 @@ public:
             Reset();
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             if (!who)
                 return;
@@ -150,22 +150,22 @@ public:
                     break;
                 case EVENT_PHASE_FIRE:
                     me->CastSpell(me, SPELL_AR_FIRE, true);
-                    events.ScheduleEvent(EVENT_CHANGE_PHASE, 20000);
-                    events.ScheduleEvent(EVENT_BURNING_BOMB, 200);
-                    events.ScheduleEvent(EVENT_WRATHFUL_FLAMES, urand(7000, 8000));
+                    events.ScheduleEvent(EVENT_CHANGE_PHASE, 20000ms);
+                    events.ScheduleEvent(EVENT_BURNING_BOMB, 200ms);
+                    events.ScheduleEvent(EVENT_WRATHFUL_FLAMES, Milliseconds(urand(7000, 8000)));
                     lastPhase = PHASE_FIRE;
                     break;
                 case EVENT_PHASE_FROST:
                     me->CastSpell(me, SPELL_AR_FROST, true);
-                    events.ScheduleEvent(EVENT_HOWLING_GALE, 200);
-                    events.ScheduleEvent(EVENT_ICY_COMET, 8000);
-                    events.ScheduleEvent(EVENT_CHANGE_PHASE, 20000);
+                    events.ScheduleEvent(EVENT_HOWLING_GALE, 200ms);
+                    events.ScheduleEvent(EVENT_ICY_COMET, 8000ms);
+                    events.ScheduleEvent(EVENT_CHANGE_PHASE, 20000ms);
                     lastPhase = PHASE_FROST;
                     break;
                 case EVENT_PHASE_ARCANE:
                     me->CastSpell(me, SPELL_AR_ARCANE, true);
-                    events.ScheduleEvent(EVENT_CHANGE_PHASE, 20000);
-                    events.ScheduleEvent(EVENT_ARCANE_DESOLATION, 200);
+                    events.ScheduleEvent(EVENT_CHANGE_PHASE, 20000ms);
+                    events.ScheduleEvent(EVENT_ARCANE_DESOLATION, 200ms);
 
                     lastPhase = PHASE_ARCANE;
                     break;
@@ -176,11 +176,11 @@ public:
                     if (me->IsInCombat())
                         if (me->HasAura(SPELL_AR_FIRE))
                         {
-                            Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0f, true);
+                            Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true);
                             if (!target)
                                 break;
                             DoCast(target, SPELL_FI_BURNING_BOMB, false);
-                            events.ScheduleEvent(EVENT_BURNING_BOMB, 16000);
+                            events.ScheduleEvent(EVENT_BURNING_BOMB, 16000ms);
                         }
                     break;
                 }
@@ -212,9 +212,9 @@ public:
                     if (me->IsInCombat())
                         if (me->HasAura(SPELL_AR_ARCANE))
                         {
-                            events.ScheduleEvent(EVENT_ARCANE_DESOLATION, 12000);
+                            events.ScheduleEvent(EVENT_ARCANE_DESOLATION, 12000ms);
                             me->CastSpell(me, SPELL_A_AD_TARGET, false);
-                            events.ScheduleEvent(EVENT_ARCANOPULSE, 1000);
+                            events.ScheduleEvent(EVENT_ARCANOPULSE, 1000ms);
                         }
                     break;
                 }
@@ -233,32 +233,32 @@ public:
             case PHASE_NEUTRAL:
                 if (lastPhase == 0)
                 {
-                    events.ScheduleEvent(EVENT_PHASE_FIRE, 5000);
+                    events.ScheduleEvent(EVENT_PHASE_FIRE, 5000ms);
                     events.SetPhase(PHASE_FIRE);
                     lastPhase = PHASE_FIRE;
                 }
                 else if (lastPhase == PHASE_FIRE)
                 {
-                    events.ScheduleEvent(EVENT_PHASE_FROST, 5000);
+                    events.ScheduleEvent(EVENT_PHASE_FROST, 5000ms);
                     events.SetPhase(PHASE_FROST);
                     lastPhase = PHASE_FROST;
                 }
                 else if (lastPhase == PHASE_FROST)
                 {
-                    events.ScheduleEvent(EVENT_PHASE_ARCANE, 5000);
+                    events.ScheduleEvent(EVENT_PHASE_ARCANE, 5000ms);
                     events.SetPhase(PHASE_ARCANE);
                     lastPhase = PHASE_ARCANE;
                 }
                 else if (lastPhase == PHASE_ARCANE)
                 {
-                    events.ScheduleEvent(EVENT_PHASE_FIRE, 5000);
+                    events.ScheduleEvent(EVENT_PHASE_FIRE, 5000ms);
                     events.SetPhase(PHASE_FIRE);
                     lastPhase = PHASE_FIRE;
                 }
                 break;
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
     };
@@ -348,7 +348,7 @@ public:
     {
         at_calamir_wrathful_flamesAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-        void OnCreate() override
+        void OnCreate(Spell const* /*spell*/) override
         {
             Unit* caster = at->GetCaster();
 
@@ -375,7 +375,7 @@ public:
                 unit->CastSpell(unit, SPELL_FI_WF_DAMAGE, true);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             if (!unit)
                 return;
@@ -451,14 +451,13 @@ public:
 
         int32 timeInterval;
 
-        void OnCreate() override
+        void OnCreate(Spell const* /*spell*/) override
         {
             Unit* caster = at->GetCaster();
 
             if (!caster)
                 return;
 
-            at->SetUInt32Value(AREATRIGGER_DECAL_PROPERTIES_ID, 13);
 
             for (auto guid : at->GetInsideUnits())
                 if (Unit* unit = ObjectAccessor::GetUnit(*caster, guid))
@@ -481,7 +480,7 @@ public:
                 unit->CastSpell(unit, SPELL_FR_IC_SLOW, true);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             if (!unit)
                 return;
@@ -520,7 +519,7 @@ public:
     {
         at_calamir_arcanopulseAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-        void OnCreate() override
+        void OnCreate(Spell const* /*spell*/) override
         {
             Unit* caster = at->GetCaster();
 
@@ -565,7 +564,7 @@ public:
             caster->CastSpell(unit, SPELL_AP_DAMAGE, false);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             Unit* caster = at->GetCaster();
             if (!caster || !unit)

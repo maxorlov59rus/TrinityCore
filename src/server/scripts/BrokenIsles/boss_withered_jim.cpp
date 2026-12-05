@@ -69,13 +69,13 @@ public:
             countclons = 0;
         }
         
-        void EnterCombat(Unit* unit) override
+        void JustEngagedWith(Unit* unit) override
         {
-            events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, 18000);
-            events.ScheduleEvent(EVENT_RESONANCE, 24000);
-            events.ScheduleEvent(EVENT_NIGHTSTABLE_ENERGY, 22000);
+            events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, 18000ms);
+            events.ScheduleEvent(EVENT_RESONANCE, 24000ms);
+            events.ScheduleEvent(EVENT_NIGHTSTABLE_ENERGY, 22000ms);
             if (me->GetEntry() == NPC_ENTRY_WITHERED_JIM)
-                events.ScheduleEvent(EVENT_MORE_MORE_MORE, 30000);
+                events.ScheduleEvent(EVENT_MORE_MORE_MORE, 30000ms);
             DoCast(SPELL_WITHERED_PRESENCE_AREA_TRIGGER); // AT
             DoCast(SPELL_WITHERED_PRESENCE_BUFF);
         }  
@@ -83,11 +83,11 @@ public:
         void JustSummoned(Creature* summon) override
         {
             summons.Summon(summon);  
-            DoZoneInCombat(me, 150.0f);
+            DoZoneInCombat();
             if (summon->GetEntry() == NPC_ENTRY_WITHERED_JIM_CLONE)
                 summon->CastSpell(summon, SPELL_WITHERED_PRESENCE_BUFF);
             if (summon->GetEntry() == NPC_ENTRY_NIGHTSTABLE_ENERGY)
-                summon->DespawnOrUnsummon(9000);
+                summon->DespawnOrUnsummon(9s);
         }
 
         void JustDied(Unit* who) override
@@ -95,13 +95,13 @@ public:
             summons.DespawnAll();
         }
                 
-        void DamageTaken(Unit* attacker, uint32& /*damage*/) override
+        void DamageTaken(Unit* attacker, uint32& /*damage*/, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (attacker->GetTypeId() != TYPEID_PLAYER)
                 return;
             
             if (attacker->GetPositionZ() >= 60.0f)
-                me->Kill(attacker); //cheaters and others
+                me->KillSelf(); //cheaters and others
         }
               
         void UpdateAI(uint32 diff) override
@@ -120,26 +120,26 @@ public:
                 {
                     case EVENT_NIGHTSHIFTED_BOLTS:
                         DoCast(SPELL_NIGHTSHIFTED_BOLTS);
-                        events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, urand(25000, 30000));
+                        events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, Milliseconds(urand(25000, 30000)));
                         break;
                     case EVENT_RESONANCE:
                         DoCast(SPELL_RESONANCE);
-                        events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, urand(24000, 30000));
+                        events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, Milliseconds(urand(24000, 30000)));
                         break;
                     case EVENT_NIGHTSTABLE_ENERGY:
                         DoCast(SPELL_NIGHTSTABLE_ENERGY);
-                        events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, urand(29000, 34000));
+                        events.ScheduleEvent(EVENT_NIGHTSHIFTED_BOLTS, Milliseconds(urand(29000, 34000)));
                         break;
                     case EVENT_MORE_MORE_MORE:
                         ++countclons;
                         DoCast(SPELL_MORE_MORE_MORE);
                         if (countclons < CLONE_MAX_COUNT)
-                            events.ScheduleEvent(EVENT_MORE_MORE_MORE, 30000);
-                        events.ScheduleEvent(EVENT_SUMMON_CLONE, 1000);
+                            events.ScheduleEvent(EVENT_MORE_MORE_MORE, 30000ms);
+                        events.ScheduleEvent(EVENT_SUMMON_CLONE, 1000ms);
                         break;
                     case EVENT_SUMMON_CLONE:
                         if (me->HasAura(SPELL_MORE_MORE_MORE))
-                            events.ScheduleEvent(EVENT_SUMMON_CLONE, 1000);
+                            events.ScheduleEvent(EVENT_SUMMON_CLONE, 1000ms);
                         else
                         {
                             if (Creature* clone = me->SummonCreature(NPC_ENTRY_WITHERED_JIM_CLONE, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), me->GetOrientation()))
@@ -149,7 +149,7 @@ public:
                 }
             }
             
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
