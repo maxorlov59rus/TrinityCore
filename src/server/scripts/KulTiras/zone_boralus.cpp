@@ -875,11 +875,11 @@ void AddSC_zone_boralus()
     RegisterAreaTriggerAI(at_boralus_sanctum_of_the_sages_conversation);
 
     // AreaTrigger Template
-    new GenericAreaTriggerEntityScript<at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, OBJECTIVE_FERRY_DOCK_VISITED, SPELL_HUB_TOUR_CONVO_FERRY>>("at_boralus_get_your_bearings_ferry");
-    new GenericAreaTriggerEntityScript<at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, OBJECTIVE_COUNTING_HOUSE_VISITED, SPELL_HUB_TOUR_CONVO_BANK>>("at_boralus_get_your_bearings_counting_house");
-    new GenericAreaTriggerEntityScript<at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, OBJECTIVE_SNUG_HARBOR_INN_VISITED, SPELL_HUB_TOUR_CONVO_INN>>("at_boralus_get_your_bearings_inn");
-    new GenericAreaTriggerEntityScript<at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, OBJECTIVE_FLIGHT_MASTER_VISITED, SPELL_HUB_TOUR_CONVO_FLIGHT_MASTER>>("at_boralus_get_your_bearings_flight_master");
-
+    // AreaTrigger Template
+    RegisterAreaTriggerAI(at_boralus_get_your_bearings_ferry);
+    RegisterAreaTriggerAI(at_boralus_get_your_bearings_counting_house);
+    RegisterAreaTriggerAI(at_boralus_get_your_bearings_inn);
+    RegisterAreaTriggerAI(at_boralus_get_your_bearings_flight_master);
     // Spells
     RegisterSpellScript(spell_boralus_find_cyrus_objective_complete);
     RegisterSpellScript(spell_boralus_teleport_off_ship);
