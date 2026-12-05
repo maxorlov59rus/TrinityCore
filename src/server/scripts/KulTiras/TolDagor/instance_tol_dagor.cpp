@@ -27,21 +27,32 @@ DoorData const doorData[] =
     { 281049, DATA_KNIGHT_CAPTAIN_VALYRI, DOOR_TYPE_ROOM },
 };
 
-struct instance_tol_dagor : public InstanceScript
+class instance_tol_dagor : public InstanceMapScript
 {
-    instance_tol_dagor(InstanceMap* map) : InstanceScript(map)
+public:
+    instance_tol_dagor() : InstanceMapScript("instance_tol_dagor", 1771) { }
+
+    struct instance_tol_dagor_InstanceMapScript : public InstanceScript
     {
-        SetHeaders(DataHeader);
-        SetBossNumber(EncounterCount);
-    }
-    
-    void Initialize() override
+            instance_tol_dagor_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {
+                SetHeaders(DataHeader);
+                SetBossNumber(EncounterCount);
+            }
+
+            void Initialize() override
+            {
+                LoadDoorData(doorData);
+            }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        LoadDoorData(doorData);
+        return new instance_tol_dagor_InstanceMapScript(map);
     }
 };
 
 void AddSC_instance_tol_dagor()
 {
-    RegisterInstanceScript(instance_tol_dagor, 1771);
+    new instance_tol_dagor();
 }

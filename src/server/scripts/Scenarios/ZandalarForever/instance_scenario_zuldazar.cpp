@@ -23,6 +23,8 @@
  #include "InstanceScript.h"
  #include "Scenario.h"
  #include "scenario_zuldazar.h"
+#include "SceneMgr.h"
+#include "SceneDefines.h"
 
 
  /*
@@ -208,3 +210,41 @@ DoUpdateCriteria(CRITERIA_TYPE_SEND_EVENT_SCENARIO, eventId, 0, nullptr);
  //{
  //    RegisterInstanceScript(instance_scenario_zuldazar, 1906);
  //}
+
+class instance_scenario_zuldazar : public InstanceMapScript
+{
+public:
+    instance_scenario_zuldazar() : InstanceMapScript("instance_scenario_zuldazar", 1906) { }
+
+    struct instance_scenario_zuldazar_InstanceMapScript : public InstanceScript
+    {
+        instance_scenario_zuldazar_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+
+        void OnPlayerEnter(Player* player) override
+        {
+            if (_introPlayed)
+                return;
+
+            _introPlayed = true;
+
+            player->GetSceneMgr().PlaySceneByPackageId(SCENE_1, SceneFlag::None);
+            player->m_Events.AddEventAtOffset([player]()
+            {
+                player->GetSceneMgr().PlaySceneByPackageId(SCENE_2, SceneFlag::None);
+            }, Milliseconds(2000));
+        }
+
+    private:
+        bool _introPlayed = false;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_scenario_zuldazar_InstanceMapScript(map);
+    }
+};
+
+void AddSC_instance_scenario_zuldazar()
+{
+    new instance_scenario_zuldazar();
+}

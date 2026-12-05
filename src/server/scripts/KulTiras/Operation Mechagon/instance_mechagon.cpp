@@ -12,42 +12,53 @@
     { , , DOOR_TYPE_ROOM },
 };*/
 
-struct instance_operation_mechagon : public InstanceScript
+class instance_operation_mechagon : public InstanceMapScript
 {
-    instance_operation_mechagon(InstanceMap* map) : InstanceScript(map)
-    {
-        SetHeaders(DataHeader);
-        SetBossNumber(EncounterCount);
-    }
+public:
+    instance_operation_mechagon() : InstanceMapScript("instance_operation_mechagon", 2097) { }
 
-    void OnPlayerEnter(Player* player) override
-    {        
-        Conversation::CreateConversation(CONVERSATION_OPERATION_MECHAGON_INTRO, player, player->GetPosition(), { player->GetGUID() });
+    struct instance_operation_mechagon_InstanceMapScript : public InstanceScript
+    {
+            instance_operation_mechagon_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {
+                SetHeaders(DataHeader);
+                SetBossNumber(EncounterCount);
+            }
+
+            void OnPlayerEnter(Player* player) override
+            {        
+                Conversation::CreateConversation(CONVERSATION_OPERATION_MECHAGON_INTRO, player, player->GetPosition(), { player->GetGUID() });
+            };
+
+            void OnCreatureCreate(Creature* cre) override
+            {
+            //    if (CreatureTemplate const* cInfo = sObjectMgr->GetCreatureTemplate(cre->GetEntry()))
+              //  {
+                //    if (cInfo->MechanicImmuneMask == 0)
+                  //  {
+                    //    if (instance->IsMythic())
+                          //  if (cre->GetFaction() == 16)
+                              //  cre->SetBaseHealth(cre->GetMaxHealth() * 6.0f);
+
+                    //    if (instance->IsHeroic())
+                        //    if (cre->GetFaction() == 16)
+                          //      cre->SetBaseHealth(cre->GetMaxHealth() * 5.0f);
+
+                     //   else
+                         //   if (cre->GetFaction() == 16)
+                            //    cre->SetBaseHealth(cre->GetMaxHealth() * 4.0f);
+               //     }
+                }
+          //  };
     };
 
-    void OnCreatureCreate(Creature* cre) override
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-    //    if (CreatureTemplate const* cInfo = sObjectMgr->GetCreatureTemplate(cre->GetEntry()))
-      //  {
-        //    if (cInfo->MechanicImmuneMask == 0)
-          //  {
-            //    if (instance->IsMythic())
-                  //  if (cre->GetFaction() == 16)
-                      //  cre->SetBaseHealth(cre->GetMaxHealth() * 6.0f);
-
-            //    if (instance->IsHeroic())
-                //    if (cre->GetFaction() == 16)
-                  //      cre->SetBaseHealth(cre->GetMaxHealth() * 5.0f);
-
-             //   else
-                 //   if (cre->GetFaction() == 16)
-                    //    cre->SetBaseHealth(cre->GetMaxHealth() * 4.0f);
-       //     }
-        }
-  //  };
+        return new instance_operation_mechagon_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_operation_mechagon()
 {
-    RegisterInstanceScript(instance_operation_mechagon, 2097);
+    new instance_operation_mechagon();
 }

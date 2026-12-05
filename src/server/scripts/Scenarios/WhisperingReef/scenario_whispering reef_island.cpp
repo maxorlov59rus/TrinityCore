@@ -25,23 +25,33 @@
 #include "whispering reef_island.h"
 
 
-struct scenario_whispering_reef_island : public InstanceScript
+class scenario_whispering_reef_island : public InstanceMapScript
 {
-    scenario_whispering_reef_island(InstanceMap* map) : InstanceScript(map) { }
+public:
+    scenario_whispering_reef_island() : InstanceMapScript("scenario_whispering_reef_island", 1883) { }
 
-    void OnPlayerEnter(Player* player) override
+    struct scenario_whispering_reef_island_InstanceMapScript : public InstanceScript
     {
-        if (!player->GetScenario())
-            return;
+            scenario_whispering_reef_island_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
 
+            void OnPlayerEnter(Player* player) override
+            {
+                if (!player->GetScenario())
+                    return;
+
+            }
+
+
+        protected:
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_whispering_reef_island_InstanceMapScript(map);
     }
-
-
-protected:
-
 };
 
 void AddSC_scenario_whispering_reef_island()
 {
-    RegisterInstanceScript(scenario_whispering_reef_island, 1883);
+    new scenario_whispering_reef_island();
 }

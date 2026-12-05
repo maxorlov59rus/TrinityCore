@@ -28,55 +28,66 @@ DoorData const doorData[] =
     { GO_MYTHRAX_DOOR, DATA_MYTHRAX, DOOR_TYPE_PASSAGE },
 };
 
-struct instance_uldir : public InstanceScript
+class instance_uldir : public InstanceMapScript
 {
-    instance_uldir(InstanceMap* map) : InstanceScript(map)
-    {    
-        SetBossNumber(EncounterCount);
-    }
+public:
+    instance_uldir() : InstanceMapScript("instance_uldir", 1861) { }
 
-    void Initialize()
+    struct instance_uldir_InstanceMapScript : public InstanceScript
     {
-        LoadDoorData(doorData);
-    }
-
-	void OnCreatureCreate(Creature* cre) override
-	{
-        if (CreatureTemplate const* cInfo = sObjectMgr->GetCreatureTemplate(cre->GetEntry()))
-        {
-            if (cInfo->MechanicImmuneMask == 0)
-            {
-                //if (instance->IsMythic())
-                 //   if (cre->GetFaction() == 16)
-                  //      cre->SetBaseHealth(cre->GetMaxHealth() * 3.0f);
-
-              //  if (instance->IsHeroic())
-                  //  if (cre->GetFaction() == 16)
-                      //  cre->SetBaseHealth(cre->GetMaxHealth() * 6.0f);
-
-               //  else
-                 //   if (cre->GetFaction() == 16)
-                   //     cre->SetBaseHealth(cre->GetMaxHealth() * 9.8f);
+            instance_uldir_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {    
+                SetBossNumber(EncounterCount);
             }
-           // if (cInfo->rank == 3)
-           // {
-           //     cre->SetBaseHealth(cre->GetMaxHealth() * 4.5f);
-           // }
-        }
-	}
 
-    void OnGameObjectCreate(GameObject* go) override
+            void Initialize()
+            {
+                LoadDoorData(doorData);
+            }
+
+        	void OnCreatureCreate(Creature* cre) override
+        	{
+                if (CreatureTemplate const* cInfo = sObjectMgr->GetCreatureTemplate(cre->GetEntry()))
+                {
+                    if (cInfo->MechanicImmuneMask == 0)
+                    {
+                        //if (instance->IsMythic())
+                         //   if (cre->GetFaction() == 16)
+                          //      cre->SetBaseHealth(cre->GetMaxHealth() * 3.0f);
+
+                      //  if (instance->IsHeroic())
+                          //  if (cre->GetFaction() == 16)
+                              //  cre->SetBaseHealth(cre->GetMaxHealth() * 6.0f);
+
+                       //  else
+                         //   if (cre->GetFaction() == 16)
+                           //     cre->SetBaseHealth(cre->GetMaxHealth() * 9.8f);
+                    }
+                   // if (cInfo->rank == 3)
+                   // {
+                   //     cre->SetBaseHealth(cre->GetMaxHealth() * 4.5f);
+                   // }
+                }
+        	}
+
+            void OnGameObjectCreate(GameObject* go) override
+            {
+                switch (go->GetEntry())
+                {
+                case GO_MYTHRAX_DOOR:
+                    go->SetGoState(GO_STATE_READY);
+                    break;
+                }
+            }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        switch (go->GetEntry())
-        {
-        case GO_MYTHRAX_DOOR:
-            go->SetGoState(GO_STATE_READY);
-            break;
-        }
+        return new instance_uldir_InstanceMapScript(map);
     }
 };
 
 void AddSC_instance_uldir()
 {
-    RegisterInstanceScript(instance_uldir, 1861);
+    new instance_uldir();
 }

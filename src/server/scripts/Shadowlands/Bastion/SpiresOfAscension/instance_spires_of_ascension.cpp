@@ -19,12 +19,23 @@
 #include "Player.h"
 #include "InstanceScript.h"
 
-struct instance_spires_of_ascension : public InstanceScript
+class instance_spires_of_ascension : public InstanceMapScript
 {
-    instance_spires_of_ascension(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_spires_of_ascension() : InstanceMapScript("instance_spires_of_ascension", 2285) { }
+
+    struct instance_spires_of_ascension_InstanceMapScript : public InstanceScript
+    {
+            instance_spires_of_ascension_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_spires_of_ascension_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_spires_of_ascension()
 {
-    RegisterInstanceScript(instance_spires_of_ascension, 2285);
+    new instance_spires_of_ascension();
 }

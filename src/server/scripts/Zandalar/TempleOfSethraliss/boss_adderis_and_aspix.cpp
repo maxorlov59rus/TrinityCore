@@ -563,50 +563,39 @@ public:
 };
 
 // 263234
-class bfa_spell_arcing_blade : public SpellScriptLoader
+class bfa_spell_arcing_blade_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_arcing_blade() : SpellScriptLoader("bfa_spell_arcing_blade") { }
+PrepareSpellScript(bfa_spell_arcing_blade_SpellScript);
 
-    class bfa_spell_arcing_blade_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_arcing_blade_SpellScript);
+uint8 targetsPlayers;
 
-        uint8 targetsPlayers;
+bool Load()
+{
+    targetsPlayers = 1;
+    return true;
+}
 
-        bool Load()
-        {
-            targetsPlayers = 1;
-            return true;
-        }
+void CheckTargets(std::list<WorldObject*>& targets)
+{
+    targetsPlayers = targets.size();
+}
 
-        void CheckTargets(std::list<WorldObject*>& targets)
-        {
-            targetsPlayers = targets.size();
-        }
+void RecalculateDamage(SpellEffIndex effIndex)
+{
+    SetHitDamage(GetHitDamage() / targetsPlayers);
+}
 
-        void RecalculateDamage(SpellEffIndex effIndex)
-        {
-            SetHitDamage(GetHitDamage() / targetsPlayers);
-        }
+void Register()
+{
+    OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_arcing_blade_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_arcing_blade_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+}
 
-        void Register()
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_arcing_blade_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_arcing_blade_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_arcing_blade_SpellScript();
-    }
 };
 
 void AddSC_boss_adderis_and_aspix()
 {
     new bfa_boss_adderis();
     new bfa_boss_aspix();
-    new bfa_spell_arcing_blade();
+    RegisterSpellScript(bfa_spell_arcing_blade_SpellScript);
 }

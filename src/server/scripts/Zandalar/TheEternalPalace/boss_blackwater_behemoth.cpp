@@ -504,234 +504,179 @@ public:
 };
 
 // 292159 toxic spine
-class bfa_spell_toxic_spine : public SpellScriptLoader
+class bfa_spell_toxic_spine_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_toxic_spine() : SpellScriptLoader("bfa_spell_toxic_spine") { }
+PrepareSpellScript(bfa_spell_toxic_spine_SpellScript);
 
-    class bfa_spell_toxic_spine_SpellScript : public SpellScript
+void AfterCast(SpellEffIndex index)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetHitUnit();
+    if (!caster || !target)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 100.0f);
+    if (!playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_toxic_spine_SpellScript);
-
-        void AfterCast(SpellEffIndex index)
+        if (caster->GetMap()->IsMythic())
         {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 100.0f);
-            if (!playerList.empty())
+            if (playerList.size() >= 10)
             {
-                if (caster->GetMap()->IsMythic())
-                {
-                    if (playerList.size() >= 10)
-                    {
-                        playerList.resize(10);
-                    }
-                }
-                else
-                {
-                    if (playerList.size() >= 5)
-                        playerList.resize(5);
-                }
-
-                for (std::list<Player*>::const_iterator itr = playerList.begin(); itr != playerList.end(); ++itr)
-                {
-                    caster->CastSpell((*itr), SPELL_TOXIC_SPINE_MISSILE, true);
-                }
+                playerList.resize(10);
             }
         }
-
-        void Register()
+        else
         {
-            OnEffectLaunch += SpellEffectFn(bfa_spell_toxic_spine_SpellScript::AfterCast, EFFECT_0, SPELL_EFFECT_DUMMY);
+            if (playerList.size() >= 5)
+                playerList.resize(5);
         }
-    };
 
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_toxic_spine_SpellScript();
+        for (std::list<Player*>::const_iterator itr = playerList.begin(); itr != playerList.end(); ++itr)
+        {
+            caster->CastSpell((*itr), SPELL_TOXIC_SPINE_MISSILE, true);
+        }
     }
+}
+
+void Register()
+{
+    OnEffectLaunch += SpellEffectFn(bfa_spell_toxic_spine_SpellScript::AfterCast, EFFECT_0, SPELL_EFFECT_DUMMY);
+}
 };
 
 // 298424 feeding frenzy
-class bfa_spell_feeding_frenzy : public SpellScriptLoader
+class bfa_spell_feeding_frenzy_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_feeding_frenzy() : SpellScriptLoader("bfa_spell_feeding_frenzy") { }
+PrepareAuraScript(bfa_spell_feeding_frenzy_AuraScript);
 
-    class bfa_spell_feeding_frenzy_AuraScript : public AuraScript
+ObjectGuid currentTarget;
+
+bool Load() override
+{
+    currentTarget = ObjectGuid::Empty;
+    return true;
+}
+
+void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
+{
+    Unit* caster = eventInfo.GetActor(); // boss
+    Unit* target = eventInfo.GetActionTarget(); // current target
+    if (!caster || !target)
+        return;
+
+    if (target->GetGUID() != currentTarget)
     {
-        PrepareAuraScript(bfa_spell_feeding_frenzy_AuraScript);
-
-        ObjectGuid currentTarget;
-
-        bool Load() override
-        {
-            currentTarget = ObjectGuid::Empty;
-            return true;
-        }
-     
-        void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
-        {
-            Unit* caster = eventInfo.GetActor(); // boss
-            Unit* target = eventInfo.GetActionTarget(); // current target
-            if (!caster || !target)
-                return;
-
-            if (target->GetGUID() != currentTarget)
-            {
-                if (Aura* frenzy = caster->GetAura(SPELL_FEEDING_FRENZY_AURA))
-                    frenzy->SetStackAmount(1);
-                currentTarget = target->GetGUID();
-            }
-            else
-                caster->CastSpell(caster, SPELL_FEEDING_FRENZY_AURA, true);
-        }
-
-        void Register()
-        {
-            OnEffectProc += AuraEffectProcFn(bfa_spell_feeding_frenzy_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_DUMMY);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_feeding_frenzy_AuraScript();
+        if (Aura* frenzy = caster->GetAura(SPELL_FEEDING_FRENZY_AURA))
+            frenzy->SetStackAmount(1);
+        currentTarget = target->GetGUID();
     }
+    else
+        caster->CastSpell(caster, SPELL_FEEDING_FRENZY_AURA, true);
+}
+
+void Register()
+{
+    OnEffectProc += AuraEffectProcFn(bfa_spell_feeding_frenzy_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_DUMMY);
+}
 };
 
 // 297932 bioelectric feelers
-class bfa_spell_bioelectric_feelers : public SpellScriptLoader
+class bfa_spell_bioelectric_feelers_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_bioelectric_feelers() : SpellScriptLoader("bfa_spell_bioelectric_feelers") { }
+PrepareAuraScript(bfa_spell_bioelectric_feelers_AuraScript);
 
-    class bfa_spell_bioelectric_feelers_AuraScript : public AuraScript
+void OnPeriodic(AuraEffect const* aurEff)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> players;
+    Map::PlayerList const& playerList = caster->GetMap()->GetPlayers();
+    for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
+        if (Player* player = i->GetSource())
+            if (player->IsAlive())
+                players.push_back(player);
+    Player* validTarget = NULL;
+    uint32 expectedPlayers = 2;
+    if (players.size())
     {
-        PrepareAuraScript(bfa_spell_bioelectric_feelers_AuraScript);
-
-        void OnPeriodic(AuraEffect const* aurEff)
+        for (auto initialPlayer : players)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> players;
-            Map::PlayerList const& playerList = caster->GetMap()->GetPlayers();
-            for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
-                if (Player* player = i->GetSource())
-                    if (player->IsAlive())
-                        players.push_back(player);
-            Player* validTarget = NULL;
-            uint32 expectedPlayers = 2;
-            if (players.size())
+            uint32 count = 1; // initial player
+            for (auto otherPlayer : players)
             {
-                for (auto initialPlayer : players)
-                {
-                    uint32 count = 1; // initial player
-                    for (auto otherPlayer : players)
-                    {
-                        if (initialPlayer == otherPlayer)
-                            continue;
-                        if (initialPlayer->GetDistance2d(otherPlayer) <= 5.0f)
-                            count++;
-                    }
-                    if (count >= expectedPlayers)
-                    {
-                        validTarget = initialPlayer;
-                        break;
-                    }
-                }
+                if (initialPlayer == otherPlayer)
+                    continue;
+                if (initialPlayer->GetDistance2d(otherPlayer) <= 5.0f)
+                    count++;
             }
-            if (validTarget)
+            if (count >= expectedPlayers)
             {
-                caster->CastSpell(validTarget, SPELL_BIOELECTRIC_FEELERS_DAMAGE, true);
+                validTarget = initialPlayer;
+                break;
             }
         }
-
-
-
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_bioelectric_feelers_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_bioelectric_feelers_AuraScript();
     }
+    if (validTarget)
+    {
+        caster->CastSpell(validTarget, SPELL_BIOELECTRIC_FEELERS_DAMAGE, true);
+    }
+}
+
+
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_bioelectric_feelers_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+}
+
 };
 
 // 292307 gaze from below
-class bfa_spell_gaze_from_below : public SpellScriptLoader
+class bfa_spell_gaze_from_below_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_gaze_from_below() : SpellScriptLoader("bfa_spell_gaze_from_below") { }
+PrepareAuraScript(bfa_spell_gaze_from_below_AuraScript);
 
-    class bfa_spell_gaze_from_below_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_gaze_from_below_AuraScript);
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+    if (!caster || !target)
+        return;
 
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-            if (!caster || !target)
-                return;
+    target->Kill(target, false);
+}
 
-            target->Kill(target, false);
-        }
+void Register()
+{
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_gaze_from_below_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+}
 
-        void Register()
-        {
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_gaze_from_below_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_gaze_from_below_AuraScript();
-    }
 };
 
 // 298595 glowing stinger
-class bfa_spell_glowing_stinger : public SpellScriptLoader
+class bfa_spell_glowing_stinger_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_glowing_stinger() : SpellScriptLoader("bfa_spell_glowing_stinger") { }
+PrepareAuraScript(bfa_spell_glowing_stinger_AuraScript);
 
-    class bfa_spell_glowing_stinger_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_glowing_stinger_AuraScript);
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+    if (!caster || !target)
+        return;
 
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-            if (!caster || !target)
-                return;
+    target->CastSpell(target, SPELL_BIOLUMINESCENCE, true);
+    target->CastSpell(target, SPELL_GAZE_FROM_BELOW, true);
+}
 
-            target->CastSpell(target, SPELL_BIOLUMINESCENCE, true);
-            target->CastSpell(target, SPELL_GAZE_FROM_BELOW, true);
-        }
+void Register()
+{
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_glowing_stinger_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
+}
 
-        void Register()
-        {
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_glowing_stinger_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_glowing_stinger_AuraScript();
-    }
 };
 
 class bfa_npc_oxygen_rich_membrane : public CreatureScript
@@ -825,162 +770,129 @@ public:
 };
 
 // 301930 piercing barb damage
-class bfa_spell_piercing_barb_damage : public SpellScriptLoader
+class bfa_spell_piercing_barb_damage_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_piercing_barb_damage() : SpellScriptLoader("bfa_spell_piercing_barb_damage") { }
+PrepareSpellScript(bfa_spell_piercing_barb_damage_SpellScript);
 
-    class bfa_spell_piercing_barb_damage_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_piercing_barb_damage_SpellScript);
+uint32 targetList;
 
-        uint32 targetList;
+bool Load() override
+{
+    targetList = 0;
+    return true;
+}
 
-        bool Load() override
-        {
-            targetList = 0;
-            return true;
-        }
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
 
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
+    caster->CastSpell(caster, SPELL_PIERCING_BARB_DAMAGE, true);
+}
 
-            caster->CastSpell(caster, SPELL_PIERCING_BARB_DAMAGE, true);
-        }
+void CheckTargets(std::list<WorldObject*>& targets)
+{
+    targetList = targets.size();
+}
 
-        void CheckTargets(std::list<WorldObject*>& targets)
-        {
-            targetList = targets.size();
-        }
+void RecalculateDamage(SpellEffIndex index)
+{
+    SetHitDamage(GetHitDamage() / targetList);
+}
 
-        void RecalculateDamage(SpellEffIndex index)
-        {
-            SetHitDamage(GetHitDamage() / targetList);
-        }
+void Register()
+{
+    OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_piercing_barb_damage_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_TARGET_ENEMY);
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_piercing_barb_damage_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    AfterCast += SpellCastFn(bfa_spell_piercing_barb_damage_SpellScript::HandleAfterCast);
 
-        void Register()
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_piercing_barb_damage_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_TARGET_ENEMY);
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_piercing_barb_damage_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-            AfterCast += SpellCastFn(bfa_spell_piercing_barb_damage_SpellScript::HandleAfterCast);
-
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_piercing_barb_damage_SpellScript();
-    }
+}
 };
 
 // 301494 piercing barb 
-class bfa_spell_piercing_barb_beam : public SpellScriptLoader
+class bfa_spell_piercing_barb_beam_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_piercing_barb_beam() : SpellScriptLoader("bfa_spell_piercing_barb_beam") { }
+PrepareAuraScript(bfa_spell_piercing_barb_beam_AuraScript);
 
-    class bfa_spell_piercing_barb_beam_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_piercing_barb_beam_AuraScript);
+bool IsOnBeam(WorldObject* obj, Position source, Position destination, float heightDiff, float beamWidth, float beamLenght)
+{
+    if (beamLenght < obj->GetExactDist2d(source.GetPositionX(), source.GetPositionY()))
+        return false;
 
-        bool IsOnBeam(WorldObject* obj, Position source, Position destination, float heightDiff, float beamWidth, float beamLenght)
+    if (obj->GetPositionZ() - heightDiff > std::max(source.GetPositionZ(), destination.GetPositionZ()) &&
+        obj->GetPositionZ() + heightDiff < std::min(source.GetPositionZ(), destination.GetPositionZ()))
+        return false;
+
+    float angleSourceDest = source.GetAngle(&destination);
+    float angleSourcePoint = source.GetAngle(obj);
+
+    float angle = fabs(angleSourceDest - angleSourcePoint);
+    return fabs(sin(angle)) * source.GetExactDist2d(obj->GetPositionX(), obj->GetPositionY()) < beamWidth;
+}
+
+void OnPeriodic(AuraEffect const* aurEff)
+{
+    Unit* caster = GetCaster();
+    Unit* target = caster->GetVictim();
+    if (!caster || !target)
+        return;
+
+    std::list<Player*> targetList;
+
+    Unit* maintrigger = caster;
+    Unit* triggerTarget = target;
+    Unit* targetPlayer = NULL;
+
+    if (!maintrigger || !triggerTarget)
+        return;
+
+    Map::PlayerList const& playerList = maintrigger->GetMap()->GetPlayers();
+    for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
+        if (Player* player = i->GetSource())
         {
-            if (beamLenght < obj->GetExactDist2d(source.GetPositionX(), source.GetPositionY()))
-                return false;
-
-            if (obj->GetPositionZ() - heightDiff > std::max(source.GetPositionZ(), destination.GetPositionZ()) &&
-                obj->GetPositionZ() + heightDiff < std::min(source.GetPositionZ(), destination.GetPositionZ()))
-                return false;
-
-            float angleSourceDest = source.GetAngle(&destination);
-            float angleSourcePoint = source.GetAngle(obj);
-
-            float angle = fabs(angleSourceDest - angleSourcePoint);
-            return fabs(sin(angle)) * source.GetExactDist2d(obj->GetPositionX(), obj->GetPositionY()) < beamWidth;
+            Position myPos = maintrigger->GetPosition();
+            Position triggerPos = triggerTarget->GetPosition();
+            if (IsOnBeam(player, myPos, triggerPos, 3.0f, 2.0f, maintrigger->GetExactDist2d(triggerTarget)) && maintrigger->isInFront(player))
+            {
+                targetList.push_back(player);
+            }
+            else
+                targetList.remove(player);
         }
-
-        void OnPeriodic(AuraEffect const* aurEff)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = caster->GetVictim();
-            if (!caster || !target)
-                return;
-
-            std::list<Player*> targetList;
-
-            Unit* maintrigger = caster;
-            Unit* triggerTarget = target;
-            Unit* targetPlayer = NULL;
-
-            if (!maintrigger || !triggerTarget)
-                return;
-
-            Map::PlayerList const& playerList = maintrigger->GetMap()->GetPlayers();
-            for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
-                if (Player* player = i->GetSource())
-                {
-                    Position myPos = maintrigger->GetPosition();
-                    Position triggerPos = triggerTarget->GetPosition();
-                    if (IsOnBeam(player, myPos, triggerPos, 3.0f, 2.0f, maintrigger->GetExactDist2d(triggerTarget)) && maintrigger->isInFront(player))
-                    {
-                        targetList.push_back(player);
-                    }
-                    else
-                        targetList.remove(player);
-                }
-        }
+}
 
 
 
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_piercing_barb_beam_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_piercing_barb_beam_AuraScript();
-    }
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_piercing_barb_beam_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+}
 };
 
 
 // 292279 shock pulse damage 
-class bfa_spell_shock_pulse_damage : public SpellScriptLoader
+class bfa_spell_shock_pulse_damage_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_shock_pulse_damage() : SpellScriptLoader("bfa_spell_shock_pulse_damage") { }
+PrepareSpellScript(bfa_spell_shock_pulse_damage_SpellScript);
 
-    class bfa_spell_shock_pulse_damage_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_shock_pulse_damage_SpellScript);
+void DealDamage()
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetHitUnit();
 
-        void DealDamage()
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
+    if (!caster || !target)
+        return;
 
-            if (!caster || !target)
-                return;
+    float distance = 50.0f;
 
-            float distance = 50.0f;
+    SetHitDamage(GetHitDamage() / distance);
+}
 
-            SetHitDamage(GetHitDamage() / distance);
-        }
-
-        void Register()
-        {
-            OnHit += SpellHitFn(bfa_spell_shock_pulse_damage_SpellScript::DealDamage);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_shock_pulse_damage_SpellScript();
-    }
+void Register()
+{
+    OnHit += SpellHitFn(bfa_spell_shock_pulse_damage_SpellScript::DealDamage);
+}
 };
 
 // 16226 bioluminescence
@@ -1009,35 +921,24 @@ void OnUpdate(uint32 diff)
     };
 
 // 295412 radiant biomass
-class bfa_spell_radiant_biomass : public SpellScriptLoader
+class bfa_spell_radiant_biomass_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_radiant_biomass() : SpellScriptLoader("bfa_spell_radiant_biomass") { }
+PrepareAuraScript(bfa_spell_radiant_biomass_AuraScript);
 
-    class bfa_spell_radiant_biomass_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_radiant_biomass_AuraScript);
+void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
+{
+    Unit* caster = eventInfo.GetActor();
+    Unit* target = eventInfo.GetActionTarget();
+    if (!caster || !target)
+        return;
 
-        void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
-        {
-            Unit* caster = eventInfo.GetActor();
-            Unit* target = eventInfo.GetActionTarget();
-            if (!caster || !target)
-                return;
+    caster->CastSpell(caster, SPELL_RADIANT_BIOMASS_PROC, true);
+}
 
-            caster->CastSpell(caster, SPELL_RADIANT_BIOMASS_PROC, true);
-        }
-
-        void Register()
-        {
-            OnEffectProc += AuraEffectProcFn(bfa_spell_radiant_biomass_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_radiant_biomass_AuraScript();
-    }
+void Register()
+{
+    OnEffectProc += AuraEffectProcFn(bfa_spell_radiant_biomass_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
+}
 };
 
 void AddSC_blackwater_behemoth()
@@ -1047,13 +948,13 @@ void AddSC_blackwater_behemoth()
     new bfa_npc_darkwater_jellyfish();
     new bfa_npc_pufferfish();
     RegisterAreaTriggerAI(bfa_at_bioluminescence_AI);
-    new bfa_spell_bioelectric_feelers();
-    new bfa_spell_feeding_frenzy();
-    new bfa_spell_gaze_from_below();
-    new bfa_spell_glowing_stinger();
-    new bfa_spell_piercing_barb_beam();
-    new bfa_spell_piercing_barb_damage();
-    new bfa_spell_radiant_biomass();
-    new bfa_spell_shock_pulse_damage();
-    new bfa_spell_toxic_spine();
+    RegisterSpellScript(bfa_spell_bioelectric_feelers_AuraScript);
+    RegisterSpellScript(bfa_spell_feeding_frenzy_AuraScript);
+    RegisterSpellScript(bfa_spell_gaze_from_below_AuraScript);
+    RegisterSpellScript(bfa_spell_glowing_stinger_AuraScript);
+    RegisterSpellScript(bfa_spell_piercing_barb_beam_AuraScript);
+    RegisterSpellScript(bfa_spell_piercing_barb_damage_SpellScript);
+    RegisterSpellScript(bfa_spell_radiant_biomass_AuraScript);
+    RegisterSpellScript(bfa_spell_shock_pulse_damage_SpellScript);
+    RegisterSpellScript(bfa_spell_toxic_spine_SpellScript);
 }

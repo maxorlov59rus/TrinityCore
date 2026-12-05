@@ -347,11 +347,6 @@ private:
         Talk(9);
         if (IsMythic())
             instance->DoCompleteAchievement(13311);
-        me->m_Events.AddEventAtOffset([this]()
-        {
-        {
-            instance->DoStartMovie(MOVIE_RASTAKHAN_DEATH);
-        }, Milliseconds(10000));
         if (auto* door = me->FindNearestGameObject(GO_RASTAKHAN_DOOR_EXIT_TO_PORT_OF_ZANDALAR, 200.0f))
             door->SetGoState(GO_STATE_ACTIVE);
         //Rastakhan and Talanji for raid quest

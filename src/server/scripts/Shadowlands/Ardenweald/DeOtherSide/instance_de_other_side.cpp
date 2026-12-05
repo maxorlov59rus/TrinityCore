@@ -18,12 +18,23 @@
 #include "Player.h"
 #include "InstanceScript.h"
 
-struct instance_de_other_side : public InstanceScript
+class instance_de_other_side : public InstanceMapScript
 {
-    instance_de_other_side(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_de_other_side() : InstanceMapScript("instance_de_other_side", 2291) { }
+
+    struct instance_de_other_side_InstanceMapScript : public InstanceScript
+    {
+            instance_de_other_side_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_de_other_side_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_de_other_side()
 {
-    RegisterInstanceScript(instance_de_other_side, 2291);
+    new instance_de_other_side();
 }

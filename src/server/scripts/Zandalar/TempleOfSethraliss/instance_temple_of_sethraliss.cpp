@@ -11,31 +11,42 @@ DoorData const doorData[] =
     { 292414, DATA_GALVAZZT, DOOR_TYPE_ROOM },
 };
 
-struct instance_temple_of_sethraliss : public InstanceScript
+class instance_temple_of_sethraliss : public InstanceMapScript
 {
-    instance_temple_of_sethraliss(InstanceMap* map) : InstanceScript(map)
-    {
-        SetHeaders(DataHeader);
-        //SetBossNumber(EncounterCount);
-    }
+public:
+    instance_temple_of_sethraliss() : InstanceMapScript("instance_temple_of_sethraliss", 1877) { }
 
-    void Initialize() override
+    struct instance_temple_of_sethraliss_InstanceMapScript : public InstanceScript
     {
-        LoadDoorData(doorData);
-    }
+            instance_temple_of_sethraliss_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {
+                SetHeaders(DataHeader);
+                //SetBossNumber(EncounterCount);
+            }
 
-    void OnGameObjectCreate(GameObject* go) override
+            void Initialize() override
+            {
+                LoadDoorData(doorData);
+            }
+
+            void OnGameObjectCreate(GameObject* go) override
+            {
+                switch (go->GetEntry())
+                {
+                case GO_SETHRALISS_TREASURE:
+                    go->SetFlags(GO_FLAG_LOCKED);
+                    break;
+                }
+            }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        switch (go->GetEntry())
-        {
-        case GO_SETHRALISS_TREASURE:
-            go->SetFlags(GO_FLAG_LOCKED);
-            break;
-        }
+        return new instance_temple_of_sethraliss_InstanceMapScript(map);
     }
 };
 
 void AddSC_instance_temple_of_sethraliss()
 {
-    RegisterInstanceScript(instance_temple_of_sethraliss, 1877);
+    new instance_temple_of_sethraliss();
 }

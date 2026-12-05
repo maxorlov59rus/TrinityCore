@@ -409,33 +409,22 @@ public:
 };
 
 // 257480
-class bfa_spell_fracking_totem_summon : public SpellScriptLoader
+class bfa_spell_fracking_totem_summon_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_fracking_totem_summon() : SpellScriptLoader("bfa_spell_fracking_totem_summon") { }
+PrepareSpellScript(bfa_spell_fracking_totem_summon_SpellScript);
 
-    class bfa_spell_fracking_totem_summon_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_fracking_totem_summon_SpellScript);
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+    caster->CastSpell(caster, SPELL_FRACKING_TOTEM_SUMMON);
+}
 
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-            caster->CastSpell(caster, SPELL_FRACKING_TOTEM_SUMMON);
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_fracking_totem_summon_SpellScript::HandleAfterCast);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_fracking_totem_summon_SpellScript();
-    }
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_fracking_totem_summon_SpellScript::HandleAfterCast);
+}
 };
 
 void AddSC_boss_azerokk()
@@ -446,5 +435,5 @@ void AddSC_boss_azerokk()
     new bfa_npc_fracking_totem();
     new bfa_npc_fracking_totem_selector();
 
-    new bfa_spell_fracking_totem_summon();
+    RegisterSpellScript(bfa_spell_fracking_totem_summon_SpellScript);
 }

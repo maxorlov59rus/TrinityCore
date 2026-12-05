@@ -591,181 +591,137 @@ public:
 };
 
 // 299095 // spellmgr change SPELL_AURA_PERIODIC_DUMMY effect 1
-class bfa_spell_dribbling_ichor : public SpellScriptLoader
+class bfa_spell_dribbling_ichor_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_dribbling_ichor() : SpellScriptLoader("bfa_spell_dribbling_ichor") { }
+PrepareAuraScript(bfa_spell_dribbling_ichor_AuraScript);
 
-    class bfa_spell_dribbling_ichor_AuraScript : public AuraScript
+uint8 ichor;
+
+bool Load()
+{
+    ichor = 0;
+    return true;
+}
+
+void OnPeriodic(AuraEffect const* aurEff)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    if (aurEff->GetTickNumber() % 3)
     {
-        PrepareAuraScript(bfa_spell_dribbling_ichor_AuraScript);
-
-        uint8 ichor;
-
-        bool Load()
+        if (Unit* orgozoa = caster->ToCreature())
         {
-            ichor = 0;
-            return true;
+            bfa_boss_orgozoa::bfa_boss_orgozoa_AI* ai = CAST_AI(bfa_boss_orgozoa::bfa_boss_orgozoa_AI, orgozoa->GetAI());
+
+            ichor = ai->dribblingIchor;
         }
-
-        void OnPeriodic(AuraEffect const* aurEff)
+        if (ichor == 1)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (aurEff->GetTickNumber() % 3)
+            for (uint32 i = 0; i < 12; i++)
             {
-                if (Unit* orgozoa = caster->ToCreature())
-                {
-                    bfa_boss_orgozoa::bfa_boss_orgozoa_AI* ai = CAST_AI(bfa_boss_orgozoa::bfa_boss_orgozoa_AI, orgozoa->GetAI());
-
-                    ichor = ai->dribblingIchor;
-                }
-                if (ichor == 1)
-                {
-                    for (uint32 i = 0; i < 12; i++)
-                    {
-                        Position randomPattern = caster->GetRandomPoint(firstPlatform, 30.0f);
-                        caster->CastSpell(randomPattern, SPELL_DRIBBLING_ICHOR_MISSILE, true);
-                    }
-                }
-                else if (ichor == 2)
-                {
-                    for (uint32 i = 0; i < 24; i++)
-                    {
-                        Position randomPatter = caster->GetRandomPoint(secondPlatform, 40.0f);
-                        caster->CastSpell(randomPatter, SPELL_DRIBBLING_ICHOR_MISSILE, true);
-                    }
-                }
+                Position randomPattern = caster->GetRandomPoint(firstPlatform, 30.0f);
+                caster->CastSpell(randomPattern, SPELL_DRIBBLING_ICHOR_MISSILE, true);
             }
-
         }
-
-        void Register()
+        else if (ichor == 2)
         {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_dribbling_ichor_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+            for (uint32 i = 0; i < 24; i++)
+            {
+                Position randomPatter = caster->GetRandomPoint(secondPlatform, 40.0f);
+                caster->CastSpell(randomPatter, SPELL_DRIBBLING_ICHOR_MISSILE, true);
+            }
         }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_dribbling_ichor_AuraScript;
     }
+
+}
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_dribbling_ichor_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+}
 };
 
 // 298156
-class bfa_spell_desensiizing_sting : public SpellScriptLoader
+class bfa_spell_desensiizing_sting_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_desensiizing_sting() : SpellScriptLoader("bfa_spell_desensiizing_sting") { }
+PrepareAuraScript(bfa_spell_desensiizing_sting_AuraScript);
 
-    class bfa_spell_desensiizing_sting_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_desensiizing_sting_AuraScript);
+void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+    if (!caster || !target)
+        return;
 
-        void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-            if (!caster || !target)
-                return;
+    if (this->GetStackAmount() > 9)
+        caster->CastSpell(target, SPELL_HEART_STOPPING_PARALYSIS, true);
+}
 
-            if (this->GetStackAmount() > 9)
-                caster->CastSpell(target, SPELL_HEART_STOPPING_PARALYSIS, true);
-        }
-
-        void Register()
-        {
-            OnEffectApply += AuraEffectApplyFn(bfa_spell_desensiizing_sting_AuraScript::OnApply, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_desensiizing_sting_AuraScript;
-    }
+void Register()
+{
+    OnEffectApply += AuraEffectApplyFn(bfa_spell_desensiizing_sting_AuraScript::OnApply, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
+}
 };
 
 // 298548
-class bfa_spell_massive_incubator : public SpellScriptLoader
+class bfa_spell_massive_incubator_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_massive_incubator() : SpellScriptLoader("bfa_spell_massive_incubator") { }
+PrepareSpellScript(bfa_spell_massive_incubator_SpellScript);
 
-    class bfa_spell_massive_incubator_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 200.0f);
+    if (!playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_massive_incubator_SpellScript);
-
-        void HandleAfterCast()
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 200.0f);
-            if (!playerList.empty())
-            {
-                for (auto player : playerList)
-                {
-                    player->Kill(player, false);
-                }
-            }
+            player->Kill(player, false);
         }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_massive_incubator_SpellScript::HandleAfterCast);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_massive_incubator_SpellScript;
     }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_massive_incubator_SpellScript::HandleAfterCast);
+}
 };
 
 // 298242
-class bfa_spell_incubation_fluid : public SpellScriptLoader
+class bfa_spell_incubation_fluid_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_incubation_fluid() : SpellScriptLoader("bfa_spell_incubation_fluid") { }
+PrepareSpellScript(bfa_spell_incubation_fluid_SpellScript);
 
-    class bfa_spell_incubation_fluid_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 200.0f);
+    if (playerList.size() >= (caster->GetMap()->IsMythic() ? 6 : 3))
+        playerList.resize(caster->GetMap()->IsMythic() ? 6 : 3);
+
+    if (!playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_incubation_fluid_SpellScript);
-
-        void HandleAfterCast()
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 200.0f);
-            if (playerList.size() >= (caster->GetMap()->IsMythic() ? 6 : 3))
-                playerList.resize(caster->GetMap()->IsMythic() ? 6 : 3);
-
-            if (!playerList.empty())
-            {
-                for (auto player : playerList)
-                {
-                    caster->CastSpell(player, SPELL_INCUBATION_FLUID_AURA, true);
-                }
-            }
+            caster->CastSpell(player, SPELL_INCUBATION_FLUID_AURA, true);
         }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_incubation_fluid_SpellScript::HandleAfterCast);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_incubation_fluid_SpellScript;
     }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_incubation_fluid_SpellScript::HandleAfterCast);
+}
 };
 
 class bfa_npc_zoatroid : public CreatureScript
@@ -848,48 +804,37 @@ public:
 };
 
 // 298443
-class bfa_spell_amniotic_splatter_filter : public SpellScriptLoader
+class bfa_spell_amniotic_splatter_filter_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_amniotic_splatter_filter() : SpellScriptLoader("bfa_spell_amniotic_splatter_filter") { }
+PrepareSpellScript(bfa_spell_amniotic_splatter_filter_SpellScript);
 
-    class bfa_spell_amniotic_splatter_filter_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 2.5f);
+    if (playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_amniotic_splatter_filter_SpellScript);
-
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 2.5f);
-            if (playerList.empty())
-            {
-                caster->CastSpell(caster, SPELL_AMNIOTIC_ERRUPTION, true);
-            }
-            else if (!playerList.empty())
-            {
-                for (auto player : playerList)
-                {
-                    if (player->HasAura(SPELL_DESENSITIZING_STING))
-                        player->RemoveAura(SPELL_DESENSITIZING_STING);
-                    caster->CastSpell(player, SPELL_AMNIOTIC_SPLATTER_DAMAGE, true);
-                }
-            }
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_amniotic_splatter_filter_SpellScript::HandleAfterCast);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_amniotic_splatter_filter_SpellScript;
+        caster->CastSpell(caster, SPELL_AMNIOTIC_ERRUPTION, true);
     }
+    else if (!playerList.empty())
+    {
+        for (auto player : playerList)
+        {
+            if (player->HasAura(SPELL_DESENSITIZING_STING))
+                player->RemoveAura(SPELL_DESENSITIZING_STING);
+            caster->CastSpell(player, SPELL_AMNIOTIC_SPLATTER_DAMAGE, true);
+        }
+    }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_amniotic_splatter_filter_SpellScript::HandleAfterCast);
+}
 };
 
 class bfa_npc_azshari_witch : public CreatureScript
@@ -1011,48 +956,37 @@ public:
 };
 
 // 296691
-class bfa_spell_powerful_stomp : public SpellScriptLoader
+class bfa_spell_powerful_stomp_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_powerful_stomp() : SpellScriptLoader("bfa_spell_powerful_stomp") { }
+PrepareSpellScript(bfa_spell_powerful_stomp_SpellScript);
 
-    class bfa_spell_powerful_stomp_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_powerful_stomp_SpellScript);
+uint32 targetList;
 
-        uint32 targetList;
+bool Load() override
+{
+    targetList = 0;
+    return true;
+}
 
-        bool Load() override
-        {
-            targetList = 0;
-            return true;
-        }
+void CheckTargets(std::list<WorldObject*>& targets)
+{
+    targetList = targets.size();
+}
 
-        void CheckTargets(std::list<WorldObject*>& targets)
-        {
-            targetList = targets.size();
-        }
+void RecalculateDamage(SpellEffIndex index)
+{
+    if (targetList > 1)
+        SetHitDamage(GetHitDamage() / targetList);
+    else
+        GetCaster()->CastSpell(GetCaster(), SPELL_REVERBERATING_TREMOR, true);
+}
 
-        void RecalculateDamage(SpellEffIndex index)
-        {
-            if (targetList > 1)
-                SetHitDamage(GetHitDamage() / targetList);
-            else
-                GetCaster()->CastSpell(GetCaster(), SPELL_REVERBERATING_TREMOR, true);
-        }
+void Register()
+{
+    OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_powerful_stomp_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_powerful_stomp_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+}
 
-        void Register()
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_powerful_stomp_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_powerful_stomp_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_powerful_stomp_SpellScript();
-    }
 };
 
 class bfa_npc_zanjir_myrmidon : public CreatureScript
@@ -1119,32 +1053,21 @@ public:
 };
 
 // 295808
-class bfa_spell_aqua_lance : public SpellScriptLoader
+class bfa_spell_aqua_lance_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_aqua_lance() : SpellScriptLoader("bfa_spell_aqua_lance") { }
+PrepareSpellScript(bfa_spell_aqua_lance_SpellScript);
 
-    class bfa_spell_aqua_lance_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_aqua_lance_SpellScript);
+void HandleDummy(SpellEffIndex /*effIndex*/)
+{
+    //if (Unit* caster = GetCaster())
+      //  if (WorldLocation const* target = GetExplTargetDest())
+       //     caster->CastSpell(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), SPELL_AQUA_LANCE_AT);
+}
 
-        void HandleDummy(SpellEffIndex /*effIndex*/)
-        {
-            //if (Unit* caster = GetCaster())
-              //  if (WorldLocation const* target = GetExplTargetDest())
-               //     caster->CastSpell(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), SPELL_AQUA_LANCE_AT);
-        }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_aqua_lance_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_CREATE_AREATRIGGER);
-        }
-    };
-
-    SpellScript* GetSpellScript() const override
-    {
-        return new bfa_spell_aqua_lance_SpellScript();
-    }
+void Register() override
+{
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_aqua_lance_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_CREATE_AREATRIGGER);
+}
 };
 
 // 17048
@@ -1238,11 +1161,11 @@ void AddSC_boss_orgozoa()
     new bfa_npc_zanjir_myrmidon();
     new bfa_npc_zoatroid();
 
-    new bfa_spell_amniotic_splatter_filter();
-    new bfa_spell_aqua_lance();
-    new bfa_spell_massive_incubator();
-    new bfa_spell_desensiizing_sting();
-    new bfa_spell_dribbling_ichor();
-    new bfa_spell_incubation_fluid();
-    new bfa_spell_powerful_stomp();
+    RegisterSpellScript(bfa_spell_amniotic_splatter_filter_SpellScript);
+    RegisterSpellScript(bfa_spell_aqua_lance_SpellScript);
+    RegisterSpellScript(bfa_spell_massive_incubator_SpellScript);
+    RegisterSpellScript(bfa_spell_desensiizing_sting_AuraScript);
+    RegisterSpellScript(bfa_spell_dribbling_ichor_AuraScript);
+    RegisterSpellScript(bfa_spell_incubation_fluid_SpellScript);
+    RegisterSpellScript(bfa_spell_powerful_stomp_SpellScript);
 }

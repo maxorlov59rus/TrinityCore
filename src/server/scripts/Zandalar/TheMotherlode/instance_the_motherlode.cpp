@@ -23,70 +23,81 @@
 #include "InstanceScript.h"
 #include "the_motherlode.h"
 
-struct instance_the_motherlode : public InstanceScript
+class instance_the_motherlode : public InstanceMapScript
 {
-    instance_the_motherlode(InstanceMap* map) : InstanceScript(map)
-    {
-        SetHeaders(DataHeader);
-        SetBossNumber(EncounterCount);
-    }
+public:
+    instance_the_motherlode() : InstanceMapScript("instance_the_motherlode", 1594) { }
 
-    void OnCreatureCreate(Creature* creature) override
+    struct instance_the_motherlode_InstanceMapScript : public InstanceScript
     {
-        InstanceScript::OnCreatureCreate(creature);
+            instance_the_motherlode_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {
+                SetHeaders(DataHeader);
+                SetBossNumber(EncounterCount);
+            }
 
-        switch (creature->GetEntry())
-        {
-        case NPC_COIN_OPERATED_CROWD_PUMMELER:
-            CoinoperatedcrowdpummelerGUID = creature->GetGUID();
-            break;
-			
-		case NPC_AZEROKK:
-            AzerokkGUID = creature->GetGUID();
-            break;
-			
-		case NPC_RIXXA_FLUXFLAME:
-            RixxafluxflameGUID = creature->GetGUID();
-            break;
-			
-		case NPC_MOGUL_RAZDUNK:
-            MogulrazdunkGUID = creature->GetGUID();
-            break;
-			
-        default:
-            break;
-        }
+            void OnCreatureCreate(Creature* creature) override
+            {
+                InstanceScript::OnCreatureCreate(creature);
+
+                switch (creature->GetEntry())
+                {
+                case NPC_COIN_OPERATED_CROWD_PUMMELER:
+                    CoinoperatedcrowdpummelerGUID = creature->GetGUID();
+                    break;
+
+        		case NPC_AZEROKK:
+                    AzerokkGUID = creature->GetGUID();
+                    break;
+
+        		case NPC_RIXXA_FLUXFLAME:
+                    RixxafluxflameGUID = creature->GetGUID();
+                    break;
+
+        		case NPC_MOGUL_RAZDUNK:
+                    MogulrazdunkGUID = creature->GetGUID();
+                    break;
+
+                default:
+                    break;
+                }
+            };
+
+            ObjectGuid GetGuidData(uint32 type) const override
+            {
+                switch (type)
+                {
+                case DATA_COIN_OPERATED_CROWD_PUMMELER:
+                    return CoinoperatedcrowdpummelerGUID;
+
+        		case DATA_AZEROKK:
+        			return AzerokkGUID;
+
+        		case DATA_RIXXA_FLUXFLAME:
+        			return RixxafluxflameGUID;
+
+        		case DATA_MOGUL_RAZDUNK:
+        			return MogulrazdunkGUID;
+
+                default:
+                    break;
+                }
+                return ObjectGuid::Empty;
+            }
+
+        protected:
+            ObjectGuid CoinoperatedcrowdpummelerGUID;
+        	ObjectGuid AzerokkGUID;
+        	ObjectGuid RixxafluxflameGUID;
+        	ObjectGuid MogulrazdunkGUID;
     };
 
-    ObjectGuid GetGuidData(uint32 type) const override
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        switch (type)
-        {
-        case DATA_COIN_OPERATED_CROWD_PUMMELER:
-            return CoinoperatedcrowdpummelerGUID;
-			
-		case DATA_AZEROKK:
-			return AzerokkGUID;
-		
-		case DATA_RIXXA_FLUXFLAME:
-			return RixxafluxflameGUID;
-		
-		case DATA_MOGUL_RAZDUNK:
-			return MogulrazdunkGUID;
-			
-        default:
-            break;
-        }
-        return ObjectGuid::Empty;
+        return new instance_the_motherlode_InstanceMapScript(map);
     }
-
-protected:
-    ObjectGuid CoinoperatedcrowdpummelerGUID;
-	ObjectGuid AzerokkGUID;
-	ObjectGuid RixxafluxflameGUID;
-	ObjectGuid MogulrazdunkGUID;
 };
 void AddSC_instance_the_motherlode()
 {
-    RegisterInstanceScript(instance_the_motherlode, 1594);
+    new instance_the_motherlode();
 }

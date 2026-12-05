@@ -24,181 +24,192 @@
 #include "InstanceScript.h"
 #include "freehold.h"
 
-struct instance_free_hold : public InstanceScript
+class instance_free_hold : public InstanceMapScript
 {
-    instance_free_hold(InstanceMap* map) : InstanceScript(map) { }
-    
-        void Initialize() override
-    {
-        skycapGuid = ObjectGuid::Empty;
-        sharkbaitGuid = ObjectGuid::Empty;
-        jollyGuid = ObjectGuid::Empty;
-        eudoraGuid = ObjectGuid::Empty;
-        raoulGuid = ObjectGuid::Empty;
-        lightningGuid = ObjectGuid::Empty;
-        tortollanGuid = ObjectGuid::Empty;
-        trothakGuid = ObjectGuid::Empty;
-        harlanGuid = ObjectGuid::Empty;
-        gukgukGuid = ObjectGuid::Empty;
-        gurgthockGuid = ObjectGuid::Empty;
-        daveyGuid = ObjectGuid::Empty;
-        captainsControllerGuid = ObjectGuid::Empty;
-        countRaoul = 0;
-        SetBossNumber(FreeholdData::DataMaxEncounters);
-    }
+public:
+    instance_free_hold() : InstanceMapScript("instance_free_hold", 1754) { }
 
-    void OnCreatureCreate(Creature* creature) override
+    struct instance_free_hold_InstanceMapScript : public InstanceScript
     {
-      //  if (instance->IsHeroic())
-       //     creature->SetBaseHealth(creature->GetMaxHealth() * 2.f);
-     //   if (instance->IsMythic())
-       //     creature->SetBaseHealth(creature->GetMaxHealth() * 1.33f);
+            instance_free_hold_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
 
-        switch (creature->GetEntry())
-        {
-        case uint32(FreeholdCreature::NpcSkycapKragg):
-            skycapGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcSharkBaitBoss):
-            sharkbaitGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcCaptainJolly):
-            jollyGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcCaptainEudora):
-            eudoraGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcCaptainRaoul):
-            raoulGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcGukguk):
-            gukgukGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcGurgthock):
-            gurgthockGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcDavey):
-            daveyGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcLightning):
-            lightningGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcLudwigVonTortollan):
-            tortollanGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcTrothak):
-            trothakGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcHarlanSweete):
-            harlanGuid = creature->GetGUID();
-            break;
-        case uint32(FreeholdCreature::NpcCaptainsController):
-            captainsControllerGuid = creature->GetGUID();
-            break;
-        default:
-            break;
-        }
-    }
-
-    void OnPlayerEnter(Player* player) override
-    {
-        if (GetData(FreeholdData::DataCounciloCaptains) != DONE)
-        {
-            if (countRaoul >= 2)
+                void Initialize() override
             {
-                if (Creature* raoul = instance->GetCreature(raoulGuid))
+                skycapGuid = ObjectGuid::Empty;
+                sharkbaitGuid = ObjectGuid::Empty;
+                jollyGuid = ObjectGuid::Empty;
+                eudoraGuid = ObjectGuid::Empty;
+                raoulGuid = ObjectGuid::Empty;
+                lightningGuid = ObjectGuid::Empty;
+                tortollanGuid = ObjectGuid::Empty;
+                trothakGuid = ObjectGuid::Empty;
+                harlanGuid = ObjectGuid::Empty;
+                gukgukGuid = ObjectGuid::Empty;
+                gurgthockGuid = ObjectGuid::Empty;
+                daveyGuid = ObjectGuid::Empty;
+                captainsControllerGuid = ObjectGuid::Empty;
+                countRaoul = 0;
+                SetBossNumber(FreeholdData::DataMaxEncounters);
+            }
+
+            void OnCreatureCreate(Creature* creature) override
+            {
+              //  if (instance->IsHeroic())
+               //     creature->SetBaseHealth(creature->GetMaxHealth() * 2.f);
+             //   if (instance->IsMythic())
+               //     creature->SetBaseHealth(creature->GetMaxHealth() * 1.33f);
+
+                switch (creature->GetEntry())
                 {
-                    raoul->AI()->DoAction(FreeholdAction::ActionSelectCaptainRaoul);
+                case uint32(FreeholdCreature::NpcSkycapKragg):
+                    skycapGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcSharkBaitBoss):
+                    sharkbaitGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcCaptainJolly):
+                    jollyGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcCaptainEudora):
+                    eudoraGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcCaptainRaoul):
+                    raoulGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcGukguk):
+                    gukgukGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcGurgthock):
+                    gurgthockGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcDavey):
+                    daveyGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcLightning):
+                    lightningGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcLudwigVonTortollan):
+                    tortollanGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcTrothak):
+                    trothakGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcHarlanSweete):
+                    harlanGuid = creature->GetGUID();
+                    break;
+                case uint32(FreeholdCreature::NpcCaptainsController):
+                    captainsControllerGuid = creature->GetGUID();
+                    break;
+                default:
+                    break;
                 }
             }
-        }
-    }
 
-    void OnUnitDeath(Unit* unit) override
-    {
-        if (!unit->IsCreature())
-            return;
-
-        if (GetData(FreeholdData::DataCounciloCaptains) != DONE)
-        {
-            if (unit->GetEntry() == FreeholdCreature::NpcBlacktoothKnuckleduster)
+            void OnPlayerEnter(Player* player) override
             {
-                countRaoul++;
-
-                if (countRaoul >= 2)
+                if (GetData(FreeholdData::DataCounciloCaptains) != DONE)
                 {
-                    if (Creature* raoul = instance->GetCreature(raoulGuid))
+                    if (countRaoul >= 2)
                     {
-                        raoul->AI()->DoAction(FreeholdAction::ActionSelectCaptainRaoul);
+                        if (Creature* raoul = instance->GetCreature(raoulGuid))
+                        {
+                            raoul->AI()->DoAction(FreeholdAction::ActionSelectCaptainRaoul);
+                        }
                     }
                 }
             }
-        }
-    }
 
-    ObjectGuid GetGuidData(uint32 type) const override
+            void OnUnitDeath(Unit* unit) override
+            {
+                if (!unit->IsCreature())
+                    return;
+
+                if (GetData(FreeholdData::DataCounciloCaptains) != DONE)
+                {
+                    if (unit->GetEntry() == FreeholdCreature::NpcBlacktoothKnuckleduster)
+                    {
+                        countRaoul++;
+
+                        if (countRaoul >= 2)
+                        {
+                            if (Creature* raoul = instance->GetCreature(raoulGuid))
+                            {
+                                raoul->AI()->DoAction(FreeholdAction::ActionSelectCaptainRaoul);
+                            }
+                        }
+                    }
+                }
+            }
+
+            ObjectGuid GetGuidData(uint32 type) const override
+            {
+                switch (type)
+                {
+                case uint32(FreeholdCreature::NpcSkycapKragg):
+                    return skycapGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcSharkBaitBoss):
+                    return sharkbaitGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcCaptainJolly):
+                    return jollyGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcCaptainEudora):
+                    return eudoraGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcCaptainRaoul):
+                    return raoulGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcGukguk):
+                    return gukgukGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcGurgthock):
+                    return gurgthockGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcDavey):
+                    return daveyGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcLightning):
+                    return lightningGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcLudwigVonTortollan):
+                    return tortollanGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcTrothak):
+                    return trothakGuid;
+                    break;
+                case uint32(FreeholdCreature::NpcHarlanSweete):
+                    return harlanGuid;
+                    break;
+                case DataCaptainsController:
+                    return captainsControllerGuid;
+                default:
+                    break;
+                }
+
+                return ObjectGuid::Empty;
+            }
+
+            ObjectGuid skycapGuid;
+            ObjectGuid sharkbaitGuid;
+            ObjectGuid jollyGuid;
+            ObjectGuid eudoraGuid;
+            ObjectGuid raoulGuid;
+            ObjectGuid lightningGuid;
+            ObjectGuid tortollanGuid;
+            ObjectGuid trothakGuid;
+            ObjectGuid harlanGuid;
+            ObjectGuid gukgukGuid;
+            ObjectGuid gurgthockGuid;
+            ObjectGuid daveyGuid;
+            ObjectGuid captainsControllerGuid;
+            uint8 countRaoul;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        switch (type)
-        {
-        case uint32(FreeholdCreature::NpcSkycapKragg):
-            return skycapGuid;
-            break;
-        case uint32(FreeholdCreature::NpcSharkBaitBoss):
-            return sharkbaitGuid;
-            break;
-        case uint32(FreeholdCreature::NpcCaptainJolly):
-            return jollyGuid;
-            break;
-        case uint32(FreeholdCreature::NpcCaptainEudora):
-            return eudoraGuid;
-            break;
-        case uint32(FreeholdCreature::NpcCaptainRaoul):
-            return raoulGuid;
-            break;
-        case uint32(FreeholdCreature::NpcGukguk):
-            return gukgukGuid;
-            break;
-        case uint32(FreeholdCreature::NpcGurgthock):
-            return gurgthockGuid;
-            break;
-        case uint32(FreeholdCreature::NpcDavey):
-            return daveyGuid;
-            break;
-        case uint32(FreeholdCreature::NpcLightning):
-            return lightningGuid;
-            break;
-        case uint32(FreeholdCreature::NpcLudwigVonTortollan):
-            return tortollanGuid;
-            break;
-        case uint32(FreeholdCreature::NpcTrothak):
-            return trothakGuid;
-            break;
-        case uint32(FreeholdCreature::NpcHarlanSweete):
-            return harlanGuid;
-            break;
-        case DataCaptainsController:
-            return captainsControllerGuid;
-        default:
-            break;
-        }
-
-        return ObjectGuid::Empty;
+        return new instance_free_hold_InstanceMapScript(map);
     }
-
-    ObjectGuid skycapGuid;
-    ObjectGuid sharkbaitGuid;
-    ObjectGuid jollyGuid;
-    ObjectGuid eudoraGuid;
-    ObjectGuid raoulGuid;
-    ObjectGuid lightningGuid;
-    ObjectGuid tortollanGuid;
-    ObjectGuid trothakGuid;
-    ObjectGuid harlanGuid;
-    ObjectGuid gukgukGuid;
-    ObjectGuid gurgthockGuid;
-    ObjectGuid daveyGuid;
-    ObjectGuid captainsControllerGuid;
-    uint8 countRaoul;
 };
 
 // 9000000 - NPC Teleporter Free Hold
@@ -257,6 +268,6 @@ public:
 
 void AddSC_instance_freehold()
 {
-    RegisterInstanceScript(instance_free_hold, 1754);
+    new instance_free_hold();
     new npc_free_hold_entrance_teleporter();
 }

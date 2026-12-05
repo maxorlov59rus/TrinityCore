@@ -27,12 +27,23 @@
 #include "theater_of_pain.h"
 
  //2293
-struct instance_theater_of_pain : public InstanceScript
+class instance_theater_of_pain : public InstanceMapScript
 {
-    instance_theater_of_pain(InstanceMap* map) : InstanceScript(map) {  }
+public:
+    instance_theater_of_pain() : InstanceMapScript("instance_theater_of_pain", 2293) { }
+
+    struct instance_theater_of_pain_InstanceMapScript : public InstanceScript
+    {
+            instance_theater_of_pain_InstanceMapScript(InstanceMap* map) : InstanceScript(map) {  }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_theater_of_pain_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_theater_of_pain()
 {
-    RegisterInstanceScript(instance_theater_of_pain, 2293);
+    new instance_theater_of_pain();
 }

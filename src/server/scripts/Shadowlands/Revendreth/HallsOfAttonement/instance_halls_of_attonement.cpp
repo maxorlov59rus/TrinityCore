@@ -18,12 +18,23 @@
 #include "Player.h"
 #include "InstanceScript.h"
 
-struct instance_halls_of_attonement : public InstanceScript
+class instance_halls_of_attonement : public InstanceMapScript
 {
-    instance_halls_of_attonement(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_halls_of_attonement() : InstanceMapScript("instance_halls_of_attonement", 2287) { }
+
+    struct instance_halls_of_attonement_InstanceMapScript : public InstanceScript
+    {
+            instance_halls_of_attonement_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_halls_of_attonement_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_halls_of_attonement()
 {
-    RegisterInstanceScript(instance_halls_of_attonement, 2287);
+    new instance_halls_of_attonement();
 }

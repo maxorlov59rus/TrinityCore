@@ -15,31 +15,42 @@ DoorData const doorData[] =
     { GO_LADY_ASHVANE_ENCOUNTER, DATA_LADY_ASHVANE, DOOR_TYPE_ROOM },
 };
 
-struct instance_eternal_palace : public InstanceScript
+class instance_eternal_palace : public InstanceMapScript
 {
-    instance_eternal_palace(InstanceMap* map) : InstanceScript(map), intro_conv(false)
-    {
-        SetHeaders(DataHeader);
-        SetBossNumber(EncounterCount);
-    }
+public:
+    instance_eternal_palace() : InstanceMapScript("instance_eternal_palace", 2164) { }
 
-    void Initialize() override
+    struct instance_eternal_palace_InstanceMapScript : public InstanceScript
     {
-        LoadDoorData(doorData);
-    }
+            instance_eternal_palace_InstanceMapScript(InstanceMap* map) : InstanceScript(map), intro_conv(false)
+            {
+                SetHeaders(DataHeader);
+                SetBossNumber(EncounterCount);
+            }
 
-    void OnPlayerEnter(Player* player) override
+            void Initialize() override
+            {
+                LoadDoorData(doorData);
+            }
+
+            void OnPlayerEnter(Player* player) override
+            {
+                intro_conv = true;
+                if (intro_conv == true)
+                {
+                    intro_conv = false;
+                    //Conversation::CreateConversation(1000, player, player->GetPosition(), { player->GetGUID() });
+                }
+            }
+
+        private:
+            bool intro_conv;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        intro_conv = true;
-        if (intro_conv == true)
-        {
-            intro_conv = false;
-            //Conversation::CreateConversation(1000, player, player->GetPosition(), { player->GetGUID() });
-        }
+        return new instance_eternal_palace_InstanceMapScript(map);
     }
-
-private:
-    bool intro_conv;
 };
 
 //329650 - Ashvane arcane wall
@@ -184,7 +195,7 @@ private:
 
 void AddSC_instance_eternal_palace()
 {
-    RegisterInstanceScript(instance_eternal_palace, 2164);
+    new instance_eternal_palace();
     RegisterGameObjectAI(go_ashvane_arcane_wall);
     RegisterCreatureAI(npc_generic_ashvane);
 }

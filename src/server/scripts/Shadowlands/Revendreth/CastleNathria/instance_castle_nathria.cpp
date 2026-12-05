@@ -48,164 +48,175 @@ DoorData const doorData[] =
 };
 
 //2296
-struct instance_castle_nathria : public InstanceScript
+class instance_castle_nathria : public InstanceMapScript
 {
-    instance_castle_nathria(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_castle_nathria() : InstanceMapScript("instance_castle_nathria", 2296) { }
 
-    void Initialize() override
+    struct instance_castle_nathria_InstanceMapScript : public InstanceScript
     {
-        LoadDoorData(doorData);
-        SetBossNumber(EncounterCount);
-    }  
+            instance_castle_nathria_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
 
-    ObjectGuid shriekwingDoorLeft;
-    ObjectGuid shriekwingDoorLeftSecond;
-    ObjectGuid shriekwingDoorRight;
-    ObjectGuid shriekwingDoorRightSecond;
-    ObjectGuid altimorDoorLeft;
-    ObjectGuid altimorDoorRight;
-    ObjectGuid altimorTunnel;
-    ObjectGuid hungeringDoorLeft;
-    ObjectGuid hungeringDoorRight;
-    ObjectGuid ladyInervaDarkveinDoor;
-    ObjectGuid ladyInervaDarkveinDoorTwo;
-    ObjectGuid councilOfBloodTopDoorLeft;
-    ObjectGuid councilOfBloodTopDoorRight;
-    ObjectGuid sludgefistDoorLeft;
-    ObjectGuid sludgefistDoorRight;
-    ObjectGuid sireDenathriusDoor;
-    ObjectGuid sludgefist;
-    ObjectGuid brickDoorLeft;
+            void Initialize() override
+            {
+                LoadDoorData(doorData);
+                SetBossNumber(EncounterCount);
+            }  
 
-    void OnCreatureCreate(Creature* creature) override
-    {
-        switch (creature->GetEntry())
-        {
-        case NPC_SLUDGEFIST:
-            sludgefist = creature->GetGUID();
-            break;
-        }
-    }
+            ObjectGuid shriekwingDoorLeft;
+            ObjectGuid shriekwingDoorLeftSecond;
+            ObjectGuid shriekwingDoorRight;
+            ObjectGuid shriekwingDoorRightSecond;
+            ObjectGuid altimorDoorLeft;
+            ObjectGuid altimorDoorRight;
+            ObjectGuid altimorTunnel;
+            ObjectGuid hungeringDoorLeft;
+            ObjectGuid hungeringDoorRight;
+            ObjectGuid ladyInervaDarkveinDoor;
+            ObjectGuid ladyInervaDarkveinDoorTwo;
+            ObjectGuid councilOfBloodTopDoorLeft;
+            ObjectGuid councilOfBloodTopDoorRight;
+            ObjectGuid sludgefistDoorLeft;
+            ObjectGuid sludgefistDoorRight;
+            ObjectGuid sireDenathriusDoor;
+            ObjectGuid sludgefist;
+            ObjectGuid brickDoorLeft;
 
-    void OnGameObjectCreate(GameObject* go) override
-    {
-        switch (go->GetEntry())
-        {
-        case GO_BRICKDOOR_LEFT:
-            brickDoorLeft = go->GetGUID();
-            break;
-        case GO_DOOR_SHRIEKWING_LEFT:
-            shriekwingDoorLeft = go->GetGUID();
-            break;
-        case GO_DOOR_SHRIEKWING_LEFT2:
-            shriekwingDoorLeftSecond = go->GetGUID();
-            break;
-        case GO_DOOR_SHRIEKWING_RIGHT:
-            shriekwingDoorRight = go->GetGUID();
-            break;
-        case GO_DOOR_SHRIEKWING_RIGHT2:
-            shriekwingDoorRightSecond = go->GetGUID();
-            break;
-        case GO_DOOR_ALTIMOR_EXIT_LEFT:
-            altimorDoorLeft = go->GetGUID();
-            break;
-        case GO_DOOR_ALTIMOR_EXIT_RIGHT:
-            altimorDoorRight = go->GetGUID();
-            break;
-        case GO_DOOR_ALTIMOR_TUNNEL:
-            altimorTunnel = go->GetGUID();
-            break;
-        case GO_DOOR_HUNGERING_LEFT:
-            hungeringDoorLeft = go->GetGUID();
-            break;
-        case GO_DOOR_HUNGERING_RIGHT:
-            hungeringDoorRight = go->GetGUID();
-            break;
-        case GO_DOOR_LADY_ONE:
-            ladyInervaDarkveinDoor = go->GetGUID();
-            break;
-        case GO_DOOR_LADY_TWO:
-            ladyInervaDarkveinDoorTwo = go->GetGUID();
-            break;
-        case GO_DOOR_COUNCIL_OF_BLOOD_LEFT:
-            councilOfBloodTopDoorLeft = go->GetGUID();
-            break;
-        case GO_DOOR_COUNCIL_OF_BLOOD_RIGHT:
-            councilOfBloodTopDoorRight = go->GetGUID();
-            break;
-        case GO_DOOR_SLUDGEFIST_LEFT:
-            sludgefistDoorLeft = go->GetGUID();
-            break;
-        case GO_DOOR_SLUDGEFIST_RIGHT:
-            sludgefistDoorRight = go->GetGUID();
-            break;
-        case GO_DOOR_SIRE_DENATHRIUS:
-            sireDenathriusDoor = go->GetGUID();
-            break;
-        }
-    }
-
-    bool SetBossState(uint32 type, EncounterState state) override
-    {
-        if (!InstanceScript::SetBossState(type, state))
-            return false;
-
-        switch(type)
-        {
-        case DATA_SHRIEKWING:
-            if (state == DONE)
+            void OnCreatureCreate(Creature* creature) override
             {
-                HandleGameObject(shriekwingDoorLeft, true);
-                HandleGameObject(shriekwingDoorLeftSecond, true);
-                HandleGameObject(shriekwingDoorRight, true);
-                HandleGameObject(shriekwingDoorRightSecond, true);
-            }
-            break;
-        case DATA_HUNTSMAN_ALTIMOR:
-            if (state == DONE)
-            {
-                HandleGameObject(altimorDoorLeft, true);
-                HandleGameObject(altimorDoorRight, true);
-                HandleGameObject(altimorTunnel, true);
-            }
-            break;
-        case DATA_HUNGERING_DESTROYER:
-            if (state == DONE)
-            {
-                HandleGameObject(hungeringDoorLeft, true);
-                HandleGameObject(hungeringDoorRight, true);
-                HandleGameObject(brickDoorLeft, true);
-            }
-            break;
-        case DATA_LADY_INERVA_DARKVEIN:
-            if (state == DONE)
-            {
-                HandleGameObject(ladyInervaDarkveinDoor, true);
-                HandleGameObject(ladyInervaDarkveinDoorTwo, true);
-                HandleGameObject(councilOfBloodTopDoorLeft, true);
-                HandleGameObject(councilOfBloodTopDoorRight, true);
-            }
-            break;
-        case DATA_COUNCIL_OF_BLOOD:
-            if (state == DONE)
-            {
-                HandleGameObject(sludgefistDoorLeft, true);
-                HandleGameObject(sludgefistDoorRight, true);
-                if (Creature* Sludgefist = instance->GetCreature(sludgefist))
+                switch (creature->GetEntry())
                 {
-                    Sludgefist->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                    Sludgefist->UpdatePosition(-1865.940f, 6721.381f, 4319.212f, 1.600f, true);
+                case NPC_SLUDGEFIST:
+                    sludgefist = creature->GetGUID();
+                    break;
                 }
             }
-            break;
-        case DATA_STONE_LEGION_GENERALS:
-            if (state == DONE)
+
+            void OnGameObjectCreate(GameObject* go) override
             {
-                HandleGameObject(sireDenathriusDoor, true);
+                switch (go->GetEntry())
+                {
+                case GO_BRICKDOOR_LEFT:
+                    brickDoorLeft = go->GetGUID();
+                    break;
+                case GO_DOOR_SHRIEKWING_LEFT:
+                    shriekwingDoorLeft = go->GetGUID();
+                    break;
+                case GO_DOOR_SHRIEKWING_LEFT2:
+                    shriekwingDoorLeftSecond = go->GetGUID();
+                    break;
+                case GO_DOOR_SHRIEKWING_RIGHT:
+                    shriekwingDoorRight = go->GetGUID();
+                    break;
+                case GO_DOOR_SHRIEKWING_RIGHT2:
+                    shriekwingDoorRightSecond = go->GetGUID();
+                    break;
+                case GO_DOOR_ALTIMOR_EXIT_LEFT:
+                    altimorDoorLeft = go->GetGUID();
+                    break;
+                case GO_DOOR_ALTIMOR_EXIT_RIGHT:
+                    altimorDoorRight = go->GetGUID();
+                    break;
+                case GO_DOOR_ALTIMOR_TUNNEL:
+                    altimorTunnel = go->GetGUID();
+                    break;
+                case GO_DOOR_HUNGERING_LEFT:
+                    hungeringDoorLeft = go->GetGUID();
+                    break;
+                case GO_DOOR_HUNGERING_RIGHT:
+                    hungeringDoorRight = go->GetGUID();
+                    break;
+                case GO_DOOR_LADY_ONE:
+                    ladyInervaDarkveinDoor = go->GetGUID();
+                    break;
+                case GO_DOOR_LADY_TWO:
+                    ladyInervaDarkveinDoorTwo = go->GetGUID();
+                    break;
+                case GO_DOOR_COUNCIL_OF_BLOOD_LEFT:
+                    councilOfBloodTopDoorLeft = go->GetGUID();
+                    break;
+                case GO_DOOR_COUNCIL_OF_BLOOD_RIGHT:
+                    councilOfBloodTopDoorRight = go->GetGUID();
+                    break;
+                case GO_DOOR_SLUDGEFIST_LEFT:
+                    sludgefistDoorLeft = go->GetGUID();
+                    break;
+                case GO_DOOR_SLUDGEFIST_RIGHT:
+                    sludgefistDoorRight = go->GetGUID();
+                    break;
+                case GO_DOOR_SIRE_DENATHRIUS:
+                    sireDenathriusDoor = go->GetGUID();
+                    break;
+                }
             }
-            break;
-        }
-        return true;
+
+            bool SetBossState(uint32 type, EncounterState state) override
+            {
+                if (!InstanceScript::SetBossState(type, state))
+                    return false;
+
+                switch(type)
+                {
+                case DATA_SHRIEKWING:
+                    if (state == DONE)
+                    {
+                        HandleGameObject(shriekwingDoorLeft, true);
+                        HandleGameObject(shriekwingDoorLeftSecond, true);
+                        HandleGameObject(shriekwingDoorRight, true);
+                        HandleGameObject(shriekwingDoorRightSecond, true);
+                    }
+                    break;
+                case DATA_HUNTSMAN_ALTIMOR:
+                    if (state == DONE)
+                    {
+                        HandleGameObject(altimorDoorLeft, true);
+                        HandleGameObject(altimorDoorRight, true);
+                        HandleGameObject(altimorTunnel, true);
+                    }
+                    break;
+                case DATA_HUNGERING_DESTROYER:
+                    if (state == DONE)
+                    {
+                        HandleGameObject(hungeringDoorLeft, true);
+                        HandleGameObject(hungeringDoorRight, true);
+                        HandleGameObject(brickDoorLeft, true);
+                    }
+                    break;
+                case DATA_LADY_INERVA_DARKVEIN:
+                    if (state == DONE)
+                    {
+                        HandleGameObject(ladyInervaDarkveinDoor, true);
+                        HandleGameObject(ladyInervaDarkveinDoorTwo, true);
+                        HandleGameObject(councilOfBloodTopDoorLeft, true);
+                        HandleGameObject(councilOfBloodTopDoorRight, true);
+                    }
+                    break;
+                case DATA_COUNCIL_OF_BLOOD:
+                    if (state == DONE)
+                    {
+                        HandleGameObject(sludgefistDoorLeft, true);
+                        HandleGameObject(sludgefistDoorRight, true);
+                        if (Creature* Sludgefist = instance->GetCreature(sludgefist))
+                        {
+                            Sludgefist->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                            Sludgefist->UpdatePosition(-1865.940f, 6721.381f, 4319.212f, 1.600f, true);
+                        }
+                    }
+                    break;
+                case DATA_STONE_LEGION_GENERALS:
+                    if (state == DONE)
+                    {
+                        HandleGameObject(sireDenathriusDoor, true);
+                    }
+                    break;
+                }
+                return true;
+            }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_castle_nathria_InstanceMapScript(map);
     }
 };
 
@@ -227,6 +238,6 @@ struct at_nathria_nightcloak : public AreaTriggerAI
 
 void AddSC_instance_castle_nathria()
 {
-    RegisterInstanceScript(instance_castle_nathria, 2296);
+    new instance_castle_nathria();
     RegisterAreaTriggerAI(at_nathria_nightcloak);
 }

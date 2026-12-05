@@ -24,56 +24,67 @@
 #include "Scenario.h"
 #include "uncharted_island.h"
 
-struct scenario_uncharted_island_tutorial : public InstanceScript
+class scenario_uncharted_island_tutorial : public InstanceMapScript
 {
-    scenario_uncharted_island_tutorial(InstanceMap* map) : InstanceScript(map) { }
+public:
+    scenario_uncharted_island_tutorial() : InstanceMapScript("scenario_uncharted_island_tutorial", 1955) { }
 
-    void OnPlayerEnter(Player* player) override
+    struct scenario_uncharted_island_tutorial_InstanceMapScript : public InstanceScript
     {
-        if (!player->GetScenario())
-            return;
+            scenario_uncharted_island_tutorial_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
 
-        Creature* rez = ObjectAccessor::GetCreature(*player, guid_rez);
-        if (rez != nullptr)
-        {
-           // std::string text = "";
-            rez->AI()->Talk(0);
-        }
-    }
+            void OnPlayerEnter(Player* player) override
+            {
+                if (!player->GetScenario())
+                    return;
 
-    void OnCompletedCriteriaTree(CriteriaTree const* tree) override
-    {
-            
-    }
+                Creature* rez = ObjectAccessor::GetCreature(*player, guid_rez);
+                if (rez != nullptr)
+                {
+                   // std::string text = "";
+                    rez->AI()->Talk(0);
+                }
+            }
 
-    void OnCreatureCreate(Creature* creature) override
-    {
-        switch (creature->GetEntry())
-        {
-        case NPC_CAPTAIN_REZ:
-            guid_rez = creature->GetGUID();
-            break;
-        default:
-            break;
-        }
+            void OnCompletedCriteriaTree(CriteriaTree const* tree) override
+            {
+
+            }
+
+            void OnCreatureCreate(Creature* creature) override
+            {
+                switch (creature->GetEntry())
+                {
+                case NPC_CAPTAIN_REZ:
+                    guid_rez = creature->GetGUID();
+                    break;
+                default:
+                    break;
+                }
+            };
+
+            ObjectGuid GetGuidData(uint32 type) const override
+            {
+                switch (type)
+                {
+                case DATA_CAPTAIN_REZ:
+                    return guid_rez;
+                default:
+                    break;
+                }
+                return ObjectGuid::Empty;
+            }
+        protected:
+            ObjectGuid guid_rez;
     };
 
-    ObjectGuid GetGuidData(uint32 type) const override
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        switch (type)
-        {
-        case DATA_CAPTAIN_REZ:
-            return guid_rez;
-        default:
-            break;
-        }
-        return ObjectGuid::Empty;
+        return new scenario_uncharted_island_tutorial_InstanceMapScript(map);
     }
-protected:
-    ObjectGuid guid_rez;
 };
 
 void AddSC_scenario_uncharted_island_tutorial()
 {
-    RegisterInstanceScript(scenario_uncharted_island_tutorial, 1955);
+    new scenario_uncharted_island_tutorial();
 }

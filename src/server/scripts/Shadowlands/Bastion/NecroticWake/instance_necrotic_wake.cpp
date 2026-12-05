@@ -22,19 +22,30 @@
 #include "Transport.h"
 #include "TransportMgr.h"
 
-struct instance_necrotic_wake : public InstanceScript
+class instance_necrotic_wake : public InstanceMapScript
 {
-    instance_necrotic_wake(InstanceMap* map) : InstanceScript(map)
+public:
+    instance_necrotic_wake() : InstanceMapScript("instance_necrotic_wake", 2286) { }
+
+    struct instance_necrotic_wake_InstanceMapScript : public InstanceScript
     {
-        if (Transport* transport = sTransportMgr->CreateTransport(GO_NECROPOLIS_TRANSPORT, UI64LIT(0), instance))
-        {
-            transport->SetDynamicFlags(GO_DYNFLAG_LO_STOPPED);
-            transport->SetFlags(GameObjectFlags(GO_FLAG_MAP_OBJECT | GO_FLAG_NODESPAWN | GO_FLAG_TRANSPORT));
-        }
+            instance_necrotic_wake_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {
+                if (Transport* transport = sTransportMgr->CreateTransport(GO_NECROPOLIS_TRANSPORT, UI64LIT(0), instance))
+                {
+                    transport->SetDynamicFlags(GO_DYNFLAG_LO_STOPPED);
+                    transport->SetFlags(GameObjectFlags(GO_FLAG_MAP_OBJECT | GO_FLAG_NODESPAWN | GO_FLAG_TRANSPORT));
+                }
+            }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_necrotic_wake_InstanceMapScript(map);
     }
 };
 
 void AddSC_instance_necrotic_wake()
 {
-    RegisterInstanceScript(instance_necrotic_wake, 2286);
+    new instance_necrotic_wake();
 }

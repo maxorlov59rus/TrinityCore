@@ -29,6 +29,7 @@
 #include "SpellAuraEffects.h"
 #include "TemporarySummon.h"
 #include "uldir.h"
+#include "SceneMgr.h"
 
 enum Spells
 {
@@ -200,7 +201,9 @@ private:
             instance->DoCompleteAchievement(ACHIEVEMENT_VECTIS_MYTHIC);
         AddTimedDelayedOperation(6000, [this]() -> void
         {
-            instance->DoPlayScenePackageIdOnPlayers(SCENE_STAIRS);
+            for (auto itr = me->GetMap()->GetPlayers().begin(); itr != me->GetMap()->GetPlayers().end(); ++itr)
+                if (Player* player = itr->GetSource())
+                    player->GetSceneMgr().PlaySceneByPackageId(SCENE_STAIRS, SceneFlag::None);
         });
         CleanEncounter(instance, me);
     }

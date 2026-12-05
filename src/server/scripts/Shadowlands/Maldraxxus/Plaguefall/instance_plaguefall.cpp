@@ -27,12 +27,23 @@
 #include "plaguefall.h"
 
 //2289
-struct instance_plaguefall : public InstanceScript
+class instance_plaguefall : public InstanceMapScript
 {
-    instance_plaguefall(InstanceMap* map) : InstanceScript(map) {  }
+public:
+    instance_plaguefall() : InstanceMapScript("instance_plaguefall", 2289) { }
+
+    struct instance_plaguefall_InstanceMapScript : public InstanceScript
+    {
+            instance_plaguefall_InstanceMapScript(InstanceMap* map) : InstanceScript(map) {  }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_plaguefall_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_plaguefall()
 {
-    RegisterInstanceScript(instance_plaguefall, 2289);
+    new instance_plaguefall();
 }

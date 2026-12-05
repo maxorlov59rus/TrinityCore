@@ -628,103 +628,81 @@ public:
 };
 
 // 295249
-class bfa_spell_delirium_realm_aura : public SpellScriptLoader
+class bfa_spell_delirium_realm_aura_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_delirium_realm_aura() : SpellScriptLoader("bfa_spell_delirium_realm_aura") { }
+PrepareAuraScript(bfa_spell_delirium_realm_aura_AuraScript);
 
-    class bfa_spell_delirium_realm_aura_AuraScript : public AuraScript
+void OnPeriodic(AuraEffect const* aurEff)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    if (Aura* hysteria = target->AddAura(SPELL_HYSTERIA, target))
+        hysteria->SetStackAmount(hysteria->GetStackAmount() + 1);
+}
+
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    if (mode == AURA_REMOVE_BY_DEATH)
     {
-        PrepareAuraScript(bfa_spell_delirium_realm_aura_AuraScript);
-
-        void OnPeriodic(AuraEffect const* aurEff)
+        if (Unit* zaqul = target->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
         {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
+            bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
 
-            if (Aura* hysteria = target->AddAura(SPELL_HYSTERIA, target))
-                hysteria->SetStackAmount(hysteria->GetStackAmount() + 1);
+            ai->SetCustomPhase(target, 2, true);
         }
-
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
-
-            if (mode == AURA_REMOVE_BY_DEATH)
-            {
-                if (Unit* zaqul = target->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
-                {
-                    bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
-
-                    ai->SetCustomPhase(target, 2, true);
-                }
-                Player* player = target->ToPlayer();
-                if (player)
-                    player->ResurrectPlayer(50.0f);
-                target->AddAura(SPELL_SHATTERED_PSYCHE, target);
-            }
-        }
-
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_delirium_realm_aura_AuraScript::OnPeriodic, EFFECT_3, SPELL_AURA_PERIODIC_DUMMY);
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_delirium_realm_aura_AuraScript::OnRemove, EFFECT_6, SPELL_AURA_SCREEN_EFFECT, AURA_EFFECT_HANDLE_REAL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_delirium_realm_aura_AuraScript();
+        Player* player = target->ToPlayer();
+        if (player)
+            player->ResurrectPlayer(50.0f);
+        target->AddAura(SPELL_SHATTERED_PSYCHE, target);
     }
+}
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_delirium_realm_aura_AuraScript::OnPeriodic, EFFECT_3, SPELL_AURA_PERIODIC_DUMMY);
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_delirium_realm_aura_AuraScript::OnRemove, EFFECT_6, SPELL_AURA_SCREEN_EFFECT, AURA_EFFECT_HANDLE_REAL);
+}
+
 };
 
 // 296262
-class bfa_spell_delirium_realm_cast : public SpellScriptLoader
+class bfa_spell_delirium_realm_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_delirium_realm_cast() : SpellScriptLoader("bfa_spell_delirium_realm_cast") { }
+PrepareSpellScript(bfa_spell_delirium_realm_cast_SpellScript);
 
-    class bfa_spell_delirium_realm_cast_SpellScript : public SpellScript
+void HandleDummy()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+    std::list<AreaTrigger*> realms;
+    caster->GetAreaTriggerListWithSpellIDInRange(realms, SPELL_CAUSTIC_DELIRIUM_AT, 30.0f);
+    if (!realms.empty())
     {
-        PrepareSpellScript(bfa_spell_delirium_realm_cast_SpellScript);
-
-        void HandleDummy()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-            std::list<AreaTrigger*> realms;
-            caster->GetAreaTriggerListWithSpellIDInRange(realms, SPELL_CAUSTIC_DELIRIUM_AT, 30.0f);
-            if (!realms.empty())
-            {
-                for (auto realmzone : realms)
-                    realmzone->Remove();
-            }
-
-            for (uint8 i = 0; i < 3; ++i)
-            {
-                float x = caster->GetPositionX() + 5.0f * cos(i * M_PI / 5);
-                float y = caster->GetPositionY();
-                float z = caster->GetPositionZ();
-                caster->CastSpell(SPELL_CAUSTIC_DELIRIUM_AT, true);
-            }
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_delirium_realm_cast_SpellScript::HandleDummy);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_delirium_realm_cast_SpellScript();
+        for (auto realmzone : realms)
+            realmzone->Remove();
     }
+
+    for (uint8 i = 0; i < 3; ++i)
+    {
+        float x = caster->GetPositionX() + 5.0f * cos(i * M_PI / 5);
+        float y = caster->GetPositionY();
+        float z = caster->GetPositionZ();
+        caster->CastSpell(SPELL_CAUSTIC_DELIRIUM_AT, true);
+    }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_delirium_realm_cast_SpellScript::HandleDummy);
+}
+
 };
 
 // 17037 
@@ -861,264 +839,193 @@ public:
 };
 
 // 295173
-class bfa_spell_fear_realm_hysteria : public SpellScriptLoader
+class bfa_spell_fear_realm_hysteria_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_fear_realm_hysteria() : SpellScriptLoader("bfa_spell_fear_realm_hysteria") { }
+PrepareAuraScript(bfa_spell_fear_realm_hysteria_AuraScript);
 
-    class bfa_spell_fear_realm_hysteria_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_fear_realm_hysteria_AuraScript);
+void HandlePeriodic(AuraEffect const* aureff)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+    if (!caster || !target)
+        return;
 
-        void HandlePeriodic(AuraEffect const* aureff)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-            if (!caster || !target)
-                return;
+    //if (Aura* hysteria = target->AddAura(SPELL_HYSTERIA, target))
+}
 
-            //if (Aura* hysteria = target->AddAura(SPELL_HYSTERIA, target))
-        }
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_fear_realm_hysteria_AuraScript::HandlePeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
+}
 
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_fear_realm_hysteria_AuraScript::HandlePeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_fear_realm_hysteria_AuraScript();
-    }
 };
 
 // 292963
-class bfa_spell_dread_aura : public SpellScriptLoader
+class bfa_spell_dread_aura_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_dread_aura() : SpellScriptLoader("bfa_spell_dread_aura") { }
+PrepareSpellScript(bfa_spell_dread_aura_SpellScript);
 
-    class bfa_spell_dread_aura_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 100.0f);
+    playerList.remove_if(checkSpecsPlayers());
+
+    if (playerList.size() >= (caster->GetMap()->IsMythic() ? 4 : 3))
+        playerList.resize((caster->GetMap()->IsMythic() ? 4 : 3));
+
+    if (!playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_dread_aura_SpellScript);
-
-        void HandleAfterCast()
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 100.0f);
-            playerList.remove_if(checkSpecsPlayers());
-
-            if (playerList.size() >= (caster->GetMap()->IsMythic() ? 4 : 3))
-                playerList.resize((caster->GetMap()->IsMythic() ? 4 : 3));
-
-            if (!playerList.empty())
-            {
-                for (auto player : playerList)
-                {
-                    player->AddAura(SPELL_DREAD, player);
-                }
-            }
+            player->AddAura(SPELL_DREAD, player);
         }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_dread_aura_SpellScript::HandleAfterCast);
-        }
-    };
-
-    class bfa_spell_dread_aura_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_dread_aura_AuraScript);
-
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
-
-            if (mode == AURA_REMOVE_BY_ENEMY_SPELL || mode == AURA_REMOVE_BY_EXPIRE)
-                target->CastSpell(target, SPELL_DREAD_DAMAGE, true);
-        }
-
-        void Register()
-        {
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_dread_aura_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_MOD_FEAR_2, AURA_EFFECT_HANDLE_REAL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_dread_aura_AuraScript();
     }
+}
 
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_dread_aura_SpellScript();
-    }
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_dread_aura_SpellScript::HandleAfterCast);
+}
+};
+
+class bfa_spell_dread_aura_AuraScript : public AuraScript
+{
+PrepareAuraScript(bfa_spell_dread_aura_AuraScript);
+
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    if (mode == AURA_REMOVE_BY_ENEMY_SPELL || mode == AURA_REMOVE_BY_EXPIRE)
+        target->CastSpell(target, SPELL_DREAD_DAMAGE, true);
+}
+
+void Register()
+{
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_dread_aura_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_MOD_FEAR_2, AURA_EFFECT_HANDLE_REAL);
+}
 };
 
 // 295444
-class bfa_spell_mind_tether_cast : public SpellScriptLoader
+class bfa_spell_mind_tether_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_mind_tether_cast() : SpellScriptLoader("bfa_spell_mind_tether_cast") { }
+PrepareSpellScript(bfa_spell_mind_tether_cast_SpellScript);
 
-    class bfa_spell_mind_tether_cast_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_mind_tether_cast_SpellScript);
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetHitUnit();
+    if (!caster)
+        return;
 
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster)
-                return;
+    if (target)
+        caster->CastSpell(target, SPELL_MIND_TETHER_LINKAGE, true);
+    else
+        caster->CastSpell(caster->GetVictim(), SPELL_SNAPPED, true);
+}
 
-            if (target)
-                caster->CastSpell(target, SPELL_MIND_TETHER_LINKAGE, true);
-            else
-                caster->CastSpell(caster->GetVictim(), SPELL_SNAPPED, true);
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_mind_tether_cast_SpellScript::HandleAfterCast);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_mind_tether_cast_SpellScript();
-    }
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_mind_tether_cast_SpellScript::HandleAfterCast);
+}
 };
 
 // 295498
-class bfa_spell_mind_tether_aura : public SpellScriptLoader
+class bfa_spell_mind_tether_aura_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_mind_tether_aura() : SpellScriptLoader("bfa_spell_mind_tether_aura") { }
+PrepareAuraScript(bfa_spell_mind_tether_aura_AuraScript);
 
-    class bfa_spell_mind_tether_aura_AuraScript : public AuraScript
+float range;
+Unit* nearestPlayer;
+uint32 damageReceived;
+
+bool Load()
+{
+    range = 30.0f;
+    damageReceived = 0;
+    nearestPlayer = NULL;
+    return true;
+}
+
+void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    std::list<Player*> playerList;
+    target->GetPlayerListInGrid(playerList, 50.0f);
+    if (playerList.size())
     {
-        PrepareAuraScript(bfa_spell_mind_tether_aura_AuraScript);
-
-        float range;
-        Unit* nearestPlayer;
-        uint32 damageReceived;
-
-        bool Load()
+        for (auto player : playerList)
         {
-            range = 30.0f;
-            damageReceived = 0;
-            nearestPlayer = NULL;
-            return true;
+            if (player->GetDistance(target) <= range)
+                nearestPlayer = player;
         }
-
-        void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
-
-            std::list<Player*> playerList;
-            target->GetPlayerListInGrid(playerList, 50.0f);
-            if (playerList.size())
-            {
-                for (auto player : playerList)
-                {
-                    if (player->GetDistance(target) <= range)
-                        nearestPlayer = player;
-                }
-            }
-
-            if (nearestPlayer)
-                target->AddAura(SPELL_MIND_TETHER_LINKAGE, nearestPlayer);
-        }
-
-        void Register()
-        {
-            OnEffectApply += AuraEffectApplyFn(bfa_spell_mind_tether_aura_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_mind_tether_aura_AuraScript();
     }
+
+    if (nearestPlayer)
+        target->AddAura(SPELL_MIND_TETHER_LINKAGE, nearestPlayer);
+}
+
+void Register()
+{
+    OnEffectApply += AuraEffectApplyFn(bfa_spell_mind_tether_aura_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
+}
 };
 
 // 296257
-class bfa_spell_fear_realm_cast : public SpellScriptLoader
+class bfa_spell_fear_realm_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_fear_realm_cast() : SpellScriptLoader("bfa_spell_fear_realm_cast") { }
+PrepareSpellScript(bfa_spell_fear_realm_cast_SpellScript);
 
-    class bfa_spell_fear_realm_cast_SpellScript : public SpellScript
+void HandleDummy()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    if (Unit* zaqul = caster->ToCreature())
     {
-        PrepareSpellScript(bfa_spell_fear_realm_cast_SpellScript);
+        bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
 
-        void HandleDummy()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (Unit* zaqul = caster->ToCreature())
-            {
-                bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
-
-                ai->SwitchPhases(2);
-            }
-        }
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_fear_realm_cast_SpellScript::HandleDummy);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_fear_realm_cast_SpellScript();
+        ai->SwitchPhases(2);
     }
+}
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_fear_realm_cast_SpellScript::HandleDummy);
+}
 };
 
 // 301141
-class bfa_spell_crushing_grasp_cast : public SpellScriptLoader
+class bfa_spell_crushing_grasp_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_crushing_grasp_cast() : SpellScriptLoader("bfa_spell_crushing_grasp_cast") { }
+PrepareSpellScript(bfa_spell_crushing_grasp_cast_SpellScript);
 
-    class bfa_spell_crushing_grasp_cast_SpellScript : public SpellScript
+void HandleDummy()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    if (Unit* zaqul = caster->ToCreature())
     {
-        PrepareSpellScript(bfa_spell_crushing_grasp_cast_SpellScript);
-
-        void HandleDummy()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (Unit* zaqul = caster->ToCreature())
-            {
-                bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
-                ai->SelectRandomPosition();
-            }
-        }
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_crushing_grasp_cast_SpellScript::HandleDummy);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_crushing_grasp_cast_SpellScript();
+        bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
+        ai->SelectRandomPosition();
     }
+}
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_crushing_grasp_cast_SpellScript::HandleDummy);
+}
 };
 
 //151034
@@ -1188,34 +1095,23 @@ public:
 };
 
 // 294515
-class bfa_spell_dark_tear_cast : public SpellScriptLoader
+class bfa_spell_dark_tear_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_dark_tear_cast() : SpellScriptLoader("bfa_spell_dark_tear_cast") { }
+PrepareSpellScript(bfa_spell_dark_tear_cast_SpellScript);
 
-    class bfa_spell_dark_tear_cast_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_dark_tear_cast_SpellScript);
+void AfterCastDummy()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
 
-        void AfterCastDummy()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
+    caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
+}
 
-            caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_dark_tear_cast_SpellScript::AfterCastDummy);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_dark_tear_cast_SpellScript();
-    }
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_dark_tear_cast_SpellScript::AfterCastDummy);
+}
 };
 
 class bfa_npc_horrific_vision : public CreatureScript
@@ -1317,38 +1213,27 @@ public:
 };
 
 // 294652
-class bfa_spell_quivering_claws : public SpellScriptLoader
+class bfa_spell_quivering_claws_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_quivering_claws() : SpellScriptLoader("bfa_spell_quivering_claws") { }
+PrepareSpellScript(bfa_spell_quivering_claws_SpellScript);
 
-    class bfa_spell_quivering_claws_SpellScript : public SpellScript
+void HandleDummy()
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetHitUnit();
+    if (!target || !caster)
+        return;
+
+    if (Aura* hysteria = caster->AddAura(SPELL_HYSTERIA, target))
     {
-        PrepareSpellScript(bfa_spell_quivering_claws_SpellScript);
-
-        void HandleDummy()
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!target || !caster)
-                return;
-
-            if (Aura* hysteria = caster->AddAura(SPELL_HYSTERIA, target))
-            {
-                hysteria->SetStackAmount(hysteria->GetStackAmount() + 1);
-            }
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_quivering_claws_SpellScript::HandleDummy);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_quivering_claws_SpellScript();
+        hysteria->SetStackAmount(hysteria->GetStackAmount() + 1);
     }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_quivering_claws_SpellScript::HandleDummy);
+}
 };
 
 // 17455 
@@ -1436,252 +1321,192 @@ void OnUnitExit(Unit* unit)
     };
 
 // 302202
-class bfa_spell_return_to_reality_button : public SpellScriptLoader
+class bfa_spell_return_to_reality_button_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_return_to_reality_button() : SpellScriptLoader("bfa_spell_return_to_reality_button") { }
+PrepareSpellScript(bfa_spell_return_to_reality_button_SpellScript);
 
-    class bfa_spell_return_to_reality_button_SpellScript : public SpellScript
+void HandleDummy()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    caster->CastSpell(caster, SPELL_REALITY_PORTAL_BUTTON_SPELL_TRIGGERED, true);
+    if (Unit* zaqul = caster->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
     {
-        PrepareSpellScript(bfa_spell_return_to_reality_button_SpellScript);
+        bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
 
-        void HandleDummy()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            caster->CastSpell(caster, SPELL_REALITY_PORTAL_BUTTON_SPELL_TRIGGERED, true);
-            if (Unit* zaqul = caster->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
-            {
-                bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
-
-                ai->SetCustomPhase(caster, 1, true);
-            }
-            caster->RemoveAura(SPELL_REALITY_PORTAL_BUTTON);
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_return_to_reality_button_SpellScript::HandleDummy);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_return_to_reality_button_SpellScript();
+        ai->SetCustomPhase(caster, 1, true);
     }
+    caster->RemoveAura(SPELL_REALITY_PORTAL_BUTTON);
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_return_to_reality_button_SpellScript::HandleDummy);
+}
 };
 
 // 296022
-class bfa_spell_manic_dread_missile : public SpellScriptLoader
+class bfa_spell_manic_dread_missile_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_manic_dread_missile() : SpellScriptLoader("bfa_spell_manic_dread_missile") { }
+PrepareSpellScript(bfa_spell_manic_dread_missile_SpellScript);
 
-    class bfa_spell_manic_dread_missile_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_manic_dread_missile_SpellScript);
+void HandleDummy(SpellEffIndex /*effIndex*/)
+{
+    if (Unit* caster = GetCaster())
+        if (WorldLocation const* target = GetExplTargetDest())
+            caster->CastSpell(/*target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), */SPELL_CAUSTIC_DELIRIUM_AT, true);
+}
 
-        void HandleDummy(SpellEffIndex /*effIndex*/)
-        {
-            if (Unit* caster = GetCaster())
-                if (WorldLocation const* target = GetExplTargetDest())
-                    caster->CastSpell(/*target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), */SPELL_CAUSTIC_DELIRIUM_AT, true);
-        }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_manic_dread_missile_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-    };
-
-    SpellScript* GetSpellScript() const override
-    {
-        return new bfa_spell_manic_dread_missile_SpellScript();
-    }
+void Register() override
+{
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_manic_dread_missile_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+}
 };
 
 // 296018
-class bfa_spell_manic_dread_aura : public SpellScriptLoader
+class bfa_spell_manic_dread_aura_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_manic_dread_aura() : SpellScriptLoader("bfa_spell_manic_dread_aura") { }
+PrepareSpellScript(bfa_spell_manic_dread_aura_SpellScript);
 
-    class bfa_spell_manic_dread_aura_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 100.0f);
+    playerList.remove_if(checkSpecsPlayers());
+
+    if (playerList.size() >= (caster->GetMap()->IsMythic() ? 4 : 3))
+        playerList.resize((caster->GetMap()->IsMythic() ? 4 : 3));
+
+    if (!playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_manic_dread_aura_SpellScript);
-
-        void HandleAfterCast()
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 100.0f);
-            playerList.remove_if(checkSpecsPlayers());
-
-            if (playerList.size() >= (caster->GetMap()->IsMythic() ? 4 : 3))
-                playerList.resize((caster->GetMap()->IsMythic() ? 4 : 3));
-
-            if (!playerList.empty())
-            {
-                for (auto player : playerList)
-                {
-                    player->AddAura(SPELL_MANIC_DREAD_AURA, player);
-                }
-            }
+            player->AddAura(SPELL_MANIC_DREAD_AURA, player);
         }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_manic_dread_aura_SpellScript::HandleAfterCast);
-        }
-    };
-
-    class bfa_spell_manic_dread_aura_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_manic_dread_aura_AuraScript);
-
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
-
-            if (mode == AURA_REMOVE_BY_ENEMY_SPELL || mode == AURA_REMOVE_BY_EXPIRE)
-            {
-                if (Creature* zaqul = target->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
-                    zaqul->CastSpell(target, SPELL_MANIC_DREAD_MISSILE, true);
-            }
-        }
-
-        void Register()
-        {
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_manic_dread_aura_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_MOD_FEAR_2, AURA_EFFECT_HANDLE_REAL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_manic_dread_aura_AuraScript();
     }
+}
 
-    SpellScript* GetSpellScript() const
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_manic_dread_aura_SpellScript::HandleAfterCast);
+}
+};
+
+class bfa_spell_manic_dread_aura_AuraScript : public AuraScript
+{
+PrepareAuraScript(bfa_spell_manic_dread_aura_AuraScript);
+
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    if (mode == AURA_REMOVE_BY_ENEMY_SPELL || mode == AURA_REMOVE_BY_EXPIRE)
     {
-        return new bfa_spell_manic_dread_aura_SpellScript();
+        if (Creature* zaqul = target->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
+            zaqul->CastSpell(target, SPELL_MANIC_DREAD_MISSILE, true);
     }
+}
+
+void Register()
+{
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_manic_dread_aura_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_MOD_FEAR_2, AURA_EFFECT_HANDLE_REAL);
+}
 };
 
 // 295999
-class bfa_spell_caustic_delirium_aura : public SpellScriptLoader
+class bfa_spell_caustic_delirium_aura_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_caustic_delirium_aura() : SpellScriptLoader("bfa_spell_caustic_delirium_aura") { }
+PrepareAuraScript(bfa_spell_caustic_delirium_aura_AuraScript);
 
-    class bfa_spell_caustic_delirium_aura_AuraScript : public AuraScript
+void OnPeriodic(AuraEffect const* aurEff)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    if (this->GetStackAmount() >= 5)
     {
-        PrepareAuraScript(bfa_spell_caustic_delirium_aura_AuraScript);
-
-        void OnPeriodic(AuraEffect const* aurEff)
+        if (Unit* zaqul = target->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
         {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
+            bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
 
-            if (this->GetStackAmount() >= 5)
+            ai->SetCustomPhase(target, 3, true);
+            this->Remove();
+            if (target->GetMap()->IsHeroic() || target->GetMap()->IsMythic())
             {
-                if (Unit* zaqul = target->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
+                for (uint8 i = 0; i < 3; ++i)
                 {
-                    bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
-
-                    ai->SetCustomPhase(target, 3, true);
-                    this->Remove();
-                    if (target->GetMap()->IsHeroic() || target->GetMap()->IsMythic())
+                    Position random = target->GetRandomPoint(centerPos, 20.0f);
+                    if (Creature* tentacle = target->SummonCreature(NPC_TENTACLE_DELIRIUM, random, TEMPSUMMON_MANUAL_DESPAWN))
                     {
-                        for (uint8 i = 0; i < 3; ++i)
-                        {
-                            Position random = target->GetRandomPoint(centerPos, 20.0f);
-                            if (Creature* tentacle = target->SummonCreature(NPC_TENTACLE_DELIRIUM, random, TEMPSUMMON_MANUAL_DESPAWN))
-                            {
-                                tentacle->SetInCombatWithZone();
-                                ai->SetCustomPhase(tentacle, 3, true);
-                            }
-                        }
+                        tentacle->SetInCombatWithZone();
+                        ai->SetCustomPhase(tentacle, 3, true);
                     }
                 }
             }
         }
-
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_caustic_delirium_aura_AuraScript::OnPeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_caustic_delirium_aura_AuraScript();
     }
+}
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_caustic_delirium_aura_AuraScript::OnPeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
+}
 };
 
 // 296078
-class bfa_spell_dark_pulse_shield : public SpellScriptLoader
+class bfa_spell_dark_pulse_shield_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_dark_pulse_shield() : SpellScriptLoader("bfa_spell_dark_pulse_shield") { }
+PrepareAuraScript(bfa_spell_dark_pulse_shield_AuraScript);
 
-    class bfa_spell_dark_pulse_shield_AuraScript : public AuraScript
+void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    caster->CastSpell(caster, SPELL_DARK_PULSE_CAST_DAMAGE);
+}
+
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    if (mode == AURA_REMOVE_BY_INTERRUPT)
     {
-        PrepareAuraScript(bfa_spell_dark_pulse_shield_AuraScript);
-
-        void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            caster->CastSpell(caster, SPELL_DARK_PULSE_CAST_DAMAGE);
-        }
-
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (mode == AURA_REMOVE_BY_INTERRUPT)
-            {
-                caster->CastSpell(caster, SPELL_MIND_FRACTURE, true);
-                caster->CastStop(SPELL_DARK_PULSE_CAST_DAMAGE);
-            }
-        }
-
-        void CalculateAmount(AuraEffect const* auraEffect, int32& amount, bool& /*canBeRecalculated*/)
-        {
-            amount += GetCaster()->CountPctFromMaxHealth(5);
-        }
-
-        void OnAbsorb(AuraEffect* aurEff, DamageInfo& dmgInfo, uint32& absorbAmount)
-        {
-            if (dmgInfo.GetDamage() >= absorbAmount)
-                this->Remove(AURA_REMOVE_BY_INTERRUPT);
-        }
-
-        void Register()
-        {
-            DoEffectCalcAmount += AuraEffectCalcAmountFn(bfa_spell_dark_pulse_shield_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
-            OnEffectAbsorb += AuraEffectAbsorbFn(bfa_spell_dark_pulse_shield_AuraScript::OnAbsorb, EFFECT_0);
-            OnEffectApply += AuraEffectApplyFn(bfa_spell_dark_pulse_shield_AuraScript::OnApply, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL);
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_dark_pulse_shield_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_dark_pulse_shield_AuraScript();
+        caster->CastSpell(caster, SPELL_MIND_FRACTURE, true);
+        caster->CastStop(SPELL_DARK_PULSE_CAST_DAMAGE);
     }
+}
+
+void CalculateAmount(AuraEffect const* auraEffect, int32& amount, bool& /*canBeRecalculated*/)
+{
+    amount += GetCaster()->CountPctFromMaxHealth(5);
+}
+
+void OnAbsorb(AuraEffect* aurEff, DamageInfo& dmgInfo, uint32& absorbAmount)
+{
+    if (dmgInfo.GetDamage() >= absorbAmount)
+        this->Remove(AURA_REMOVE_BY_INTERRUPT);
+}
+
+void Register()
+{
+    DoEffectCalcAmount += AuraEffectCalcAmountFn(bfa_spell_dark_pulse_shield_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
+    OnEffectAbsorb += AuraEffectAbsorbFn(bfa_spell_dark_pulse_shield_AuraScript::OnAbsorb, EFFECT_0);
+    OnEffectApply += AuraEffectApplyFn(bfa_spell_dark_pulse_shield_AuraScript::OnApply, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL);
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_dark_pulse_shield_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL);
+}
 };
 
 class bfa_npc_tentacle_delirium : public CreatureScript
@@ -1737,55 +1562,44 @@ public:
 };
 
 // 301117
-class bfa_spell_dark_shield : public SpellScriptLoader
+class bfa_spell_dark_shield_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_dark_shield() : SpellScriptLoader("bfa_spell_dark_shield") { }
+PrepareAuraScript(bfa_spell_dark_shield_AuraScript);
 
-    class bfa_spell_dark_shield_AuraScript : public AuraScript
+void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    PhasingHandler::AddPhase(caster, 2, false);
+    caster->SummonCreature(NPC_ECHO_OF_FEAR, caster->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN);
+    PhasingHandler::AddPhase(caster, 3, false);
+    caster->SummonCreature(NPC_ECHO_OF_DELIRIUM, caster->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN);
+    PhasingHandler::AddPhase(caster, 1, true);
+
+    caster->CastSpell(caster, SPELL_PSYCHOTIC_SPLIT);
+}
+
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    if (mode == AURA_REMOVE_BY_INTERRUPT)
     {
-        PrepareAuraScript(bfa_spell_dark_shield_AuraScript);
-
-        void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            PhasingHandler::AddPhase(caster, 2, false);
-            caster->SummonCreature(NPC_ECHO_OF_FEAR, caster->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN);
-            PhasingHandler::AddPhase(caster, 3, false);
-            caster->SummonCreature(NPC_ECHO_OF_DELIRIUM, caster->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN);
-            PhasingHandler::AddPhase(caster, 1, true);
-
-            caster->CastSpell(caster, SPELL_PSYCHOTIC_SPLIT);
-        }
-
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (mode == AURA_REMOVE_BY_INTERRUPT)
-            {
-                caster->CastSpell(caster, SPELL_MIND_FRACTURE, true);
-                caster->CastStop(SPELL_PSYCHOTIC_SPLIT);
-            }
-        }
-
-        void Register()
-        {
-            OnEffectApply += AuraEffectApplyFn(bfa_spell_dark_shield_AuraScript::OnApply, EFFECT_0, SPELL_AURA_DAMAGE_IMMUNITY, AURA_EFFECT_HANDLE_REAL);
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_dark_shield_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_DAMAGE_IMMUNITY, AURA_EFFECT_HANDLE_REAL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_dark_shield_AuraScript();
+        caster->CastSpell(caster, SPELL_MIND_FRACTURE, true);
+        caster->CastStop(SPELL_PSYCHOTIC_SPLIT);
     }
+}
+
+void Register()
+{
+    OnEffectApply += AuraEffectApplyFn(bfa_spell_dark_shield_AuraScript::OnApply, EFFECT_0, SPELL_AURA_DAMAGE_IMMUNITY, AURA_EFFECT_HANDLE_REAL);
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_dark_shield_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_DAMAGE_IMMUNITY, AURA_EFFECT_HANDLE_REAL);
+}
+
 };
 
 class bfa_npc_echo_of_fear : public CreatureScript
@@ -2015,43 +1829,32 @@ public:
 };
 
 // 299617
-class bfa_spell_fear_gate_cast : public SpellScriptLoader
+class bfa_spell_fear_gate_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_fear_gate_cast() : SpellScriptLoader("bfa_spell_fear_gate_cast") { }
+PrepareSpellScript(bfa_spell_fear_gate_cast_SpellScript);
 
-    class bfa_spell_fear_gate_cast_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_fear_gate_cast_SpellScript);
+void HandleDummy()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
 
-        void HandleDummy()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
+    PhasingHandler::AddPhase(caster, 1, false);
+    caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
+    PhasingHandler::AddPhase(caster, 2, false);
+    caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
+    PhasingHandler::AddPhase(caster, 3, false);
+    caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
 
-            PhasingHandler::AddPhase(caster, 1, false);
-            caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
-            PhasingHandler::AddPhase(caster, 2, false);
-            caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
-            PhasingHandler::AddPhase(caster, 3, false);
-            caster->CastSpell(caster, SPELL_VOID_ERUPTION, true);
+    if (Creature* npc = caster->ToCreature())
+        npc->DespawnOrUnsummon(2 * IN_MILLISECONDS);
+}
 
-            if (Creature* npc = caster->ToCreature())
-                npc->DespawnOrUnsummon(2 * IN_MILLISECONDS);
-        }
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_fear_gate_cast_SpellScript::HandleDummy);
+}
 
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_fear_gate_cast_SpellScript::HandleDummy);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_fear_gate_cast_SpellScript();
-    }
 };
 
 class bfa_npc_fear_gate : public CreatureScript
@@ -2093,42 +1896,31 @@ public:
 };
 
 // 301427
-class bfa_spell_fear_gate_button : public SpellScriptLoader
+class bfa_spell_fear_gate_button_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_fear_gate_button() : SpellScriptLoader("bfa_spell_fear_gate_button") { }
+PrepareSpellScript(bfa_spell_fear_gate_button_SpellScript);
 
-    class bfa_spell_fear_gate_button_SpellScript : public SpellScript
+void HandleDummy()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    caster->CastSpell(caster, SPELL_FEAR_GATE_BUTTON_TRIGGERED, true);
+    caster->CastSpell(caster, SPELL_FEAR_GATE_MISC, true);
+    if (Unit* zaqul = caster->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
     {
-        PrepareSpellScript(bfa_spell_fear_gate_button_SpellScript);
+        bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
 
-        void HandleDummy()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            caster->CastSpell(caster, SPELL_FEAR_GATE_BUTTON_TRIGGERED, true);
-            caster->CastSpell(caster, SPELL_FEAR_GATE_MISC, true);
-            if (Unit* zaqul = caster->FindNearestCreature(BOSS_ZAQUL, 200.0f, true))
-            {
-                bfa_boss_zaqul::bfa_boss_zaqul_AI* ai = CAST_AI(bfa_boss_zaqul::bfa_boss_zaqul_AI, zaqul->GetAI());
-
-                ai->SetCustomPhase(caster, 1, true);
-            }
-            caster->RemoveAura(SPELL_FEAR_GATE_BUTTON);
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_fear_gate_button_SpellScript::HandleDummy);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_fear_gate_button_SpellScript();
+        ai->SetCustomPhase(caster, 1, true);
     }
+    caster->RemoveAura(SPELL_FEAR_GATE_BUTTON);
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_fear_gate_button_SpellScript::HandleDummy);
+}
 };
 
 class bfa_npc_teleporter_queen_azshara : public CreatureScript
@@ -2147,62 +1939,51 @@ public:
 };
 
 // 295498
-class bfa_spell_mind_tether_damage_share : public SpellScriptLoader
+class bfa_spell_mind_tether_damage_share_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_mind_tether_damage_share() : SpellScriptLoader("bfa_spell_mind_tether_damage_share") { }
+PrepareAuraScript(bfa_spell_mind_tether_damage_share_AuraScript);
 
-    class bfa_spell_mind_tether_damage_share_AuraScript : public AuraScript
+void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    uint32 sharedDamage = eventInfo.GetDamageInfo()->GetDamage();
+
+    std::list<Player*> players;
+    Map::PlayerList const& playerList = target->GetMap()->GetPlayers();
+    for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
+        if (Player* player = i->GetSource())
+            if (player->IsAlive() && player->HasAura(SPELL_MIND_TETHER_LINKAGE))
+                players.push_back(player);
+    Player* validTarget = NULL;
+    if (players.size())
     {
-        PrepareAuraScript(bfa_spell_mind_tether_damage_share_AuraScript);
-
-        void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
+        for (auto initialPlayer : players)
         {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
-
-            uint32 sharedDamage = eventInfo.GetDamageInfo()->GetDamage();
-
-            std::list<Player*> players;
-            Map::PlayerList const& playerList = target->GetMap()->GetPlayers();
-            for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
-                if (Player* player = i->GetSource())
-                    if (player->IsAlive() && player->HasAura(SPELL_MIND_TETHER_LINKAGE))
-                        players.push_back(player);
-            Player* validTarget = NULL;
-            if (players.size())
-            {
-                for (auto initialPlayer : players)
-                {
-                    if (initialPlayer == target)
-                        continue;
-                    initialPlayer = validTarget;
-                    break;
-                }
-            }
-            if (validTarget)
-            {
-             //   CustomSpellValues values;
-                //if (target->GetMap()->IsNormal())
-                //    values.AddSpellMod(SPELLVALUE_BASE_POINT0, (sharedDamage / 2));
-              //  else
-               //     values.AddSpellMod(SPELLVALUE_BASE_POINT0, sharedDamage);
-
-               // target->CastCustomSpell(SPELL_MIND_TETHER_LINKAGE_DAMAGE, values, validTarget, TRIGGERED_FULL_MASK);
-            }
+            if (initialPlayer == target)
+                continue;
+            initialPlayer = validTarget;
+            break;
         }
-
-        void Register()
-        {
-            OnEffectProc += AuraEffectProcFn(bfa_spell_mind_tether_damage_share_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_mind_tether_damage_share_AuraScript();
     }
+    if (validTarget)
+    {
+     //   CustomSpellValues values;
+        //if (target->GetMap()->IsNormal())
+        //    values.AddSpellMod(SPELLVALUE_BASE_POINT0, (sharedDamage / 2));
+      //  else
+       //     values.AddSpellMod(SPELLVALUE_BASE_POINT0, sharedDamage);
+
+       // target->CastCustomSpell(SPELL_MIND_TETHER_LINKAGE_DAMAGE, values, validTarget, TRIGGERED_FULL_MASK);
+    }
+}
+
+void Register()
+{
+    OnEffectProc += AuraEffectProcFn(bfa_spell_mind_tether_damage_share_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
+}
 };
 
 void AddSC_boss_zaqul()
@@ -2222,23 +2003,23 @@ void AddSC_boss_zaqul()
     RegisterAreaTriggerAI(bfa_at_delirium_realm_AI);
     RegisterAreaTriggerAI(bfa_at_nightmare_pool_AI);
     RegisterAreaTriggerAI(bfa_at_reality_portal_AI);
-    new bfa_spell_caustic_delirium_aura();
-    new bfa_spell_dark_shield();
-    new bfa_spell_mind_tether_damage_share();
-    new bfa_spell_fear_gate_button();
-    new bfa_spell_fear_gate_cast();
-    new bfa_spell_quivering_claws();
-    new bfa_spell_crushing_grasp_cast();
-    new bfa_spell_dark_pulse_shield();
-    new bfa_spell_dark_tear_cast();
-    new bfa_spell_delirium_realm_aura();
-    new bfa_spell_delirium_realm_cast();
-    new bfa_spell_dread_aura();
-    new bfa_spell_fear_realm_cast();
-    new bfa_spell_fear_realm_hysteria();
-    new bfa_spell_manic_dread_aura();
-    new bfa_spell_manic_dread_missile();
-    new bfa_spell_mind_tether_aura();
-    new bfa_spell_return_to_reality_button();
-    new bfa_spell_mind_tether_cast();
+    RegisterSpellScript(bfa_spell_caustic_delirium_aura_AuraScript);
+    RegisterSpellScript(bfa_spell_dark_shield_AuraScript);
+    RegisterSpellScript(bfa_spell_mind_tether_damage_share_AuraScript);
+    RegisterSpellScript(bfa_spell_fear_gate_button_SpellScript);
+    RegisterSpellScript(bfa_spell_fear_gate_cast_SpellScript);
+    RegisterSpellScript(bfa_spell_quivering_claws_SpellScript);
+    RegisterSpellScript(bfa_spell_crushing_grasp_cast_SpellScript);
+    RegisterSpellScript(bfa_spell_dark_pulse_shield_AuraScript);
+    RegisterSpellScript(bfa_spell_dark_tear_cast_SpellScript);
+    RegisterSpellScript(bfa_spell_delirium_realm_aura_AuraScript);
+    RegisterSpellScript(bfa_spell_delirium_realm_cast_SpellScript);
+    RegisterSpellAndAuraScriptPair(bfa_spell_dread_aura_SpellScript, bfa_spell_dread_aura_AuraScript);
+    RegisterSpellScript(bfa_spell_fear_realm_cast_SpellScript);
+    RegisterSpellScript(bfa_spell_fear_realm_hysteria_AuraScript);
+    RegisterSpellAndAuraScriptPair(bfa_spell_manic_dread_aura_SpellScript, bfa_spell_manic_dread_aura_AuraScript);
+    RegisterSpellScript(bfa_spell_manic_dread_missile_SpellScript);
+    RegisterSpellScript(bfa_spell_mind_tether_aura_AuraScript);
+    RegisterSpellScript(bfa_spell_return_to_reality_button_SpellScript);
+    RegisterSpellScript(bfa_spell_mind_tether_cast_SpellScript);
 }

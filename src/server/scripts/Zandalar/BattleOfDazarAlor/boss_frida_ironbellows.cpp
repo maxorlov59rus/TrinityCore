@@ -8,6 +8,9 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "battle_of_dazaralor.h"
+#include "SceneMgr.h"
+#include "Map.h"
+#include "Player.h"
 
 const Position adds_pos = { -631.0f, 1089.0f, 321.0f, 0.77f };
 
@@ -222,7 +225,9 @@ private:
            {
            {
                 InstanceScript* instance = rokhan->GetInstanceScript();
-                instance->DoPlayScenePackageIdOnPlayers(SCENE_BLOOD_MOON_RISING);
+                for (auto itr = rokhan->GetMap()->GetPlayers().begin(); itr != rokhan->GetMap()->GetPlayers().end(); ++itr)
+                    if (Player* player = itr->GetSource())
+                        player->GetSceneMgr().PlaySceneByPackageId(SCENE_BLOOD_MOON_RISING, SceneFlag::None);
                 rokhan->GetMotionMaster()->MovePoint(2, -843.791f, 991.902f, 320.982f, true);
                 if (auto* talanji = rokhan->FindNearestCreature(NPC_PRINCESS_TALANJI, 100.0f, true))
                 {

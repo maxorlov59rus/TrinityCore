@@ -27,17 +27,28 @@ enum SOBSpells
 	BLOOD_IN_THE_WATER_SCREEN_EFFECT = 279893,
 };
 
-struct instance_siege_of_boralus : public InstanceScript
+class instance_siege_of_boralus : public InstanceMapScript
 {
-	instance_siege_of_boralus(InstanceMap* map) : InstanceScript(map)
-    {
-        SetHeaders(DataHeader);
-        SetBossNumber(EncounterCount);
-    }
+public:
+    instance_siege_of_boralus() : InstanceMapScript("instance_siege_of_boralus", 1822) { }
 
-	void OnPlayerEnter(Player* player)
-	{
-	}
+    struct instance_siege_of_boralus_InstanceMapScript : public InstanceScript
+    {
+        	instance_siege_of_boralus_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {
+                SetHeaders(DataHeader);
+                SetBossNumber(EncounterCount);
+            }
+
+        	void OnPlayerEnter(Player* player)
+        	{
+        	}
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_siege_of_boralus_InstanceMapScript(map);
+    }
 };
 
 class blood_in_the_water : public PlayerScript
@@ -80,6 +91,6 @@ public:
 
 void AddSC_instance_siege_of_boralus()
 {
-    RegisterInstanceScript(instance_siege_of_boralus, 1822);
+    new instance_siege_of_boralus();
 	RegisterPlayerScript(blood_in_the_water);
 }

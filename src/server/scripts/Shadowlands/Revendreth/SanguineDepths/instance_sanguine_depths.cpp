@@ -18,12 +18,23 @@
 #include "Player.h"
 #include "InstanceScript.h"
 
-struct instance_sanquine_depths : public InstanceScript
+class instance_sanquine_depths : public InstanceMapScript
 {
-    instance_sanquine_depths(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_sanquine_depths() : InstanceMapScript("instance_sanquine_depths", 2284) { }
+
+    struct instance_sanquine_depths_InstanceMapScript : public InstanceScript
+    {
+            instance_sanquine_depths_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_sanquine_depths_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_sanquine_depths()
 {
-    RegisterInstanceScript(instance_sanquine_depths, 2284);
+    new instance_sanquine_depths();
 }

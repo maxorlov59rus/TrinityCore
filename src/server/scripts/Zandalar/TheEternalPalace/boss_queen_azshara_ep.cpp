@@ -1431,120 +1431,104 @@ class bfa_spell_ground_pound : public AuraScript
 };
 
 //299094
-class bfa_spell_beckon_cast : public SpellScriptLoader
+class bfa_spell_beckon_cast_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_beckon_cast() : SpellScriptLoader("bfa_spell_beckon_cast") { }
+PrepareAuraScript(bfa_spell_beckon_cast_AuraScript);
 
-    class bfa_spell_beckon_cast_AuraScript : public AuraScript
+bool phase_changed;
+
+bool Load()
+{
+    phase_changed = false;
+    return true;
+}
+
+void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+
+    Position azshara_position = caster->GetPosition();
+
+    if (!target || !caster)
+        return;
+
+    if (Creature* azshara = caster->ToCreature())
     {
-        PrepareAuraScript(bfa_spell_beckon_cast_AuraScript);
-
-        bool phase_changed;
-
-        bool Load()
+        if (CAST_AI(bfa_boss_queen_azshara, azshara->AI())->_beckonphase2 == true)
         {
-            phase_changed = false;
-            return true;
+            target->MovePosition(azshara_position, 10.0f, 15.0f);
+            phase_changed = true;
         }
-
-        void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-
-            Position azshara_position = caster->GetPosition();
-
-            if (!target || !caster)
-                return;
-
-            if (Creature* azshara = caster->ToCreature())
-            {
-                if (CAST_AI(bfa_boss_queen_azshara, azshara->AI())->_beckonphase2 == true)
-                {
-                    target->MovePosition(azshara_position, 10.0f, 15.0f);
-                    phase_changed = true;
-                }
-                else
-                    target->MovePosition(centerPos, 10.0f, 15.0f);
-            }
-        }
-
-        void HandlePeriodic(AuraEffect const* aureff)
-        {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
-            if (!phase_changed)
-            {
-                if (target->GetDistance(centerPos) <= 2.0f)
-                {
-                    this->Remove();
-                    target->CastSpell(target, SPELL_CRUSHING_DEPTHS_SUMMON, true);
-                    target->CastSpell(target, SPELL_CRUSHING_DEPTHS_AURA, true);
-                }
-            }
-            else
-            {
-                if (Creature* azshara = target->FindNearestCreature(NPC_QUEEN_AZSHARA, 100.0f, true))
-                {
-                    if (target->GetDistance(azshara->GetPosition()) <= 2.0f)
-                    {
-                        this->Remove();
-                        target->CastSpell(target, SPELL_DEVOTION, true);
-                        std::ostringstream str;
-                        str << target->GetName() << " |cFFF00000|h[Devotes]|h|r themseves to Azshara's cause!";
-                        GetCaster()->TextEmote(str.str().c_str(), 0, true);
-                    }
-                }
-            }
-        }
-
-        void Register()
-        {
-            OnEffectApply += AuraEffectApplyFn(bfa_spell_beckon_cast_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_beckon_cast_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    class bfa_spell_beckon_cast_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_beckon_cast_SpellScript);
-
-        void HandleBeckon()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 100.0f);
-            playerList.remove_if(noTanks());            
-
-            if (playerList.size() >= (caster->GetMap()->IsMythic() ? 4 : 2))
-                playerList.resize(caster->GetMap()->IsMythic() ? 4 : 2);
-
-            for (auto player : playerList)
-            {
-                caster->AddAura(SPELL_BECKON_CAST, player);
-            }
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_beckon_cast_SpellScript::HandleBeckon);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_beckon_cast_AuraScript();
+        else
+            target->MovePosition(centerPos, 10.0f, 15.0f);
     }
+}
 
-    SpellScript* GetSpellScript() const
+void HandlePeriodic(AuraEffect const* aureff)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
+    if (!phase_changed)
     {
-        return new bfa_spell_beckon_cast_SpellScript();
+        if (target->GetDistance(centerPos) <= 2.0f)
+        {
+            this->Remove();
+            target->CastSpell(target, SPELL_CRUSHING_DEPTHS_SUMMON, true);
+            target->CastSpell(target, SPELL_CRUSHING_DEPTHS_AURA, true);
+        }
     }
+    else
+    {
+        if (Creature* azshara = target->FindNearestCreature(NPC_QUEEN_AZSHARA, 100.0f, true))
+        {
+            if (target->GetDistance(azshara->GetPosition()) <= 2.0f)
+            {
+                this->Remove();
+                target->CastSpell(target, SPELL_DEVOTION, true);
+                std::ostringstream str;
+                str << target->GetName() << " |cFFF00000|h[Devotes]|h|r themseves to Azshara's cause!";
+                GetCaster()->TextEmote(str.str().c_str(), 0, true);
+            }
+        }
+    }
+}
+
+void Register()
+{
+    OnEffectApply += AuraEffectApplyFn(bfa_spell_beckon_cast_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_beckon_cast_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+}
+};
+
+class bfa_spell_beckon_cast_SpellScript : public SpellScript
+{
+PrepareSpellScript(bfa_spell_beckon_cast_SpellScript);
+
+void HandleBeckon()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 100.0f);
+    playerList.remove_if(noTanks());            
+
+    if (playerList.size() >= (caster->GetMap()->IsMythic() ? 4 : 2))
+        playerList.resize(caster->GetMap()->IsMythic() ? 4 : 2);
+
+    for (auto player : playerList)
+    {
+        caster->AddAura(SPELL_BECKON_CAST, player);
+    }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_beckon_cast_SpellScript::HandleBeckon);
+}
 };
 
 //155845
@@ -2304,7 +2288,7 @@ void AddSC_boss_queen_azshara_ep()
     RegisterSpellScript(bfa_spell_arcane_burst_dummy);
     RegisterSpellScript(bfa_spell_arcane_jolt);
     RegisterAuraScript(bfa_spell_arcane_mastery_periodic);
-    new bfa_spell_beckon_cast(); //RegisterSpellAndAuraScriptPair
+    RegisterSpellAndAuraScriptPair(bfa_spell_beckon_cast_SpellScript, bfa_spell_beckon_cast_AuraScript);
     RegisterAuraScript(bfa_spell_cursed_heart);
     RegisterSpellScript(bfa_spell_divide_and_conquer_cast);
     RegisterAuraScript(bfa_spell_ground_pound);

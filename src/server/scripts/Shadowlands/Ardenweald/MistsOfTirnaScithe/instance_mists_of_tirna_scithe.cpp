@@ -18,12 +18,23 @@
 #include "Player.h"
 #include "InstanceScript.h"
 
-struct instance_mists_of_tirna_scithe : public InstanceScript
+class instance_mists_of_tirna_scithe : public InstanceMapScript
 {
-    instance_mists_of_tirna_scithe(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_mists_of_tirna_scithe() : InstanceMapScript("instance_mists_of_tirna_scithe", 2290) { }
+
+    struct instance_mists_of_tirna_scithe_InstanceMapScript : public InstanceScript
+    {
+            instance_mists_of_tirna_scithe_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_mists_of_tirna_scithe_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_mists_of_tirna_scithe()
 {
-    RegisterInstanceScript(instance_mists_of_tirna_scithe, 2290);
+    new instance_mists_of_tirna_scithe();
 }

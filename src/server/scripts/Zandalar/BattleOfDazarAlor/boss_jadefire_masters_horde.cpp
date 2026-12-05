@@ -9,6 +9,9 @@
 #include "AreaTriggerAI.h"
 #include "MotionMaster.h"
 #include "battle_of_dazaralor.h"
+#include "SceneMgr.h"
+#include "Map.h"
+#include "Player.h"
 
 const Position living_bomb_pos_a = { -1853.448f, 778.556f, 53.784f, 0.025f };
 const Position living_bomb_pos_b = { -1811.786f, 801.702f, 53.390f, 0.033f };
@@ -224,7 +227,9 @@ private:
        _JustDied();
        deathCount++;
        if (this->deathCount == 2)
-           instance->DoPlayScenePackageIdOnPlayers(SCENE_BLOOD_MOON_RISING);
+           for (auto itr = me->GetMap()->GetPlayers().begin(); itr != me->GetMap()->GetPlayers().end(); ++itr)
+               if (Player* player = itr->GetSource())
+                   player->GetSceneMgr().PlaySceneByPackageId(SCENE_BLOOD_MOON_RISING, SceneFlag::None);
    }
 
    void JustSummoned(Creature* summon) override

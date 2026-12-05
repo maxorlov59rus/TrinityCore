@@ -905,205 +905,149 @@ public:
 };
 
 // 282395, 285412, 285411
-class bfa_spell_void_crash_damage : public SpellScriptLoader
+class bfa_spell_void_crash_damage_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_void_crash_damage() : SpellScriptLoader("bfa_spell_void_crash_damage") { }
+	PrepareSpellScript(bfa_spell_void_crash_damage_SpellScript);
 
-	class bfa_spell_void_crash_damage_SpellScript : public SpellScript
+	void OnSpellHit(SpellEffIndex)
 	{
-		PrepareSpellScript(bfa_spell_void_crash_damage_SpellScript);
+		Unit* caster = GetCaster();
+		Unit* target = GetHitUnit();
 
-		void OnSpellHit(SpellEffIndex)
+		if (!caster || !target)
+			return;
+
+		if (Creature* fathuul = target->FindNearestCreature(BOSS_FATHUUL_THE_FEARED, 500.0f, true))
 		{
-			Unit* caster = GetCaster();
-			Unit* target = GetHitUnit();
-
-			if (!caster || !target)
-				return;
-
-			if (Creature* fathuul = target->FindNearestCreature(BOSS_FATHUUL_THE_FEARED, 500.0f, true))
+			switch (GetSpellInfo()->Id)
 			{
-				switch (GetSpellInfo()->Id)
-				{
-				case SPELL_VOID_CRASH_BIG:
-					CAST_AI(bfa_boss_fathuul_the_feared::bfa_boss_fathuul_the_feared_AI, fathuul->AI())->NextVoidCrash(true, false, false);
-					break;
-				case SPELL_VOID_CRASH_MIDDLE:
-					CAST_AI(bfa_boss_fathuul_the_feared::bfa_boss_fathuul_the_feared_AI, fathuul->AI())->NextVoidCrash(false, true, false);
-					break;
-				case SPELL_VOID_CRASH_SMALL:
-					CAST_AI(bfa_boss_fathuul_the_feared::bfa_boss_fathuul_the_feared_AI, fathuul->AI())->NextVoidCrash(false, false, true);
-					break;
-				}
+			case SPELL_VOID_CRASH_BIG:
+				CAST_AI(bfa_boss_fathuul_the_feared::bfa_boss_fathuul_the_feared_AI, fathuul->AI())->NextVoidCrash(true, false, false);
+				break;
+			case SPELL_VOID_CRASH_MIDDLE:
+				CAST_AI(bfa_boss_fathuul_the_feared::bfa_boss_fathuul_the_feared_AI, fathuul->AI())->NextVoidCrash(false, true, false);
+				break;
+			case SPELL_VOID_CRASH_SMALL:
+				CAST_AI(bfa_boss_fathuul_the_feared::bfa_boss_fathuul_the_feared_AI, fathuul->AI())->NextVoidCrash(false, false, true);
+				break;
 			}
 		}
+	}
 
-		void Register()
-		{
-			OnEffectHitTarget += SpellEffectFn(bfa_spell_void_crash_damage_SpellScript::OnSpellHit, EFFECT_0, SPELL_EFFECT_TRIGGER_MISSILE);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_void_crash_damage_SpellScript();
+		OnEffectHitTarget += SpellEffectFn(bfa_spell_void_crash_damage_SpellScript::OnSpellHit, EFFECT_0, SPELL_EFFECT_TRIGGER_MISSILE);
 	}
 };
 
 // 282562
-class bfa_spell_promises_of_power : public SpellScriptLoader
+class bfa_spell_promises_of_power_AuraScript : public AuraScript
 {
 public:
-	bfa_spell_promises_of_power() : SpellScriptLoader("bfa_spell_promises_of_power")
-	{}
+	PrepareAuraScript(bfa_spell_promises_of_power_AuraScript);
 
-	class bfa_spell_promises_of_power_AuraScript : public AuraScript
+	void HandleEffectRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
 	{
-	public:
-		PrepareAuraScript(bfa_spell_promises_of_power_AuraScript);
+		if (!GetUnitOwner())
+			return;
 
-		void HandleEffectRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+		Unit* owner = GetUnitOwner();
+		AuraRemoveMode removeMode = GetTargetApplication()->GetRemoveMode();
+
+		if (removeMode == AURA_REMOVE_BY_ENEMY_SPELL)
 		{
-			if (!GetUnitOwner())
-				return;
-
-			Unit* owner = GetUnitOwner();
-			AuraRemoveMode removeMode = GetTargetApplication()->GetRemoveMode();
-
-			if (removeMode == AURA_REMOVE_BY_ENEMY_SPELL)
-			{
-				if(owner->GetMap()->IsHeroic() || owner->GetMap()->IsMythic())
-					owner->CastSpell(owner, SPELL_WRACK, true);
-			}
+			if(owner->GetMap()->IsHeroic() || owner->GetMap()->IsMythic())
+				owner->CastSpell(owner, SPELL_WRACK, true);
 		}
-		void Register()
-		{
-			AfterEffectRemove += AuraEffectRemoveFn(bfa_spell_promises_of_power_AuraScript::HandleEffectRemove, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
-		}
-	};
-
-	AuraScript* GetAuraScript() const
+	}
+	void Register()
 	{
-		return new bfa_spell_promises_of_power_AuraScript();
+		AfterEffectRemove += AuraEffectRemoveFn(bfa_spell_promises_of_power_AuraScript::HandleEffectRemove, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
 	}
 };
 
 
 // 282432
-class bfa_spell_crushing_doubt : public SpellScriptLoader
+class bfa_spell_crushing_doubt_AuraScript : public AuraScript
 {
-public:
-	bfa_spell_crushing_doubt() : SpellScriptLoader("bfa_spell_crushing_doubt") { }
+	PrepareAuraScript(bfa_spell_crushing_doubt_AuraScript);
 
-	class bfa_spell_crushing_doubt_AuraScript : public AuraScript
+	void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
 	{
-		PrepareAuraScript(bfa_spell_crushing_doubt_AuraScript);
+		Unit* caster = GetCaster();
+		Unit* target = GetTarget();
+		if (!caster || !target)
+			return;
 
-		void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
-		{
-			Unit* caster = GetCaster();
-			Unit* target = GetTarget();
-			if (!caster || !target)
-				return;
+		target->CastSpell(target, SPELL_CRUSHING_DOUBT_DAMAGE, true);
+	}
 
-			target->CastSpell(target, SPELL_CRUSHING_DOUBT_DAMAGE, true);
-		}
-
-		void Register()
-		{
-			OnEffectRemove += AuraEffectRemoveFn(bfa_spell_crushing_doubt_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
-		}
-	};
-
-	AuraScript* GetAuraScript() const
+	void Register()
 	{
-		return new bfa_spell_crushing_doubt_AuraScript();
+		OnEffectRemove += AuraEffectRemoveFn(bfa_spell_crushing_doubt_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
 	}
 };
 
 // 282386
-class bfa_spell_aphotic_blast : public SpellScriptLoader
+class bfa_spell_aphotic_blast_AuraScript : public AuraScript
 {
-public:
-	bfa_spell_aphotic_blast() : SpellScriptLoader("bfa_spell_aphotic_blast") { }
+	PrepareAuraScript(bfa_spell_aphotic_blast_AuraScript);
 
-	class bfa_spell_aphotic_blast_AuraScript : public AuraScript
+	void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
 	{
-		PrepareAuraScript(bfa_spell_aphotic_blast_AuraScript);
+		Unit* caster = GetCaster();
+		Unit* target = GetTarget();
+		if (!caster || !target)
+			return;
 
-		void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
-		{
-			Unit* caster = GetCaster();
-			Unit* target = GetTarget();
-			if (!caster || !target)
-				return;
+		target->CastSpell(target, SPELL_AGENT_OF_DEMISE, true);
+	}
 
-			target->CastSpell(target, SPELL_AGENT_OF_DEMISE, true);
-		}
-
-		void Register()
-		{
-			OnEffectRemove += AuraEffectRemoveFn(bfa_spell_aphotic_blast_AuraScript::OnRemove, EFFECT_1, SPELL_AURA_MOD_THREAT, AURA_EFFECT_HANDLE_REAL);
-		}
-	};
-
-	AuraScript* GetAuraScript() const
+	void Register()
 	{
-		return new bfa_spell_aphotic_blast_AuraScript();
+		OnEffectRemove += AuraEffectRemoveFn(bfa_spell_aphotic_blast_AuraScript::OnRemove, EFFECT_1, SPELL_AURA_MOD_THREAT, AURA_EFFECT_HANDLE_REAL);
 	}
 };
 // 282437
 #define SAFE_DISTANCE 30.0f
-class bfa_spell_crushing_doubt_damage : public SpellScriptLoader
+class bfa_spell_crushing_doubt_damage_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_crushing_doubt_damage() : SpellScriptLoader("bfa_spell_crushing_doubt_damage") {}
+	PrepareSpellScript(bfa_spell_crushing_doubt_damage_SpellScript);
 
-	class bfa_spell_crushing_doubt_damage_SpellScript : public SpellScript
+	void HandleEffectHitTarget(SpellEffIndex /*eff_idx*/)
 	{
-		PrepareSpellScript(bfa_spell_crushing_doubt_damage_SpellScript);
-
-		void HandleEffectHitTarget(SpellEffIndex /*eff_idx*/)
+		if (Unit* caster = GetCaster())
 		{
-			if (Unit* caster = GetCaster())
+			if (Unit* target = GetHitUnit())
 			{
-				if (Unit* target = GetHitUnit())
+				float distance = caster->GetExactDist2d(target);
+				uint32 mindmg = 0, maxdmg = 0;
+
+				switch (caster->GetMap()->GetDifficultyID())
 				{
-					float distance = caster->GetExactDist2d(target);
-					uint32 mindmg = 0, maxdmg = 0;
-
-					switch (caster->GetMap()->GetDifficultyID())
-					{
-					case DIFFICULTY_10_N:
-					case DIFFICULTY_25_N:
-						mindmg = 300000;
-						maxdmg = 400000;
-						break;
-					case DIFFICULTY_10_HC:
-					case DIFFICULTY_25_HC:
-						mindmg = 400000;
-						maxdmg = 500000;
-						break;
-					}
-
-					if (distance > SAFE_DISTANCE)
-						distance = SAFE_DISTANCE;
-
-					SetHitDamage(((mindmg / -SAFE_DISTANCE) * distance) + maxdmg);
+				case DIFFICULTY_10_N:
+				case DIFFICULTY_25_N:
+					mindmg = 300000;
+					maxdmg = 400000;
+					break;
+				case DIFFICULTY_10_HC:
+				case DIFFICULTY_25_HC:
+					mindmg = 400000;
+					maxdmg = 500000;
+					break;
 				}
+
+				if (distance > SAFE_DISTANCE)
+					distance = SAFE_DISTANCE;
+
+				SetHitDamage(((mindmg / -SAFE_DISTANCE) * distance) + maxdmg);
 			}
 		}
+	}
 
-		void Register()
-		{
-			OnEffectHitTarget += SpellEffectFn(bfa_spell_crushing_doubt_damage_SpellScript::HandleEffectHitTarget, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_crushing_doubt_damage_SpellScript();
+		OnEffectHitTarget += SpellEffectFn(bfa_spell_crushing_doubt_damage_SpellScript::HandleEffectHitTarget, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
 	}
 };
 
@@ -1660,70 +1604,48 @@ public:
 };
 
 // 282743
-class bfa_spell_storm_of_annihilation : public SpellScriptLoader
+class bfa_spell_storm_of_annihilation_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_storm_of_annihilation() : SpellScriptLoader("bfa_spell_storm_of_annihilation") { }
+	PrepareSpellScript(bfa_spell_storm_of_annihilation_SpellScript);
 
-	class bfa_spell_storm_of_annihilation_SpellScript : public SpellScript
+	void DealDamage()
 	{
-		PrepareSpellScript(bfa_spell_storm_of_annihilation_SpellScript);
-
-		void DealDamage()
+		if (Unit* caster = GetCaster())
 		{
-			if (Unit* caster = GetCaster())
+			if (Unit* target = GetHitUnit())
 			{
-				if (Unit* target = GetHitUnit())
-				{
-					if (target->HealthBelowPct(25))
-						caster->CastSpell(target, SPELL_ANNIHILATE, true);
-				}
+				if (target->HealthBelowPct(25))
+					caster->CastSpell(target, SPELL_ANNIHILATE, true);
 			}
 		}
+	}
 
-		void Register()
-		{
-			OnHit += SpellHitFn(bfa_spell_storm_of_annihilation_SpellScript::DealDamage);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_storm_of_annihilation_SpellScript();
+		OnHit += SpellHitFn(bfa_spell_storm_of_annihilation_SpellScript::DealDamage);
 	}
 };
 
 // 293300
-class bfa_spell_storm_essence : public SpellScriptLoader
+class bfa_spell_storm_essence_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_storm_essence() : SpellScriptLoader("bfa_spell_storm_essence") { }
+	PrepareSpellScript(bfa_spell_storm_essence_SpellScript);
 
-	class bfa_spell_storm_essence_SpellScript : public SpellScript
+	void DealDamage()
 	{
-		PrepareSpellScript(bfa_spell_storm_essence_SpellScript);
-
-		void DealDamage()
+		if (Unit* caster = GetCaster())
 		{
-			if (Unit* caster = GetCaster())
+			if (Unit* target = GetHitUnit())
 			{
-				if (Unit* target = GetHitUnit())
-				{
-					if (target->HealthBelowPct(25))
-						caster->CastSpell(target, SPELL_ANNIHILATE, true);
-				}
+				if (target->HealthBelowPct(25))
+					caster->CastSpell(target, SPELL_ANNIHILATE, true);
 			}
 		}
+	}
 
-		void Register()
-		{
-			OnHit += SpellHitFn(bfa_spell_storm_essence_SpellScript::DealDamage);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_storm_essence_SpellScript();
+		OnHit += SpellHitFn(bfa_spell_storm_essence_SpellScript::DealDamage);
 	}
 };
 
@@ -1740,13 +1662,13 @@ void AddSC_bfa_boss_restless_cabal()
 	new bfa_npc_trident_of_deep_ocean();
 	new bfa_npc_visage_from_beyond();
 
-	new bfa_spell_aphotic_blast();
-	new bfa_spell_crushing_doubt();
-	new bfa_spell_crushing_doubt_damage();
-	new bfa_spell_promises_of_power();
-	new bfa_spell_void_crash_damage();
-	new bfa_spell_storm_essence();
-	new bfa_spell_storm_of_annihilation();
+	RegisterSpellScript(bfa_spell_aphotic_blast_AuraScript);
+	RegisterSpellScript(bfa_spell_crushing_doubt_AuraScript);
+	RegisterSpellScript(bfa_spell_crushing_doubt_damage_SpellScript);
+	RegisterSpellScript(bfa_spell_promises_of_power_AuraScript);
+	RegisterSpellScript(bfa_spell_void_crash_damage_SpellScript);
+	RegisterSpellScript(bfa_spell_storm_essence_SpellScript);
+	RegisterSpellScript(bfa_spell_storm_of_annihilation_SpellScript);
 
     RegisterAreaTriggerAI(bfa_at_void_essence_AI);
 }

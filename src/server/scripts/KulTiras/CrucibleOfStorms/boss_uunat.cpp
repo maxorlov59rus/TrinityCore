@@ -1075,49 +1075,38 @@ public:
 };
 
 // 293968, 282405, 282418
-class bfa_spell_void_crash_missile : public SpellScriptLoader
+class bfa_spell_void_crash_missile_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_void_crash_missile() : SpellScriptLoader("bfa_spell_void_crash_missile") { }
+	PrepareSpellScript(bfa_spell_void_crash_missile_SpellScript);
 
-	class bfa_spell_void_crash_missile_SpellScript : public SpellScript
+	void OnSpellHit(SpellEffIndex)
 	{
-		PrepareSpellScript(bfa_spell_void_crash_missile_SpellScript);
+		Unit* caster = GetCaster();
+		Unit* target = GetHitUnit();
 
-		void OnSpellHit(SpellEffIndex)
+		if (!caster || !target)
+			return;
+
+		if (Creature* uunat = target->FindNearestCreature(BOSS_UUNAT, 500.0f, true))
 		{
-			Unit* caster = GetCaster();
-			Unit* target = GetHitUnit();
-
-			if (!caster || !target)
-				return;
-
-			if (Creature* uunat = target->FindNearestCreature(BOSS_UUNAT, 500.0f, true))
+			switch (GetSpellInfo()->Id)
 			{
-				switch (GetSpellInfo()->Id)
-				{
-				case SPELL_VOID_CRASH_BIG:
-					CAST_AI(bfa_boss_uunat::bfa_boss_uunat_AI, uunat->AI())->NextVoidCrash(true, false, false);
-					break;
-				case SPELL_VOID_CRASH_MID:
-					CAST_AI(bfa_boss_uunat::bfa_boss_uunat_AI, uunat->AI())->NextVoidCrash(false, true, false);
-					break;
-				case SPELL_VOID_CRASH_LOW:
-					CAST_AI(bfa_boss_uunat::bfa_boss_uunat_AI, uunat->AI())->NextVoidCrash(false, false, true);
-					break;
-				}
+			case SPELL_VOID_CRASH_BIG:
+				CAST_AI(bfa_boss_uunat::bfa_boss_uunat_AI, uunat->AI())->NextVoidCrash(true, false, false);
+				break;
+			case SPELL_VOID_CRASH_MID:
+				CAST_AI(bfa_boss_uunat::bfa_boss_uunat_AI, uunat->AI())->NextVoidCrash(false, true, false);
+				break;
+			case SPELL_VOID_CRASH_LOW:
+				CAST_AI(bfa_boss_uunat::bfa_boss_uunat_AI, uunat->AI())->NextVoidCrash(false, false, true);
+				break;
 			}
 		}
+	}
 
-		void Register()
-		{
-			OnEffectHitTarget += SpellEffectFn(bfa_spell_void_crash_missile_SpellScript::OnSpellHit, EFFECT_0, SPELL_EFFECT_TRIGGER_MISSILE);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_void_crash_missile_SpellScript();
+		OnEffectHitTarget += SpellEffectFn(bfa_spell_void_crash_missile_SpellScript::OnSpellHit, EFFECT_0, SPELL_EFFECT_TRIGGER_MISSILE);
 	}
 };
 
@@ -1445,41 +1434,30 @@ at->Remove();
 	};
 
 // 285638
-class bfa_spell_gift_of_nzoth_hysteria : public SpellScriptLoader
+class bfa_spell_gift_of_nzoth_hysteria_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_gift_of_nzoth_hysteria() : SpellScriptLoader("bfa_spell_gift_of_nzoth_hysteria") {}
+	PrepareSpellScript(bfa_spell_gift_of_nzoth_hysteria_SpellScript);
 
-	class bfa_spell_gift_of_nzoth_hysteria_SpellScript : public SpellScript
+	void HandleAfterCast()
 	{
-		PrepareSpellScript(bfa_spell_gift_of_nzoth_hysteria_SpellScript);
+		Unit* caster = GetCaster();
+		if (!caster)
+			return;
 
-		void HandleAfterCast()
+		std::list<Creature*> creatureList;
+		caster->GetCreatureListWithEntryInGrid(creatureList, NPC_UNDYING_GUARDIAN, 200.0f);
+		caster->GetCreatureListWithEntryInGrid(creatureList, NPC_SWARMING_VOIDSPAWN, 200.0f);
+		caster->GetCreatureListWithEntryInGrid(creatureList, NPC_PRIMORDIAL_MINDBENDER, 200.0f);
+		if (!creatureList.empty())
 		{
-			Unit* caster = GetCaster();
-			if (!caster)
-				return;
-
-			std::list<Creature*> creatureList;
-			caster->GetCreatureListWithEntryInGrid(creatureList, NPC_UNDYING_GUARDIAN, 200.0f);
-			caster->GetCreatureListWithEntryInGrid(creatureList, NPC_SWARMING_VOIDSPAWN, 200.0f);
-			caster->GetCreatureListWithEntryInGrid(creatureList, NPC_PRIMORDIAL_MINDBENDER, 200.0f);
-			if (!creatureList.empty())
-			{
-				for (auto creature : creatureList)
-					caster->AddAura(SPELL_GIFT_OF_NZOTH_HYSTERIA_AURA, creature);
-			}
+			for (auto creature : creatureList)
+				caster->AddAura(SPELL_GIFT_OF_NZOTH_HYSTERIA_AURA, creature);
 		}
+	}
 
-		void Register()
-		{
-			AfterCast += SpellCastFn(bfa_spell_gift_of_nzoth_hysteria_SpellScript::HandleAfterCast);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_gift_of_nzoth_hysteria_SpellScript();
+		AfterCast += SpellCastFn(bfa_spell_gift_of_nzoth_hysteria_SpellScript::HandleAfterCast);
 	}
 };
 
@@ -1638,35 +1616,24 @@ public:
 };
 
 // 284684
-class bfa_spell_void_stone_relic_remove : public SpellScriptLoader
+class bfa_spell_void_stone_relic_remove_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_void_stone_relic_remove() : SpellScriptLoader("bfa_spell_void_stone_relic_remove") { }
+	PrepareSpellScript(bfa_spell_void_stone_relic_remove_SpellScript);
 
-	class bfa_spell_void_stone_relic_remove_SpellScript : public SpellScript
+	void HandleAfterCast()
 	{
-		PrepareSpellScript(bfa_spell_void_stone_relic_remove_SpellScript);
+		Unit* caster = GetCaster();
+		if (!caster)
+			return;
+		caster->RemoveAura(SPELL_VOID_STONE_BUTTON);
+		caster->AddAura(SPELL_FEEDBACK_VOID, caster);
+		if (Creature* relicnpc = caster->SummonCreature(NPC_VOID_RELIC, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN))
+			relicnpc->AI()->DoAction(ACTION_REGEN_RELIC);
+	}
 
-		void HandleAfterCast()
-		{
-			Unit* caster = GetCaster();
-			if (!caster)
-				return;
-			caster->RemoveAura(SPELL_VOID_STONE_BUTTON);
-			caster->AddAura(SPELL_FEEDBACK_VOID, caster);
-			if (Creature* relicnpc = caster->SummonCreature(NPC_VOID_RELIC, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN))
-				relicnpc->AI()->DoAction(ACTION_REGEN_RELIC);
-		}
-
-		void Register()
-		{
-			AfterCast += SpellCastFn(bfa_spell_void_stone_relic_remove_SpellScript::HandleAfterCast);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_void_stone_relic_remove_SpellScript();
+		AfterCast += SpellCastFn(bfa_spell_void_stone_relic_remove_SpellScript::HandleAfterCast);
 	}
 };
 
@@ -1754,36 +1721,25 @@ public:
 };
 
 // 284768
-class bfa_spell_trident_of_deep_ocean_relic_remove : public SpellScriptLoader
+class bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_trident_of_deep_ocean_relic_remove() : SpellScriptLoader("bfa_spell_trident_of_deep_ocean_relic_remove") { }
+	PrepareSpellScript(bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript);
 
-	class bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript : public SpellScript
+	void HandleAfterCast()
 	{
-		PrepareSpellScript(bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript);
+		Unit* caster = GetCaster();
+		if (!caster)
+			return;
+		caster->RemoveAura(SPELL_TRIDENT_OF_DEEP_OCEAN_BUTTON);
+		caster->AddAura(SPELL_FEEDBACK_OCEAN, caster);
+		caster->SummonCreature(NPC_OCEAN_RUNE, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN);
+		if (Creature* relicnpc = caster->SummonCreature(NPC_TRIDENT_RELIC, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN))
+			relicnpc->AI()->DoAction(ACTION_REGEN_RELIC);
+	}
 
-		void HandleAfterCast()
-		{
-			Unit* caster = GetCaster();
-			if (!caster)
-				return;
-			caster->RemoveAura(SPELL_TRIDENT_OF_DEEP_OCEAN_BUTTON);
-			caster->AddAura(SPELL_FEEDBACK_OCEAN, caster);
-			caster->SummonCreature(NPC_OCEAN_RUNE, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN);
-			if (Creature* relicnpc = caster->SummonCreature(NPC_TRIDENT_RELIC, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN))
-				relicnpc->AI()->DoAction(ACTION_REGEN_RELIC);
-		}
-
-		void Register()
-		{
-			AfterCast += SpellCastFn(bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript::HandleAfterCast);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript();
+		AfterCast += SpellCastFn(bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript::HandleAfterCast);
 	}
 };
 
@@ -1871,69 +1827,47 @@ public:
 };
 
 // 284569
-class bfa_spell_tempest_caller_relic_remove : public SpellScriptLoader
+class bfa_spell_tempest_caller_relic_remove_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_tempest_caller_relic_remove() : SpellScriptLoader("bfa_spell_tempest_caller_relic_remove") { }
+	PrepareSpellScript(bfa_spell_tempest_caller_relic_remove_SpellScript);
 
-	class bfa_spell_tempest_caller_relic_remove_SpellScript : public SpellScript
+	void HandleAfterCast()
 	{
-		PrepareSpellScript(bfa_spell_tempest_caller_relic_remove_SpellScript);
+		Unit* caster = GetCaster();
+		if (!caster)
+			return;
+		caster->RemoveAura(SPELL_TEMPEST_CALLER_BUTTON);
+		caster->AddAura(SPELL_FEEDBACK_STORM, caster);
+		if(Creature* relicnpc = caster->SummonCreature(NPC_TEMPEST_RELIC, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN))
+			relicnpc->AI()->DoAction(ACTION_REGEN_RELIC);
+	}
 
-		void HandleAfterCast()
-		{
-			Unit* caster = GetCaster();
-			if (!caster)
-				return;
-			caster->RemoveAura(SPELL_TEMPEST_CALLER_BUTTON);
-			caster->AddAura(SPELL_FEEDBACK_STORM, caster);
-			if(Creature* relicnpc = caster->SummonCreature(NPC_TEMPEST_RELIC, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN))
-				relicnpc->AI()->DoAction(ACTION_REGEN_RELIC);
-		}
-
-		void Register()
-		{
-			AfterCast += SpellCastFn(bfa_spell_tempest_caller_relic_remove_SpellScript::HandleAfterCast);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_tempest_caller_relic_remove_SpellScript();
+		AfterCast += SpellCastFn(bfa_spell_tempest_caller_relic_remove_SpellScript::HandleAfterCast);
 	}
 };
 
 // 286754
-class bfa_spell_storm_of_annihilation_effect : public SpellScriptLoader
+class bfa_spell_storm_of_annihilation_effect_SpellScript : public SpellScript
 {
-public:
-	bfa_spell_storm_of_annihilation_effect() : SpellScriptLoader("bfa_spell_storm_of_annihilation_effect") { }
+	PrepareSpellScript(bfa_spell_storm_of_annihilation_effect_SpellScript);
 
-	class bfa_spell_storm_of_annihilation_effect_SpellScript : public SpellScript
+	void DealDamage()
 	{
-		PrepareSpellScript(bfa_spell_storm_of_annihilation_effect_SpellScript);
-
-		void DealDamage()
+		if (Unit* caster = GetCaster())
 		{
-			if (Unit* caster = GetCaster())
+			if (Unit* target = GetHitUnit())
 			{
-				if (Unit* target = GetHitUnit())
-				{
-					if (target->HealthBelowPct(25))
-						caster->CastSpell(target, SPELL_TEMPEST_CALLER_ANNIHILATE, true);
-				}
+				if (target->HealthBelowPct(25))
+					caster->CastSpell(target, SPELL_TEMPEST_CALLER_ANNIHILATE, true);
 			}
 		}
+	}
 
-		void Register()
-		{
-			OnHit += SpellHitFn(bfa_spell_storm_of_annihilation_effect_SpellScript::DealDamage);
-		}
-	};
-
-	SpellScript* GetSpellScript() const
+	void Register()
 	{
-		return new bfa_spell_storm_of_annihilation_effect_SpellScript();
+		OnHit += SpellHitFn(bfa_spell_storm_of_annihilation_effect_SpellScript::DealDamage);
 	}
 };
 
@@ -2018,154 +1952,120 @@ public:
 };
 
 // 284804
-class bfa_spell_custody_of_deep_absorb : public SpellScriptLoader
+class bfa_spell_custody_of_deep_absorb_AuraScript : public AuraScript
 {
 public:
-	bfa_spell_custody_of_deep_absorb() : SpellScriptLoader("bfa_spell_custody_of_deep_absorb")
-	{}
+	PrepareAuraScript(bfa_spell_custody_of_deep_absorb_AuraScript);
 
-	class bfa_spell_custody_of_deep_absorb_AuraScript : public AuraScript
+	uint32 damageToRune;
+
+	bool Load() override
 	{
-	public:
-		PrepareAuraScript(bfa_spell_custody_of_deep_absorb_AuraScript);
+		damageToRune = 0;
+		return true;
+	}
 
-		uint32 damageToRune;
-
-		bool Load() override
-		{
-			damageToRune = 0;
-			return true;
-		}
-
-		void HandleDmgAbsorb(AuraEffect* aurEff, DamageInfo& dmgInfo, uint32& absorbAmount)
-		{
-			Unit* target = GetTarget();
-			if (!target)
-				return;
-
-			damageToRune = absorbAmount / 0.75f; // 75% of absorbed damage is dealt  to rune
-
-			if (Creature* oceanRune = target->FindNearestCreature(NPC_OCEAN_RUNE, 50.0f, true))
-				target->DealDamage(oceanRune, damageToRune);
-		}
-
-		void Register()
-		{
-			AfterEffectAbsorb += AuraEffectAbsorbFn(bfa_spell_custody_of_deep_absorb_AuraScript::HandleDmgAbsorb, EFFECT_0);
-		}
-	};
-
-	AuraScript* GetAuraScript() const
+	void HandleDmgAbsorb(AuraEffect* aurEff, DamageInfo& dmgInfo, uint32& absorbAmount)
 	{
-		return new bfa_spell_custody_of_deep_absorb_AuraScript();
+		Unit* target = GetTarget();
+		if (!target)
+			return;
+
+		damageToRune = absorbAmount / 0.75f; // 75% of absorbed damage is dealt  to rune
+
+		if (Creature* oceanRune = target->FindNearestCreature(NPC_OCEAN_RUNE, 50.0f, true))
+			target->DealDamage(oceanRune, damageToRune);
+	}
+
+	void Register()
+	{
+		AfterEffectAbsorb += AuraEffectAbsorbFn(bfa_spell_custody_of_deep_absorb_AuraScript::HandleDmgAbsorb, EFFECT_0);
 	}
 };
 
 // 293662, 293661, 293663
-class bfa_spell_unstable_resonance_remove_effect : public SpellScriptLoader
+class bfa_spell_unstable_resonance_remove_effect_AuraScript : public AuraScript
 {
-public:
-	bfa_spell_unstable_resonance_remove_effect() : SpellScriptLoader("bfa_spell_unstable_resonance_remove_effect") { }
+	PrepareAuraScript(bfa_spell_unstable_resonance_remove_effect_AuraScript);
 
-	class bfa_spell_unstable_resonance_remove_effect_AuraScript : public AuraScript
+	void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
 	{
-		PrepareAuraScript(bfa_spell_unstable_resonance_remove_effect_AuraScript);
+		Unit* caster = GetCaster();
+		Unit* target = GetTarget();
+		if (!caster || !target)
+			return;
+		AuraRemoveMode removeMode = GetTargetApplication()->GetRemoveMode();
 
-		void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
-		{
-			Unit* caster = GetCaster();
-			Unit* target = GetTarget();
-			if (!caster || !target)
-				return;
-			AuraRemoveMode removeMode = GetTargetApplication()->GetRemoveMode();
+		if(removeMode == AURA_REMOVE_BY_EXPIRE)
+			target->CastSpell(target, SPELL_UNSTABLE_RESONANCE_DAMAGE, true);
+	}
 
-			if(removeMode == AURA_REMOVE_BY_EXPIRE)
-				target->CastSpell(target, SPELL_UNSTABLE_RESONANCE_DAMAGE, true);
-		}
-
-		void Register()
-		{
-			OnEffectRemove += AuraEffectRemoveFn(bfa_spell_unstable_resonance_remove_effect_AuraScript::OnRemove, EFFECT_1, SPELL_AURA_AREA_TRIGGER, AURA_EFFECT_HANDLE_REAL);
-		}
-	};
-
-	AuraScript* GetAuraScript() const
+	void Register()
 	{
-		return new bfa_spell_unstable_resonance_remove_effect_AuraScript();
+		OnEffectRemove += AuraEffectRemoveFn(bfa_spell_unstable_resonance_remove_effect_AuraScript::OnRemove, EFFECT_1, SPELL_AURA_AREA_TRIGGER, AURA_EFFECT_HANDLE_REAL);
 	}
 };
 
 // 285652
-class bfa_spell_insatiable_torment : public SpellScriptLoader
+class bfa_spell_insatiable_torment_AuraScript : public AuraScript
 {
-public:
-	bfa_spell_insatiable_torment() : SpellScriptLoader("bfa_spell_insatiable_torment") { }
+	PrepareAuraScript(bfa_spell_insatiable_torment_AuraScript);
 
-	class bfa_spell_insatiable_torment_AuraScript : public AuraScript
+	void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
 	{
-		PrepareAuraScript(bfa_spell_insatiable_torment_AuraScript);
+		Unit* caster = GetCaster();
+		Unit* target = GetTarget();
+		if (!caster || !target)
+			return;
+		target->RemoveAura(SPELL_INSATIABLE_TORMENT_RANGE);
+	}
 
-		void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+	void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+	{
+		Unit* caster = GetCaster();
+		Unit* target = GetTarget();
+		if (!caster || !target)
+			return;
+		target->CastSpell(target, SPELL_INSATIABLE_TORMENT_RANGE, true);
+	}
+
+	void OnPeriodic(AuraEffect const* aurEff)
+	{
+		Unit* caster = GetCaster();
+		Unit* target = GetTarget();
+		if (!caster || !target)
+			return;
+
+		std::list<Player*> players;
+		Map::PlayerList const& playerList = target->GetMap()->GetPlayers();
+		for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
+			if (Player* player = i->GetSource())
+				if (player->IsAlive() && target->GetDistance(player) <= 5.0f && !player->IsGameMaster())
+					players.push_back(player);
+
+		Player* validTarget = NULL;
+		if (players.size())
 		{
-			Unit* caster = GetCaster();
-			Unit* target = GetTarget();
-			if (!caster || !target)
-				return;
-			target->RemoveAura(SPELL_INSATIABLE_TORMENT_RANGE);
-		}
-
-		void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
-		{
-			Unit* caster = GetCaster();
-			Unit* target = GetTarget();
-			if (!caster || !target)
-				return;
-			target->CastSpell(target, SPELL_INSATIABLE_TORMENT_RANGE, true);
-		}
-
-		void OnPeriodic(AuraEffect const* aurEff)
-		{
-			Unit* caster = GetCaster();
-			Unit* target = GetTarget();
-			if (!caster || !target)
-				return;
-
-			std::list<Player*> players;
-			Map::PlayerList const& playerList = target->GetMap()->GetPlayers();
-			for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
-				if (Player* player = i->GetSource())
-					if (player->IsAlive() && target->GetDistance(player) <= 5.0f && !player->IsGameMaster())
-						players.push_back(player);
-
-			Player* validTarget = NULL;
-			if (players.size())
+			for (auto initialPlayer : players)
 			{
-				for (auto initialPlayer : players)
-				{
-						if (initialPlayer == target)
-							continue;
-						initialPlayer = validTarget;
-				}
-			}
-
-			if (validTarget)
-			{
-				target->CastSpell(validTarget, SPELL_FEED_ON_THE_UNWORTHY_DAMAGE, true);
-				target->CastSpell(target, SPELL_FEED_ON_THE_UNWORTHY_HEAL, true);
+					if (initialPlayer == target)
+						continue;
+					initialPlayer = validTarget;
 			}
 		}
 
-		void Register()
+		if (validTarget)
 		{
-			OnEffectRemove += AuraEffectRemoveFn(bfa_spell_insatiable_torment_AuraScript::OnRemove, EFFECT_2, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
-			OnEffectApply += AuraEffectApplyFn(bfa_spell_insatiable_torment_AuraScript::OnApply, EFFECT_2, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
-			OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_insatiable_torment_AuraScript::OnPeriodic, EFFECT_2, SPELL_AURA_PERIODIC_DUMMY);
+			target->CastSpell(validTarget, SPELL_FEED_ON_THE_UNWORTHY_DAMAGE, true);
+			target->CastSpell(target, SPELL_FEED_ON_THE_UNWORTHY_HEAL, true);
 		}
-	};
+	}
 
-	AuraScript* GetAuraScript() const
+	void Register()
 	{
-		return new bfa_spell_insatiable_torment_AuraScript();
+		OnEffectRemove += AuraEffectRemoveFn(bfa_spell_insatiable_torment_AuraScript::OnRemove, EFFECT_2, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+		OnEffectApply += AuraEffectApplyFn(bfa_spell_insatiable_torment_AuraScript::OnApply, EFFECT_2, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+		OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_insatiable_torment_AuraScript::OnPeriodic, EFFECT_2, SPELL_AURA_PERIODIC_DUMMY);
 	}
 };
 
@@ -2182,15 +2082,15 @@ void AddSC_bfa_boss_uunat()
 	new bfa_npc_void_stone_relic();
 	new bfa_npc_ocean_rune_trigger();
 
-	new bfa_spell_gift_of_nzoth_hysteria();
-	new bfa_spell_tempest_caller_relic_remove();
-	new bfa_spell_trident_of_deep_ocean_relic_remove();
-	new bfa_spell_void_stone_relic_remove();
-	new bfa_spell_void_crash_missile();
-	new bfa_spell_storm_of_annihilation_effect();
-	new bfa_spell_custody_of_deep_absorb();
-	new bfa_spell_insatiable_torment();
-	new bfa_spell_unstable_resonance_remove_effect();
+	RegisterSpellScript(bfa_spell_gift_of_nzoth_hysteria_SpellScript);
+	RegisterSpellScript(bfa_spell_tempest_caller_relic_remove_SpellScript);
+	RegisterSpellScript(bfa_spell_trident_of_deep_ocean_relic_remove_SpellScript);
+	RegisterSpellScript(bfa_spell_void_stone_relic_remove_SpellScript);
+	RegisterSpellScript(bfa_spell_void_crash_missile_SpellScript);
+	RegisterSpellScript(bfa_spell_storm_of_annihilation_effect_SpellScript);
+	RegisterSpellScript(bfa_spell_custody_of_deep_absorb_AuraScript);
+	RegisterSpellScript(bfa_spell_insatiable_torment_AuraScript);
+	RegisterSpellScript(bfa_spell_unstable_resonance_remove_effect_AuraScript);
 
     RegisterAreaTriggerAI(bfa_at_oblivion_terror_AI);
 }

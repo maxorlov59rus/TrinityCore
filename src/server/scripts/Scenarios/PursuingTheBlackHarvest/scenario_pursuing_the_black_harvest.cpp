@@ -27,23 +27,33 @@
 #include "pursuing_the_black_harvest.h"
 
 
-struct scenario_pursuing_the_black_harvest : public InstanceScript
+class scenario_pursuing_the_black_harvest : public InstanceMapScript
 {
-    scenario_pursuing_the_black_harvest(InstanceMap* map) : InstanceScript(map) { }
+public:
+    scenario_pursuing_the_black_harvest() : InstanceMapScript("scenario_pursuing_the_black_harvest", 1112) { }
 
-    void OnPlayerEnter(Player* player) override
+    struct scenario_pursuing_the_black_harvest_InstanceMapScript : public InstanceScript
     {
-        if (!player->GetScenario())
-            return;
+            scenario_pursuing_the_black_harvest_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
 
+            void OnPlayerEnter(Player* player) override
+            {
+                if (!player->GetScenario())
+                    return;
+
+            }
+
+
+        protected:
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_pursuing_the_black_harvest_InstanceMapScript(map);
     }
-
-
-protected:
-
 };
 
 void AddSC_scenario_pursuing_the_black_harvest()
 {
-    RegisterInstanceScript(scenario_pursuing_the_black_harvest, 1112);
+    new scenario_pursuing_the_black_harvest();
 }

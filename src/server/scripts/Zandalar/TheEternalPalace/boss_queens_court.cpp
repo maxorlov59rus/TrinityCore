@@ -392,154 +392,110 @@ public:
 };
 
 // 299563
-class bfa_spell_commanders_fury : public SpellScriptLoader
+class bfa_spell_commanders_fury_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_commanders_fury() : SpellScriptLoader("bfa_spell_commanders_fury") { }
+PrepareAuraScript(bfa_spell_commanders_fury_AuraScript);
 
-    class bfa_spell_commanders_fury_AuraScript : public AuraScript
+ObjectGuid currentTarget;
+
+bool Load() override
+{
+    currentTarget = ObjectGuid::Empty;
+    return true;
+}
+
+void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
+{
+    Unit* caster = eventInfo.GetActor(); // boss
+    Unit* target = eventInfo.GetActionTarget(); // current target
+    if (!caster || !target)
+        return;
+
+    if (target->GetGUID() != currentTarget)
     {
-        PrepareAuraScript(bfa_spell_commanders_fury_AuraScript);
-
-        ObjectGuid currentTarget;
-
-        bool Load() override
-        {
-            currentTarget = ObjectGuid::Empty;
-            return true;
-        }
-
-        void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
-        {
-            Unit* caster = eventInfo.GetActor(); // boss
-            Unit* target = eventInfo.GetActionTarget(); // current target
-            if (!caster || !target)
-                return;
-
-            if (target->GetGUID() != currentTarget)
-            {
-                if (Aura* frenzy = caster->GetAura(SPELL_COMMANDERS_FURY_AURA))
-                    frenzy->SetStackAmount(1);
-                currentTarget = target->GetGUID();
-            }
-            else
-                caster->CastSpell(caster, SPELL_COMMANDERS_FURY_AURA, true);
-        }
-
-        void Register()
-        {
-            OnEffectProc += AuraEffectProcFn(bfa_spell_commanders_fury_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_commanders_fury_AuraScript();
+        if (Aura* frenzy = caster->GetAura(SPELL_COMMANDERS_FURY_AURA))
+            frenzy->SetStackAmount(1);
+        currentTarget = target->GetGUID();
     }
+    else
+        caster->CastSpell(caster, SPELL_COMMANDERS_FURY_AURA, true);
+}
+
+void Register()
+{
+    OnEffectProc += AuraEffectProcFn(bfa_spell_commanders_fury_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
+}
 };
 
 // 299915
-class bfa_spell_frenetic_charge_cast : public SpellScriptLoader
+class bfa_spell_frenetic_charge_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_frenetic_charge_cast() : SpellScriptLoader("bfa_spell_frenetic_charge_cast") { }
+PrepareSpellScript(bfa_spell_frenetic_charge_cast_SpellScript);
 
-    class bfa_spell_frenetic_charge_cast_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_frenetic_charge_cast_SpellScript);
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    Unit* target = caster->GetVictim();
+    if (!target || !caster)
+        return;
 
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            Unit* target = caster->GetVictim();
-            if (!target || !caster)
-                return;
+    caster->CastSpell(target, SPELL_FRENETIC_CHARGE_JUMP, true);
+}
 
-            caster->CastSpell(target, SPELL_FRENETIC_CHARGE_JUMP, true);
-        }
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_frenetic_charge_cast_SpellScript::HandleAfterCast);
+}
 
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_frenetic_charge_cast_SpellScript::HandleAfterCast);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_frenetic_charge_cast_SpellScript();
-    }
 };
 
 // 299917
-class bfa_spell_frenetic_charge_at_create : public SpellScriptLoader
+class bfa_spell_frenetic_charge_at_create_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_frenetic_charge_at_create() : SpellScriptLoader("bfa_spell_frenetic_charge_at_create") { }
+PrepareSpellScript(bfa_spell_frenetic_charge_at_create_SpellScript);
 
-    class bfa_spell_frenetic_charge_at_create_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_frenetic_charge_at_create_SpellScript);
+void HandleDummy(SpellEffIndex /*effIndex*/)
+{
+    if (Unit* caster = GetCaster())
+        if (Unit* target = GetHitUnit())
+            caster->CastSpell(/*target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), */SPELL_MIGHTY_RUPTURE_AT, true);
+}
 
-        void HandleDummy(SpellEffIndex /*effIndex*/)
-        {
-            if (Unit* caster = GetCaster())
-                if (Unit* target = GetHitUnit())
-                    caster->CastSpell(/*target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), */SPELL_MIGHTY_RUPTURE_AT, true);
-        }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_frenetic_charge_at_create_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_JUMP);
-        }
-    };
-
-    SpellScript* GetSpellScript() const override
-    {
-        return new bfa_spell_frenetic_charge_at_create_SpellScript();
-    }
+void Register() override
+{
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_frenetic_charge_at_create_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_JUMP);
+}
 };
 
 // 300550
-class bfa_spell_frenetic_charge_damage : public SpellScriptLoader
+class bfa_spell_frenetic_charge_damage_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_frenetic_charge_damage() : SpellScriptLoader("bfa_spell_frenetic_charge_damage") { }
+PrepareSpellScript(bfa_spell_frenetic_charge_damage_SpellScript);
 
-    class bfa_spell_frenetic_charge_damage_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_frenetic_charge_damage_SpellScript);
+uint32 targetList;
 
-        uint32 targetList;
+bool Load() override
+{
+    targetList = 1; // initial player 
+    return true;
+}
 
-        bool Load() override
-        {
-            targetList = 1; // initial player 
-            return true;
-        }
+void CheckTargets(std::list<WorldObject*>& targets)
+{
+    targetList = targets.size();
+}
 
-        void CheckTargets(std::list<WorldObject*>& targets)
-        {
-            targetList = targets.size();
-        }
+void RecalculateDamage(SpellEffIndex index)
+{
+    SetHitDamage(GetHitDamage() / targetList);
+}
 
-        void RecalculateDamage(SpellEffIndex index)
-        {
-            SetHitDamage(GetHitDamage() / targetList);
-        }
+void Register()
+{
+    OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_frenetic_charge_damage_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_frenetic_charge_damage_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+}
 
-        void Register()
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_frenetic_charge_damage_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_frenetic_charge_damage_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_frenetic_charge_damage_SpellScript();
-    }
 };
 
 // 17380
@@ -600,44 +556,33 @@ void OnUpdate(uint32 diff)
     };
 
 // 301807
-class bfa_spell_zealous_eruption_periodic : public SpellScriptLoader
+class bfa_spell_zealous_eruption_periodic_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_zealous_eruption_periodic() : SpellScriptLoader("bfa_spell_zealous_eruption_periodic") { }
+PrepareAuraScript(bfa_spell_zealous_eruption_periodic_AuraScript);
 
-    class bfa_spell_zealous_eruption_periodic_AuraScript : public AuraScript
+void HandlePeriodic(AuraEffect const* aureff)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 150.0f);
+    if (!playerList.empty())
     {
-        PrepareAuraScript(bfa_spell_zealous_eruption_periodic_AuraScript);
-
-        void HandlePeriodic(AuraEffect const* aureff)
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 150.0f);
-            if (!playerList.empty())
-            {
-                for (auto player : playerList)
-                {
-                    if (player->GetDistance(caster) > 16.0f)
-                        player->CastSpell(player, SPELL_ZEALOUS_ERUPTION_DAMAGE, true);
-                }
-            }
+            if (player->GetDistance(caster) > 16.0f)
+                player->CastSpell(player, SPELL_ZEALOUS_ERUPTION_DAMAGE, true);
         }
-
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_zealous_eruption_periodic_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_zealous_eruption_periodic_AuraScript();
     }
+}
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_zealous_eruption_periodic_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+}
+
 };
 
 class bfa_boss_pashmar_the_fanatical : public CreatureScript
@@ -862,38 +807,27 @@ public:
 };
 
 // 301947
-class bfa_spell_potent_spark_cast : public SpellScriptLoader
+class bfa_spell_potent_spark_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_potent_spark_cast() : SpellScriptLoader("bfa_spell_potent_spark_cast") { }
+PrepareSpellScript(bfa_spell_potent_spark_cast_SpellScript);
 
-    class bfa_spell_potent_spark_cast_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+    for (uint8 i = 0; i < 3; ++i)
     {
-        PrepareSpellScript(bfa_spell_potent_spark_cast_SpellScript);
-
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-            for (uint8 i = 0; i < 3; ++i)
-            {
-                Position random = caster->GetRandomPoint(centerPos, 30.0f);
-                caster->CastSpell(random, SPELL_POTENT_SPARK_SUMMON, true);
-            }
-
-        }
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_potent_spark_cast_SpellScript::HandleAfterCast);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_potent_spark_cast_SpellScript();
+        Position random = caster->GetRandomPoint(centerPos, 30.0f);
+        caster->CastSpell(random, SPELL_POTENT_SPARK_SUMMON, true);
     }
+
+}
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_potent_spark_cast_SpellScript::HandleAfterCast);
+}
+
 };
 
 class bfa_npc_potent_spark : public CreatureScript
@@ -936,79 +870,57 @@ public:
 };
 
 // 296850
-class bfa_spell_fanatical_verdict : public SpellScriptLoader
+class bfa_spell_fanatical_verdict_SpellScritp : public SpellScript
 {
-public:
-    bfa_spell_fanatical_verdict() : SpellScriptLoader("bfa_spell_fanatical_verdict") { }
+PrepareSpellScript(bfa_spell_fanatical_verdict_SpellScritp);
 
-    class bfa_spell_fanatical_verdict_SpellScritp : public SpellScript
+void HandleScript()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 200.0f);
+    playerList.remove_if(noTanks());
+    if (playerList.size() >= (caster->GetMap()->IsMythic() ? 6 : 3))
+        playerList.resize(caster->GetMap()->IsMythic() ? 6 : 3);
+
+    if (!playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_fanatical_verdict_SpellScritp);
-
-        void HandleScript()
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 200.0f);
-            playerList.remove_if(noTanks());
-            if (playerList.size() >= (caster->GetMap()->IsMythic() ? 6 : 3))
-                playerList.resize(caster->GetMap()->IsMythic() ? 6 : 3);
-
-            if (!playerList.empty())
-            {
-                for (auto player : playerList)
-                {
-                    player->AddAura(SPELL_FANATICAL_VERDICT_PRE_AURA, player);
-                }
-            }
+            player->AddAura(SPELL_FANATICAL_VERDICT_PRE_AURA, player);
         }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_fanatical_verdict_SpellScritp::HandleScript);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_fanatical_verdict_SpellScritp();
     }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_fanatical_verdict_SpellScritp::HandleScript);
+}
+
 };
 
 // 296851
-class bfa_spell_fanatical_verdict_aura : public SpellScriptLoader
+class bfa_spell_fanatical_verdict_aura_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_fanatical_verdict_aura() : SpellScriptLoader("bfa_spell_fanatical_verdict_aura") { }
+PrepareAuraScript(bfa_spell_fanatical_verdict_aura_AuraScript);
 
-    class bfa_spell_fanatical_verdict_aura_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_fanatical_verdict_aura_AuraScript);
+void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+{
+    Unit* target = GetTarget()->ToPlayer();
+    if (!target)
+        return;
 
-        void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
-        {
-            Unit* target = GetTarget()->ToPlayer();
-            if (!target)
-                return;
+    target->CastSpell(target, SPELL_FANATICAL_VERDICT_DAMAGE, true);
+}
 
-            target->CastSpell(target, SPELL_FANATICAL_VERDICT_DAMAGE, true);
-        }
+void Register()
+{
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_fanatical_verdict_aura_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_MOD_SCALE, AURA_EFFECT_HANDLE_REAL);
+}
 
-        void Register()
-        {
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_fanatical_verdict_aura_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_MOD_SCALE, AURA_EFFECT_HANDLE_REAL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_fanatical_verdict_aura_AuraScript();
-    }
 };
 
 // 17397
@@ -1045,49 +957,38 @@ void OnUpdate(uint32 diff)
     };
 
 // 303227
-class bfa_spell_form_ranks_damage : public SpellScriptLoader
+class bfa_spell_form_ranks_damage_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_form_ranks_damage() : SpellScriptLoader("bfa_spell_form_ranks_damage") { }
+PrepareSpellScript(bfa_spell_form_ranks_damage_SpellScript);
 
-    class bfa_spell_form_ranks_damage_SpellScript : public SpellScript
+uint32 targetList;
+
+bool Load() override
+{
+    targetList = 0;
+    return true;
+}
+
+void CheckTargets(std::list<WorldObject*>& targets)
+{
+    targetList = targets.size();
+}
+
+void RecalculateDamage(SpellEffIndex index)
+{
+    if (targetList < 1)
     {
-        PrepareSpellScript(bfa_spell_form_ranks_damage_SpellScript);
-
-        uint32 targetList;
-
-        bool Load() override
-        {
-            targetList = 0;
-            return true;
-        }
-
-        void CheckTargets(std::list<WorldObject*>& targets)
-        {
-            targetList = targets.size();
-        }
-
-        void RecalculateDamage(SpellEffIndex index)
-        {
-            if (targetList < 1)
-            {
-                SetHitDamage(GetHitDamage() + 6716 * 3);
-            }
-            else SetHitDamage(GetHitDamage());
-        }
-
-        void Register()
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_form_ranks_damage_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_TARGET_ANY);
-            OnEffectHitTarget += SpellEffectFn(bfa_spell_form_ranks_damage_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_form_ranks_damage_SpellScript();
+        SetHitDamage(GetHitDamage() + 6716 * 3);
     }
+    else SetHitDamage(GetHitDamage());
+}
+
+void Register()
+{
+    OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_form_ranks_damage_SpellScript::CheckTargets, EFFECT_0, TARGET_UNIT_TARGET_ANY);
+    OnEffectHitTarget += SpellEffectFn(bfa_spell_form_ranks_damage_SpellScript::RecalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+}
+
 };
 
 class bfa_npc_decree_controller : public CreatureScript
@@ -1434,189 +1335,145 @@ public:
 };
 
 // 301244
-class bfa_spell_repeat_performance : public SpellScriptLoader
+class bfa_spell_repeat_performance_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_repeat_performance() : SpellScriptLoader("bfa_spell_repeat_performance") { }
+PrepareAuraScript(bfa_spell_repeat_performance_AuraScript);
 
-    class bfa_spell_repeat_performance_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_repeat_performance_AuraScript);
+uint32 _sameSpell;
 
-        uint32 _sameSpell;
+bool Load()
+{
+    _sameSpell = 1; // 1 because it was already initialized when aura is applied, same ability again > apply aura
+    return true;
+}
 
-        bool Load()
-        {
-            _sameSpell = 1; // 1 because it was already initialized when aura is applied, same ability again > apply aura
-            return true;
-        }
+void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
+{
+    Unit* caster = eventInfo.GetActor();
+    Unit* target = eventInfo.GetActionTarget();
 
-        void HandleOnProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
-        {
-            Unit* caster = eventInfo.GetActor();
-            Unit* target = eventInfo.GetActionTarget();
+    if (!caster || !target)
+        return;
 
-            if (!caster || !target)
-                return;
+    _sameSpell = eventInfo.GetSpellInfo()->Id;
 
-            _sameSpell = eventInfo.GetSpellInfo()->Id;
+    if (_sameSpell > 2)
+        target->CastSpell(target, SPELL_REPEAT_PERFORMANCE_AURA, true);
+}
 
-            if (_sameSpell > 2)
-                target->CastSpell(target, SPELL_REPEAT_PERFORMANCE_AURA, true);
-        }
-
-        void Register()
-        {
-            OnEffectProc += AuraEffectProcFn(bfa_spell_repeat_performance_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_repeat_performance_AuraScript();
-    }
+void Register()
+{
+    OnEffectProc += AuraEffectProcFn(bfa_spell_repeat_performance_AuraScript::HandleOnProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
+}
 };
 
 // 297564
-class spell_deferred_sentence_periodic : public SpellScriptLoader
+class spell_deferred_sentence_periodic_AuraScript : public AuraScript
 {
-public:
-    spell_deferred_sentence_periodic() : SpellScriptLoader("spell_deferred_sentence_periodic") { }
+PrepareAuraScript(spell_deferred_sentence_periodic_AuraScript);
 
-    class spell_deferred_sentence_periodic_AuraScript : public AuraScript
+void HandlePeriodic(AuraEffect const* aureff)
+{
+    Unit* target = GetCaster();
+    if (!target)
+        return;
+
+    if (Aura* stacks = target->GetAura(SPELL_DEFERRED_SENTENCE_AURA_STACK))
     {
-        PrepareAuraScript(spell_deferred_sentence_periodic_AuraScript);
-
-        void HandlePeriodic(AuraEffect const* aureff)
+        if (target->isMoving())
         {
-            Unit* target = GetCaster();
-            if (!target)
-                return;
-
-            if (Aura* stacks = target->GetAura(SPELL_DEFERRED_SENTENCE_AURA_STACK))
-            {
-                if (target->isMoving())
-                {
-                    stacks->SetStackAmount(stacks->GetStackAmount() + 1);
-                }
-                else if (!target->isMoving())
-                {
-                    target->CastSpell(target, SPELL_DEFERRED_SENTENCE_DAMAGE, true);
-                }
-            }
+            stacks->SetStackAmount(stacks->GetStackAmount() + 1);
         }
-
-        void Register()
+        else if (!target->isMoving())
         {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_deferred_sentence_periodic_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+            target->CastSpell(target, SPELL_DEFERRED_SENTENCE_DAMAGE, true);
         }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new spell_deferred_sentence_periodic_AuraScript();
     }
+}
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(spell_deferred_sentence_periodic_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+}
+
 };
 
 // 297578
-class bfa_spell_deferred_sentence_damage : public SpellScriptLoader
+class bfa_spell_deferred_sentence_damage_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_deferred_sentence_damage() : SpellScriptLoader("bfa_spell_deferred_sentence_damage") { }
+PrepareSpellScript(bfa_spell_deferred_sentence_damage_SpellScript);
 
-    class bfa_spell_deferred_sentence_damage_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    if (Aura* stacks = caster->GetAura(SPELL_DEFERRED_SENTENCE_AURA_STACK))
     {
-        PrepareSpellScript(bfa_spell_deferred_sentence_damage_SpellScript);
-
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (Aura* stacks = caster->GetAura(SPELL_DEFERRED_SENTENCE_AURA_STACK))
-            {
-                uint32 _damage = stacks->GetStackAmount();
-                SetHitDamage(GetHitDamage() * _damage);
-                stacks->SetStackAmount(1);
-            }
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_deferred_sentence_damage_SpellScript::HandleAfterCast);
-        }
-
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_deferred_sentence_damage_SpellScript();
+        uint32 _damage = stacks->GetStackAmount();
+        SetHitDamage(GetHitDamage() * _damage);
+        stacks->SetStackAmount(1);
     }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_deferred_sentence_damage_SpellScript::HandleAfterCast);
+}
+
 };
 
 // 297648
-class bfa_spell_stand_alone_court : public SpellScriptLoader
+class bfa_spell_stand_alone_court_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_stand_alone_court() : SpellScriptLoader("bfa_spell_stand_alone_court") { }
+PrepareAuraScript(bfa_spell_stand_alone_court_AuraScript);
 
-    class bfa_spell_stand_alone_court_AuraScript : public AuraScript
+void HandlePeriodic(AuraEffect const* aureff)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> players;
+    Map::PlayerList const& playerList = caster->GetMap()->GetPlayers();
+    for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
+        if (Player* player = i->GetSource())
+            if (player->IsAlive())
+                players.push_back(player);
+    Player* validTarget = NULL;
+    uint32 expectedPlayers = 2;
+    if (players.size())
     {
-        PrepareAuraScript(bfa_spell_stand_alone_court_AuraScript);
-
-        void HandlePeriodic(AuraEffect const* aureff)
+        for (auto initialPlayer : players)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> players;
-            Map::PlayerList const& playerList = caster->GetMap()->GetPlayers();
-            for (Map::PlayerList::const_iterator i = playerList.begin(); i != playerList.end(); ++i)
-                if (Player* player = i->GetSource())
-                    if (player->IsAlive())
-                        players.push_back(player);
-            Player* validTarget = NULL;
-            uint32 expectedPlayers = 2;
-            if (players.size())
+            uint32 count = 1; // initial player
+            for (auto otherPlayer : players)
             {
-                for (auto initialPlayer : players)
-                {
-                    uint32 count = 1; // initial player
-                    for (auto otherPlayer : players)
-                    {
-                        if (initialPlayer == otherPlayer)
-                            continue;
-                        if (initialPlayer->GetDistance2d(otherPlayer) <= 3.0f)
-                            count++;
-                    }
-                    if (count >= expectedPlayers)
-                    {
-                        validTarget = initialPlayer;
-                        break;
-                    }
-                }
+                if (initialPlayer == otherPlayer)
+                    continue;
+                if (initialPlayer->GetDistance2d(otherPlayer) <= 3.0f)
+                    count++;
             }
-            if (validTarget)
+            if (count >= expectedPlayers)
             {
-                caster->CastSpell(caster, SPELL_STAND_ALONE_DAMAGE, true);
-                caster->CastSpell(validTarget, SPELL_STAND_ALONE_DAMAGE, true);
+                validTarget = initialPlayer;
+                break;
             }
         }
-
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_stand_alone_court_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_stand_alone_court_AuraScript();
     }
+    if (validTarget)
+    {
+        caster->CastSpell(caster, SPELL_STAND_ALONE_DAMAGE, true);
+        caster->CastSpell(validTarget, SPELL_STAND_ALONE_DAMAGE, true);
+    }
+}
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_stand_alone_court_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+}
+
 };
 
 void AddSC_boss_queens_court()
@@ -1628,17 +1485,17 @@ void AddSC_boss_queens_court()
     RegisterAreaTriggerAI(bfa_at_flags_spell_AI);
     RegisterAreaTriggerAI(bfa_at_form_ranks_AI);
     RegisterAreaTriggerAI(bfa_at_mighty_rupture_AI);
-    new bfa_spell_fanatical_verdict();
-    new bfa_spell_commanders_fury();
-    new bfa_spell_deferred_sentence_damage();
-    new bfa_spell_fanatical_verdict_aura();
-    new bfa_spell_form_ranks_damage();
-    new bfa_spell_frenetic_charge_at_create();
-    new bfa_spell_frenetic_charge_cast();
-    new bfa_spell_frenetic_charge_damage();
-    new bfa_spell_potent_spark_cast();
-    new spell_deferred_sentence_periodic();
-    new bfa_spell_repeat_performance();
-    new bfa_spell_stand_alone_court();
-    new bfa_spell_zealous_eruption_periodic();
+    RegisterSpellScript(bfa_spell_fanatical_verdict_SpellScritp);
+    RegisterSpellScript(bfa_spell_commanders_fury_AuraScript);
+    RegisterSpellScript(bfa_spell_deferred_sentence_damage_SpellScript);
+    RegisterSpellScript(bfa_spell_fanatical_verdict_aura_AuraScript);
+    RegisterSpellScript(bfa_spell_form_ranks_damage_SpellScript);
+    RegisterSpellScript(bfa_spell_frenetic_charge_at_create_SpellScript);
+    RegisterSpellScript(bfa_spell_frenetic_charge_cast_SpellScript);
+    RegisterSpellScript(bfa_spell_frenetic_charge_damage_SpellScript);
+    RegisterSpellScript(bfa_spell_potent_spark_cast_SpellScript);
+    RegisterSpellScript(spell_deferred_sentence_periodic_AuraScript);
+    RegisterSpellScript(bfa_spell_repeat_performance_AuraScript);
+    RegisterSpellScript(bfa_spell_stand_alone_court_AuraScript);
+    RegisterSpellScript(bfa_spell_zealous_eruption_periodic_AuraScript);
 }

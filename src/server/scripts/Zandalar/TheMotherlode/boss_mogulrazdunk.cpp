@@ -652,104 +652,93 @@ public:
 };
 
 // 260280
-class bfa_spell_gatling_gun : public SpellScriptLoader
+class bfa_spell_gatling_gun_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_gatling_gun() : SpellScriptLoader("bfa_spell_gatling_gun") { }
+PrepareAuraScript(bfa_spell_gatling_gun_AuraScript);
 
-    class bfa_spell_gatling_gun_AuraScript : public AuraScript
+float orientation;
+
+void OnPeriodic(AuraEffect const* aurEff)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    if (aurEff->GetTickNumber() == 1)
     {
-        PrepareAuraScript(bfa_spell_gatling_gun_AuraScript);
+        caster->SetOrientation(0.0f);
+        orientation = 5.76f;
+        caster->SetOrientation(orientation);
+        caster->SetFacingTo(orientation, true);
+        CastOnCone();
+    }
+    else if (aurEff->GetTickNumber() == 2)
+    {
+        caster->SetOrientation(0.0f);
+        orientation = 0.60f;
+        caster->SetOrientation(orientation);
+        caster->SetFacingTo(orientation, true);
+        CastOnCone();
+    }
+    else if (aurEff->GetTickNumber() == 3)
+    {
+        caster->SetOrientation(0.0f);
+        orientation = 1.61f;
+        caster->SetOrientation(orientation);
+        caster->SetFacingTo(orientation, true);
+        CastOnCone();
+    }
+    else if (aurEff->GetTickNumber() == 4)
+    {
+        caster->SetOrientation(0.0f);
+        orientation = 2.71f;
+        caster->SetOrientation(orientation);
+        caster->SetFacingTo(orientation, true);
+        CastOnCone();
+    }
+    else if (aurEff->GetTickNumber() == 5)
+    {
+        caster->SetOrientation(0.0f);
+        orientation = 3.87f;
+        caster->SetOrientation(orientation);
+        caster->SetFacingTo(orientation, true);
+        CastOnCone();
+    }
+    else if (aurEff->GetTickNumber() == 6)
+    {
+        caster->SetOrientation(0.0f);
+        orientation = 4.86f;
+        caster->SetOrientation(orientation);
+        caster->SetFacingTo(orientation, true);
+        CastOnCone();
+        this->Remove();
+    }
+}
 
-        float orientation;
-
-        void OnPeriodic(AuraEffect const* aurEff)
+void CastOnCone()
+{
+    std::list<Player*> playerList;
+    GetCaster()->GetPlayerListInGrid(playerList, 100.0f);
+    if (playerList.size())
+    {
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (aurEff->GetTickNumber() == 1)
+            if (GetCaster()->isInFront(player, 3.14f / 4))
             {
-                caster->SetOrientation(0.0f);
-                orientation = 5.76f;
-                caster->SetOrientation(orientation);
-                caster->SetFacingTo(orientation, true);
-                CastOnCone();
-            }
-            else if (aurEff->GetTickNumber() == 2)
-            {
-                caster->SetOrientation(0.0f);
-                orientation = 0.60f;
-                caster->SetOrientation(orientation);
-                caster->SetFacingTo(orientation, true);
-                CastOnCone();
-            }
-            else if (aurEff->GetTickNumber() == 3)
-            {
-                caster->SetOrientation(0.0f);
-                orientation = 1.61f;
-                caster->SetOrientation(orientation);
-                caster->SetFacingTo(orientation, true);
-                CastOnCone();
-            }
-            else if (aurEff->GetTickNumber() == 4)
-            {
-                caster->SetOrientation(0.0f);
-                orientation = 2.71f;
-                caster->SetOrientation(orientation);
-                caster->SetFacingTo(orientation, true);
-                CastOnCone();
-            }
-            else if (aurEff->GetTickNumber() == 5)
-            {
-                caster->SetOrientation(0.0f);
-                orientation = 3.87f;
-                caster->SetOrientation(orientation);
-                caster->SetFacingTo(orientation, true);
-                CastOnCone();
-            }
-            else if (aurEff->GetTickNumber() == 6)
-            {
-                caster->SetOrientation(0.0f);
-                orientation = 4.86f;
-                caster->SetOrientation(orientation);
-                caster->SetFacingTo(orientation, true);
-                CastOnCone();
-                this->Remove();
-            }
-        }
-
-        void CastOnCone()
-        {
-            std::list<Player*> playerList;
-            GetCaster()->GetPlayerListInGrid(playerList, 100.0f);
-            if (playerList.size())
-            {
-                for (auto player : playerList)
+                if (Aura* tmp = GetCaster()->AddAura(SPELL_GATLING_GUN_DAMAGE, player))
                 {
-                    if (GetCaster()->isInFront(player, 3.14f / 4))
-                    {
-                        if (Aura* tmp = GetCaster()->AddAura(SPELL_GATLING_GUN_DAMAGE, player))
-                        {
-                            tmp->SetMaxDuration(2000);
-                            tmp->SetDuration(2000);
-                        }
-                    }
+                    tmp->SetMaxDuration(2000);
+                    tmp->SetDuration(2000);
                 }
             }
         }
-
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_gatling_gun_AuraScript::OnPeriodic, EFFECT_2, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_gatling_gun_AuraScript;
     }
+}
+
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_gatling_gun_AuraScript::OnPeriodic, EFFECT_2, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+}
 };
 
 void AddSC_boss_mogulrazdunk()
@@ -760,5 +749,5 @@ void AddSC_boss_mogulrazdunk()
     new bfa_npc_homing_missile();
     new bfa_npc_venture_skyscorcher();
 
-    new bfa_spell_gatling_gun();
+    RegisterSpellScript(bfa_spell_gatling_gun_AuraScript);
 }

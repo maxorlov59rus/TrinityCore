@@ -355,110 +355,77 @@ public:
 };
 
 // 256163
-class bfa_spell_blazing_azerite : public SpellScriptLoader
+class bfa_spell_blazing_azerite_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_blazing_azerite() : SpellScriptLoader("bfa_spell_blazing_azerite") { }
+PrepareSpellScript(bfa_spell_blazing_azerite_SpellScript);
 
-    class bfa_spell_blazing_azerite_SpellScript : public SpellScript
-    {
-        PrepareSpellScript(bfa_spell_blazing_azerite_SpellScript);
+void HandleOnHit()
+{
+    Unit* target = GetHitUnit();
+    Unit* caster = GetCaster();
+    if (!caster || !target)
+        return;
 
-        void HandleOnHit()
-        {
-            Unit* target = GetHitUnit();
-            Unit* caster = GetCaster();
-            if (!caster || !target)
-                return;
+    caster->CastSpell(target, SPELL_BLAZING_AZERITE_PLAYERS, true);
+}
 
-            caster->CastSpell(target, SPELL_BLAZING_AZERITE_PLAYERS, true);
-        }
-
-        void Register()
-        {
-            OnHit += SpellHitFn(bfa_spell_blazing_azerite_SpellScript::HandleOnHit);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_blazing_azerite_SpellScript();
-    }
+void Register()
+{
+    OnHit += SpellHitFn(bfa_spell_blazing_azerite_SpellScript::HandleOnHit);
+}
 };
 
 
 // 269493
-class bfa_spell_footbomb_launcher : public SpellScriptLoader
+class bfa_spell_footbomb_launcher_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_footbomb_launcher() : SpellScriptLoader("bfa_spell_footbomb_launcher") { }
+PrepareSpellScript(bfa_spell_footbomb_launcher_SpellScript);
 
-    class bfa_spell_footbomb_launcher_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+    for (uint8 i = 0; i < 3; ++i)
     {
-        PrepareSpellScript(bfa_spell_footbomb_launcher_SpellScript);
-
-        void HandleAfterCast()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-            for (uint8 i = 0; i < 3; ++i)
-            {
-                Position randomPos = caster->GetRandomPoint(centerPos, 15.0f);
-                caster->SummonCreature(NPC_AZERITE_FOOTBOMB, randomPos, TEMPSUMMON_MANUAL_DESPAWN);
-            }
-        }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_footbomb_launcher_SpellScript::HandleAfterCast);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_footbomb_launcher_SpellScript();
+        Position randomPos = caster->GetRandomPoint(centerPos, 15.0f);
+        caster->SummonCreature(NPC_AZERITE_FOOTBOMB, randomPos, TEMPSUMMON_MANUAL_DESPAWN);
     }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_footbomb_launcher_SpellScript::HandleAfterCast);
+}
 };
 
 // 271903
-class bfa_spell_coin_magnet : public SpellScriptLoader
+class bfa_spell_coin_magnet_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_coin_magnet() : SpellScriptLoader("bfa_spell_coin_magnet") { }
+PrepareSpellScript(bfa_spell_coin_magnet_SpellScript);
 
-    class bfa_spell_coin_magnet_SpellScript : public SpellScript
+void HandleAfterCast()
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Creature*> coins;
+    caster->GetCreatureListWithEntryInGrid(coins, NPC_PILE_OF_GOLD, 15.0f);
+    if (!coins.empty())
     {
-        PrepareSpellScript(bfa_spell_coin_magnet_SpellScript);
-
-        void HandleAfterCast()
+        for (auto validPile : coins)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Creature*> coins;
-            caster->GetCreatureListWithEntryInGrid(coins, NPC_PILE_OF_GOLD, 15.0f);
-            if (!coins.empty())
-            {
-                for (auto validPile : coins)
-                {
-                    validPile->DespawnOrUnsummon();
-                    caster->CastSpell(caster, SPELL_PAY_TO_WIN, true);
-                }
-            }
+            validPile->DespawnOrUnsummon();
+            caster->CastSpell(caster, SPELL_PAY_TO_WIN, true);
         }
-
-        void Register()
-        {
-            AfterCast += SpellCastFn(bfa_spell_coin_magnet_SpellScript::HandleAfterCast);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_coin_magnet_SpellScript();
     }
+}
+
+void Register()
+{
+    AfterCast += SpellCastFn(bfa_spell_coin_magnet_SpellScript::HandleAfterCast);
+}
 };
 
 void AddSC_boss_Coin_operated_crowd_pummeler()
@@ -467,7 +434,7 @@ void AddSC_boss_Coin_operated_crowd_pummeler()
 
     new bfa_npc_azerite_bomb();
 
-    new bfa_spell_blazing_azerite();
-    new bfa_spell_footbomb_launcher();
-    new bfa_spell_coin_magnet();
+    RegisterSpellScript(bfa_spell_blazing_azerite_SpellScript);
+    RegisterSpellScript(bfa_spell_footbomb_launcher_SpellScript);
+    RegisterSpellScript(bfa_spell_coin_magnet_SpellScript);
 }

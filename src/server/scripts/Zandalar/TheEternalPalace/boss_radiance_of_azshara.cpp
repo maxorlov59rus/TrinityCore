@@ -361,137 +361,104 @@ public:
 };
 
 // 304065
-class bfa_spell_arcanado_burst_cast : public SpellScriptLoader
+class bfa_spell_arcanado_burst_cast_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_arcanado_burst_cast() : SpellScriptLoader("bfa_spell_arcanado_burst_cast") { }
+PrepareSpellScript(bfa_spell_arcanado_burst_cast_SpellScript);
 
-    class bfa_spell_arcanado_burst_cast_SpellScript : public SpellScript
+void AfterCast(SpellEffIndex index)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    float x, y, z;
+    std::list<Player*> playerList;
+    caster->GetPlayerListInGrid(playerList, 100.0f);
+    if (!playerList.empty())
     {
-        PrepareSpellScript(bfa_spell_arcanado_burst_cast_SpellScript);
+        if (playerList.size() >= 3)
+            playerList.resize(3);
 
-        void AfterCast(SpellEffIndex index)
+        for (auto player : playerList)
         {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
+            x = player->GetPositionX();
+            y = player->GetPositionY();
+            z = player->GetPositionZ();
 
-            float x, y, z;
-            std::list<Player*> playerList;
-            caster->GetPlayerListInGrid(playerList, 100.0f);
-            if (!playerList.empty())
-            {
-                if (playerList.size() >= 3)
-                    playerList.resize(3);
-
-                for (auto player : playerList)
-                {
-                    x = player->GetPositionX();
-                    y = player->GetPositionY();
-                    z = player->GetPositionZ();
-
-                 //   caster->CastSpell(x, y, z, SPELL_ARCANADO_MISSILE, true);
-                }
-            }
+         //   caster->CastSpell(x, y, z, SPELL_ARCANADO_MISSILE, true);
         }
-
-        void Register()
-        {
-            OnEffectLaunch += SpellEffectFn(bfa_spell_arcanado_burst_cast_SpellScript::AfterCast, EFFECT_0, SPELL_EFFECT_DUMMY);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_arcanado_burst_cast_SpellScript();
     }
+}
+
+void Register()
+{
+    OnEffectLaunch += SpellEffectFn(bfa_spell_arcanado_burst_cast_SpellScript::AfterCast, EFFECT_0, SPELL_EFFECT_DUMMY);
+}
 };
 
 // 304025
-class bfa_spell_arcane_bomb_radiance_dummy : public SpellScriptLoader
+class bfa_spell_arcane_bomb_radiance_dummy_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_arcane_bomb_radiance_dummy() : SpellScriptLoader("bfa_spell_arcane_bomb_radiance_dummy") { }
+PrepareSpellScript(bfa_spell_arcane_bomb_radiance_dummy_SpellScript);
 
-    class bfa_spell_arcane_bomb_radiance_dummy_SpellScript : public SpellScript
+void AfterCast(SpellEffIndex index)
+{
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    std::list<Player*> targets;
+    caster->GetPlayerListInGrid(targets, 100.0f);
+    targets.remove_if(checkSpec()); //no tanks
+
+    if (!targets.empty())
+        if (targets.size() >= 3)
+            targets.resize(3);
+
+    for (std::list<Player*>::iterator itr = targets.begin(); itr != targets.end(); ++itr)
     {
-        PrepareSpellScript(bfa_spell_arcane_bomb_radiance_dummy_SpellScript);
-
-        void AfterCast(SpellEffIndex index)
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            std::list<Player*> targets;
-            caster->GetPlayerListInGrid(targets, 100.0f);
-            targets.remove_if(checkSpec()); //no tanks
-
-            if (!targets.empty())
-                if (targets.size() >= 3)
-                    targets.resize(3);
-
-            for (std::list<Player*>::iterator itr = targets.begin(); itr != targets.end(); ++itr)
-            {
-                std::ostringstream str;
-                str << (*itr)->GetName(); " is targeted by |cFFF00000|h[Arcane Bomb]|h|r!";
-                caster->TextEmote(str.str().c_str(), 0, true);
-                caster->CastSpell((*itr), SPELL_ARCANE_BOMB_VEH, true);
-            }
-
-        }
-
-        void Register()
-        {
-            OnEffectLaunch += SpellEffectFn(bfa_spell_arcane_bomb_radiance_dummy_SpellScript::AfterCast, EFFECT_0, SPELL_EFFECT_DUMMY);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_arcane_bomb_radiance_dummy_SpellScript();
+        std::ostringstream str;
+        str << (*itr)->GetName(); " is targeted by |cFFF00000|h[Arcane Bomb]|h|r!";
+        caster->TextEmote(str.str().c_str(), 0, true);
+        caster->CastSpell((*itr), SPELL_ARCANE_BOMB_VEH, true);
     }
+
+}
+
+void Register()
+{
+    OnEffectLaunch += SpellEffectFn(bfa_spell_arcane_bomb_radiance_dummy_SpellScript::AfterCast, EFFECT_0, SPELL_EFFECT_DUMMY);
+}
 };
 
 // 304067
-class bfa_spell_arcanado_burst_dummy : public SpellScriptLoader
+class bfa_spell_arcanado_burst_dummy_SpellScript : public SpellScript
 {
-public:
-    bfa_spell_arcanado_burst_dummy() : SpellScriptLoader("bfa_spell_arcanado_burst_dummy") { }
+PrepareSpellScript(bfa_spell_arcanado_burst_dummy_SpellScript);
 
-    class bfa_spell_arcanado_burst_dummy_SpellScript : public SpellScript
+void FilterTargets(std::list<WorldObject*>& targets)
+{
+    if (targets.size() == 0 || targets.size())
+        SummonAt();
+}
+
+void SummonAt()
+{
+    Unit* caster = GetCaster();
+
+    if (!caster)
+        return;
+
+  /*  if (const WorldLocation* pos = GetExplTargetDest())
     {
-        PrepareSpellScript(bfa_spell_arcanado_burst_dummy_SpellScript);
+        caster->CastSpell(pos->GetPositionX(), pos->GetPositionY(), pos->GetPositionZ(), SPELL_ARCANADO_AT, true);
+    }*/
+}
 
-        void FilterTargets(std::list<WorldObject*>& targets)
-        {
-            if (targets.size() == 0 || targets.size())
-                SummonAt();
-        }
-
-        void SummonAt()
-        {
-            Unit* caster = GetCaster();
-
-            if (!caster)
-                return;
-
-          /*  if (const WorldLocation* pos = GetExplTargetDest())
-            {
-                caster->CastSpell(pos->GetPositionX(), pos->GetPositionY(), pos->GetPositionZ(), SPELL_ARCANADO_AT, true);
-            }*/
-        }
-
-        void Register()
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_arcanado_burst_dummy_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
-        }
-    };
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_arcanado_burst_dummy_SpellScript();
-    }
+void Register()
+{
+    OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(bfa_spell_arcanado_burst_dummy_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
+}
 };
 
 // 17469 
@@ -591,69 +558,52 @@ void OnUpdate(uint32 diff) override
     };
 
 // 304026
-class bfa_spell_arcane_bomb_radiance : public SpellScriptLoader
+class bfa_spell_arcane_bomb_radiance_SpellScript : public SpellScript
 {
 public:
-    bfa_spell_arcane_bomb_radiance() : SpellScriptLoader("bfa_spell_arcane_bomb_radiance")
-    {}
+PrepareSpellScript(bfa_spell_arcane_bomb_radiance_SpellScript);
 
-    class bfa_spell_arcane_bomb_radiance_SpellScript : public SpellScript
-    {
-    public:
-        PrepareSpellScript(bfa_spell_arcane_bomb_radiance_SpellScript);
+void HandleSummon()
+{
+    if (!GetCaster() || !GetHitUnit())
+        return;
 
-        void HandleSummon()
-        {
-            if (!GetCaster() || !GetHitUnit())
-                return;
+    Position summon_pos = GetHitUnit()->GetPosition();
 
-            Position summon_pos = GetHitUnit()->GetPosition();
+    GetCaster()->SummonCreature(NPC_ARCANE_BOMB_TRIGGER, summon_pos, TEMPSUMMON_TIMED_DESPAWN, 20 * IN_MILLISECONDS);
+}
 
-            GetCaster()->SummonCreature(NPC_ARCANE_BOMB_TRIGGER, summon_pos, TEMPSUMMON_TIMED_DESPAWN, 20 * IN_MILLISECONDS);
-        }
+void Register()
+{
+    AfterHit += SpellHitFn(bfa_spell_arcane_bomb_radiance_SpellScript::HandleSummon);
+}
+};
 
-        void Register()
-        {
-            AfterHit += SpellHitFn(bfa_spell_arcane_bomb_radiance_SpellScript::HandleSummon);
-        }
-    };
+class bfa_spell_arcane_bomb_radiance_Aurascript : public AuraScript
+{
+public:
+PrepareAuraScript(bfa_spell_arcane_bomb_radiance_Aurascript);
 
-    class bfa_spell_arcane_bomb_radiance_Aurascript : public AuraScript
-    {
-    public:
-        PrepareAuraScript(bfa_spell_arcane_bomb_radiance_Aurascript);
+void HandleDispel(DispelInfo* dispelInfo)
+{
+    if (!GetCaster() || !GetUnitOwner())
+        return;
 
-        void HandleDispel(DispelInfo* dispelInfo)
-        {
-            if (!GetCaster() || !GetUnitOwner())
-                return;
+    Unit* owner = GetUnitOwner();
 
-            Unit* owner = GetUnitOwner();
+    owner->RemoveAurasDueToSpell(SPELL_RIDE_VEHICLE);
 
-            owner->RemoveAurasDueToSpell(SPELL_RIDE_VEHICLE);
+    if (Vehicle* vehicle = owner->GetVehicle())
+        vehicle->RemoveAllPassengers();
 
-            if (Vehicle* vehicle = owner->GetVehicle())
-                vehicle->RemoveAllPassengers();
+    if (Creature* bomb = owner->FindNearestCreature(NPC_ARCANE_BOMB_TRIGGER, 50.0f, true))
+        bomb->AddUnitState(UNIT_STATE_ROOT);
+}
 
-            if (Creature* bomb = owner->FindNearestCreature(NPC_ARCANE_BOMB_TRIGGER, 50.0f, true))
-                bomb->AddUnitState(UNIT_STATE_ROOT);
-        }
-
-        void Register()
-        {
-            OnDispel += AuraDispelFn(bfa_spell_arcane_bomb_radiance_Aurascript::HandleDispel);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_arcane_bomb_radiance_Aurascript();
-    }
-
-    SpellScript* GetSpellScript() const
-    {
-        return new bfa_spell_arcane_bomb_radiance_SpellScript();
-    }
+void Register()
+{
+    OnDispel += AuraDispelFn(bfa_spell_arcane_bomb_radiance_Aurascript::HandleDispel);
+}
 };
 
 class bfa_npc_arcane_bomb_radiance : public CreatureScript
@@ -832,58 +782,47 @@ public:
 };
 
 // 295920
-class bfa_spell_ancient_tempest_players : public SpellScriptLoader
+class bfa_spell_ancient_tempest_players_AuraScript : public AuraScript
 {
-public:
-    bfa_spell_ancient_tempest_players() : SpellScriptLoader("bfa_spell_ancient_tempest_players") { }
+PrepareAuraScript(bfa_spell_ancient_tempest_players_AuraScript);
 
-    class bfa_spell_ancient_tempest_players_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(bfa_spell_ancient_tempest_players_AuraScript);
+void OnPeriodic(AuraEffect const* aurEff)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+    if (!caster || !target)
+        return;
 
-        void OnPeriodic(AuraEffect const* aurEff)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-            if (!caster || !target)
-                return;
+    target->CastSpell(target, SPELL_ANCIENT_TEMPEST_DAMAGE, true);
+}
 
-            target->CastSpell(target, SPELL_ANCIENT_TEMPEST_DAMAGE, true);
-        }
+void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+    if (!caster || !target)
+        return;
 
-        void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-            if (!caster || !target)
-                return;
+    target->ApplyMovementForce(caster->GetGUID(), caster->GetPosition(), -5.0f, 0);
+}
 
-            target->ApplyMovementForce(caster->GetGUID(), caster->GetPosition(), -5.0f, 0);
-        }
+void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
+{
+    Unit* caster = GetCaster();
+    Unit* target = GetTarget()->ToPlayer();
+    if (!caster || !target)
+        return;
 
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes mode)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetTarget()->ToPlayer();
-            if (!caster || !target)
-                return;
+    target->RemoveMovementForce(caster->GetGUID());
+}
 
-            target->RemoveMovementForce(caster->GetGUID());
-        }
+void Register()
+{
+    OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_ancient_tempest_players_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+    OnEffectRemove += AuraEffectRemoveFn(bfa_spell_ancient_tempest_players_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    OnEffectApply += AuraEffectApplyFn(bfa_spell_ancient_tempest_players_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+}
 
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(bfa_spell_ancient_tempest_players_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-            OnEffectRemove += AuraEffectRemoveFn(bfa_spell_ancient_tempest_players_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
-            OnEffectApply += AuraEffectApplyFn(bfa_spell_ancient_tempest_players_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
-        }
-
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new bfa_spell_ancient_tempest_players_AuraScript();
-    }
 };
 
 class bfa_npc_stormlings : public CreatureScript
@@ -977,9 +916,9 @@ void AddSC_boss_radiance_of_azshara()
     new bfa_npc_arcane_bomb_radiance();
     new bfa_npc_stormlings();
     new bfa_npc_stormwraith();
-    new bfa_spell_ancient_tempest_players();
-    new bfa_spell_arcanado_burst_cast();
-    new bfa_spell_arcanado_burst_dummy();
-    new bfa_spell_arcane_bomb_radiance();
-    new bfa_spell_arcane_bomb_radiance_dummy();
+    RegisterSpellScript(bfa_spell_ancient_tempest_players_AuraScript);
+    RegisterSpellScript(bfa_spell_arcanado_burst_cast_SpellScript);
+    RegisterSpellScript(bfa_spell_arcanado_burst_dummy_SpellScript);
+    RegisterSpellAndAuraScriptPair(bfa_spell_arcane_bomb_radiance_SpellScript, bfa_spell_arcane_bomb_radiance_Aurascript);
+    RegisterSpellScript(bfa_spell_arcane_bomb_radiance_dummy_SpellScript);
 }
