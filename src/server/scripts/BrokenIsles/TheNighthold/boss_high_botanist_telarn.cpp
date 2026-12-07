@@ -717,7 +717,7 @@ struct npc_nh_solarist_telarn : ScriptedAI
                 break;
             case SPELL_FLARE:
                 if (me->GetMap()->IsMythic() && _phase == 3)
-                    DoCast(target, SPELL_PARASITIC_FETTER_MARK, true);
+                    me->CastSpell(target, SPELL_PARASITIC_FETTER_MARK, CastSpellExtraArgs(true));
                 break;
         }
     }

@@ -431,7 +431,7 @@ public:
         
         Creature* selectedVisual{};
         std::map<ObjectGuid, std::vector<ObjectGuid>> addsBoundsOfFel{};
-        std::stack<ObjectGuid> souls{};
+        mutable std::stack<ObjectGuid> souls{};
         
         bool can_regenerate_energy;
         uint32 timer_for_energy;
@@ -515,7 +515,7 @@ public:
                 if (me->IsAlive() && me->IsInCombat())
                     me->CastSpell(me, SPELL_BERSERK);
 
-            }, 12s * 60s);
+            }, 720s);
             
             if (!me->GetMap()->IsMythic())
             {
@@ -541,30 +541,23 @@ public:
 
             if (me->GetMap()->IsLFR())
                 return;
-            
-            Map::PlayerList const& PlayerList = me->GetMap()->GetPlayers();
-            if (!PlayerList.isEmpty())
-                for (auto const& itr : PlayerList)
-                    if (Player* player = itr.getSource())
-                    {
-                        uint32 spellId = 0;
-                        if (ChrSpecializationsEntry const* spec = player->GetPrimarySpecializationEntry())
-                            switch (spec->GetRole())
-                            {
-                            case ChrSpecializationRole::Healer:
-                                spellId = SPELL_SCATTERING_FIELD;
-                                break;
-                            case ChrSpecializationRole::Dps:
-                                spellId = SPELL_TIME_DILATION;
-                                break;
-                            case ChrSpecializationRole::Tank:
-                                spellId = SPELL_RESONANT_BARRIER;
-                                break;
-                            }
 
-                        if (spellId)
-                            player->CastSpell(player, spellId, true);
-                    }
+            me->GetMap()->DoOnPlayers([this](Player* player)
+            {
+                uint32 spellId = 0;
+                if (ChrSpecializationEntry const* spec = player->GetPrimarySpecializationEntry())
+                {
+                    if (spec->GetRole() == ChrSpecializationRole::Healer)
+                        spellId = SPELL_SCATTERING_FIELD;
+                    else if (spec->GetRole() == ChrSpecializationRole::Dps)
+                        spellId = SPELL_TIME_DILATION;
+                    else if (spec->GetRole() == ChrSpecializationRole::Tank)
+                        spellId = SPELL_RESONANT_BARRIER;
+                }
+
+                if (spellId)
+                    player->CastSpell(player, spellId, true);
+            });
         }
         
         void JustReachedHome() override
@@ -601,7 +594,7 @@ public:
 
                 selectedVisual = me->SummonCreature(NPC_VISUAL_SELECT, positionsOfStatues[addDies]);
 
-                me->RemoveUnitFlag2(UNIT_FLAG2_DISABLE_TURN); // visual
+                me->RemoveUnitFlag2(UNIT_FLAG2_CANNOT_TURN); // visual
                 me->ClearUnitState(UNIT_STATE_CANNOT_TURN); // for correct work
             }
             
@@ -768,15 +761,15 @@ public:
                     summon->SetVisible(true);
                     
                     float x, y, z;
-                    summon->GetClosePoint(x, y, z, summon->GetObjectSize() / 3, 2);
+                    summon->GetClosePoint(x, y, z, summon->GetCombatReach() / 3, 2);
                     summon->GetMotionMaster()->MovePoint(0, x, y, z + 6.0f);
 
                     summon->m_Events.AddEventAtOffset([summon, this] () -> void
                     {
                         Unit* target = nullptr;
-                        target = SelectTarget(SelectTargetMethod::Farthest, urand(1, 2), 0.0f, true);
+                        target = SelectTarget(SelectTargetMethod::MaxDistance, urand(1, 2), 0.0f, true);
                         if (!target)
-                            target = SelectTarget(SelectTargetMethod::Farthest, 0, 0.0f, true);
+                            target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true);
 
                         if (target)
                             me->CastSpell(target, (isEmpowered[1] ? SPELL_EMPOWERED_LIQUID_HELLFIRE_SUMMON_TRIGGER : SPELL_LIQUID_HELLFIRE_SUMMON_TRIGGER));
@@ -798,7 +791,7 @@ public:
                 case NPC_KURAZMAL:
                 case NPC_DZORIKS:
                     instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, summon);
-                    instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_START, summon);
+                    instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, summon);
                     me->CastSpell(me, SPELL_SUMMON_VISUAL, true);
                     break;
             }
@@ -946,8 +939,13 @@ public:
             if (healthEvent && me->HealthBelowPct(healthEvent))
             {
                 healthEvent = 0;
-                if (Creature* khadgar = summons.GetCreature(NPC_KHADGAR_PHASE_3))
-                    khadgar->AI()->Talk(1);
+                for (ObjectGuid const& summonGuid : summons)
+                    if (Creature* khadgar = ObjectAccessor::GetCreature(*me, summonGuid))
+                        if (khadgar->GetEntry() == NPC_KHADGAR_PHASE_3)
+                        {
+                            khadgar->AI()->Talk(1);
+                            break;
+                        }
             }
             
             if (me->GetMap()->IsMythic() && healthEventMythic && (me->HealthBelowPct(healthEventMythic) || me->HealthBelowPctDamaged(healthEventMythic, damage)))
@@ -966,8 +964,7 @@ public:
                             healthEventMythic = 0;
                             isDead = true;
                             me->m_Events.KillAllEvents(true);
-                            me->m_Events.KillAllEvents(true);
-                            me->StopAttack();
+                            me->AttackStop();
                             me->CastStop();
                             me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
 
@@ -993,7 +990,7 @@ public:
                     events.RescheduleEvent(EVENT_HAND_OF_GULDAN_2, Milliseconds(6000+15000)); 
                     events.RescheduleEvent(EVENT_HAND_OF_GULDAN_3, Milliseconds(6000+15000+10000)); 
                     events.RescheduleEvent(EVENT_PEREPHASE_1_TO_2, Milliseconds(6000+15000+10000+3000));
-                    events.RescheduleEvent(EVENT_FEL_EFFLUX, felEfluxTimer.popAndSafeLast());
+                    events.RescheduleEvent(EVENT_FEL_EFFLUX, Milliseconds(felEfluxTimer.popAndSafeLast()));
                     break;
                 case PHASE_PEREPHASE_1_TO_2: // from 1 to 2 
                     events.RescheduleEvent(EVENT_LIQUID_HELLFIRE, 5000ms); // + 32000
@@ -1015,7 +1012,7 @@ public:
                         timer = 54000;
 
                     eyesOfGuldanCasts++;
-                    events.RescheduleEvent(EVENT_EYE_OF_GULDAN, timer);
+                    events.RescheduleEvent(EVENT_EYE_OF_GULDAN, Milliseconds(timer));
 
                     timer = 0;
                     if (me->GetMap()->IsMythic())
@@ -1023,8 +1020,8 @@ public:
                     else
                         timer = 25000;
 
-                    events.RescheduleEvent(EVENT_BOUNDS_OF_FEL, timer);
-                    events.RescheduleEvent(EVENT_LIQUID_HELLFIRE, liquidHellfireTimer.popAndSafeLast());
+                    events.RescheduleEvent(EVENT_BOUNDS_OF_FEL, Milliseconds(timer));
+                    events.RescheduleEvent(EVENT_LIQUID_HELLFIRE, Milliseconds(liquidHellfireTimer.popAndSafeLast()));
                     if (me->GetMap()->IsHeroic())
                     {
                         events.RescheduleEvent(EVENT_HAND_OF_GULDAN_1, 33000ms);
@@ -1058,7 +1055,7 @@ public:
                     else 
                         timer = 63000;
 
-                    events.RescheduleEvent(EVENT_BLACK_HARVEST, timer);
+                    events.RescheduleEvent(EVENT_BLACK_HARVEST, Milliseconds(timer));
 
                     if (me->GetMap()->IsMythic())
                         timer = 24500;
@@ -1066,7 +1063,7 @@ public:
                         timer = 27500;
                     else 
                         timer = 29000;
-                    events.RescheduleEvent(EVENT_FEL_OF_SARGERAS, timer);
+                    events.RescheduleEvent(EVENT_FEL_OF_SARGERAS, Milliseconds(timer));
 
                     if (me->GetMap()->IsMythic())
                         timer = 34300;
@@ -1074,7 +1071,7 @@ public:
                         timer = 39000;
                     else
                         timer = 42500;
-                    events.RescheduleEvent(EVENT_EYE_OF_GULDAN, timer);
+                    events.RescheduleEvent(EVENT_EYE_OF_GULDAN, Milliseconds(timer));
 
                     if (me->GetMap()->IsMythic())
                         timer = 72600;
@@ -1082,7 +1079,7 @@ public:
                         timer = 84000;
                     else
                         timer = 94000;
-                    events.RescheduleEvent(EVENT_STORM_OF_DESTROYER, timer);
+                    events.RescheduleEvent(EVENT_STORM_OF_DESTROYER, Milliseconds(timer));
 
                     if (!me->GetMap()->IsLFR())
                         events.RescheduleEvent(EVENT_SOUL_SIPHON, Milliseconds(urand(25000, 30000)));
@@ -1096,8 +1093,11 @@ public:
             if (!UpdateVictim())
                 return;
             
-            if (CheckHomeDistToEvade(diff, 100.0f))
+            if (me->GetDistance(me->GetHomePosition()) > 100.0f)
+            {
+                EnterEvadeMode(EvadeReason::Other);
                 return;
+            }
 
             events.Update(diff);
             
@@ -1145,7 +1145,7 @@ public:
                                 timer = liquidHellfireTimer.popAndSafeLast();
                                 break;
                         }
-                        events.RescheduleEvent(EVENT_LIQUID_HELLFIRE, timer);
+                        events.RescheduleEvent(EVENT_LIQUID_HELLFIRE, Milliseconds(timer));
                         break;
                     }
                     case EVENT_HAND_OF_GULDAN_1:
@@ -1166,7 +1166,7 @@ public:
                             DisableRotation(9000);
                         }, 2010ms);
                         
-                        events.RescheduleEvent(EVENT_FEL_EFFLUX, felEfluxTimer.popAndSafeLast());
+                        events.RescheduleEvent(EVENT_FEL_EFFLUX, Milliseconds(felEfluxTimer.popAndSafeLast()));
                         break;
                     case EVENT_PEREPHASE_1_TO_2:
                         Talk(SAY_PEREPHASE);
@@ -1186,7 +1186,7 @@ public:
                         
                         DoCast(isEmpowered[0] ? SPELL_EMPOWERED_BOUNDS_OF_FEL : SPELL_BOUNDS_OF_FEL);
 
-                        events.RescheduleEvent(EVENT_BOUNDS_OF_FEL, boundsOfFelTimer);
+                        events.RescheduleEvent(EVENT_BOUNDS_OF_FEL, Milliseconds(boundsOfFelTimer));
                         break;
                     }
                     case EVENT_EYE_OF_GULDAN:
@@ -1224,7 +1224,7 @@ public:
 
                             eyesOfGuldanCasts++;
                         }
-                        events.RescheduleEvent(EVENT_EYE_OF_GULDAN, timer);
+                        events.RescheduleEvent(EVENT_EYE_OF_GULDAN, Milliseconds(timer));
                         break;
                     }
                     case EVENT_BLACK_HARVEST:
@@ -1270,7 +1270,7 @@ public:
                                 events.RescheduleEvent(EVENT_WIND, 75000ms);
                         }
                         events.RescheduleEvent(EVENT_SOUL_SIPHON, Milliseconds(urand(25000, 30000)));
-                        events.RescheduleEvent(EVENT_BLACK_HARVEST, blackHarvestTimer.popAndSafeLast());
+                        events.RescheduleEvent(EVENT_BLACK_HARVEST, Milliseconds(blackHarvestTimer.popAndSafeLast()));
                         break;
                     case EVENT_FEL_OF_SARGERAS:
                     {
@@ -1283,7 +1283,7 @@ public:
                             timer = 8000;
                         // else normal
                         
-                        events.RescheduleEvent(EVENT_FEL_OF_SARGERAS, timer);
+                        events.RescheduleEvent(EVENT_FEL_OF_SARGERAS, Milliseconds(timer));
                         felOfSargerasCasts++;
                         
                         if (felOfSargerasCasts == 2)
@@ -1297,7 +1297,7 @@ public:
                         lastTimeDestroyer = time(NULL);
                         DoVisualCircle(0.0f, 10.0f);
                         
-                        events.RescheduleEvent(EVENT_STORM_OF_DESTROYER, stormTimer.popAndSafeLast());
+                        events.RescheduleEvent(EVENT_STORM_OF_DESTROYER, Milliseconds(stormTimer.popAndSafeLast()));
                         break;
                     case EVENT_SOUL_SIPHON:
                     {
@@ -1399,12 +1399,12 @@ public:
     
         void DisableRotation(uint32 timer)
         {
-            me->SetUnitFlag2(UNIT_FLAG2_DISABLE_TURN); // visual
+            me->SetUnitFlag2(UNIT_FLAG2_CANNOT_TURN); // visual
             me->AddUnitState(UNIT_STATE_CANNOT_TURN); // for correct work
             
             me->m_Events.AddEventAtOffset([this] () -> void
             {
-                me->RemoveUnitFlag2(UNIT_FLAG2_DISABLE_TURN); // visual
+                me->RemoveUnitFlag2(UNIT_FLAG2_CANNOT_TURN); // visual
                 me->ClearUnitState(UNIT_STATE_CANNOT_TURN); // for correct work
             }, Milliseconds(timer));
         }
@@ -1622,7 +1622,7 @@ public:
             Talk(7);
             DoCast(SPELL_DEAD_1);
             if (me->GetOwner() && me->GetOwner()->IsCreature())
-                who->Kill(me->GetOwner());
+                who->Kill(who, me->GetOwner());
 
             if (instance)
             {
@@ -1678,7 +1678,7 @@ public:
 
                 case NPC_SHADOW_DEMON:
                     instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, summon);
-                    instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_START, summon);
+                    instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, summon);
                     break;
             }
         }
@@ -1698,7 +1698,7 @@ public:
         
         void OnAuraRemoved(AuraApplication const* aurApp) override
         {
-            uint32 spellId = aurApp->GetSpellInfo()->Id;
+            uint32 spellId = aurApp->GetBase()->GetSpellInfo()->Id;
             if (aurApp->GetTarget() && spellId == SPELL_PARASITIC_WOUND_DMG && aurApp->GetRemoveMode() == AURA_REMOVE_BY_EXPIRE)
             {
                 Unit* target = aurApp->GetTarget();
@@ -1745,8 +1745,8 @@ public:
                     DoZoneInCombat(me);
                     events.RescheduleEvent(EVENT_PARASITIC, 8000ms);
                     events.RescheduleEvent(EVENT_AZZINOTHES, 26000ms);
-                    events.RescheduleEvent(EVENT_NIGHTHOLD_SPHERE, nightOrbTimer.popAndSafeLast());
-                    events.RescheduleEvent(EVENT_DARK_TITAN, darkTitanTimer.popAndSafeLast());
+                    events.RescheduleEvent(EVENT_NIGHTHOLD_SPHERE, Milliseconds(nightOrbTimer.popAndSafeLast()));
+                    events.RescheduleEvent(EVENT_DARK_TITAN, Milliseconds(darkTitanTimer.popAndSafeLast()));
                     me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
                     break;
             }
@@ -1766,7 +1766,8 @@ public:
             switch (spell->Id)
             {
             case SPELL_SOULSEVER:
-                DoCast(target, SPELL_SHARED_SOUL);
+                if (Unit* unitTarget = target->ToUnit())
+                    me->CastSpell(unitTarget, SPELL_SHARED_SOUL);
                 for (float angle = -M_PI / 6; angle < M_PI / 6; angle += M_PI / 24)
                     me->CastSpell(Position(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), me->GetOrientation() + angle), SPELL_SOULSEVER_AT, CastSpellExtraArgs());
                 break;
@@ -1806,7 +1807,7 @@ public:
                         if (isFlameOrSoulsever) // soulsever
                             DoCastVictim(SPELL_SOULSEVER);
                         else // flame
-                            if (Unit* target = SelectTarget(SelectTargetMethod::Farthest, 0, 0, true))
+                            if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0, true))
                                 DoCast(target, SPELL_FIELD_OF_FLAME);
 
                         me->SetPower(POWER_ENERGY, 0);
@@ -1815,13 +1816,13 @@ public:
                     case EVENT_DARK_TITAN:
                         me->SetDisableGravity(true);
                         Talk(6);
-                        events.DelayEvents(1100);
+                        events.DelayEvents(1100ms);
                         DoCast(SPELL_DARK_TITAN);
                         instance->DoCastSpellOnPlayers(SPELL_DARK_TITAN_SCREEN);
                         if (++darkTitanCasts < 4)
                         {
-                            events.RescheduleEvent(EVENT_DARK_TITAN, darkTitanTimer.popAndSafeLast());
-                            events.RescheduleEvent(EVENT_NIGHTHOLD_SPHERE, nightOrbTimer.popAndSafeLast());
+                            events.RescheduleEvent(EVENT_DARK_TITAN, Milliseconds(darkTitanTimer.popAndSafeLast()));
+                            events.RescheduleEvent(EVENT_NIGHTHOLD_SPHERE, Milliseconds(nightOrbTimer.popAndSafeLast()));
                         }
                         break;
                     case EVENT_AZZINOTHES:
@@ -1835,14 +1836,12 @@ public:
                 }
             }
 
-            if (me->DoMeleeAttackIfReady())
+            me->DoMeleeAttackIfReady();
+            me->SetPower(POWER_ENERGY, me->GetPower(POWER_ENERGY) + 10);
+            if (me->GetPower(POWER_ENERGY) >= 100)
             {
-                me->SetPower(POWER_ENERGY, me->GetPower(POWER_ENERGY) + 10);
-                if (me->GetPower(POWER_ENERGY) >= 100)
-                {
-                    events.DelayEvents(700); //for avoid some bugs
-                    events.RescheduleEvent(EVENT_FULL_ENERGY, 1ms);
-                }
+                events.DelayEvents(700ms);
+                events.RescheduleEvent(EVENT_FULL_ENERGY, 1ms);
             }
         }
     };
@@ -1925,7 +1924,7 @@ public:
 
         void MoveInLineOfSight(Unit* who) override
         {
-            if (!who || !who->IsPlayer() || who->ToPlayer()->isGameMaster())
+            if (!who || !who->IsPlayer() || who->ToPlayer()->IsGameMaster())
                 return;
 
             if (!eventDone && me->IsWithinDistInMap(who, 2.0f))
@@ -1988,6 +1987,16 @@ public:
     struct npc_guldan_addsAI : public ScriptedAI
     {
         npc_guldan_addsAI(Creature* creature) : ScriptedAI(creature) {}
+
+        enum eEventsAdd
+        {
+            EVENT_1 = 1,
+            EVENT_2,
+            EVENT_3,
+            EVENT_4,
+            EVENT_5,
+            EVENT_6,
+        };
 
         EventMap events;
         bool can_regenerate_energy;
@@ -2219,6 +2228,11 @@ public:
     {
         npc_guldan_eyeAI(Creature* creature) : ScriptedAI(creature) {}
 
+        enum eEventsEye
+        {
+            EVENT_1 = 1,
+        };
+
         EventMap events;
         uint32 timer_for_energy{};
         ObjectGuid targetGUID{};
@@ -2244,7 +2258,7 @@ public:
             // me->setPowerType(POWER_ENERGY);
             me->SetPower(POWER_ENERGY, 0);
             if (me->GetOwner() && me->GetOwner()->IsCreature())
-                if (Unit* target = me->GetOwner()->ToCreature()->AI()->SelectTarget(SelectTargetMethod::Farthest, urand(0, 2), 0.0f, true))
+                if (Unit* target = me->GetOwner()->ToCreature()->AI()->SelectTarget(SelectTargetMethod::MaxDistance, urand(0, 2), 0.0f, true))
                     targetGUID = target->GetGUID();
             events.RescheduleEvent(EVENT_1, 100ms);
         }
@@ -2297,7 +2311,7 @@ public:
                         {
                             Unit* target = ObjectAccessor::GetUnit(*me, targetGUID);
                             if (!target)
-                                target = me->GetOwner()->ToCreature()->AI()->SelectTarget(SelectTargetMethod::Farthest, 0, 0.0f, true);
+                                target = me->GetOwner()->ToCreature()->AI()->SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true);
                             if (target)
                             {
                                 targetGUID = target->GetGUID();
@@ -2352,13 +2366,13 @@ class spell_scattering_field_absorb_AuraScript : public AuraScript
 {
     PrepareAuraScript(spell_scattering_field_absorb_AuraScript);
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, float & amount, bool & /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
     {
         // Set absorbtion amount to unlimited
         amount = -1;
     }
 
-    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, float & absorbAmount)
+    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, uint32 & absorbAmount)
     {
         Unit* caster = GetCaster();
         if (!caster)
@@ -2375,7 +2389,7 @@ class spell_scattering_field_absorb_AuraScript : public AuraScript
     void Register() override
     {
         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_scattering_field_absorb_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
-        OnEffectAbsorb += AuraEffectAbsorbFn(spell_scattering_field_absorb_AuraScript::Absorb, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
+        OnEffectAbsorb += AuraEffectAbsorbFn(spell_scattering_field_absorb_AuraScript::Absorb, EFFECT_0);
     }
 };
 
@@ -2402,13 +2416,13 @@ class spell_shadow_shroud_AuraScript : public AuraScript
 {
     PrepareAuraScript(spell_shadow_shroud_AuraScript);
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, float & amount, bool & /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
     {
         // Set absorbtion amount to unlimited
         amount = -1;
     }
 
-    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, float & absorbAmount)
+    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, uint32 & absorbAmount)
     {
         Unit* caster = GetCaster();
         if (!caster)
@@ -2427,7 +2441,7 @@ class spell_shadow_shroud_AuraScript : public AuraScript
     void Register() override
     {
         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_shadow_shroud_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
-        OnEffectAbsorb += AuraEffectAbsorbFn(spell_shadow_shroud_AuraScript::Absorb, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
+        OnEffectAbsorb += AuraEffectAbsorbFn(spell_shadow_shroud_AuraScript::Absorb, EFFECT_0);
     }
 };
 
@@ -2465,21 +2479,21 @@ class spell_shared_soul_absorb_AuraScript : public AuraScript
 {
     PrepareAuraScript(spell_shared_soul_absorb_AuraScript);
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, float & amount, bool & /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
     {
         // Set absorbtion amount to unlimited
         amount = -1;
     }
 
-    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, float & absorbAmount)
+    void Absorb(AuraEffect* /*aurEff*/, HealInfo& healInfo, uint32 & absorbAmount)
     {
-        absorbAmount = dmgInfo.GetDamage();
+        absorbAmount = healInfo.GetHeal();
     }
 
     void Register() override
     {
         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_shared_soul_absorb_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_HEAL_ABSORB);
-        OnEffectAbsorb += AuraEffectAbsorbFn(spell_shared_soul_absorb_AuraScript::Absorb, EFFECT_0, SPELL_AURA_SCHOOL_HEAL_ABSORB);
+        OnEffectAbsorbHeal += AuraEffectAbsorbHealFn(spell_shared_soul_absorb_AuraScript::Absorb, EFFECT_0);
     }
 };
 
@@ -2507,13 +2521,13 @@ class spell_guldan_night_shield_AuraScript : public AuraScript
 {
     PrepareAuraScript(spell_guldan_night_shield_AuraScript);
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, float & amount, bool & /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
     {
         // Set absorbtion amount to unlimited
         amount = -1;
     }
 
-    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, float & absorbAmount)
+    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, uint32 & absorbAmount)
     {
         Unit* attacker = dmgInfo.GetAttacker();
         if (!attacker)
@@ -2528,7 +2542,7 @@ class spell_guldan_night_shield_AuraScript : public AuraScript
     void Register() override
     {
         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_guldan_night_shield_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
-        OnEffectAbsorb += AuraEffectAbsorbFn(spell_guldan_night_shield_AuraScript::Absorb, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
+        OnEffectAbsorb += AuraEffectAbsorbFn(spell_guldan_night_shield_AuraScript::Absorb, EFFECT_0);
     }
 };
 

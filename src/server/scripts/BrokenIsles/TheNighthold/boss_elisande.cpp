@@ -665,7 +665,7 @@ struct boss_elisande : BossAI
                 events.Reset();
                 DoStopAttack();
                 DoCast(me, SPELL_TERMINATE, true);
-                me->m_Events.AddEventAtOffset([me] () -> void
+                me->m_Events.AddEventAtOffset([this] () -> void
                 {
                     if (me && me->IsAlive() && me->IsInCombat())
                         me->AI()->EnterEvadeMode();
@@ -765,7 +765,7 @@ struct boss_elisande : BossAI
                         Position pos = SimplePosXYRelocationByAngle(centrPos, 30.0f, frand(0.0f, 6.28f));
                         me->CastSpell(pos, SPELL_ARCANETIC_TELEPORT, true);
                         me->CastSpell(me, SPELL_ARCANETIC_RING_DUMMY, true);
-                        me->m_Events.AddEventAtOffset([me] { if (me) me->CastSpell(me, SPELL_ARCANETIC_RING_DUMMY_CAST, CastSpellExtraArgs(false)); }, 1000ms);
+                        me->m_Events.AddEventAtOffset([this] { if (me) me->CastSpell(me, SPELL_ARCANETIC_RING_DUMMY_CAST, CastSpellExtraArgs(false)); }, 1000ms);
                         Talk(SAY_ARCANETIC_RING);
                         Talk(SAY_ARCANETIC_RING_WARN);
                     }
@@ -1213,7 +1213,7 @@ struct npc_elisande_epocheric_orb : ScriptedAI
                 me->RemoveAurasDueToSpell(SPELL_EPOCHERIC_ORB_VISUAL);
                 if (WorldObject* owner = me->ToTempSummon()->GetSummoner())
                     owner->CastSpell(me, SPELL_EPOCHERIC_ORB_BIG_DMG, true);
-                me->m_Events.AddEventAtOffset([me] () -> void { me->DespawnOrUnsummon(); }, 1000ms);
+                me->m_Events.AddEventAtOffset([this] () -> void { me->DespawnOrUnsummon(); }, 1000ms);
             }
         }
     }
@@ -1391,7 +1391,7 @@ class spell_elisande_delphuric_beam_dmg_filter : public SpellScript
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_elisande_delphuric_beam_dmg_filter::FilterTargets, EFFECT_0, TARGET_UNIT_BETWEEN_ENEMY);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_elisande_delphuric_beam_dmg_filter::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
     }
 };
 
@@ -1403,7 +1403,8 @@ class spell_elisande_epocheric_orb_at : public SpellScript
     void HandleOnHit(SpellEffIndex /*effIndex*/)
     {
         if (Unit* caster = GetCaster())
-            GetSpell()->destTarget->Relocate(caster->GetPositionX(), caster->GetPositionY(), caster->GetMap()->GetHeight(caster->GetPhaseShift(), caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ()));
+            if (WorldLocation* dest = GetHitDest())
+                dest->Relocate(caster->GetPositionX(), caster->GetPositionY(), caster->GetMap()->GetHeight(caster->GetPhaseShift(), caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ()));
     }
 
     void Register()
