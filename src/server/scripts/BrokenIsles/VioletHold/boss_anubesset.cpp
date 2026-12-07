@@ -20,7 +20,7 @@
 #include "AreaTriggerTemplate.h"
 #include "AreaTriggerAI.h"
 #include "SpellMgr.h"
-#include "violet_hold_assault.h"
+#include "violet_hold_legion.h"
 
 enum Spells
 {
@@ -43,7 +43,7 @@ enum Spells
     SPELL_FIXATE                = 202480,
 };
 
-enum Events
+enum AnubessetEvents
 {
     // Anub'esset
     EVENT_MANDIBLE_STRIKE   = 1,
@@ -59,7 +59,6 @@ enum Events
 
 enum Adds
 {
-    NPC_SPITTING_SCARAB     = 102271,
     NPC_BLISTERING_BETTLES  = 102540,
     NPC_IMPALE_DUMMY        = 999850,
 };
@@ -102,19 +101,19 @@ class boss_anubesset : public CreatureScript
                 _JustDied();
             }
 
-            void EnterCombat(Unit* /**/) override
+            void JustEngagedWith(Unit* who) override
             {
                 Talk(SAY_AGGRO);
-                _EnterCombat();
-                events.ScheduleEvent(EVENT_IMPALE, 20 * IN_MILLISECONDS);
-                events.ScheduleEvent(EVENT_MANDIBLE_STRIKE, 9 * IN_MILLISECONDS);
-                events.ScheduleEvent(EVENT_CALL_OF_THE_SWARN, 30 * IN_MILLISECONDS);
+                _JustEngagedWith(who);
+                events.ScheduleEvent(EVENT_IMPALE, Seconds(20));
+                events.ScheduleEvent(EVENT_MANDIBLE_STRIKE, Seconds(9));
+                events.ScheduleEvent(EVENT_CALL_OF_THE_SWARN, Seconds(30));
             }
 
-            void EnterEvadeMode(EvadeReason) override
+            void EnterEvadeMode(EvadeReason why = EvadeReason::Other) override
             {
                 Talk(SAY_WIPE);
-                CreatureAI::EnterEvadeMode();
+                CreatureAI::EnterEvadeMode(why);
             }
 
             void KilledUnit(Unit* unit) override
@@ -143,7 +142,7 @@ class boss_anubesset : public CreatureScript
                                 Talk(SAY_IMPALE);
                                 DoCast(target, SPELL_IMPALE);
                             }
-                            events.ScheduleEvent(EVENT_IMPALE, 23 * IN_MILLISECONDS);
+                            events.ScheduleEvent(EVENT_IMPALE, Seconds(23));
                             break;
 
                         case EVENT_MANDIBLE_STRIKE:
@@ -152,13 +151,13 @@ class boss_anubesset : public CreatureScript
                                 Talk(SAY_MANDIBLE_STRIKE);
                                 DoCast(victim, SPELL_MANDIBLE_STRIKE);
                             }
-                            events.ScheduleEvent(EVENT_MANDIBLE_STRIKE, 23 * IN_MILLISECONDS);
+                            events.ScheduleEvent(EVENT_MANDIBLE_STRIKE, Seconds(23));
                             break;
 
                         case EVENT_CALL_OF_THE_SWARN:
                             Talk(SAY_CALL_OF_SWARN);
                             DoCast(me, SPELL_CALL_OF_SWARN);
-                            events.ScheduleEvent(EVENT_CALL_OF_THE_SWARN, 60 * IN_MILLISECONDS);
+                            events.ScheduleEvent(EVENT_CALL_OF_THE_SWARN, Seconds(60));
                             break;
 
                         default : break;
@@ -193,19 +192,19 @@ class npc_vha_spitting_scarab : public CreatureScript
             _anubesset = nullptr;
             _poisonTimer = 0;
 
-            if (SpellInfo const * spell = sSpellMgr->GetSpellInfo(SPELL_BURROW))
+            if (SpellInfo const * spell = sSpellMgr->GetSpellInfo(SPELL_BURROW, DIFFICULTY_NONE))
             {
-                Position burrow_pos = me->GetRandomNearPosition(spell->GetEffect(EFFECT_0)->RadiusEntry->Radius);
-                me->CastSpell(burrow_pos.GetPositionX(), burrow_pos.GetPositionY(), burrow_pos.GetPositionZ(), SPELL_BURROW, true);
+                Position burrow_pos = me->GetRandomNearPosition(spell->GetEffect(EFFECT_0).TargetARadiusEntry->Radius);
+                me->CastSpell(burrow_pos, SPELL_BURROW, CastSpellExtraArgs(true));
             }
         }
 
-        void EnterCombat(Unit* /**/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             _poisonTimer = 0;
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             if (summoner && summoner->ToCreature())
                 _anubesset = summoner->ToCreature();
@@ -262,7 +261,7 @@ class npc_vha_blistering_bettle : public CreatureScript
                 me->SetReactState(REACT_PASSIVE);
             }
 
-            void IsSummonedBy(Unit* summoner) override
+            void IsSummonedBy(WorldObject* summoner) override
             {
                 if (summoner && summoner->ToCreature())
                     _anubesset = summoner->ToCreature();
@@ -292,7 +291,7 @@ class npc_vha_blistering_bettle : public CreatureScript
 
                 me->GetMotionMaster()->MoveFollow(_target, 0, 0);
                 if (me->IsWithinMeleeRange(_target))
-                    _target->Kill(me);
+                    Unit::Kill(_target, me);
             }
 
             void JustDied(Unit* /**/) override
@@ -403,7 +402,7 @@ class spell_anubesset_impale : public SpellScriptLoader
                     if (!GetCaster() || !GetHitUnit())
                         return;
 
-                    if (Creature* dummy = GetCaster()->SummonCreature(NPC_IMPALE_DUMMY, GetCaster()->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 10000))
+                    if (Creature* dummy = GetCaster()->SummonCreature(NPC_IMPALE_DUMMY, GetCaster()->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, Milliseconds(10000)))
                         dummy->GetMotionMaster()->MovePoint(POINT_REACHED, GetHitUnit()->GetPosition());
                 }
 

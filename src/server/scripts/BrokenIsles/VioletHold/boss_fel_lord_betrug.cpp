@@ -25,7 +25,7 @@
 #include "Spell.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
-#include "violet_hold_assault.h"
+#include "violet_hold_legion.h"
 #include <G3D/Vector3.h>
 #include <G3D/Triangle.h>
 #include <G3D/Plane.h>
@@ -53,7 +53,7 @@ enum Spells
     SPELL_STASIS_CRYSTAL_VEC_LEFT   = 205346,
 };
 
-enum Events
+enum BetrugEvents
 {
     EVENT_FEL_SLASH             = 1,
     EVENT_SEED_OF_DESTRUCTION   = 2,
@@ -63,11 +63,6 @@ enum Events
 
     EVENT_RESTORE_STATE         = 6,
     EVENT_BORN                  = 7,
-};
-
-enum Adds
-{
-    NPC_STASIS_CRYSTAL  = 103672,
 };
 
 enum Says
@@ -105,7 +100,7 @@ class boss_fel_lord_betrug : public CreatureScript
 
         struct boss_fel_lord_betrug_AI : public BossAI
         {
-            boss_fel_lord_betrug_AI(Creature* creature) : BossAI(creature, DATA_BELTRUG)
+            boss_fel_lord_betrug_AI(Creature* creature) : BossAI(creature, DATA_BETRUG)
             {}
 
             void Reset() override
@@ -136,7 +131,7 @@ class boss_fel_lord_betrug : public CreatureScript
                 }
                 else if (action == ACTION_EXECUTED_FINISHED)
                 {
-                    events.ScheduleEvent(EVENT_RESTORE_STATE, IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_RESTORE_STATE, Milliseconds(IN_MILLISECONDS));
                 }
             }
 
@@ -152,10 +147,10 @@ class boss_fel_lord_betrug : public CreatureScript
                     Talk(SAY_KILL);
             }
 
-            void EnterCombat(Unit* /**/) override
+            void JustEngagedWith(Unit* who) override
             {
                 Talk(SAY_AGGRO);
-                _EnterCombat();
+                _JustEngagedWith(who);
                 events.ScheduleEvent(EVENT_FEL_SLASH, Seconds(10));
                 events.ScheduleEvent(EVENT_MIGHTY_SLASH, Seconds(30));
                 events.ScheduleEvent(EVENT_CHAOTIC_ENERGY, Seconds(15));
@@ -235,18 +230,17 @@ class npc_vha_stasis_crystal : public CreatureScript
                 _summoner = nullptr;
             }
 
-            void IsSummonedBy(Unit* summoner) override
+            void IsSummonedBy(WorldObject* summoner) override
             {
                 if (!summoner)
                     return;
 
-                _summoner = summoner;
-
+                _summoner = summoner->ToUnit();
                 DoCast(me, SPELL_STASIS_CRYSTAL_VISUAL, true);
                 _events.ScheduleEvent(EVENT_BORN, Seconds(1));
             }
 
-            void DamageTaken(Unit* attacker, uint32 & damage) override
+            void DamageTaken(Unit* attacker, uint32 & damage, DamageEffectType, SpellInfo const*) override
             {
                 if (!attacker || !_summoner)
                     return;
@@ -263,7 +257,7 @@ class npc_vha_stasis_crystal : public CreatureScript
                 if (!_summoner->HasAura(SPELL_STASIS_CRYSTAL_VEC_RIGHT))
                     _summoner->RemoveAurasDueToSpell(SPELL_EXECUTION_AURA);
 
-                me->DespawnOrUnsummon(IN_MILLISECONDS);
+                me->DespawnOrUnsummon(Milliseconds(IN_MILLISECONDS));
             }
 
             void UpdateAI(uint32 diff) override
@@ -297,12 +291,12 @@ class spell_betrug_chaotic_energy : public SpellScriptLoader
 
                 PrepareSpellScript(spell_chaotic_energy_SpellScript);
 
-                void FilterTargets(SpellTargets & targets)
+                void FilterTargets(std::list<WorldObject*>& targets)
                 {
                     if (targets.empty())
                         return;
 
-                    targets.remove_if(PlayerFilter());
+                    targets.remove_if([](WorldObject* target) { return !target->IsPlayer(); });
                 }
 
                 void HandleDummy(SpellEffIndex /**/)
@@ -343,12 +337,12 @@ class spell_betrug_mighty_slash : public SpellScriptLoader
                     return true;
                 }
 
-                void FilterTargets(SpellTargets & targets)
+                void FilterTargets(std::list<WorldObject*>& targets)
                 {
                     if (targets.empty())
                         return;
 
-                    targets.remove_if(PlayerFilter());
+                    targets.remove_if([](WorldObject* target) { return !target->IsPlayer(); });
 
                     if (targets.empty())
                         return;
@@ -369,7 +363,7 @@ class spell_betrug_mighty_slash : public SpellScriptLoader
                         _executeTarget->CastSpell(_executeTarget, SPELL_MIGHTY_SLASH_JUMP_EXEC, true);
 
                         for (uint8 i = 0; i < 2; ++i)
-                            _executeTarget->SummonCreature(NPC_STASIS_CRYSTAL, CrystalStasisPos[i], TEMPSUMMON_TIMED_DESPAWN, 40 * IN_MILLISECONDS);
+                            _executeTarget->SummonCreature(NPC_STASIS_CRYSTAL, CrystalStasisPos[i], TEMPSUMMON_TIMED_DESPAWN, Milliseconds(40 * IN_MILLISECONDS));
 
                     }
                     else
@@ -482,16 +476,10 @@ class spell_betrug_seed_of_destruction : public SpellScriptLoader
                     Unit* caster = GetCaster();
                     Unit* owner = GetUnitOwner();
                     Position pos = owner->GetPosition();
-                    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_WAKE_OF_DESTRUCTION);
 
                     for (uint8 i = 0; i < 4; ++i)
                     {
-                        SpellCastTargets targets;
-                        targets.SetDst(pos.m_positionX, pos.m_positionY, pos.m_positionZ, pos.GetOrientation());
-
-                        if (spellInfo)
-                            caster->CastSpell(targets, spellInfo, nullptr, TRIGGERED_NONE, nullptr, nullptr, ObjectGuid::Empty);
-
+                        caster->CastSpell(pos, SPELL_WAKE_OF_DESTRUCTION, CastSpellExtraArgs(TRIGGERED_NONE));
                         pos.SetOrientation(pos.GetOrientation() + (float(M_PI)/2.0f));
                     }
                 }

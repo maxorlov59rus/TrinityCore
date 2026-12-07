@@ -72,7 +72,8 @@ public:
         boss_festerfaceAI(Creature* creature) : BossAI(creature, DATA_FESTERFACE) 
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+            me->SetImmuneToPC(true);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             removeloot = false;
             bilekill = false;
         }
@@ -91,23 +92,22 @@ public:
             me->SetPower(POWER_ENERGY, 0);
         }
 
-        void EnterCombat(Unit* /*who*/) override
-        //39:33
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
             bilekill = false;
             DoCast(me, SPELL_FESTERFACE_AGGRO, true);
 
-            if (GetDifficultyID() != DIFFICULTY_NORMAL)
+            if (me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
                 DoCast(me, SPELL_ENERGY_TRACKER, true);
 
-            events.RescheduleEvent(EVENT_CONGEALING_VOMIT, 4000ms); //39:37, 40:28, 41:19
+            events.RescheduleEvent(EVENT_CONGEALING_VOMIT, 4000ms);
         }
 
         void SummonedCreatureDies(Creature* summoned, Unit* /*who*/) override
         {
-            if (summoned->GetEntry() == NPC_BLACK_BILE && me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON)
+            if (summoned->GetEntry() == NPC_BLACK_BILE && me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC)
                 bilekill = true;
         }
 
@@ -128,22 +128,23 @@ public:
             _JustDied();
 
             if (removeloot)
-                me->RemoveFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+                me->RemoveDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* caster, SpellInfo const* spell) override
         {
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
 
             if (spell->Id == SPELL_RECONGEALING_SEARCH)
             {
-                DoCast(caster, SPELL_YUM);
+                if (Unit* unitCaster = caster->ToUnit())
+                    DoCast(unitCaster, SPELL_YUM);
                 Talk(SAY_YUM);
             }
         }
 
-        void DoAction(int32 const action) override
+        void DoAction(int32 action) override
         {
             if (action == ACTION_REMOVE_LOOT)
                 removeloot = true;
@@ -201,7 +202,7 @@ public:
             Talk(0); //warning
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (damage >= me->GetHealth())
             {
@@ -213,7 +214,7 @@ public:
             }
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_YUM)
                 me->DespawnOrUnsummon();
@@ -246,26 +247,23 @@ class spell_festerface_congealing_vomit : public SpellScriptLoader
                 if (!caster)
                     return;
 
-                castCount = GetSpellInfo()->GetEffect(EFFECT_1, caster->GetMap()->GetDifficultyID())->CalcValue();
+                castCount = GetSpellInfo()->GetEffect(EFFECT_1).CalcValueAsInt(caster);
 
-                Position pos;
-                float dist = 0.0f;
-                float angle = 0.0f;
+            float dist = 0.0f;
+            float angle = 0.0f;
 
-                for(uint16 i = 0; i < 44; i++)
-                {
-                    angle = frand(-0.3f, 0.3f);
-                    caster->GetNearPosition(pos, dist+i, angle);
-                    caster->CastSpell(pos, SPELL_CONGEALING_VOMIT_VIS, true);
-                }
+            for(uint16 i = 0; i < 44; i++)
+            {
+                angle = frand(-0.3f, 0.3f);
+                caster->CastSpell(caster->GetNearPosition(dist+i, angle), SPELL_CONGEALING_VOMIT_VIS, true);
+            }
 
-                for (uint8 i = 0; i < castCount; i++)
-                {
-                    dist += 5.0f;
-                    angle = frand(-0.3f, 0.3f);
-                    caster->GetNearPosition(pos, frand(dist, 30.0f), angle);
-                    caster->CastSpell(pos, SPELL_CONGEALING_VOMIT_SUM, true);
-                }
+            for (uint8 i = 0; i < castCount; i++)
+            {
+                dist += 5.0f;
+                angle = frand(-0.3f, 0.3f);
+                caster->CastSpell(caster->GetNearPosition(frand(dist, 30.0f), angle), SPELL_CONGEALING_VOMIT_SUM, true);
+            }
             }
 
             void Register() override
@@ -277,48 +275,6 @@ class spell_festerface_congealing_vomit : public SpellScriptLoader
         SpellScript* GetSpellScript() const override
         {
             return new spell_festerface_congealing_vomit_SpellScript();
-        }
-};
-
-//201495
-class spell_festerface_recongealing : public SpellScriptLoader
-{
-    public:
-        spell_festerface_recongealing() : SpellScriptLoader("spell_festerface_recongealing") { }
-
-        class spell_festerface_recongealing_AuraScript : public AuraScript
-        {
-            PrepareAuraScript(spell_festerface_recongealing_AuraScript);
-
-            void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
-            {
-                if (!GetCaster())
-                    return;
-
-                GetCaster()->RemoveAurasDueToSpell(SPELL_FETID_STENCH);
-                GetCaster()->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
-                GetCaster()->SetHealth(GetCaster()->GetMaxHealth());
-            }
-
-            void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
-            {
-                if (!GetCaster())
-                    return;
-
-                GetCaster()->CastSpell(GetCaster(), SPELL_FETID_STENCH, true);
-                GetCaster()->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
-            }
-
-            void Register() override
-            {
-                OnEffectApply += AuraEffectApplyFn(spell_festerface_recongealing_AuraScript::OnApply, EFFECT_0, SPELL_AURA_CREATE_AREATRIGGER, AURA_EFFECT_HANDLE_REAL);
-                OnEffectRemove += AuraEffectRemoveFn(spell_festerface_recongealing_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_CREATE_AREATRIGGER, AURA_EFFECT_HANDLE_REAL);
-            }
-        };
-
-        AuraScript* GetAuraScript() const override
-        {
-            return new spell_festerface_recongealing_AuraScript();
         }
 };
 
@@ -383,7 +339,6 @@ void AddSC_boss_festerface()
     new boss_festerface();
     new npc_festerface_congealed_goo();
     new spell_festerface_congealing_vomit();
-    new spell_festerface_recongealing();
     new spell_festerface_energy_tracker();
     new achievement_i_made_a_food();
 }

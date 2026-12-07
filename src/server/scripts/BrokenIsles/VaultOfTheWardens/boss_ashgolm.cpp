@@ -95,11 +95,11 @@ public:
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         //12:02
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
             DoCast(SPELL_HEAT_UP);
 
             events.RescheduleEvent(EVENT_VOLCANO, 10000ms);     //12:12, 12:34
@@ -116,19 +116,13 @@ public:
 
         bool checkaura()
         {
-            auto const& players = me->GetMap()->GetPlayers();
-            if (!players.isEmpty())
+            bool found = false;
+            me->GetMap()->DoOnPlayers([&](Player* player)
             {
-                for (auto const& itr : players)
-                {
-                    if (Player* player = itr.getSource())
-                    {
-                        if (player->HasAura(SPELL_ACHIEVE))
-                            return true;
-                    }
-                }
-            }
-            return false;
+                if (player->HasAura(SPELL_ACHIEVE))
+                    found = true;
+            });
+            return found;
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -137,11 +131,11 @@ public:
             _JustDied();
 
             if (checkaura())
-                instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_BE_SPELL_TARGET, 215472);
+                instance->DoUpdateCriteria(CriteriaType::BeSpellTarget, 215472);
 
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_HEAT_UP)
                 DoCast(me, SPELL_SMOLDERING, true);
@@ -154,27 +148,25 @@ public:
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_LAVA_WREATH)
             {
                 Talk(SAY_LAVA_WREATH);
-                DoCast(target, SPELL_LAVA_WREATH_VIS, true);
-                Position pos;
+                me->CastSpell(target, SPELL_LAVA_WREATH_VIS, CastSpellExtraArgs(true));
                 for (uint8 i = 0; i < 6; i++)
                 {
-                    target->GetNearPosition(pos, 5.0f, i * 1.2);
-                    me->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SPELL_LAVA_WREATH_TRIG, true);
+                    Position pos = target->GetNearPosition(5.0f, i * 1.2f);
+                    me->CastSpell(pos, SPELL_LAVA_WREATH_TRIG, CastSpellExtraArgs(true));
                 }
             }
             if (spell->Id == SPELL_FISSURE)
             {
-                Position pos;
                 float angle = centrPos.GetRelativeAngle(target);
                 for (uint8 i = 0; i < 5; i++)
                 {
-                    centrPos.SimplePosXYRelocationByAngle(pos, i * 6, angle);
-                    me->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SPELL_FISSURE_TRIG, true);
+                    Position pos = centrPos.GetPositionWithOffset({ std::cos(angle) * i * 6, std::sin(angle) * i * 6, 0.0f, angle });
+                    me->CastSpell(pos, SPELL_FISSURE_TRIG, CastSpellExtraArgs(true));
                 }
             }
         }
@@ -214,7 +206,7 @@ public:
                         break;
                     case EVENT_SUM_EMBER:
                         if (GameObject* volcano = me->FindNearestGameObject(GO_ASHGOLM_VOLCANO, 60.0f))
-                            me->CastSpell(volcano->GetPositionX(), volcano->GetPositionY(), volcano->GetPositionZ(), SPELL_SUM_EMBER, true);
+                            me->CastSpell(volcano, SPELL_SUM_EMBER, CastSpellExtraArgs(true));
                         events.RescheduleEvent(EVENT_SUM_EMBER, 15000ms);
                         break;
                     case EVENT_SYSTEM_SECURITY:
@@ -245,20 +237,26 @@ public:
     {
         npc_ashgolm_emberAI(Creature* creature) : ScriptedAI(creature) {}
 
+        enum AshgolmEmberEvents
+        {
+            EVENT_EMBER_DETONATE = 1,
+            EVENT_EMBER_SEAR     = 2,
+        };
+
         EventMap events;
 
         void Reset() override {}
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_FIRED_UP)
-                events.RescheduleEvent(EVENT_1, 500ms);
+                events.RescheduleEvent(EVENT_EMBER_DETONATE, 500ms);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(me, SPELL_EMBER_SMOLDERING, true);
-            events.RescheduleEvent(EVENT_2, 2000ms);
+            events.RescheduleEvent(EVENT_EMBER_SEAR, 2000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -275,13 +273,13 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_1:
+                    case EVENT_EMBER_DETONATE:
                         DoCast(SPELL_DETONATE);
                         break;
-                    case EVENT_2:
+                    case EVENT_EMBER_SEAR:
                         if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 80.0f, true))
                             DoCast(pTarget, SPELL_SEAR);
-                        events.RescheduleEvent(EVENT_2, 4000ms);
+                        events.RescheduleEvent(EVENT_EMBER_SEAR, 4000ms);
                         break;
                 }
             }
@@ -314,12 +312,12 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(me, SPELL_ACTIVATE_SYSTEM_VIS, true);
         }
 
-        void OnSpellClick(Unit* clicker) override
+        void OnSpellClick(Unit* /*clicker*/, bool /*spellClickHandled*/) override
         {
             if (instance->GetBossState(DATA_ASHGOLM) != IN_PROGRESS)
                 return;
@@ -334,7 +332,7 @@ public:
             DoCast(me, SPELL_ACTIVATE_SYSTEM, true);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_ACTIVATE_SYSTEM)
             {

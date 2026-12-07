@@ -110,10 +110,10 @@ public:
             me->SetControlled(0, UNIT_STATE_ROOT);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
             me->SetReactState(REACT_AGGRESSIVE);
 
             events.RescheduleEvent(EVENT_PULSE, 6000ms);
@@ -126,7 +126,7 @@ public:
             _JustDied();
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             switch (spell->Id)
             {
@@ -152,20 +152,21 @@ public:
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             switch (spell->Id)
             {
                 case SPELL_PULSE:
                     me->SetFacingToObject(target);
-                    DoCast(me, SPELL_PULSE_AT, true);
+                    me->CastSpell(me, SPELL_PULSE_AT, CastSpellExtraArgs(true));
                     break;
                 case SPELL_FOCUSED:
                     me->SetFacingToObject(target);
-                    DoCast(target, SPELL_BEAM_VIS_2, true);
+                    me->CastSpell(target, SPELL_BEAM_VIS_2, CastSpellExtraArgs(true));
                     me->SetControlled(1, UNIT_STATE_ROOT);
-                    if (target->GetEntry() == NPC_GLAZER_BEAM)
-                        target->GetMotionMaster()->MovePoint(1, beamPos[lensMovePoint]);
+                    if (Unit* beamTarget = target->ToUnit())
+                        if (beamTarget->GetEntry() == NPC_GLAZER_BEAM)
+                            beamTarget->GetMotionMaster()->MovePoint(1, beamPos[lensMovePoint]);
                     break;
             }
         }
@@ -212,8 +213,11 @@ public:
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
 
-            if (CheckHomeDistToEvade(diff, 32.0f))
+            if (me->GetExactDist(me->GetHomePosition()) > 32.0f)
+            {
+                EnterEvadeMode();
                 return;
+            }
 
             if (uint32 eventId = events.ExecuteEvent())
             {
@@ -231,7 +235,7 @@ public:
                         events.RescheduleEvent(EVENT_LINGERING_GAZE, 18000ms);
                         break;
                     case EVENT_TELEPORT:
-                        me->StopAttack();
+                        me->AttackStop();
                         DoCast(SPELL_TELEPORT_CENTR);
                         break;
                     case EVENT_ENERGIZE:
@@ -275,8 +279,8 @@ public:
             if (type != POINT_MOTION_TYPE)
                 return;
 
-            if (me->GetAnyOwner())
-                if (Creature* summoner = me->GetAnyOwner()->ToCreature())
+            if (Unit* owner = me->GetOwner())
+                if (Creature* summoner = owner->ToCreature())
                 {
                     summoner->InterruptNonMeleeSpells(false, SPELL_FOCUSED);
                     summoner->InterruptNonMeleeSpells(false, SPELL_BEAM_VIS_2);
@@ -313,23 +317,30 @@ public:
         EventMap events;
         Unit* target;
 
+        enum GlazerLensEvents
+        {
+            EVENT_LENS_ACTIVATE  = 1,
+            EVENT_LENS_VIS       = 2,
+            EVENT_LENS_SEARCH    = 3,
+        };
+
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
-            events.RescheduleEvent(EVENT_1, 500ms);
-            events.RescheduleEvent(EVENT_2, 1000ms);
-            events.RescheduleEvent(EVENT_3, 3000ms);
+            events.RescheduleEvent(EVENT_LENS_ACTIVATE, 500ms);
+            events.RescheduleEvent(EVENT_LENS_VIS, 1000ms);
+            events.RescheduleEvent(EVENT_LENS_SEARCH, 3000ms);
         }
 
         void DoAction(int32 const action) override
         {
             InterruptBeam();
             me->RemoveAurasDueToSpell(SPELL_LENS_SPAWN_VIS);
-            me->DespawnOrUnsummon(2000);
+            me->DespawnOrUnsummon(Milliseconds(2000));
         }
 
-        void OnSpellClick(Unit* clicker) override
+        void OnSpellClick(Unit* /*clicker*/, bool /*spellClickHandled*/) override
         {
             InterruptBeam();
             me->SetFacingTo(me->GetOrientation() - 1.57f);
@@ -397,15 +408,15 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_1:
+                    case EVENT_LENS_ACTIVATE:
                         DoCast(me, SPELL_ACTIVATE_GO, true);
                         break;
-                    case EVENT_2:
+                    case EVENT_LENS_VIS:
                         DoCast(me, SPELL_LENS_SPAWN_VIS, true);
                         break;
-                    case EVENT_3:
+                    case EVENT_LENS_SEARCH:
                         SearchBeamTarget();
-                        events.RescheduleEvent(EVENT_3, 1000ms);
+                        events.RescheduleEvent(EVENT_LENS_SEARCH, 1000ms);
                         break;
                 }
             }

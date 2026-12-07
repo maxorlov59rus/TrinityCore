@@ -15,6 +15,7 @@
  */
 
 #include "the_seat_of_the_triumvirate.h"
+#include "Conversation.h"
 
 enum Spells
 {
@@ -65,6 +66,13 @@ enum eEvents
     EVENT_CADENCE               = 3,
 };
 
+enum lEvents
+{
+    L_EVENT_1                   = 1,
+    L_EVENT_2                   = 2,
+    L_EVENT_3                   = 3,
+};
+
 Position const riftIntro[3] =
 {
     { 5993.89f, 10259.29f, 15.95f, 4.75f },
@@ -100,7 +108,7 @@ public:
     {
         boss_luraAI(Creature* creature) : BossAI(creature, DATA_LURA)
         {
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
             if (instance->GetData(LURA_INTRO_ADDS) != DONE)
                 IntroAdds();
             if (instance->GetData(LURA_INTRO_ADDS) == DONE)
@@ -122,21 +130,21 @@ public:
             shieldsbreaked = 0;
         }
 
-        void EnterCombat(Unit* /*who*/) override 
+        void JustEngagedWith(Unit* who) override 
         {
-            _EnterCombat();
-            events.RescheduleEvent(EVENT_BLAST, urand(10000, 18000));
-            me->AddDelayedEvent(1500, [this] {
+            _JustEngagedWith(who);
+            events.RescheduleEvent(EVENT_BLAST, Milliseconds(urand(10000, 18000)));
+            me->m_Events.AddEventAtOffset([this] {
                 DoCast(SPELL_CALL);
-            });
-            me->AddDelayedEvent(3500, [this] {
+            }, 1500ms);
+            me->m_Events.AddEventAtOffset([this] {
                 me->SummonCreature(NPC_VOID_PORTAL, voidP[0]);
-            });
+            }, 3500ms);
         }
 
         void CleanUp()
         {
-            me->AddDelayedEvent(6000, [this] {
+            me->m_Events.AddEventAtOffset([this] {
                 me->RemoveAurasDueToSpell(SPELL_CHANNEL);
                 me->RemoveAurasDueToSpell(SPELL_STACKS);
                 me->RemoveAurasDueToSpell(SPELL_IMMUNITY);
@@ -146,8 +154,8 @@ public:
                 GetCreatureListWithEntryInGrid(creaList, me, NPC_LURA_VOID_ZONE, 100.0f);
                 for (auto const& spawns : creaList)
                     if (!creaList.empty())
-                        spawns->DespawnOrUnsummon(500);
-            });
+                        spawns->DespawnOrUnsummon(500ms);
+            }, 6000ms);
         }
 
         void JustReachedHome() override
@@ -161,8 +169,8 @@ public:
             _JustDied();
             CleanUp();
             DoCast(SPELL_OUTRO_MOVIE);
-            me->SummonCreature(NPC_LURA_ALLERIA_OUTRO, aw[0], TEMPSUMMON_TIMED_DESPAWN, 45000);
-            me->SummonCreature(NPC_LURA_WALKER_OUTRO, aw[1], TEMPSUMMON_TIMED_DESPAWN, 45000);
+            me->SummonCreature(NPC_LURA_ALLERIA_OUTRO, aw[0], TEMPSUMMON_TIMED_DESPAWN, 45000ms);
+            me->SummonCreature(NPC_LURA_WALKER_OUTRO, aw[1], TEMPSUMMON_TIMED_DESPAWN, 45000ms);
         }
 
         void IntroAdds()
@@ -173,21 +181,21 @@ public:
 
         void ResetAdds()
         {
-            me->SummonCreature(NPC_LURA_INTROPORTAL, riftIntro[2], TEMPSUMMON_TIMED_DESPAWN, 2500);
-            me->AddDelayedEvent(1000, [this] {
+            me->SummonCreature(NPC_LURA_INTROPORTAL, riftIntro[2], TEMPSUMMON_TIMED_DESPAWN, 2500ms);
+            me->m_Events.AddEventAtOffset([this] {
                 me->SummonCreature(NPC_LURA_ALLERIA, aw[0]);
                 me->SummonCreature(NPC_LURA_LOCUSWALKER, aw[1]);
-            });
+            }, 1000ms);
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_CALL)
             {
-                me->AddDelayedEvent(500, [this] {
+                me->m_Events.AddEventAtOffset([this] {
                     DoCast(me, SPELL_IMMUNITY);
                     DoCast(me, SPELL_CHANNEL);
-                });
+                }, 500ms);
             }
             if (spellInfo->Id == SPELL_SHIFT)
             {
@@ -222,56 +230,54 @@ public:
             switch (action)
             {
             case 1:
-                me->AddDelayedEvent(2000, [this] {
+                me->m_Events.AddEventAtOffset([this] {
                     if (instance)
                     {
-                        Conversation* conversation = new Conversation;
-                        if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 5647, me, NULL, *me))
-                            delete conversation;
+                        Conversation::CreateConversation(5647, me, *me, ObjectGuid::Empty, nullptr, true);
                     }
-                });
-                me->AddDelayedEvent(24000, [this] {
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC);
-                });
+                }, 2000ms);
+                me->m_Events.AddEventAtOffset([this] {
+                    me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                }, 24000ms);
                 break;
             case 2:
                 if (me->IsInCombat())
                 {
-                    me->AddDelayedEvent(1500, [this] {
+                    me->m_Events.AddEventAtOffset([this] {
                         ++shieldsbreaked;
                         me->InterruptSpell(CURRENT_CHANNELED_SPELL);
                         me->RemoveAurasDueToSpell(SPELL_STACKS);
                         me->RemoveAurasDueToSpell(SPELL_CHANNEL);
                         me->RemoveAurasDueToSpell(SPELL_IMMUNITY);
                         DoCast(SPELL_SELF_STUN);
-                    });
+                    }, 1500ms);
                 }
                 break;
             case 3:
                 if (me->IsInCombat())
                 {
-                    me->AddDelayedEvent(1500, [this] {
+                    me->m_Events.AddEventAtOffset([this] {
                         DoCast(SPELL_CALL);
-                    });
-                    me->AddDelayedEvent(2000, [this] {
+                    }, 1500ms);
+                    me->m_Events.AddEventAtOffset([this] {
                         DoCast(me, SPELL_IMMUNITY);
                         DoCast(me, SPELL_CHANNEL);
-                    });
-                    me->AddDelayedEvent(3500, [this] {
+                    }, 2000ms);
+                    me->m_Events.AddEventAtOffset([this] {
                         me->SummonCreature(NPC_VOID_PORTAL, voidP[0]);
                         me->SummonCreature(NPC_VOID_PORTAL, voidP[1]);
-                    });
+                    }, 3500ms);
                 }
                 break;
             case 4:
                 if (me->IsInCombat())
                 {
-                    me->AddDelayedEvent(2000, [this]
+                    me->m_Events.AddEventAtOffset([this]
                     {
                         me->SetControlled(0, UNIT_STATE_ROOT);
                         DoCast(me, SPELL_CHANNEL);
-                    });
-                    if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+                    }, 2000ms);
+                    if (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
                         events.RescheduleEvent(EVENT_SHIFT, 21000ms);
 
                     events.RescheduleEvent(EVENT_CADENCE, 25000ms);
@@ -280,9 +286,9 @@ public:
             }
         }
 
-        void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
+        void OnAuraRemoved(AuraApplication const* aurApp) override
         {
-            if (spellId == SPELL_SELF_STUN && !apply)
+            if (aurApp->GetBase()->GetSpellInfo()->Id == SPELL_SELF_STUN)
                 if (me->IsInCombat())
                 {
                     if (shieldsbreaked == 1)
@@ -297,9 +303,6 @@ public:
             if (!UpdateVictim())
                 return;
 
-            if (CheckHomeDistToEvade(diff, 62.0f))
-                return;
-
             events.Update(diff);
 
             if (uint32 eventId = events.ExecuteEvent())
@@ -310,14 +313,14 @@ public:
                     if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 39.0f, true))
                         if (!me->HasAura(SPELL_SELF_STUN))
                             DoCast(target, SPELL_BLAST, true);
-                    events.RescheduleEvent(EVENT_BLAST, urand(10000, 18000));
+                    events.RescheduleEvent(EVENT_BLAST, Milliseconds(urand(10000, 18000)));
                     break;
                 case EVENT_SHIFT:
                     DoCast(SPELL_SHIFT);
                     break;
                 case EVENT_CADENCE:
                     DoCast(SPELL_CADENCE);
-                    events.RescheduleEvent(EVENT_CADENCE, urand(13000, 15000));
+                    events.RescheduleEvent(EVENT_CADENCE, Milliseconds(urand(13000, 15000)));
                     break;
                 }
             }
@@ -357,16 +360,16 @@ public:
                 if (instance)
                     if (instance->GetBossState(DATA_LURA) == IN_PROGRESS)
                     {
-                        me->AddDelayedEvent(5000, [this] {
+                        me->m_Events.AddEventAtOffset([this] {
                             me->SummonCreature(NPC_LURA_ALLERIA, aw[0]);
                             me->SummonCreature(NPC_LURA_LOCUSWALKER, aw[1]);
-                        });
+                        }, 5000ms);
                     }
                 break;
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* /*target*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_BREAK_SHIELD)
             {
@@ -375,7 +378,7 @@ public:
             }
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_CLOSE_PORTAL)
             {
@@ -383,31 +386,31 @@ public:
 
                 if (casted == 1)
                 {
-                    me->AddDelayedEvent(5000, [this] {
+                    me->m_Events.AddEventAtOffset([this] {
                         me->SetPower(POWER_ENERGY, 100);
-                    });
+                    }, 5000ms);
 
-                    me->AddDelayedEvent(5500, [this] {
+                    me->m_Events.AddEventAtOffset([this] {
                         if (Creature* lura = me->FindNearestCreature(NPC_LURA, 100.0f, true))
                             DoCast(lura, SPELL_BREAK_SHIELD);
-                    });
+                    }, 5500ms);
                 }
                 if (casted == 2)
                 {
-                    me->AddDelayedEvent(5000, [this] {
+                    me->m_Events.AddEventAtOffset([this] {
                         me->SetPower(POWER_ENERGY, 50);
-                    });
+                    }, 5000ms);
                 }
                 if (casted == 3)
                 {
-                    me->AddDelayedEvent(5000, [this] {
+                    me->m_Events.AddEventAtOffset([this] {
                         me->SetPower(POWER_ENERGY, 100);
-                    });
+                    }, 5000ms);
 
-                    me->AddDelayedEvent(5500, [this] {
+                    me->m_Events.AddEventAtOffset([this] {
                         if (Creature* lura = me->FindNearestCreature(NPC_LURA, 100.0f, true))
                             DoCast(lura, SPELL_BREAK_SHIELD);
-                    });
+                    }, 5500ms);
                 }
             }
             if (spellInfo->Id == SPELL_BREAK_SHIELD)
@@ -451,11 +454,11 @@ public:
             events.Reset();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, urand(5000,8000));
-            events.RescheduleEvent(EVENT_2, urand(8000,10000));
-            events.RescheduleEvent(EVENT_3, urand(10000,12000));
+            events.RescheduleEvent(L_EVENT_1, Milliseconds(urand(5000,8000)));
+            events.RescheduleEvent(L_EVENT_2, Milliseconds(urand(8000,10000)));
+            events.RescheduleEvent(L_EVENT_3, Milliseconds(urand(10000,12000)));
         }
 
         void UpdateAI(uint32 diff) override
@@ -469,18 +472,18 @@ public:
             {
                 switch (eventId)
                 {
-                case EVENT_1:
+                case L_EVENT_1:
                     DoCast(SPELL_WARDEN_FEAR);
-                    events.RescheduleEvent(EVENT_1, urand(8000, 12000));
+                    events.RescheduleEvent(L_EVENT_1, Milliseconds(urand(8000, 12000)));
                     break;
-                case EVENT_2:
+                case L_EVENT_2:
                     DoCast(SPELL_WARDEN_REMNANT);
-                    events.RescheduleEvent(EVENT_2, urand(15000, 17000));
+                    events.RescheduleEvent(L_EVENT_2, Milliseconds(urand(15000, 17000)));
                     break;
-                case EVENT_3:
+                case L_EVENT_3:
                     me->SummonCreature(NPC_LURA_RIFT_ADD, riftA[0]);
                     me->SummonCreature(NPC_LURA_RIFT_ADD, riftA[1]);
-                    events.RescheduleEvent(EVENT_3, urand(10000, 12000));
+                    events.RescheduleEvent(L_EVENT_3, Milliseconds(urand(10000, 12000)));
                     break;
                 }
             }
@@ -505,22 +508,22 @@ public:
         npc_lura_void_portalAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(me, SPELL_PORT_VISUAL, true);
             DoCast(me, SPELL_ADD_PEREODIC);
-            me->AddDelayedEvent(1000, [this] {
+            me->m_Events.AddEventAtOffset([this] {
                 if (Creature* grward = me->SummonCreature(NPC_VOID_PORTAL_ADD, me->GetPositionX() + frand(2, 4), me->GetPositionY() + frand(2, 4), me->GetPositionZ(), me->GetOrientation()))
                     grward->AI()->DoZoneInCombat();
-            });
+            }, 1000ms);
         }
 
-        void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
+        void OnAuraRemoved(AuraApplication const* aurApp) override
         {
-            if (spellId == SPELL_CLOSE_PORTAL && !apply)
+            if (aurApp->GetBase()->GetSpellInfo()->Id == SPELL_CLOSE_PORTAL)
                 me->DespawnOrUnsummon();
         }
 
@@ -534,13 +537,13 @@ public:
 
                 if (Creature* alleria = me->FindNearestCreature(NPC_LURA_ALLERIA, 100.0f, true))
                     if (!alleria->HasUnitState(UNIT_STATE_CASTING))
-                        alleria->CastSpell(me, SPELL_CLOSE_PORTAL);
+                        alleria->CastSpell(me, SPELL_CLOSE_PORTAL, CastSpellExtraArgs(true));
                     else
                     {
-                        me->AddDelayedEvent(7000, [this] {
+                        me->m_Events.AddEventAtOffset([this] {
                             if (Creature* alleria = me->FindNearestCreature(NPC_LURA_ALLERIA, 100.0f, true))
-                                alleria->CastSpell(me, SPELL_CLOSE_PORTAL);
-                        });
+                                alleria->CastSpell(me, SPELL_CLOSE_PORTAL, CastSpellExtraArgs(true));
+                        }, 7000ms);
                     }
             }
         }
@@ -569,15 +572,15 @@ public:
             events.Reset();
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            summoner->CastSpell(me, SPELL_CHANNEL_ADD);
+            summoner->CastSpell(me, SPELL_CHANNEL_ADD, CastSpellExtraArgs(true));
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, urand(8000, 10000));
-            events.RescheduleEvent(EVENT_2, urand(5000, 8000));
+            events.RescheduleEvent(L_EVENT_1, Milliseconds(urand(8000, 10000)));
+            events.RescheduleEvent(L_EVENT_2, Milliseconds(urand(5000, 8000)));
         }
 
         void UpdateAI(uint32 diff) override
@@ -591,14 +594,14 @@ public:
             {
                 switch (eventId)
                 {
-                case EVENT_1:
+                case L_EVENT_1:
                     Talk(0);
                     DoCast(SPELL_FRAGMMENT);
-                    events.RescheduleEvent(EVENT_1, urand(18000, 22000));
+                    events.RescheduleEvent(L_EVENT_1, Milliseconds(urand(18000, 22000)));
                     break;
-                case EVENT_2:
+                case L_EVENT_2:
                     DoCast(SPELL_SHOCK);
-                    events.RescheduleEvent(EVENT_2, urand(10000, 12000));
+                    events.RescheduleEvent(L_EVENT_2, Milliseconds(urand(10000, 12000)));
                     break;
                 }
             }
@@ -623,10 +626,10 @@ public:
         npc_lura_spells_targetAI(Creature* creature) : ScriptedAI(creature) 
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_FRAGMMENT)
                 DoCast(me, SPELL_MISILE_VISUAL);
@@ -656,14 +659,14 @@ public:
             events.Reset();
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoZoneInCombat();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_2, urand(5000, 8000));
+            events.RescheduleEvent(L_EVENT_2, Milliseconds(urand(5000, 8000)));
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -682,7 +685,7 @@ public:
             {
                 switch (eventId)
                 {
-                case EVENT_1:
+                case L_EVENT_1:
                     DoCast(SPELL_LASHING);
                     break;
                 }
@@ -710,7 +713,7 @@ public:
             me->SetReactState(REACT_PASSIVE);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(me, SPELL_REMNANT_AT);
         }
@@ -722,8 +725,8 @@ public:
 
             Map::PlayerList const &players = me->GetMap()->GetPlayers();
             for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-                if (Player* player = itr->getSource()->ToPlayer())
-                    if (!player->isGameMaster() && player->IsAlive())
+                if (Player* player = itr->GetSource()->ToPlayer())
+                    if (!player->IsGameMaster() && player->IsAlive())
                             PlayerSelector.push_back(player);
                    
             if (PlayerSelector.empty())
@@ -737,7 +740,7 @@ public:
             {
             case 1:
                 if (Player* player = PlayerSelector())
-                    me->CastSpell(player, SPELL_REPLACE);
+                    me->CastSpell(player, SPELL_REPLACE, CastSpellExtraArgs(true));
                 break;
             }
         }
@@ -762,7 +765,7 @@ public:
             me->SetReactState(REACT_PASSIVE);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(SPELL_TRANSFORM_VE);
         }
@@ -787,12 +790,12 @@ class spell_lura_fragment_of_despire : public SpellScript
             return;
 
         if (targets.empty())
-            GetCaster()->CastSpell(GetExplTargetDest(), SPELL_ERUPTING, true);
+            GetCaster()->CastSpell(*GetExplTargetDest(), SPELL_ERUPTING, CastSpellExtraArgs(true));
         else
             targetCount = targets.size();
     }
 
-    void Register()
+    void Register() override
     {
         OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_lura_fragment_of_despire::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENTRY);
     }
@@ -810,13 +813,13 @@ class spell_lura_dark_torrent : public SpellScript
             return;
 
         if (target->GetEntry() == NPC_LURA)
-            if (target->IsAIEnabled)
+            if (target->IsAIEnabled())
                 target->GetAI()->DoAction(2);
     }
 
     void Register() override
     {
-        OnEffectLaunchTarget += SpellEffectFn(spell_lura_dark_torrent::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+        OnEffectHitTarget += SpellEffectFn(spell_lura_dark_torrent::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
     }
 };
 
@@ -833,7 +836,7 @@ class spell_lura_remnant_of_anguish : public SpellScript
 
         if (caster->GetEntry() == NPC_LURA_VOID_ZONE)
             if (Creature* cstr = caster->ToCreature())
-                cstr->DespawnOrUnsummon(500);  
+                cstr->DespawnOrUnsummon(500ms);  
     }
 
     void Register() override
@@ -844,15 +847,15 @@ class spell_lura_remnant_of_anguish : public SpellScript
 
 void AddSC_boss_lura()
 {
-    new boss_lura();
-    new npc_lura_alleria();
-    new npc_lura_intro_rift_warden();
-    new npc_lura_void_portal();
-    new npc_lura_great_warden();
-    new npc_lura_spells_target();
-    new npc_lura_waning_void();
-    new npc_lura_remnant_of_anguish();
-    new npc_lura_alleria_outro();
+    RegisterCreatureAI(boss_lura::boss_luraAI);
+    RegisterCreatureAI(npc_lura_alleria::npc_lura_alleriaAI);
+    RegisterCreatureAI(npc_lura_intro_rift_warden::npc_lura_intro_rift_wardenAI);
+    RegisterCreatureAI(npc_lura_void_portal::npc_lura_void_portalAI);
+    RegisterCreatureAI(npc_lura_great_warden::npc_lura_great_wardenAI);
+    RegisterCreatureAI(npc_lura_spells_target::npc_lura_spells_targetAI);
+    RegisterCreatureAI(npc_lura_waning_void::npc_lura_waning_voidAI);
+    RegisterCreatureAI(npc_lura_remnant_of_anguish::npc_lura_remnant_of_anguishAI);
+    RegisterCreatureAI(npc_lura_alleria_outro::npc_lura_alleria_outroAI);
     RegisterSpellScript(spell_lura_fragment_of_despire);
     RegisterSpellScript(spell_lura_dark_torrent);
     RegisterSpellScript(spell_lura_remnant_of_anguish);

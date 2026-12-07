@@ -17,6 +17,7 @@
 #include "the_seat_of_the_triumvirate.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
+#include "Conversation.h"
 
 enum Says
 {
@@ -123,7 +124,7 @@ public:
     {
         boss_zuraal_the_ascendedAI(Creature* creature) : BossAI(creature, DATA_ZURAAL)
         {
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetReactState(REACT_PASSIVE);
             me->SetDisableGravity(true);
             AddsDiedCount = 0;
@@ -149,9 +150,9 @@ public:
             instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_VOID_REALM_2);
         } 
 
-        void EnterCombat(Unit* /*who*/) override 
+        void JustEngagedWith(Unit* who) override 
         {
-            _EnterCombat();
+            _JustEngagedWith(who);
             Talk(SAY_AGGRO);
             events.RescheduleEvent(EVENT_NULL_PALM, 11000ms);
             events.RescheduleEvent(EVENT_DECIMATE, 18000ms);
@@ -170,7 +171,7 @@ public:
             instance->UpdatePhasing();
         }
 
-        void KilledUnit(Unit* unit)
+        void KilledUnit(Unit* unit) override
         {
             if (unit->IsPlayer())
                 Talk(SAY_KILL);
@@ -210,21 +211,21 @@ public:
                 me->GetMotionMaster()->MovePoint(0, zurHome);
                 me->RemoveAura(244087);
                 me->RemoveAura(246913);
-                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                 me->SetReactState(REACT_DEFENSIVE);
             }
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == 244621)
             {
                 me->SetReactState(REACT_AGGRESSIVE);
-                me->GetThreatManager().resetAllAggro();
+                me->GetThreatManager().ClearAllThreat();
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_NULL_PALM)
             {
@@ -234,48 +235,49 @@ public:
                 for (uint8 i = 0; i < 12; ++i)
                 {
                     _range += 2;
-                    me->GetNearPosition(pos, _range, angle + frand(-0.7f, 0.7f));
-                    me->AddDelayedEvent(i * 100, [this, pos]() -> void
+                    pos = me->GetNearPosition(_range, angle + frand(-0.7f, 0.7f));
+                    me->m_Events.AddEventAtOffset([this, pos]() -> void
                     {
-                        me->CastSpell(pos, 246135, true);
-                    });
+                        me->CastSpell(pos, 246135, CastSpellExtraArgs(true));
+                    }, Milliseconds(i * 100));
                 }
             }
 
             if (spell->Id == SPELL_FIXATE)
             {
-                me->GetThreatManager().resetAllAggro();
-                me->AddThreat(target, 50000000.0f);
-                me->GetMotionMaster()->MoveChase(target);
+                me->GetThreatManager().ClearAllThreat();
+                me->GetThreatManager().AddThreat(target->ToUnit(), 50000000.0f);
+                me->GetMotionMaster()->MoveChase(target->ToUnit());
                 events.RescheduleEvent(EVENT_FIXATE, 10000ms);
             }
         }
 
-        void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
+        void OnAuraApplied(AuraApplication const* aurApp) override
         {
-            if (spellId == SPELL_VOID_TEAR)
+            if (aurApp->GetBase()->GetSpellInfo()->Id == SPELL_VOID_TEAR)
             {
-                if (apply)
-                {
-                    phase = 0;
-                    events.Reset();
-                    me->SetReactState(REACT_AGGRESSIVE);
-                    me->RemoveAurasDueToSpell(SPELL_MADDENED_FRENZY);
-                    me->RemoveAurasDueToSpell(SPELL_FIXATE_CHECK);
-                    me->ApplySpellImmune(0, IMMUNITY_EFFECT, SPELL_EFFECT_ATTACK_ME, false);
-                    me->ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_TAUNT, false);
-                }
-                else
-                {
-                    events.RescheduleEvent(EVENT_NULL_PALM, 11000ms);
-                    events.RescheduleEvent(EVENT_DECIMATE, 18000ms);
-                    events.RescheduleEvent(EVENT_COALESCED_VOID, 20000ms);
-                    events.RescheduleEvent(EVENT_UMBRA_SHIFT, 41000ms);
-                }
+                phase = 0;
+                events.Reset();
+                me->SetReactState(REACT_AGGRESSIVE);
+                me->RemoveAurasDueToSpell(SPELL_MADDENED_FRENZY);
+                me->RemoveAurasDueToSpell(SPELL_FIXATE_CHECK);
+                me->ApplySpellImmune(0, IMMUNITY_EFFECT, SPELL_EFFECT_ATTACK_ME, false);
+                me->ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_TAUNT, false);
             }
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnAuraRemoved(AuraApplication const* aurApp) override
+        {
+            if (aurApp->GetBase()->GetSpellInfo()->Id == SPELL_VOID_TEAR)
+            {
+                events.RescheduleEvent(EVENT_NULL_PALM, 11000ms);
+                events.RescheduleEvent(EVENT_DECIMATE, 18000ms);
+                events.RescheduleEvent(EVENT_COALESCED_VOID, 20000ms);
+                events.RescheduleEvent(EVENT_UMBRA_SHIFT, 41000ms);
+            }
+        }
+
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_DECIMATE)
                 DoCast(me, SPELL_FIXATE_CHECK, true);
@@ -288,9 +290,9 @@ public:
 
             Map::PlayerList const &players = me->GetMap()->GetPlayers();
             for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-                if (Player* player = itr->getSource()->ToPlayer())
-                    if (!player->isGameMaster() && player->IsAlive())
-                        if (player->IsRangedDamageDealer(false) || player->IsMeleeDamageDealer())
+                if (Player* player = itr->GetSource()->ToPlayer())
+                    if (player->IsGameMaster() != true && player->IsAlive())
+                        if (player->GetPrimarySpecializationEntry()->GetRole() == ChrSpecializationRole::Dps)
                             DPSSelector.push_back(player);
                     
             if (DPSSelector.empty())
@@ -301,9 +303,6 @@ public:
         void UpdateAI(uint32 diff) override 
         {
             if (!UpdateVictim())
-                return;
-
-            if (CheckHomeDistToEvade(diff, 60.0f))
                 return;
 
             events.Update(diff);
@@ -333,7 +332,7 @@ public:
                     {
                         for (uint8 i = 0; i < 8; i++)
                             if (auto voids = me->SummonCreature(NPC_COALESCED_VOID, voidPos[i]))
-                                voids->AI()->DoZoneInCombat(voids, 100.0f);
+                                voids->AI()->DoZoneInCombat();
                     }
                     events.RescheduleEvent(EVENT_COALESCED_VOID, 55000ms);
                     break;
@@ -343,7 +342,7 @@ public:
                         if (auto plr = DPSSelector())
                         {
                             Talk(SAY_VOID_REALM);
-                            plr->CastSpell(plr, SPELL_UMBRA_SHIFT);
+                            plr->CastSpell(plr, SPELL_UMBRA_SHIFT, CastSpellExtraArgs(true));
                             phase = 1;
                         }
                         events.RescheduleEvent(EVENT_FIXATE, 1000ms);
@@ -391,9 +390,9 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            if (!summoner->IsInCombat())
+            if (!summoner->ToUnit()->IsInCombat())
             {
                 me->DespawnOrUnsummon();
                 return;
@@ -402,7 +401,7 @@ public:
             me->SetSpeed(MOVE_WALK, 0.3f);
             DoCast(me, SPELL_C_V_SPAWN);
 
-            if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+            if (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
                 DoCast(me, SPELL_UMBRAL_EJECTION);
 
             movetoboss = 1000;
@@ -422,7 +421,7 @@ public:
                 if (Creature* target = me->FindNearestCreature(NPC_ZURAAL, 1.7f, true))
                 {
                     DoCast(me, SPELL_DARK_EXPULSION, true);
-                    me->DespawnOrUnsummon(100);
+                    me->DespawnOrUnsummon(100ms);
                 }
 
             }
@@ -453,15 +452,15 @@ public:
             events.Reset();
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             me->SetReactState(REACT_DEFENSIVE);
-            DoCast(summoner, SPELL_VOID_CONTAINMENT, true);
+            DoCast(summoner->ToUnit(), SPELL_VOID_CONTAINMENT, true);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_NB, urand(10000,15000));
+            events.RescheduleEvent(EVENT_NB, Milliseconds(urand(10000,15000)));
             events.RescheduleEvent(EVENT_FIELD, 20000ms);
         }
 
@@ -478,12 +477,12 @@ public:
                 {
                 case EVENT_NB:
                     DoCast(SPELL_NEGATING_BRAND);
-                    events.RescheduleEvent(EVENT_NB, urand(10000, 15000));
+                    events.RescheduleEvent(EVENT_NB, Milliseconds(urand(10000, 15000)));
                     break;
                 case EVENT_FIELD:
                     if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 30.0f, true))
                         DoCast(target, SPELL_SUPPRESSION_FIELD);
-                    events.RescheduleEvent(EVENT_FIELD, urand(20000, 25000));
+                    events.RescheduleEvent(EVENT_FIELD, Milliseconds(urand(20000, 25000)));
                     break;
                 }
             }
@@ -503,116 +502,110 @@ class npc_zuraal_alleria : public CreatureScript
 public:
     npc_zuraal_alleria() : CreatureScript("npc_zuraal_alleria") {}
 
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action) override
-    {
-        if (InstanceScript* instance = creature->GetInstanceScript())
-            if (instance->GetBossState(DATA_ZURAAL) != DONE)
-                if (!creature->HasPhaseId(8683))
-                    return false;
-
-        player->PlayerTalkClass->SendCloseGossip();
-        creature->CastSpell(creature, SPELL_DESTROY_WALL);
-        creature->AI()->DoAction(1);
-        creature->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
-        if (Creature* target = creature->FindNearestCreature(NPC_ALLERIA_TARGET, 60.0f, true))
-            creature->SetFacingTo(target);
-
-        return true;
-    }
-
     struct npc_zuraal_alleriaAI : public ScriptedAI
     {
         npc_zuraal_alleriaAI(Creature* creature) : ScriptedAI(creature) 
         {
             instance = me->GetInstanceScript();
             me->SetReactState(REACT_PASSIVE);
-            me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+            me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
         }
 
         InstanceScript* instance;
         bool convers = false;
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 /*gossipListId*/) override
+        {
+            if (instance && instance->GetBossState(DATA_ZURAAL) != DONE)
+                return false;
+
+            player->PlayerTalkClass->SendCloseGossip();
+            me->CastSpell(me, SPELL_DESTROY_WALL, CastSpellExtraArgs(true));
+            DoAction(1);
+            me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+            if (Creature* target = me->FindNearestCreature(NPC_ALLERIA_TARGET, 60.0f, true))
+                me->SetFacingToObject(target);
+
+            return true;
+        }
 
         void DoAction(int32 const action) override
         {
             switch (action)
             {
             case 1:
-                me->AddDelayedEvent(6500, [this] {
+                me->m_Events.AddEventAtOffset([this] {
                     Talk(SAY_3);
                     if (instance)
                         instance->SetBossState(DATA_ALLERIA1, DONE);
-                });
+                }, 6500ms);
                 break;
             case 2:
                 if (instance && !convers)
                 {
                     convers = true;
-                    Conversation* conversation = new Conversation;
-                    if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 5632, me, NULL, *me))
-                        delete conversation;
-                    me->AddDelayedEvent(18000, [this] {
-                        me->SetFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
-                    });
+                    Conversation::CreateConversation(5632, me, *me, ObjectGuid::Empty, nullptr, true);
+                    me->m_Events.AddEventAtOffset([this] {
+                        me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+                    }, 18000ms);
                 }
                 break;
             }
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             if (summoner->GetEntry() == NPC_ZURAAL)
             {
-                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
-                me->AddDelayedEvent(1000, [this] {
+                me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+                me->m_Events.AddEventAtOffset([this] {
                     Talk(SAY_1);
-                });
+                }, 1000ms);
 
-                me->AddDelayedEvent(3500, [this] {
+                me->m_Events.AddEventAtOffset([this] {
                     Talk(SAY_2);
-                });
+                }, 3500ms);
 
-                me->AddDelayedEvent(6500, [this]() -> void
+                me->m_Events.AddEventAtOffset([this]() -> void
                 {
                     me->SetWalk(false);
                     me->GetMotionMaster()->MovePoint(0, assaultStart[2]);
-                });
+                }, 6500ms);
 
-                me->AddDelayedEvent(10000, [this]() -> void
+                me->m_Events.AddEventAtOffset([this]() -> void
                 {
                     me->GetMotionMaster()->MovePoint(0, assaultStart[3]);
-                });
+                }, 10000ms);
 
-                me->AddDelayedEvent(15000, [this]() -> void
+                me->m_Events.AddEventAtOffset([this]() -> void
                 {
                     me->DespawnOrUnsummon();
-                });
+                }, 15000ms);
             }
             if (summoner->GetEntry() == NPC_LURA_INTROPORTAL)
             {
-                me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
-                me->AddDelayedEvent(2000, [this] {
+                me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+                me->m_Events.AddEventAtOffset([this] {
                     if (instance)
                     {
                         me->GetMotionMaster()->MovePoint(0, openDoor[0]);
-                        Conversation* conversation = new Conversation;
-                        if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 5430, me, NULL, *me))
-                            delete conversation;
+                        Conversation::CreateConversation(5430, me, *me, ObjectGuid::Empty, nullptr, true);
                     }
-                });
-                me->AddDelayedEvent(26000, [this] {
+                }, 2000ms);
+                me->m_Events.AddEventAtOffset([this] {
                     if (Creature* doorSt = me->FindNearestCreature(NPC_DOOR_ST, 60.0f, true))
                         DoCast(doorSt, SPELL_OPEN_DOOR_VISUAL);
-                });
-                me->AddDelayedEvent(34000, [this] {
+                }, 26000ms);
+                me->m_Events.AddEventAtOffset([this] {
                     if (Creature* doorSt = me->FindNearestCreature(NPC_DOOR_ST, 60.0f, true))
                     {
                         me->InterruptSpell(CURRENT_CHANNELED_SPELL);
-                        me->Kill(doorSt);
+                        Unit::Kill(me, doorSt);
                     }
-                });
-                me->AddDelayedEvent(60000, [this] {
+                }, 34000ms);
+                me->m_Events.AddEventAtOffset([this] {
                     me->DespawnOrUnsummon();
-                });
+                }, 60000ms);
             }
         }
 
@@ -638,20 +631,20 @@ public:
             me->SetReactState(REACT_PASSIVE);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             if (summoner->GetEntry() == NPC_LURA_INTROPORTAL)
             {
-                me->AddDelayedEvent(2000, [this] {
+                me->m_Events.AddEventAtOffset([this] {
                     me->GetMotionMaster()->MovePoint(0, openDoor[1]);
-                });
-                me->AddDelayedEvent(12000, [this] {
+                }, 2000ms);
+                me->m_Events.AddEventAtOffset([this] {
                     if (Creature* doorSt = me->FindNearestCreature(NPC_DOOR_ST, 60.0f, true))
                         DoCast(doorSt, SPELL_OPEN_DOOR_VISUAL);
-                });
-                me->AddDelayedEvent(60000, [this] {
+                }, 12000ms);
+                me->m_Events.AddEventAtOffset([this] {
                     me->DespawnOrUnsummon();
-                });
+                }, 60000ms);
             }
         }
     };
@@ -673,7 +666,7 @@ public:
         npc_sott_lura_doorAI(Creature* creature) : ScriptedAI(creature)
         {
             instance = me->GetInstanceScript();
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
             if (me->IsAlive())
                 instance->SetBossState(DATA_ALLERIA2, NOT_STARTED);
         }
@@ -705,21 +698,21 @@ public:
     {
         npc_zuraal_walkerAI(Creature* creature) : ScriptedAI(creature) {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            me->AddDelayedEvent(7500, [this] {
+            me->m_Events.AddEventAtOffset([this] {
                 me->SetWalk(false);
                 me->GetMotionMaster()->MovePoint(0, assaultStart[2]);
-            });
+            }, 7500ms);
 
-            me->AddDelayedEvent(10500, [this]() -> void
+            me->m_Events.AddEventAtOffset([this]() -> void
             {
                 me->GetMotionMaster()->MovePoint(0, assaultStart[3]);
-            });
+            }, 10500ms);
 
-            me->AddDelayedEvent(17000, [this] {
+            me->m_Events.AddEventAtOffset([this] {
                 me->DespawnOrUnsummon();
-            });
+            }, 17000ms);
         }
 
         void UpdateAI(uint32 diff) override {}
@@ -731,66 +724,33 @@ public:
     }
 };
 
-//1602  
-class eventobject_sott_alleria_conversation : public EventObjectScript
-{
-public:
-    eventobject_sott_alleria_conversation() : EventObjectScript("eventobject_sott_alleria_conversation") {}
-
-    bool meeted = false;
-
-    bool IsTriggerMeets(Player* player, EventObject* eo) override
-    {
-        if (InstanceScript* instance = eo->GetInstanceScript())
-            if (instance->GetBossState(DATA_ZURAAL) == DONE)
-                if (Creature* alleria = eo->FindNearestCreature(NPC_ALLERIA_E1, 20.0f, true))
-                {
-                    meeted = true;
-                    if (alleria->IsAIEnabled)
-                        alleria->GetAI()->DoAction(2);
-                    return true;
-                }
-
-        return false;
-    }
-};
-
 // 1064300 custom entry
-class at_zuraal_decimate : public AreaTriggerScript
+class at_zuraal_decimate : public AreaTriggerAI
 {
 public:
-    at_zuraal_decimate() : AreaTriggerScript("at_zuraal_decimate") { }
+    at_zuraal_decimate(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    struct at_zuraal_decimateAI : AreaTriggerAI
+    void OnUpdate(uint32 /*diff*/) override
     {
-        at_zuraal_decimateAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) {}
-        
-        bool dam = true;
-        void ActionOnUpdate(GuidList& affectedPlayers) override
+        if (!scaled)
         {
-            if (at->GetRadius() <= 15.0f)
-                at->SetSphereScale(dam ? 0.015f : 0.2, 15);
+            at->SetOverrideScaleCurve(0.015f);
+            scaled = true;
         }
-
-    };
-
-    AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override
-    {
-        return new at_zuraal_decimateAI(areatrigger);
     }
+
+private:
+    bool scaled = false;
 };
-
-
 
 void AddSC_boss_zuraal_the_ascended()
 {
-    new boss_zuraal_the_ascended();
-    new npc_zuraal_coalesced_void();
-    new npc_sott_shadowguard_subjugator();
-    new npc_zuraal_alleria();
-    new npc_zuraal_walker();
-    new npc_sott_walker_after_nezhar();
-    new npc_sott_lura_door();
-    new eventobject_sott_alleria_conversation();
-    new at_zuraal_decimate();
+    RegisterCreatureAI(boss_zuraal_the_ascended::boss_zuraal_the_ascendedAI);
+    RegisterCreatureAI(npc_zuraal_coalesced_void::npc_zuraal_coalesced_voidAI);
+    RegisterCreatureAI(npc_sott_shadowguard_subjugator::npc_sott_shadowguard_subjugatorAI);
+    RegisterCreatureAI(npc_zuraal_alleria::npc_zuraal_alleriaAI);
+    RegisterCreatureAI(npc_zuraal_walker::npc_zuraal_walkerAI);
+    RegisterCreatureAI(npc_sott_walker_after_nezhar::npc_sott_walker_after_nezharAI);
+    RegisterCreatureAI(npc_sott_lura_door::npc_sott_lura_doorAI);
+    RegisterAreaTriggerAI(at_zuraal_decimate);
 }

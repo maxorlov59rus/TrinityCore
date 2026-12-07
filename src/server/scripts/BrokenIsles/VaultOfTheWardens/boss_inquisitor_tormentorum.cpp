@@ -97,10 +97,10 @@ public:
             tpCount = 0;
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
             me->RemoveAurasDueToSpell(SPELL_TORMENT);
 
             events.RescheduleEvent(EVENT_SAP_SOUL, 15000ms);
@@ -112,18 +112,19 @@ public:
             _JustDied();
         }
         
-        void SpellHitTarget(Unit*target, SpellInfo const* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_SAP_SOUL && target->GetTypeId() == TYPEID_PLAYER)
-               Talk(SAY_EMOTE, target->ToPlayer()->GetGUID());              
+               if (Player* player = target->ToPlayer())
+                   Talk(SAY_EMOTE, player);
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (me->HealthBelowPct(healthPct) && healthPct > 40)
             {
                 healthPct -= 30;
-                me->StopAttack();
+                me->AttackStop();
                 me->StopMoving();
                 events.RescheduleEvent(EVENT_TELEPORT, 500ms);
             }
@@ -135,7 +136,7 @@ public:
             for (uint8 i = 0; i < 4; i++)
                 randList.push_back(i);
 
-            Trinity::Containers::RandomResizeList(randList, 2);
+            Trinity::Containers::RandomResize(randList, 2);
 
             if (!randList.empty())
                 for (std::list<uint8>::iterator itr = randList.begin(); itr != randList.end(); ++itr)
@@ -195,8 +196,11 @@ public:
 
             events.Update(diff);
 
-            if (CheckHomeDistToEvade(diff, 60.0f, 4451.12f, -451.92f, 118.86f))
+            if (me->GetExactDist(4451.12f, -451.92f, 118.86f) > 60.0f)
+            {
+                EnterEvadeMode();
                 return;
+            }
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
@@ -212,7 +216,7 @@ public:
                         events.RescheduleEvent(EVENT_SAP_SOUL, 21000ms);
                         break;
                     case EVENT_TELEPORT:
-                        me->CastSpell(tpPos[tpRand[tpCount]].GetPositionX(), tpPos[tpRand[tpCount]].GetPositionY(), tpPos[tpRand[tpCount]].GetPositionZ(), SPELL_TELEPORT);
+                        me->CastSpell(tpPos[tpRand[tpCount]], SPELL_TELEPORT);
                         Talk(SAY_TELEPORT);
                         events.RescheduleEvent(EVENT_OPEN_PRISON, 2500ms);
                         break;
@@ -337,7 +341,7 @@ class spell_tormentorum_corrupted_touch : public SpellScriptLoader
             void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
             {
                 if (GetTarget())
-                    GetTarget()->CastSpell(GetTarget(), GetSpellInfo()->Effects[EFFECT_0]->BasePoints, true);
+                    GetTarget()->CastSpell(GetTarget(), static_cast<uint32>(GetSpellInfo()->GetEffect(EFFECT_0).BasePoints), CastSpellExtraArgs(true));
             }
 
             void Register() override

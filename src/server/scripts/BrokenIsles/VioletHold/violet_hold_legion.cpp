@@ -16,10 +16,33 @@
 
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
+#include "ScriptedGossip.h"
 #include "violet_hold_legion.h"
 
 #define GOSSIP_I_WANT_IN    "I'm not fighting, so send me in now!"
 #define SPAWN_TIME          20000
+
+enum VioletHoldEvents
+{
+    EVENT_1                  = 1,
+    EVENT_2                  = 2,
+    EVENT_3                  = 3,
+    EVENT_4                  = 4,
+    EVENT_5                  = 5,
+    EVENT_6                  = 6,
+    EVENT_7                  = 7,
+    EVENT_8                  = 8,
+    EVENT_9                  = 9,
+    EVENT_10                 = 10,
+    EVENT_11                 = 11,
+    EVENT_12                 = 12,
+    EVENT_13                 = 13,
+    EVENT_14                 = 14,
+    EVENT_15                 = 15,
+    EVENT_16                 = 16,
+    EVENT_17                 = 17,
+    EVENT_18                 = 18,
+};
 
 enum Sinclari
 {
@@ -40,53 +63,6 @@ class npc_sinclari_vh_leg : public CreatureScript
 public:
     npc_sinclari_vh_leg() : CreatureScript("npc_sinclari_vh_leg") { }
 
-    bool OnGossipHello(Player* player, Creature* creature) override
-    {
-        if (InstanceScript* instance = creature->GetInstanceScript())
-        {
-            switch (instance->GetData(DATA_MAIN_EVENT_PHASE))
-            {
-                case NOT_STARTED:
-                case FAIL: // Allow to start event if not started or wiped
-                    player->ADD_GOSSIP_ITEM_DB(19229, 0, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
-                    player->SEND_GOSSIP_MENU(28225, creature->GetGUID());
-                    break;
-                case IN_PROGRESS: // Allow to teleport inside if event is in progress
-                    player->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, GOSSIP_I_WANT_IN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+3);
-                    player->SEND_GOSSIP_MENU(28225, creature->GetGUID());
-                    break;
-                default:
-                    player->SEND_GOSSIP_MENU(13910, creature->GetGUID());
-                    break;
-            }
-        }
-        return true;
-    }
-
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action) override
-    {
-        player->PlayerTalkClass->ClearMenus();
-
-        switch (action)
-        {
-            case GOSSIP_ACTION_INFO_DEF+1:
-                player->ADD_GOSSIP_ITEM_DB(19230, 0, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
-                player->SEND_GOSSIP_MENU(28226, creature->GetGUID());
-                break;
-            case GOSSIP_ACTION_INFO_DEF+2:
-                player->CLOSE_GOSSIP_MENU();
-                CAST_AI(npc_sinclari_vh_leg::npc_sinclariAI, (creature->AI()))->uiPhase = 1;
-                if (InstanceScript* instance = creature->GetInstanceScript())
-                    instance->SetData(DATA_MAIN_EVENT_PHASE, SPECIAL);
-                break;
-            case GOSSIP_ACTION_INFO_DEF+3:
-                player->NearTeleportTo(plrTeleportPos.GetPositionX(), plrTeleportPos.GetPositionY(), plrTeleportPos.GetPositionZ(), plrTeleportPos.GetOrientation(), true);
-                player->CLOSE_GOSSIP_MENU();
-                break;
-        }
-        return true;
-    }
-
     struct npc_sinclariAI : public ScriptedAI
     {
         npc_sinclariAI(Creature* creature) : ScriptedAI(creature), summons(me), uiPhase(0), uiTimer(0)
@@ -101,11 +77,58 @@ public:
         uint8  uiPhase;
         uint32 uiTimer;
 
+        bool OnGossipHello(Player* player) override
+        {
+            if (InstanceScript* instance = me->GetInstanceScript())
+            {
+                switch (instance->GetData(DATA_MAIN_EVENT_PHASE))
+                {
+                    case NOT_STARTED:
+                    case FAIL: // Allow to start event if not started or wiped
+                        AddGossipItemFor(player, 19229, 0, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                        SendGossipMenuFor(player, 28225, me->GetGUID());
+                        break;
+                    case IN_PROGRESS: // Allow to teleport inside if event is in progress
+                        AddGossipItemFor(player, GossipOptionNpc::None, GOSSIP_I_WANT_IN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
+                        SendGossipMenuFor(player, 28225, me->GetGUID());
+                        break;
+                    default:
+                        SendGossipMenuFor(player, 13910, me->GetGUID());
+                        break;
+                }
+            }
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
+        {
+            ClearGossipMenuFor(player);
+
+            switch (action)
+            {
+                case GOSSIP_ACTION_INFO_DEF + 1:
+                    AddGossipItemFor(player, 19230, 0, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+                    SendGossipMenuFor(player, 28226, me->GetGUID());
+                    break;
+                case GOSSIP_ACTION_INFO_DEF + 2:
+                    CloseGossipMenuFor(player);
+                    uiPhase = 1;
+                    if (InstanceScript* instance = me->GetInstanceScript())
+                        instance->SetData(DATA_MAIN_EVENT_PHASE, SPECIAL);
+                    break;
+                case GOSSIP_ACTION_INFO_DEF + 3:
+                    player->NearTeleportTo(plrTeleportPos.GetPositionX(), plrTeleportPos.GetPositionY(), plrTeleportPos.GetPositionZ(), plrTeleportPos.GetOrientation(), true);
+                    CloseGossipMenuFor(player);
+                    break;
+            }
+            return true;
+        }
+
         void Reset() override
         {
             uiPhase = 0;
             uiTimer = 0;
-            me->SetFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+            me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 
             std::list<Creature*> GuardList;
             me->GetCreatureListWithEntryInGrid(GuardList, NPC_VIOLET_HOLD_GUARD, 40.0f);
@@ -272,7 +295,7 @@ public:
                             for (uint8 i = 0; i < k; ++i)
                             {
                                 uint32 entry = RAND(NPC_FELGUARD_DESTROYER_1, NPC_FELGUARD_DESTROYER_2, NPC_EREDAR_SHADOW_MENDER, NPC_SHADOW_COUNCIL_WARLOCK);
-                                DoSummon(entry, me, 2.0f, 20000, TEMPSUMMON_CORPSE_TIMED_DESPAWN);
+                                DoSummon(entry, me, 2.0f, Milliseconds(20000), TEMPSUMMON_CORPSE_TIMED_DESPAWN);
                             }
                             me->SetVisible(false);
                         } else uiSpawnTimer -= diff;
@@ -282,7 +305,7 @@ public:
                         // if all spawned elites have died kill portal
                         if (summons.empty())
                         {
-                            me->Kill(me, false);
+                            Unit::Kill(me, me);
                             me->RemoveCorpse();
                         }
                     }
@@ -297,16 +320,16 @@ public:
                             for (uint8 i = 0; i < k; ++i)
                             {
                                 uint32 entry = RAND(NPC_EREDAR_INVADER_1, NPC_EREDAR_INVADER_2, NPC_WRATHLORD_BULWARK, NPC_FELSTALKER_RAVENER_1, NPC_FELSTALKER_RAVENER_2, NPC_INFILTRATOR_ASSASSIN);
-                                DoSummon(entry, me, 2.0f, 20000, TEMPSUMMON_CORPSE_TIMED_DESPAWN);
+                                DoSummon(entry, me, 2.0f, Milliseconds(20000), TEMPSUMMON_CORPSE_TIMED_DESPAWN);
                             }
                         }
                         else
                         {
                             bPortalGuardianOrKeeperOrEliteSpawn = true;
                             uint32 entry = RAND(NPC_PORTAL_GUARDIAN_1, NPC_PORTAL_GUARDIAN_2, NPC_PORTAL_KEEPER_1, NPC_PORTAL_KEEPER_2);
-                            if (Creature* pPortalKeeper = DoSummon(entry, me, 2.0f, 20000, TEMPSUMMON_CORPSE_TIMED_DESPAWN))
+                            if (Creature* pPortalKeeper = DoSummon(entry, me, 2.0f, Milliseconds(20000), TEMPSUMMON_CORPSE_TIMED_DESPAWN))
                             {
-                                me->CastSpell(pPortalKeeper, SPELL_PORTAL_CHANNEL, true);
+                                me->CastSpell(pPortalKeeper, SPELL_PORTAL_CHANNEL, CastSpellExtraArgs(true));
                                 pPortalKeeper->AI()->Talk(0);
                                 if(Creature* announcer = me->FindNearestCreature(102278, 500.0f))
                                 {
@@ -322,7 +345,7 @@ public:
 
                     if (bPortalGuardianOrKeeperOrEliteSpawn && !me->IsNonMeleeSpellCast(false))
                     {
-                        me->Kill(me, false);
+                        Unit::Kill(me, me);
                         me->RemoveCorpse();
                     }
                     break;
@@ -369,7 +392,8 @@ public:
         {
             instance = creature->GetInstanceScript();
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+            me->SetImmuneToPC(true);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             uiBoss = 0;
             eFight = false;
         }
@@ -383,15 +407,15 @@ public:
 
         void Reset() override {}
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            events.RescheduleEvent(EVENT_6, urand(12000, 17000)); //205046
+            events.RescheduleEvent(EVENT_6, Milliseconds(urand(12000, 17000))); //205046
             events.RescheduleEvent(EVENT_7, 30000ms); //204962
             events.RescheduleEvent(EVENT_8, 18000ms); //204963 
             events.RescheduleEvent(EVENT_9, 19000ms); //204966
         }
         
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             if (instance && !uiBoss)
             {
@@ -426,7 +450,8 @@ public:
         
         void JustReachedHome() override
         {
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+            me->SetImmuneToPC(false);
+            me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             me->RemoveAurasDueToSpell(SPELL_FEL_SHIELD);
             me->SetReactState(REACT_AGGRESSIVE);
         }
@@ -451,13 +476,13 @@ public:
                                                                  saboMovePos[uiBoss].GetPositionZ(), false);
                         break;
                     case EVENT_2:
-                        DoCast(me, SPELL_SHIELD_DESTRUCTION, true);
+                        DoCast(me, SPELL_SHIELD_DESTRUCTION, CastSpellExtraArgs(true));
                         events.RescheduleEvent(EVENT_3, 7000ms);
                         break;
                     case EVENT_3:
                         if (instance->GetData(DATA_MAIN_EVENT_PHASE) == IN_PROGRESS)
                             instance->SetData(DATA_START_BOSS_ENCOUNTER, 1);
-                        me->DespawnOrUnsummon(1000);
+                        me->DespawnOrUnsummon(Milliseconds(1000));
                         break;
                     case EVENT_4:
                         me->GetMotionMaster()->MovePoint(1, saboFightPos);
@@ -466,15 +491,16 @@ public:
                         eFight = true;
                         instance->SetGuidData(DATA_ADD_TRASH_MOB, me->GetGUID());
                         me->SetOrientation(3.13f);
-                        me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+                        me->SetImmuneToPC(false);
+            me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                         me->RemoveAurasDueToSpell(SPELL_FEL_SHIELD);
                         me->SetReactState(REACT_AGGRESSIVE);
-                        DoZoneInCombat(me, 100.0f);
+                        DoZoneInCombat();
                         me->SetHomePosition(me->GetPosition());
                         break;
                     case EVENT_6:
                         DoCast(205046);
-                        events.RescheduleEvent(EVENT_6, urand(12000, 17000)); //205046
+                        events.RescheduleEvent(EVENT_6, Milliseconds(urand(12000, 17000))); //205046
                         break;
                     case EVENT_7:
                         DoCast(204962);
@@ -524,7 +550,7 @@ public:
 
         void Reset() override {}
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             if (who->GetTypeId() != TYPEID_PLAYER)
                 return;
@@ -586,10 +612,9 @@ public:
             if (me->GetEntry() == 102336)
                 Talk(urand(1,2));
           
-            me->RemoveAllAreaObjects();
         }
         
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
            if (me->GetEntry() !=102336 && me->GetEntry() != 102302 && me->GetEntry() != 102337 && me->GetEntry() != 102335)
            {
@@ -615,7 +640,7 @@ public:
 
         void CreatureStartAttackDoor()
         {
-            DoCast(me, SPELL_DESTROY_DOOR_SEAL, true);
+            DoCast(me, SPELL_DESTROY_DOOR_SEAL, CastSpellExtraArgs(true));
             attackDoorTimer = 2000;
         }
 
@@ -782,13 +807,12 @@ public:
         
           void UpdateAI(uint32 diff) override
           {
-            if (Unit* target = me->FindNearestPlayer(100.0f))
+            if (Player* target = me->SelectNearestPlayer(100.0f))
             {
                if (me->IsWithinMeleeRange(target))
                {
                   DoCast(204498);
-                  me->RemoveAreaObject(204465);
-                  me->DespawnOrUnsummon(1);
+                  me->DespawnOrUnsummon(Milliseconds(1));
                }
             }
           }
@@ -819,7 +843,7 @@ class spell_shadow_bomb : public SpellScriptLoader
                     return;
 
                 if (Creature* malgath = target->FindNearestCreature(102282, 500, true))
-                    malgath->CastSpell(target, 204961, true);
+                    malgath->CastSpell(target, 204961, CastSpellExtraArgs(true));
             }
 
             void Register() override

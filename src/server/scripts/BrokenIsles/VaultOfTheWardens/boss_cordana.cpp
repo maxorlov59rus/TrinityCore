@@ -83,6 +83,11 @@ enum eEvents
     EVENT_CREEPING_SECOND
 };
 
+enum CordanaActions
+{
+    ACTION_CORDANA_ELUNES_HIT   = 1,
+};
+
 Position const centrPos = {4049.907f, -297.4254f, -281.4167f};
 
 std::map<uint8, std::pair<Position, Position> > paths =
@@ -119,8 +124,6 @@ public:
         boss_cordanaAI(Creature* creature) : BossAI(creature, DATA_CORDANA) 
         {
             intro = false;
-            SetCanSeeEvenInPassiveMode(true);
-            //me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
         }
 
         bool intro, vengeancePhase, creeping_phase;
@@ -141,7 +144,7 @@ public:
             creeping_health = 0;
             
             //! Needed fixes for invise =C
-             if (GetDifficultyID() != DIFFICULTY_NORMAL)
+             if (me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
              {
                  vengeance_health = 25;
                  creeping_phase = false;
@@ -151,8 +154,7 @@ public:
             
             _Reset();
             me->SetWalk(false);
-            SetFlyMode(false);
-            me->KillAllDelayedEvents();
+            me->SetDisableGravity(false);
             
             me->SetReactState(REACT_DEFENSIVE);
             me->RemoveAurasDueToSpell(SPELL_VENGEANCE_SHIELD);  
@@ -163,22 +165,22 @@ public:
             instance->SetData(DATA_CORDANA_ACTIONS, 2); // clear centry
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
             
             Reset();
-            _EnterCombat();
+            _JustEngagedWith(who);
             
-            me->AddDelayedCombat(1000, [this]()->void
+            me->m_Events.AddEventAtOffset([this]()->void
             {
-                me->CastSpell(me, SPELL_ELUNES_LIGHT, true);
-            });
+                me->CastSpell(me, SPELL_ELUNES_LIGHT, CastSpellExtraArgs(true));
+            }, 1000ms);
 
             ScheduleEvents();
             events.RescheduleEvent(EVENT_SHADOWSTEP, 20000ms);  // only one time
             
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -189,15 +191,15 @@ public:
             
             instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_ELUNES_LIGHT_OVERRIDE);
 
-            if (achievement && (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE))
-                instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_BE_SPELL_TARGET, 215485);
+            if (achievement && (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE))
+                instance->DoUpdateCriteria(CriteriaType::BeSpellTarget, 215485);
 
             DoCast(me, SPELL_ELUNES_LIGHT_SUMMON, true);
         }
 
         void DoAction(int32 const action) override
         {
-            if (action == ACTION_1)
+            if (action == ACTION_CORDANA_ELUNES_HIT)
             {
                 achievement = false;
             }
@@ -214,7 +216,7 @@ public:
                 summon->DespawnOrUnsummon();
             
             summons.Summon(summon);
-            DoZoneInCombat(summon, 150.0f);
+            DoZoneInCombat(summon);
             
             if (summon->GetEntry() != 100336)
                 summon->SetControlled(true, UNIT_STATE_ROOT);
@@ -254,7 +256,7 @@ public:
         
         void MoveInLineOfSight(Unit* who) override
         {
-            if (who->GetTypeId() != TYPEID_PLAYER || who->ToPlayer()->isGameMaster())
+            if (who->GetTypeId() != TYPEID_PLAYER || who->ToPlayer()->IsGameMaster())
                 return;
 
             if (who->GetPositionX() >= 4093.63f && who->GetPositionX() <= 4168.71f && who->HasAura(SPELL_ELUNES_LIGHT_OVERRIDE))
@@ -277,7 +279,7 @@ public:
             switch(id)
             {
                 case 1:
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                     break;
                 case 2:
                     StartMove(urand(0, 2));
@@ -288,7 +290,7 @@ public:
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* /*target*/, SpellInfo const* spell) override
         {
             switch(spell->Id)
             {    
@@ -299,52 +301,55 @@ public:
             }
         }
         
-        void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
-        { 
-            switch(spellId)
+        void OnAuraApplied(AuraApplication const* aurApp) override
+        {
+            if (SpellInfo const* spell = aurApp->GetBase()->GetSpellInfo())
             {
-                case SPELL_FEL_GLAIVE:
-                    if (!apply)
+                if (spell->Id == SPELL_CREEPING_DOOM_SHIELD)
+                {
+                    me->SetDisableGravity(true);
+                    me->GetMotionMaster()->MovePoint(3, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 5.0f);
+                }
+            }
+        }
+
+        void OnAuraRemoved(AuraApplication const* aurApp) override
+        {
+            if (SpellInfo const* spell = aurApp->GetBase()->GetSpellInfo())
+            {
+                if (spell->Id == SPELL_FEL_GLAIVE)
+                {
+                    me->RemoveAurasDueToSpell(SPELL_INVISE_BY_SHADOWSTEP);
+                    me->RemoveAurasDueToSpell(SPELL_INVISE_BY_SHADOWSTEP_1);
+                    me->SetReactState(REACT_DEFENSIVE);
+                    me->GetMotionMaster()->Clear();
+                    me->SetWalk(false);
+
+                    if (me->IsInCombat())
                     {
-                        me->RemoveAurasDueToSpell(SPELL_INVISE_BY_SHADOWSTEP);
-                        me->RemoveAurasDueToSpell(SPELL_INVISE_BY_SHADOWSTEP_1);
-                        me->SetReactState(REACT_DEFENSIVE);
-                        me->GetMotionMaster()->Clear();
-                        me->SetWalk(false);
-                        
-                        if (me->IsInCombat())
-                        {
-                            Talk(SAY_SHADOWSTEP_REMOVE);
-                            ScheduleEvents();
-                        }
-                        else
-                            Reset();
-                    }
-                    break;
-                case SPELL_CREEPING_DOOM_SHIELD:
-                    if (apply)
-                    {
-                        SetFlyMode(true);
-                        me->GetMotionMaster()->MovePoint(3, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 5.0f);
-                    }
-                    else
-                    {
-                        SetFlyMode(false);
-                        me->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), -281.58f);
-                        me->SetReactState(REACT_DEFENSIVE);
+                        Talk(SAY_SHADOWSTEP_REMOVE);
                         ScheduleEvents();
                     }
-                    break;
+                    else
+                        Reset();
+                }
+                else if (spell->Id == SPELL_CREEPING_DOOM_SHIELD)
+                {
+                    me->SetDisableGravity(false);
+                    me->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), -281.58f);
+                    me->SetReactState(REACT_DEFENSIVE);
+                    ScheduleEvents();
+                }
             }
         }
         
-        void SpellFinishCast(const SpellInfo* spell) override
+        void OnSpellCast(SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_CREEPING_DOOM_SECOND)
                 SummonCreepings(2);   
         }
         
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (me->HealthBelowPct(creeping_health) && !creeping_phase)
             {
@@ -371,19 +376,13 @@ public:
 
         bool checkaura()
         {
-            auto const& players = me->GetMap()->GetPlayers();
-            if (!players.isEmpty())
+            bool hasOverride = false;
+            me->GetMap()->DoOnPlayers([&](Player* player)
             {
-                for (auto const& itr : players)
-                {
-                    if (auto player = itr.getSource())
-                    {
-                        if (player->HasAura(192656))
-                            return false;
-                    }
-                }
-            }
-            return true;
+                if (player->HasAura(SPELL_ELUNES_LIGHT_OVERRIDE))
+                    hasOverride = true;
+            });
+            return !hasOverride;
         }
     
         void UpdateAI(uint32 diff) override
@@ -409,8 +408,11 @@ public:
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
 
-            if (CheckHomeDistToEvade(diff, 38.0f, 4049.90f, -297.42f, -281.59f))
+            if (me->GetExactDist(4049.90f, -297.42f, -281.59f) > 38.0f)
+            {
+                EnterEvadeMode();
                 return;
+            }
 
             if (uint32 eventId = events.ExecuteEvent())
             {
@@ -426,7 +428,7 @@ public:
                                 DoCast(vict, SPELL_TURN_KICK);
                         break;
                     case EVENT_DEEPENING_SHADOWS:
-                        if (GetDifficultyID() == DIFFICULTY_NORMAL)
+                        if (me->GetMap()->GetDifficultyID() == DIFFICULTY_NORMAL)
                             DoCast(SPELL_DEEPENING_SHADOWS);
                         else
                             DoCast(SPELL_DEEPENING_SHADOWS_RAND);
@@ -444,7 +446,7 @@ public:
                         DoCast(me, SPELL_SHADOWSTEP_2, true);
                         Talk(SAY_SHADOWSTEP_EMOTE);
                         
-                        me->StopAttack();
+me->AttackStop();
                         
                         events.Reset();
                         DoCast(SPELL_FEL_GLAIVE);
@@ -452,11 +454,11 @@ public:
                         StartMove(urand(0, 2));
                         break;
                     case EVENT_VENGEANCE:
-                        me->CastSpell(vengeance_position[urand(0, 3)], SPELL_VENGEANCE, false);
+                        me->CastSpell(vengeance_position[urand(0, 3)], SPELL_VENGEANCE, CastSpellExtraArgs(false));
                         events.RescheduleEvent(EVENT_VENGEANCE, 35000ms);
                         break;
                     case EVENT_CREEPING_FIRST:
-                        me->StopAttack();
+                        me->AttackStop();
                         
                         events.Reset();                        
                         DoCast(SPELL_CREEPING_DOOM_SHIELD);
@@ -478,10 +480,10 @@ public:
             
             me->SetWalk(true);
             me->NearTeleportTo(paths[point].first);
-            me->AddDelayedEvent(100, [=]()->void
+            me->m_Events.AddEventAtOffset([=]()->void
             {
                 me->GetMotionMaster()->MovePoint(2, paths[point].second);
-            });
+            }, 100ms);
 
         }
     
@@ -494,7 +496,7 @@ public:
             {
                 case 1:
                 {
-                    if (GetDifficultyID() == DIFFICULTY_HEROIC) // 2 walls
+                    if (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC) // 2 walls
                     {
                         waves = 2;
                         timer = 17000;
@@ -508,7 +510,7 @@ public:
                 }
                 case 2:
                 {
-                    if (GetDifficultyID() == DIFFICULTY_HEROIC) // 1 walls
+                    if (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC) // 1 walls
                     {
                         waves = 1;
                         timer = 1;
@@ -527,7 +529,7 @@ public:
             int8 current_wall = urand(0, 3);
             for (uint8 i = 0; i < waves; ++i)
             {
-                me->AddDelayedEvent((timer*i + 1), [=]()-> void
+                me->m_Events.AddEventAtOffset([=]()-> void
                 {
                     float x = creeping_walls[current_wall].first.GetPositionX();
                     float y = creeping_walls[current_wall].first.GetPositionY();
@@ -542,7 +544,7 @@ public:
                             if (++number_of_npc >= position_of_passage-2 && number_of_npc <= position_of_passage+2)
                                 continue;
                             
-                            me->SummonCreature(100336, x, y, z, o, TEMPSUMMON_TIMED_DESPAWN, 18000);
+                            me->SummonCreature(100336, x, y, z, o, TEMPSUMMON_TIMED_DESPAWN, Milliseconds(18000));
                         }
                     }
                     else
@@ -552,10 +554,10 @@ public:
                             if (++number_of_npc >= position_of_passage-2 && number_of_npc <= position_of_passage+2)
                                 continue;
                             
-                            me->SummonCreature(100336, x, y, z, o, TEMPSUMMON_TIMED_DESPAWN, 18000);
+                            me->SummonCreature(100336, x, y, z, o, TEMPSUMMON_TIMED_DESPAWN, Milliseconds(18000));
                         }
                     }
-                });
+                }, Milliseconds(timer * i + 1));
                 if (urand(0,2) == 1)
                     current_wall = ((current_wall + 1) > 3 ? 0 : current_wall+1);
                 else
@@ -589,7 +591,7 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             if (me->GetDistance(summoner) > 80.0f)
             {
@@ -598,7 +600,7 @@ public:
             }
         }
         
-        void SpellHit(Unit* caster, SpellInfo const* spell) override
+        void SpellHit(WorldObject* caster, SpellInfo const* spell) override
         {                           
             if (spell->Id == SPELL_ELUNES_LIGHT)
             {
@@ -606,12 +608,15 @@ public:
                 DoCast(me, SPELL_ELUNES_LIGHT_VIS_2, true);
                 
                  //! hack =C
-                caster->RemoveAurasDueToSpell(SPELL_ELUNES_LIGHT_VIS_1);
-                caster->RemoveAurasDueToSpell(SPELL_ELUNES_LIGHT_VIS_2);
+                if (Unit* castUnit = caster->ToUnit())
+                {
+                    castUnit->RemoveAurasDueToSpell(SPELL_ELUNES_LIGHT_VIS_1);
+                    castUnit->RemoveAurasDueToSpell(SPELL_ELUNES_LIGHT_VIS_2);
+                }
             }
         }
         
-        void OnSpellClick(Unit* clicker) override
+        void OnSpellClick(Unit* clicker, bool /*spellClickHandled*/) override
         {
             if (me->HasAura(SPELL_ELUNES_LIGHT_VIS_1) && me->HasAura(SPELL_ELUNES_LIGHT_VIS_2))  //active?
             {
@@ -672,14 +677,6 @@ public:
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
 
-            if (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
-                {
-                    case EVENT_1:
-                        break;
-                }
-            }
             me->DoMeleeAttackIfReady();
         }
     };
@@ -706,27 +703,27 @@ public:
             me->SetReactState(REACT_PASSIVE);
             DoCast(213628);
 
-            me->AddDelayedEvent(500, [=]()-> void
+            me->m_Events.AddEventAtOffset([=]()-> void
             {
                 float x, y, z;
-                me->GetClosePoint(x, y, z, me->GetObjectSize() / 3, 55.0f);
+                me->GetClosePoint(x, y, z, me->GetCombatReach() / 3, 55.0f);
                 me->GetMotionMaster()->MovePoint(1, x, y, z);
-            });
+            }, 500ms);
             
-            me->AddDelayedEvent(600, [=]()-> void
+            me->m_Events.AddEventAtOffset([=]()-> void
             { 
                 DoCast(197415);
-            });
+            }, 600ms);
         }
         
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* /*target*/, SpellInfo const* spell) override
         {
             if (spell->Id == 197506)
             {
-                if (auto owner = me->GetAnyOwner())
-                    if (owner && owner->IsAIEnabled)
+                if (auto owner = me->GetOwner())
+                    if (owner && owner->IsAIEnabled())
                         if (auto cordana = owner->ToCreature())
-                            cordana->AI()->DoAction(ACTION_1);
+                            cordana->AI()->DoAction(ACTION_CORDANA_ELUNES_HIT);
             }
         }
         
@@ -748,64 +745,41 @@ public:
 };
 
 // custom ENTRY 11568
-class areatrigger_cordana_deepening_shadows : public AreaTriggerScript
+struct at_cordana_deepening_shadows : public AreaTriggerAI
 {
-    public:
-        areatrigger_cordana_deepening_shadows() : AreaTriggerScript("areatrigger_cordana_deepening_shadows") { }
-
-    struct areatrigger_cordana_deepening_shadowsAI : AreaTriggerAI
+    at_cordana_deepening_shadows(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger)
     {
-        areatrigger_cordana_deepening_shadowsAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) {}
-        
-        void ActionOnUpdate(GuidList& affectedPlayers) override
-        {
-            bool can_gain = true;
-            for (GuidList::iterator itr = affectedPlayers.begin(), next; itr != affectedPlayers.end(); ++itr)
-            {
-                Unit* unit = ObjectAccessor::GetUnit(*at, *itr);
-                if (!unit)
-                    continue;
-                
-                if (unit->HasAura(SPELL_ELUNES_LIGHT_OVERRIDE))
-                {
-                    can_gain = false;
-                    break;
-                }
-            }
-            if (at->GetRadius() <= 50.0f || !can_gain)
-                at->SetSphereScale(can_gain ? 0.006f : -0.025, 100);
-            
-            if (at->GetRadius() <= 1.7f)
-                at->Despawn();
-        }
-
-    };
-
-    AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override
-    {
-        return new areatrigger_cordana_deepening_shadowsAI(areatrigger);
+        _scale = 0.0f;
+        _updateTimer = 0;
     }
-};
 
-//1755
-class eventobject_votw_spirit_trig : public EventObjectScript
-{
-public:
-    eventobject_votw_spirit_trig() : EventObjectScript("eventobject_votw_spirit_trig") {}
-
-    bool IsTriggerMeets(Player* player, EventObject* eo) override
+    void OnUpdate(uint32 diff) override
     {
-        bool meeted = player->FindNearestCreature(108996, 200.f);
-        if ((player->HasAura(204485)) && !meeted)
+        _updateTimer += diff;
+        if (_updateTimer < 100)
+            return;
+
+        _updateTimer = 0;
+
+        bool canGain = true;
+        at->GetMap()->DoOnPlayers([&](Player* player)
         {
-            player->SummonCreature(108996, 4398.75f, -532.89f, 126.f, 2.38f, TEMPSUMMON_TIMED_DESPAWN, 300000);
-            return true;
-        }
+            if (player->GetExactDist2d(at) <= _scale)
+                if (player->HasAura(SPELL_ELUNES_LIGHT_OVERRIDE))
+                    canGain = false;
+        });
 
-        return false;
+        if (_scale <= 50.0f || !canGain)
+            _scale += canGain ? 0.6f : -2.5f;
+
+        if (_scale <= 1.7f)
+            at->Remove();
     }
-};
 
+private:
+    float _scale;
+    uint32 _updateTimer;
+};
 
 void AddSC_boss_cordana()
 {
@@ -813,6 +787,5 @@ void AddSC_boss_cordana()
     new npc_cordana_glowing_sentry();
     new npc_cordana_spirit_of_vengeance();
     new npc_cordana_creeping();
-    new areatrigger_cordana_deepening_shadows();
-    new eventobject_votw_spirit_trig();
+    RegisterAreaTriggerAI(at_cordana_deepening_shadows);
 }

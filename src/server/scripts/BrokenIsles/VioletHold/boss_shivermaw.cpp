@@ -19,7 +19,7 @@
 #include "ScriptedCreature.h"
 #include "AreaTriggerTemplate.h"
 #include "AreaTriggerAI.h"
-#include "violet_hold_assault.h"
+#include "violet_hold_legion.h"
 #include "Unit.h"
 #include "GameObject.h"
 #include "SpellPackets.h"
@@ -45,7 +45,7 @@ enum Spells
     SPELL_CHILL                     = 202065,
 };
 
-enum Events
+enum ShivermawEvents
 {
     EVENT_WING_BUFFET       = 1,
     EVENT_FROST_BREATH      = 2,
@@ -123,9 +123,9 @@ class boss_shivermaw : public CreatureScript
                 CreatureAI::EnterEvadeMode(reason);
             }
 
-            void EnterCombat(Unit* ) override
+            void JustEngagedWith(Unit* who) override
             {
-                _EnterCombat();
+                _JustEngagedWith(who);
                 events.ScheduleEvent(EVENT_FROST_BREATH, Seconds(6));
                 events.ScheduleEvent(EVENT_RELENTLEESS_STORM, Seconds(10));
                 events.ScheduleEvent(EVENT_WING_BUFFET, Seconds(16));
@@ -221,7 +221,7 @@ class npc_vha_ice_block : public CreatureScript
                 me->AddUnitState(UNIT_STATE_ROOT);
             }
 
-            void SetGUID(ObjectGuid guid, int32 data) override
+            void SetGUID(ObjectGuid const& guid, int32 data) override
             {
                 if (data == DATA_TRAPPED_PLAYER)
                     _targetGuid = guid;
@@ -254,7 +254,7 @@ class spell_shivermaw_ice_bomb : public SpellScriptLoader
             public:
                 PrepareSpellScript(spell_ice_bomb_SpellScript);
 
-                void FilterTargets(SpellTargets & targets)
+                void FilterTargets(std::list<WorldObject*>& targets)
                 {
                     if (targets.empty())
                         return;
@@ -329,7 +329,7 @@ class spell_shivermaw_relentless_storm : public SpellScriptLoader
                             }
                         }
 
-                        caster->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SPELL_RELENTLESS_STORM_MISSILE, false);
+                        caster->CastSpell(pos, SPELL_RELENTLESS_STORM_MISSILE, CastSpellExtraArgs(false));
                     }
                 }
 
@@ -364,7 +364,7 @@ class spell_shivermaw_relentless_storm_missile : public SpellScriptLoader
                     Unit* caster = GetCaster();
                     WorldLocation pos = *GetHitDest();
 
-                    caster->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SPELL_RELENTLESS_STORM_DMG, true);
+                    caster->CastSpell(pos, SPELL_RELENTLESS_STORM_DMG, CastSpellExtraArgs(true));
 
                     for (auto & it : GetCaster()->GetMap()->GetPlayers())
                     {
@@ -408,7 +408,7 @@ class at_vha_relentless_storm : public AreaTriggerEntityScript
                     unit->CastSpell(unit, SPELL_FROSTBITE, true);
             }
 
-            void OnUnitExit(Unit* unit) override
+            void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
             {
                 if (!unit)
                     return;

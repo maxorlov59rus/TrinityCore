@@ -18,16 +18,16 @@
 
 DoorData const doorData[] =
 {
-    {GO_SALTHERIL_DOOR_1,       DATA_SALTHERIL,        DOOR_TYPE_ROOM,          BOUNDARY_NONE},
-    {GO_SALTHERIL_DOOR_2,       DATA_SALTHERIL,        DOOR_TYPE_PASSAGE,       BOUNDARY_NONE},
-    {GO_SALTHERIL_DOOR_3,       DATA_SALTHERIL,        DOOR_TYPE_PASSAGE,       BOUNDARY_NONE},
-    {GO_SALTHERIL_DOOR_4,       DATA_SALTHERIL,        DOOR_TYPE_PASSAGE,       BOUNDARY_NONE},
-    {GO_SALTHERIL_DOOR_5,       DATA_SALTHERIL,        DOOR_TYPE_PASSAGE,       BOUNDARY_NONE},
-    {GO_TORMENTORUM_DOOR_1,     DATA_TORMENTORUM,      DOOR_TYPE_PASSAGE,       BOUNDARY_NONE},
-    {GO_ASHGOLM_PLATFORM,       DATA_ASHGOLM,          DOOR_TYPE_ROOM,          BOUNDARY_NONE},
-    {GO_ASHGOLM_BRIDGE,         DATA_ASHGOLM,          DOOR_TYPE_SPAWN_HOLE,    BOUNDARY_NONE},
-    {GO_GLAZER_BRIDGE,          DATA_GLAZER,           DOOR_TYPE_SPAWN_HOLE,    BOUNDARY_NONE},
-    {GO_CORDANA_DOOR,           DATA_CORDANA_SPIRIT,   DOOR_TYPE_PASSAGE,       BOUNDARY_NONE},
+    {GO_SALTHERIL_DOOR_1,       DATA_SALTHERIL,        EncounterDoorBehavior::OpenWhenNotInProgress},
+    {GO_SALTHERIL_DOOR_2,       DATA_SALTHERIL,        EncounterDoorBehavior::OpenWhenDone},
+    {GO_SALTHERIL_DOOR_3,       DATA_SALTHERIL,        EncounterDoorBehavior::OpenWhenDone},
+    {GO_SALTHERIL_DOOR_4,       DATA_SALTHERIL,        EncounterDoorBehavior::OpenWhenDone},
+    {GO_SALTHERIL_DOOR_5,       DATA_SALTHERIL,        EncounterDoorBehavior::OpenWhenDone},
+    {GO_TORMENTORUM_DOOR_1,     DATA_TORMENTORUM,      EncounterDoorBehavior::OpenWhenDone},
+    {GO_ASHGOLM_PLATFORM,       DATA_ASHGOLM,          EncounterDoorBehavior::OpenWhenNotInProgress},
+    {GO_ASHGOLM_BRIDGE,         DATA_ASHGOLM,          EncounterDoorBehavior::OpenWhenInProgress},
+    {GO_GLAZER_BRIDGE,          DATA_GLAZER,           EncounterDoorBehavior::OpenWhenInProgress},
+    {GO_CORDANA_DOOR,           DATA_CORDANA_SPIRIT,   EncounterDoorBehavior::OpenWhenDone},
 };
 
 class instance_vault_of_the_wardens : public InstanceMapScript
@@ -42,21 +42,16 @@ public:
 
     struct instance_vault_of_the_wardens_InstanceMapScript : public InstanceScript
     {
-        instance_vault_of_the_wardens_InstanceMapScript(Map* map) : InstanceScript(map) 
+        instance_vault_of_the_wardens_InstanceMapScript(InstanceMap* map) : InstanceScript(map) 
         {
             SetBossNumber(MAX_ENCOUNTER);
+            LoadDoorData(doorData);
         }
 
-        WorldLocation loc_res_pla;
         std::map<uint32, ObjectGuid> tormCageContainer;
         std::list<ObjectGuid> ashSysContainer;
         std::list<ObjectGuid> elunesContainer;
         std::list<ObjectGuid> centryContainer;
-
-        void Initialize() override
-        {
-            LoadDoorData(doorData);
-        }
 
         void OnCreatureCreate(Creature* creature) override
         {
@@ -202,33 +197,6 @@ public:
                     return 0;
             } */
             return 0;
-        }
-
-        WorldLocation* GetClosestGraveYard(float x, float y, float z) override
-        {
-            loc_res_pla.Relocate(x, y, z);
-            loc_res_pla.SetMapId(1493);
-
-            uint32 graveyardId = 5105;
-
-            if (GetBossState(DATA_ASHGOLM) == DONE && GetBossState(DATA_TORMENTORUM) == DONE && GetBossState(DATA_GLAZER) == DONE && GetBossState(DATA_CORDANA_SPIRIT) == DONE)
-                graveyardId = 5112;
-            else if (GetBossState(DATA_ASHGOLM) == DONE)
-                graveyardId = 5108;
-            else if (GetBossState(DATA_TORMENTORUM) == DONE)
-                graveyardId = 5107;
-            else if (GetBossState(DATA_SALTHERIL) == DONE)
-                graveyardId = 5106;
-
-            if (graveyardId)
-            {
-                if (WorldSafeLocsEntry const* gy = sWorldSafeLocsStore.LookupEntry(graveyardId))
-                {
-                    loc_res_pla.Relocate(gy->Loc.X, gy->Loc.Y, gy->Loc.Z);
-                    loc_res_pla.SetMapId(gy->MapID);
-                }
-            }
-            return &loc_res_pla;
         }
 
         /* void Update(uint32 diff) 

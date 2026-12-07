@@ -29,7 +29,7 @@ public:
 
     struct instance_violet_hold_legion_InstanceMapScript : public InstanceScript
     {
-        instance_violet_hold_legion_InstanceMapScript(Map* map) : InstanceScript(map) 
+        instance_violet_hold_legion_InstanceMapScript(InstanceMap* map) : InstanceScript(map) 
         {
             SetBossNumber(MAX_ENCOUNTER);
         }
@@ -74,9 +74,7 @@ public:
         bool bWiped;
         bool defenseless;
 
-        std::string str_data;
-
-        void Initialize() override
+        void Create() override
         {
             uiKaahrj.Clear();
             uiMillificent.Clear();
@@ -188,7 +186,7 @@ public:
                     uiThalenaCell = go->GetGUID();
                     break;
                 case GO_ACTIVATION_CRYSTAL:
-                    go->SetFlag(GAMEOBJECT_FIELD_FLAGS, GO_FLAG_NOT_SELECTABLE);
+                    go->SetFlag(GO_FLAG_NOT_SELECTABLE);
                     if (uiCountActivationCrystals < 4)
                         uiActivationCrystal[uiCountActivationCrystals++] = go->GetGUID();
                     break;
@@ -197,10 +195,10 @@ public:
             }
         }
 
-        void CreatureDies(Creature* creature, Unit* /*killer*/) override
+        void OnUnitDeath(Unit* unit) override
         {
-            if (creature->GetEntry() == NPC_SHADOW_BEAST)
-                SetGuidData(DATA_DEL_TRASH_MOB, creature->GetGUID());
+            if (unit && unit->GetTypeId() == TYPEID_UNIT && unit->GetEntry() == NPC_SHADOW_BEAST)
+                SetGuidData(DATA_DEL_TRASH_MOB, unit->GetGUID());
         }
 
         bool IsEncounterInProgress() const override
@@ -247,13 +245,9 @@ public:
             {
                 case DATA_1ST_BOSS_EVENT:
                     m_auiEncounter[0] = data;
-                    if (data == DONE)
-                        SaveToDB();
                     break;
                 case DATA_2ND_BOSS_EVENT:
                     m_auiEncounter[1] = data;
-                    if (data == DONE)
-                        SaveToDB();
                     break;
                 case DATA_BETRUG_EVENT:
                     m_auiEncounter[2] = data;
@@ -261,7 +255,6 @@ public:
                     {
                         SetData(DATA_MAIN_DOOR, GO_STATE_ACTIVE);
                         uiMainEventPhase = DONE;
-                        SaveToDB();
                     }
                     break;
                 case DATA_START_BOSS_ENCOUNTER:
@@ -289,7 +282,7 @@ public:
                 case DATA_DOOR_INTEGRITY:
                     uiDoorIntegrity = data;
                     defenseless = false;
-                    DoUpdateWorldState(WorldStates::WORLD_STATE_VH_PRISON_STATE, uiDoorIntegrity);
+                    DoUpdateWorldState(3815, uiDoorIntegrity);
                     break;
                 case DATA_MAIN_EVENT_PHASE:
                     uiMainEventPhase = data;
@@ -301,8 +294,8 @@ public:
                         for (int i = 0; i < 4; ++i)
                             if (GameObject* crystal = instance->GetGameObject(uiActivationCrystal[i]))
                             {
-                                crystal->EnableOrDisableGo(false);
-                                crystal->RemoveFlag(GAMEOBJECT_FIELD_FLAGS, GO_FLAG_NOT_SELECTABLE);
+                                crystal->SetGoState(GO_STATE_READY);
+                                crystal->RemoveFlag(GO_FLAG_NOT_SELECTABLE);
                             }
                         uiRemoveNpc = 0; // might not have been reset after a wipe on a boss.
                     }
@@ -450,14 +443,16 @@ public:
                 if (!bForceRespawn)
                 {
                     pBoss->SetReactState(REACT_PASSIVE);
-                    pBoss->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+                    pBoss->SetImmuneToPC(true);
+                    pBoss->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                     pBoss->SetHomePosition(pBoss->GetHomePosition().GetPositionX(), pBoss->GetHomePosition().GetPositionY(), pBoss->GetHomePosition().GetPositionZ(), pBoss->GetHomePosition().GetOrientation());
                     pBoss->NearTeleportTo(pBoss->GetHomePosition().GetPositionX(), pBoss->GetHomePosition().GetPositionY(), pBoss->GetHomePosition().GetPositionZ(), pBoss->GetHomePosition().GetOrientation());
                     uiWaveCount = 0;
                     if (Creature* betrug = instance->GetCreature(uiBetrug))
                     {
-                        betrug->SetReactState(REACT_PASSIVE);
-                        betrug->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+betrug->SetReactState(REACT_PASSIVE);
+                    betrug->SetImmuneToPC(true);
+                    betrug->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                         betrug->SetHomePosition(betrug->GetHomePosition().GetPositionX(), betrug->GetHomePosition().GetPositionY(), betrug->GetHomePosition().GetPositionZ(), betrug->GetHomePosition().GetOrientation());
                         betrug->NearTeleportTo(betrug->GetHomePosition().GetPositionX(), betrug->GetHomePosition().GetPositionY(), betrug->GetHomePosition().GetPositionZ(), 2.99f);
                         betrug->SetVisible(false);
@@ -471,8 +466,9 @@ public:
                         pBoss->AI()->DoAction(1);
                     else
                     {
-                        pBoss->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC|UNIT_FLAG_NON_ATTACKABLE);
-                        pBoss->SetReactState(REACT_AGGRESSIVE);
+                        pBoss->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                    pBoss->SetImmuneToPC(false);
+                    pBoss->SetReactState(REACT_AGGRESSIVE);
                     }
                 }
             }
@@ -480,7 +476,7 @@ public:
 
         void AddWave()
         {
-            DoUpdateWorldState(WorldStates::WORLD_STATE_VH, 1);
+            DoUpdateWorldState(3816, 1);
 
             switch (uiWaveCount)
             {
@@ -489,7 +485,7 @@ public:
                         uiFirstBoss = urand(0, 6);
                     if (Creature* pSinclari = instance->GetCreature(uiSinclari))
                     {
-                        if (Creature* malgath = pSinclari->SummonCreature(NPC_LORD_MALGATH, MiddleRoomSaboLoc, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 20000))
+                        if (Creature* malgath = pSinclari->SummonCreature(NPC_LORD_MALGATH, MiddleRoomSaboLoc, TEMPSUMMON_CORPSE_TIMED_DESPAWN, Milliseconds(20000)))
                             malgath->CastSpell(malgath, SPELL_FEL_SHIELD, true);
                     }
                     break;
@@ -501,7 +497,7 @@ public:
                         } while (uiSecondBoss == uiFirstBoss);
                     if (Creature* pSinclari = instance->GetCreature(uiSinclari))
                     {
-                        if (Creature* malgath = pSinclari->SummonCreature(NPC_LORD_MALGATH, MiddleRoomSaboLoc, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 20000))
+                        if (Creature* malgath = pSinclari->SummonCreature(NPC_LORD_MALGATH, MiddleRoomSaboLoc, TEMPSUMMON_CORPSE_TIMED_DESPAWN, Milliseconds(20000)))
                             malgath->CastSpell(malgath, SPELL_FEL_SHIELD, true);
                     }
                     break;
@@ -509,7 +505,7 @@ public:
                 {
                     if (Creature* pSinclari = instance->GetCreature(uiSinclari))
                     {
-                        if (Creature* malgath = pSinclari->SummonCreature(NPC_LORD_MALGATH, MiddleRoomSaboLoc, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 20000))
+                        if (Creature* malgath = pSinclari->SummonCreature(NPC_LORD_MALGATH, MiddleRoomSaboLoc, TEMPSUMMON_CORPSE_TIMED_DESPAWN, Milliseconds(20000)))
                             malgath->CastSpell(malgath, SPELL_FEL_SHIELD, true);
                     }
                     break;
@@ -517,7 +513,7 @@ public:
                 case 1:
                 {
                     SetData(DATA_MAIN_DOOR, GO_STATE_READY);
-                    DoUpdateWorldState(WorldStates::WORLD_STATE_VH_PRISON_STATE, 100);
+                    DoUpdateWorldState(3815, 100);
                     // no break
                 }
                 default:
@@ -526,70 +522,19 @@ public:
             }
         }
 
-        std::string GetSaveData() override
-        {
-            OUT_SAVE_INST_DATA;
-
-            std::ostringstream saveStream;
-            saveStream << "V H " << (uint16)m_auiEncounter[0]
-                << ' ' << (uint16)m_auiEncounter[1]
-                << ' ' << (uint16)m_auiEncounter[2]
-                << ' ' << (uint16)uiFirstBoss
-                << ' ' << (uint16)uiSecondBoss;
-
-            str_data = saveStream.str();
-
-            OUT_SAVE_INST_DATA_COMPLETE;
-            return str_data;
-        }
-
-        void Load(const char* in) override
-        {
-            if (!in)
-            {
-                OUT_LOAD_INST_DATA_FAIL;
-                return;
-            }
-
-            OUT_LOAD_INST_DATA(in);
-
-            char dataHead1, dataHead2;
-            uint16 data0, data1, data2, data3, data4;
-
-            std::istringstream loadStream(in);
-            loadStream >> dataHead1 >> dataHead2 >> data0 >> data1 >> data2 >> data3 >> data4;
-
-            if (dataHead1 == 'V' && dataHead2 == 'H')
-            {
-                m_auiEncounter[0] = data0;
-                m_auiEncounter[1] = data1;
-                m_auiEncounter[2] = data2;
-
-                for (uint8 i = 0; i < MAX_ENCOUNTER; ++i)
-                    if (m_auiEncounter[i] == IN_PROGRESS)
-                        m_auiEncounter[i] = NOT_STARTED;
-
-                uiFirstBoss = uint8(data3);
-                uiSecondBoss = uint8(data4);
-            } else OUT_LOAD_INST_DATA_FAIL;
-
-            OUT_LOAD_INST_DATA_COMPLETE;
-        }
-
         bool CheckWipe()
         {
-            Map::PlayerList const &players = instance->GetPlayers();
-            for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
+            bool defeated = true;
+            instance->DoOnPlayers([&defeated](Player* player)
             {
-                Player* player = itr->getSource();
-                if (player->isGameMaster())
-                    continue;
+                if (player->IsGameMaster())
+                    return;
 
                 if (player->IsAlive())
-                    return false;
-            }
+                    defeated = false;
+            });
 
-            return true;
+            return defeated;
         }
 
         void Reset_Event()
@@ -601,11 +546,11 @@ public:
             StartBossEncounter(uiSecondBoss, false);
             SetData(DATA_MAIN_DOOR, GO_STATE_ACTIVE);
             SetData(DATA_WAVE_COUNT, 0);
-            DoUpdateWorldState(WorldStates::WORLD_STATE_VH, 0);
+            DoUpdateWorldState(3816, 0);
 
             for (int i = 0; i < 4; ++i)
                 if (GameObject* crystal = instance->GetGameObject(uiActivationCrystal[i]))
-                    crystal->SetFlag(GAMEOBJECT_FIELD_FLAGS, GO_FLAG_NOT_SELECTABLE);
+                    crystal->SetFlag(GO_FLAG_NOT_SELECTABLE);
 
             std::set<ObjectGuid> tempMobs(trashMobs);
             for (auto itr = tempMobs.begin(); itr != tempMobs.end(); ++itr)
@@ -635,7 +580,7 @@ public:
                     }
                 }
                 pSinclari->GetMotionMaster()->MovePoint(1, pSinclari->GetHomePosition());
-                pSinclari->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+                pSinclari->SetUninteractible(false);
                 pSinclari->AI()->DoAction(true);
             }
         }
@@ -676,12 +621,12 @@ public:
                 return;
 
             // the orb
-            TempSummon* trigger = invoker->SummonCreature(NPC_DEFENSE_SYSTEM, MiddleRoomSaboLoc, TEMPSUMMON_MANUAL_DESPAWN, 0);
+            Creature* trigger = invoker->SummonCreature(NPC_DEFENSE_SYSTEM, MiddleRoomSaboLoc, TEMPSUMMON_MANUAL_DESPAWN, Milliseconds(0));
             if (!trigger)
                 return;
 
             // visuals
-            trigger->CastSpell(trigger, SPELL_ARCANE_LIGHTNING, true, 0, 0, trigger->GetGUID());
+            trigger->CastSpell(trigger, SPELL_ARCANE_LIGHTNING, CastSpellExtraArgs(true).SetOriginalCaster(trigger->GetGUID()));
 
             // Kill all mobs registered with SetGuidData(ADD_TRASH_MOB)
             std::set<ObjectGuid> tempMobs(trashMobs);
@@ -693,12 +638,12 @@ public:
                     if (creature->GetEntry() == NPC_LORD_MALGATH)
                         creature->SetHealth(creature->GetHealth() * 0.7f);
                     else
-                        trigger->Kill(creature);
+                        Unit::Kill(trigger, creature);
                 }
             }
         }
 
-        void ProcessEvent(WorldObject* /*go*/, uint32 uiEventId) override
+        void ProcessEvent(WorldObject* /*go*/, uint32 uiEventId, WorldObject* /*invoker*/) override
         {
             switch (uiEventId)
             {

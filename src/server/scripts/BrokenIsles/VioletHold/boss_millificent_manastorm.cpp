@@ -65,6 +65,12 @@ enum Misc
     DATA_ANGRY,
 };
 
+enum SquirrelEvents
+{
+    EVENT_SQUIRREL_1            = 1,
+    EVENT_SQUIRREL_2            = 2,
+};
+
 //101976
 class boss_millificent_manastorm : public CreatureScript
 {
@@ -76,7 +82,8 @@ public:
         boss_millificent_manastormAI(Creature* creature) : BossAI(creature, DATA_MILLIFICENT), enrage(false), timer(0), phase(0), event(false), end(false), check(false)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+            me->SetImmuneToPC(true);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             removeloot = false;
             angrycomplete = false;
         }
@@ -127,11 +134,10 @@ public:
             check = false;
         }
 
-        void EnterCombat(Unit* /*who*/) override
-        //47:47
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
 
             events.RescheduleEvent(EVENT_FINGER_LASER, 6000ms); //47:53, 48:00, 48:09, 48:19, 48:27
             events.RescheduleEvent(EVENT_ELEMENTIUM_BOMB, 7000ms); //47:54, 48:15, 48:33, 48:51
@@ -147,10 +153,10 @@ public:
             _JustDied();
 
             if (removeloot)
-                me->RemoveFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+                me->RemoveDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (me->HealthBelowPct(50) && !enrage)
             {
@@ -168,7 +174,7 @@ public:
                 if(Creature* image = ObjectAccessor::GetCreature(*me, imageGUID))
                 {
                     end = true;
-                    me->StopAttack();
+                    me->AttackStop();
                     // me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
                     image->AI()->Talk(7);
                     DoCast(202310); // stun
@@ -179,11 +185,11 @@ public:
                 }
 
                 if (me->AI()->GetData(DATA_ANGRY) && end)
-                    instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_BE_SPELL_TARGET, 208122);
+                    instance->DoUpdateCriteria(CriteriaType::BeSpellTarget, 208122);
             }
         }
 
-        void DoAction(int32 const action) override
+        void DoAction(int32 action) override
         {
             if (action == ACTION_REMOVE_LOOT)
                 removeloot = true;
@@ -214,7 +220,7 @@ public:
                 if(Creature* image = ObjectAccessor::GetCreature(*me, imageGUID))
                     image->AI()->Talk(8);
                 if (!removeloot)
-                    me->SummonGameObject(246430, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), me->GetOrientation(), 0, 0, 0, 0, DAY);
+                    me->SummonGameObject(246430, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), me->GetOrientation(), QuaternionData(0.0f, 0.0f, 0.0f, 0.0f), Seconds(86400));
             }
         }
 
@@ -232,7 +238,7 @@ public:
             }
         }
         
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == 201581)
             {
@@ -273,7 +279,8 @@ public:
                             phase = 0;
                             timer = 8000;
                             event = false;
-                            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+                            me->SetImmuneToPC(false);
+                            me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                             me->SetReactState(REACT_AGGRESSIVE);
                             }
                             else timer -= diff;
@@ -384,7 +391,7 @@ public:
                         if (timer < diff) {
                             image->SetOrientation(0.07f);
                             image->AI()->Talk(10);
-                            image->DespawnOrUnsummon(6000);
+                            image->DespawnOrUnsummon(Milliseconds(6000));
                             instance->SetBossState(DATA_MILLIFICENT, DONE);
                             me->SetVisible(false);
                             phase = 0;
@@ -410,18 +417,17 @@ public:
 
             if (CheckTimer <= diff)
             {
-                if (me->IsInCombat() && GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON && !angrycomplete)
+                if (me->IsInCombat() && me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC && !angrycomplete)
                 {
-                    Map::PlayerList const& players = me->GetMap()->GetPlayers();
-                    for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-                        if (Player* player = itr->getSource())
-                            if (player->HasAura(176180) && !player->HasAura(201491))
-                            {
-                                angrycomplete = true;
-                                me->AddAura(201491,player);
-                                DoCast(me, SPELL_MILLIFICENTS_RAGE, true);
-                            }
-
+                    me->GetMap()->DoOnPlayers([this](Player* player)
+                    {
+                        if (player->HasAura(176180) && !player->HasAura(201491))
+                        {
+                            angrycomplete = true;
+                            me->AddAura(201491, player);
+                            DoCast(me, SPELL_MILLIFICENTS_RAGE, true);
+                        }
+                    });
                 }
                 CheckTimer = 2000;
             }else CheckTimer -= diff;
@@ -472,7 +478,7 @@ public:
         npc_millificent_elementium_squirrel_bombAI(Creature* creature) : ScriptedAI(creature), disarmed(false), diedTimer(0)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_SPELLCLICK);
+            me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
         }
 
         bool disarmed;
@@ -480,7 +486,7 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(SPELL_EXPLOSION);
             disarmed = false;
@@ -490,19 +496,19 @@ public:
                 DoCast(me, SPELL_OVERLOADED, true);
         }
 
-        void OnSpellClick(Unit* clicker) override
+        void OnSpellClick(Unit* clicker, bool /*spellClickHandled*/) override
         {
             clicker->CastSpell(me, SPELL_DISARMING);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_DISARMING)
             {
                 me->RemoveAurasDueToSpell(SPELL_OVERLOADED);
                 me->InterruptNonMeleeSpells(false);
                 //DoCast(me, SPELL_EJECT_ALL_PASSENGERS, true);
-                me->SendPlaySpellVisualKit(0, 63152);
+                me->SendPlaySpellVisualKit(0, 63152, 0);
                 diedTimer = 2000;
                 disarmed = true;
             }
@@ -520,7 +526,7 @@ public:
                             DoCast(me, SPELL_OVERLOADED_SUM, true);
                     }
                     diedTimer = 0;
-                    me->Kill(me);
+                    Unit::Kill(me, me);
                 }
                 else
                     diedTimer -= diff;
@@ -554,16 +560,16 @@ public:
             rocketCastTimer = 2000;
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
-            DoZoneInCombat(me, 120.0f);
+            DoZoneInCombat();
             DoCast(me, SPELL_CHICKEN_SWARM_ROCKETS, true);
 
             if (me->GetEntry() == 102139)
                 DoCast(me, SPELL_THORIUM_PLATING, true);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* /*target*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_SWARM_ROCKETS_SEARCH)
                 DoCast(me, SPELL_SWARM_ROCKETS_DMG, true);
@@ -611,15 +617,16 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
-            events.RescheduleEvent(EVENT_1, 100ms);
+            events.RescheduleEvent(EVENT_SQUIRREL_1, 100ms);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_SQUIRREL_SEARCH)
-                DoCast(target, SPELL_SQUIRREL_CHARGE, true);
+                if (Unit* unitTarget = target->ToUnit())
+                    DoCast(unitTarget, SPELL_SQUIRREL_CHARGE, true);
         }
 
         void MovementInform(uint32 type, uint32 id) override
@@ -628,7 +635,7 @@ public:
                 return;
 
             if (id == 1003)
-                events.RescheduleEvent(EVENT_2, 100ms);
+                events.RescheduleEvent(EVENT_SQUIRREL_2, 100ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -639,12 +646,12 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_1:
+                    case EVENT_SQUIRREL_1:
                         DoCast(me, SPELL_SQUIRREL_SEARCH, true);
-                        events.RescheduleEvent(EVENT_2, 3000ms);
+                        events.RescheduleEvent(EVENT_SQUIRREL_2, 3000ms);
                         break;
-                    case EVENT_2:
-                        me->Kill(me);
+                    case EVENT_SQUIRREL_2:
+                        Unit::Kill(me, me);
                         break;
                 }
             }

@@ -20,7 +20,7 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerTemplate.h"
 #include "AreaTriggerAI.h"
-#include "violet_hold_assault.h"
+#include "violet_hold_legion.h"
 
 enum Spells
 {
@@ -40,7 +40,7 @@ enum Spells
     SPELL_ETERNAL_DARKNESS_BUFF     = 227178,
 };
 
-enum Events
+enum KaarhjEvents
 {
     EVENT_DOOM              = 1,
     EVENT_HYSTERIA          = 2,
@@ -85,7 +85,7 @@ class boss_mind_flayer_kaarhj : public CreatureScript
 
         struct boss_mind_flayer_kaarhj_AI : public BossAI
         {
-            boss_mind_flayer_kaarhj_AI(Creature* creature) : BossAI(creature, DATA_MINDFLAYER_KAARHJ)
+            boss_mind_flayer_kaarhj_AI(Creature* creature) : BossAI(creature, DATA_KAAHRJ)
             {
             }
 
@@ -96,17 +96,17 @@ class boss_mind_flayer_kaarhj : public CreatureScript
                 _Reset();
             }
 
-            void EnterCombat(Unit* /**/) override
+            void JustEngagedWith(Unit* who) override
             {
                 Talk(SAY_AGGRO);
                 WhisperAll(SAY_AGGRO_WHISPER);
-                _EnterCombat();
-                events.ScheduleEvent(EVENT_SHADOW_CRASH, urand(3, 5) * IN_MILLISECONDS);
-                events.ScheduleEvent(EVENT_DOOM, 8 * IN_MILLISECONDS);
-                events.ScheduleEvent(EVENT_HYSTERIA, 12 * IN_MILLISECONDS);
+                _JustEngagedWith(who);
+                events.ScheduleEvent(EVENT_SHADOW_CRASH, Milliseconds(urand(3, 5) * IN_MILLISECONDS));
+                events.ScheduleEvent(EVENT_DOOM, Milliseconds(8 * IN_MILLISECONDS));
+                events.ScheduleEvent(EVENT_HYSTERIA, Milliseconds(12 * IN_MILLISECONDS));
             }
 
-            void DamageTaken(Unit* /**/, uint32& /*damage*/) override
+            void DamageTaken(Unit* /**/, uint32& /*damage*/, DamageEffectType, SpellInfo const*) override
             {
                 if (me->HealthBelowPct(80) && !_firstDarkness)
                 {
@@ -143,16 +143,10 @@ class boss_mind_flayer_kaarhj : public CreatureScript
 
             void WhisperAll(uint32 id)
             {
-                auto & players = me->GetMap()->GetPlayers();
-
-                if (players.isEmpty())
-                    return;
-
-                for (auto itr = players.begin(); itr != players.end(); ++itr)
+                me->GetMap()->DoOnPlayers([this, id](Player* player)
                 {
-                    if (Player* player = itr->GetSource())
-                        Talk(id, player);
-                }
+                    Talk(id, player);
+                });
             }
 
             void WhisperTalk(uint32 talk_id)
@@ -211,13 +205,13 @@ class boss_mind_flayer_kaarhj : public CreatureScript
                     {
                         case EVENT_SHADOW_CRASH:
                             DoCast(me, SPELL_SHADOW_CRASH);
-                            events.ScheduleEvent(EVENT_SHADOW_CRASH, urand(22,24) * IN_MILLISECONDS);
+                            events.ScheduleEvent(EVENT_SHADOW_CRASH, Milliseconds(urand(22,24) * IN_MILLISECONDS));
                             break;
 
                         case EVENT_DOOM:
                             if (Unit* victim = me->GetVictim())
                                 DoCast(victim, SPELL_DOOM);
-                            events.ScheduleEvent(EVENT_DOOM, urand(18, 20) * IN_MILLISECONDS);
+                            events.ScheduleEvent(EVENT_DOOM, Milliseconds(urand(18, 20) * IN_MILLISECONDS));
                             break;
 
                         case EVENT_HYSTERIA:
@@ -228,7 +222,7 @@ class boss_mind_flayer_kaarhj : public CreatureScript
                                 WhisperTalk(talk_id);
                                 DoCast(target, SPELL_HYSTERIA);
                             }
-                            events.ScheduleEvent(EVENT_HYSTERIA, 15 * IN_MILLISECONDS);
+                            events.ScheduleEvent(EVENT_HYSTERIA, Milliseconds(15 * IN_MILLISECONDS));
                             break;
 
                     default:
@@ -426,7 +420,7 @@ class at_shadow_crash : public AreaTriggerEntityScript
                     unit->CastSpell(unit, SPELL_SHADOW_CRASH_AURA, true);
             }
 
-            void OnUnitExit(Unit* unit) override
+            void OnUnitExit(Unit* unit, AreaTriggerExitReason /**/) override
             {
                 if (unit)
                     unit->RemoveAurasDueToSpell(SPELL_SHADOW_CRASH_AURA);
@@ -437,7 +431,7 @@ class at_shadow_crash : public AreaTriggerEntityScript
                 if (Unit* kaahrj = at->FindNearestCreature(101950, 250.0f, true))
                 {
                     if (kaahrj->GetMap()->IsHeroic())
-                        kaahrj->CastSpell(at->GetPositionX(), at->GetPositionY(), at->GetPositionZ(), SPELL_COLLAPSING_SHADOWS, true);
+                        kaahrj->CastSpell(Position(at->GetPositionX(), at->GetPositionY(), at->GetPositionZ()), SPELL_COLLAPSING_SHADOWS, CastSpellExtraArgs(true));
                 }
             }
 
@@ -471,7 +465,7 @@ class at_collapsing_shadow : public AreaTriggerEntityScript
                     unit->CastSpell(unit, SPELL_COLLAPSING_SHADOWS_DMG, true);
             }
 
-            void OnUnitExit(Unit* unit) override
+            void OnUnitExit(Unit* unit, AreaTriggerExitReason /**/) override
             {
                 if (unit)
                     unit->RemoveAurasDueToSpell(SPELL_COLLAPSING_SHADOWS_DMG);

@@ -44,6 +44,12 @@ enum eEvents
     EVENT_TOXIC_BLOOD           = 5,
 };
 
+enum SpiderEvents
+{
+    EVENT_SPIDER_1              = 1,
+    EVENT_SPIDER_2              = 2,
+};
+
 //102387
 class boss_saelorn : public CreatureScript
 {
@@ -55,7 +61,8 @@ public:
         boss_saelornAI(Creature* creature) : BossAI(creature, DATA_SAELORN), timer(0), text(0)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
+            me->SetImmuneToPC(true);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             removeloot = false;
         }
 
@@ -73,16 +80,16 @@ public:
             text = 1;            
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
 
             events.RescheduleEvent(EVENT_VENOM_SPRAY, 3000ms);
             events.RescheduleEvent(EVENT_WEB_GRAB, 14000ms);
             events.RescheduleEvent(EVENT_PHASE_SPIDER, 15000ms);
 
-            if (GetDifficultyID() != DIFFICULTY_NORMAL)
+            if (me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
                 events.RescheduleEvent(EVENT_TOXIC_BLOOD, 10000ms);
         }
 
@@ -92,7 +99,7 @@ public:
             _JustDied();
 
             if (removeloot)
-                me->RemoveFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+                me->RemoveDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
         }
 
         void DoAction(int32 const action) override
@@ -131,7 +138,7 @@ public:
                         events.RescheduleEvent(EVENT_VENOM_SPRAY, 27000ms);
                         break;
                     case EVENT_WEB_GRAB:
-                        if (Unit* target = SelectTarget(SelectTargetMethod::Farthest, 0, 50.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 50.0f, true))
                             DoCast(target, SPELL_WEB_GRAB);
                         events.RescheduleEvent(EVENT_WEB_GRAB, 27000ms);
                         events.RescheduleEvent(EVENT_FEL_DETONATION, 500ms);
@@ -142,8 +149,7 @@ public:
                     case EVENT_PHASE_SPIDER:
                         if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                         {
-                            Position pos;
-                            target->GetRandomNearPosition(pos, 5.0f);
+                            Position pos = target->GetRandomNearPosition(5.0f);
                             me->SummonCreature(NPC_PHASE_SPIDER, pos);
                         }
                         break;
@@ -175,7 +181,9 @@ public:
         npc_saelorn_phase_spiderAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetUninteractible(true);
+            me->SetImmuneToPC(true);
+            me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetSpeed(MOVE_RUN, 0.8f);
             me->SetSpeed(MOVE_WALK, 0.8f);
         }
@@ -184,19 +192,15 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /**/) override
         {
-            events.RescheduleEvent(EVENT_1, 2000ms);
-            events.RescheduleEvent(EVENT_2, 2500ms);
+            events.RescheduleEvent(EVENT_SPIDER_1, 2000ms);
+            events.RescheduleEvent(EVENT_SPIDER_2, 2500ms);
         }
 
         bool checkPlayers()
         {
-            std::list<HostileReference*> threatList = me->GetThreatManager().getThreatList();
-            if (threatList.size() > 1)
-                return true;
-
-            return false;
+            return me->GetThreatManager().GetModifiableThreatList().size() > 1;
         }            
 
         void UpdateAI(uint32 diff) override
@@ -210,12 +214,12 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_1:
+                    case EVENT_SPIDER_1:
                     {
-                        if (me->GetAnyOwner())
-                            if (Unit* summoner = me->GetAnyOwner())
+                        if (me->GetOwner())
+                            if (Unit* summoner = me->GetOwner())
                             {
-                                me->StopAttack();
+                                me->AttackStop();
                                 if (Unit* target = summoner->GetAI()->SelectTarget(SelectTargetMethod::Random, checkPlayers(), 60.0f, true, -SPELL_CREEPING_SLAUGHTER))
                                 {
                                     DoCast(target, SPELL_CREEPING_SLAUGHTER, true);
@@ -224,10 +228,10 @@ public:
                                 else if (Unit* target2 = summoner->GetAI()->SelectTarget(SelectTargetMethod::Random, checkPlayers(), 60.0f, true))
                                     AttackStart(target2);
                             }
-                        events.RescheduleEvent(EVENT_1, 16000ms);
+                        events.RescheduleEvent(EVENT_SPIDER_1, 16000ms);
                         break;
                     }
-                    case EVENT_2:
+                    case EVENT_SPIDER_2:
                     {
                         if (me->HasUnitState(UNIT_STATE_CASTING))
                             me->ClearUnitState(UNIT_STATE_CASTING);
@@ -245,8 +249,8 @@ public:
                             }
                         }
                         else if (!me->GetVictim() || !me->GetVictim()->IsAlive())
-                            events.RescheduleEvent(EVENT_1, 1000ms);
-                        events.RescheduleEvent(EVENT_2, 500ms);
+                            events.RescheduleEvent(EVENT_SPIDER_1, 1000ms);
+                        events.RescheduleEvent(EVENT_SPIDER_2, 500ms);
                         break;
                     }
                 }

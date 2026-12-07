@@ -19,7 +19,7 @@
 #include "ScriptedCreature.h"
 #include "AreaTriggerTemplate.h"
 #include "AreaTriggerAI.h"
-#include "violet_hold_assault.h"
+#include "violet_hold_legion.h"
 
 enum Spells
 {
@@ -41,7 +41,7 @@ enum Spells
     SPELL_ETERNAL_HUNGER                 = 203462,
 };
 
-enum Events
+enum ThalenaEvents
 {
     EVENT_VAMPIRIC_KISS     = 1,
     EVENT_BLOOD_SWARN       = 2,
@@ -75,7 +75,7 @@ class boss_blood_princess_thalena : public CreatureScript
 
         struct boss_blood_princess_thalena_AI : public BossAI
         {
-            boss_blood_princess_thalena_AI(Creature* creature) : BossAI(creature, DATA_BLOOD_PRINCESS)
+            boss_blood_princess_thalena_AI(Creature* creature) : BossAI(creature, DATA_THALENA)
             {}
 
             void Reset() override
@@ -83,9 +83,9 @@ class boss_blood_princess_thalena : public CreatureScript
                 _Reset();
             }
 
-            void EnterCombat(Unit* /**/) override
+            void JustEngagedWith(Unit* who) override
             {
-                _EnterCombat();
+                _JustEngagedWith(who);
                 Talk(SAY_AGGRO);
                 DoCast(me, SPELL_SHROUD_OF_SORROW, true);
                 events.ScheduleEvent(EVENT_VAMPIRIC_KISS, Seconds(15));
@@ -122,7 +122,12 @@ class boss_blood_princess_thalena : public CreatureScript
                     case EVENT_VAMPIRIC_KISS:
                     {
                         Talk(SAY_KISS);
-                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, HealerSelector(me, true)))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, [](Unit* candidate) -> bool
+                        {
+                            if (Player* player = candidate->ToPlayer())
+                                return player->GetPrimarySpecializationEntry() && player->GetPrimarySpecializationEntry()->GetRole() == ChrSpecializationRole::Healer;
+                            return false;
+                        }))
                             DoCast(target, SPELL_VAMPIRIC_KISS);
                         else
                             DoCastVictim(SPELL_VAMPIRIC_KISS);
@@ -165,12 +170,12 @@ class npc_vha_congealing_blood : public CreatureScript
                 _princess = nullptr;
             }
 
-            void IsSummonedBy(Unit* summoner) override
+            void IsSummonedBy(WorldObject* summoner) override
             {
                 if (!summoner)
                     return;
 
-                _princess = me->FindNearestCreature(BOSS_BLOOD_PRINCESS, 500.f);
+                _princess = me->FindNearestCreature(NPC_PRINCESS_THALENA, 500.f);
 
                 if (_princess)
                 {
@@ -393,7 +398,7 @@ class spell_thalena_frenzied_bloodthirst : public SpellScriptLoader
 
                     if (!owner->HasAura(SPELL_ESSENCE_OF_BLOOD_PRINCESS))
                     {
-                        if (Creature* princess = owner->FindNearestCreature(BOSS_BLOOD_PRINCESS, 500.f))
+                        if (Creature* princess = owner->FindNearestCreature(NPC_PRINCESS_THALENA, 500.f))
                         {
                             princess->AI()->Talk(SAY_UNCONTROLLABLE);
                             princess->CastSpell(owner, SPELL_UNCONTROLLABLE_FRENZY, true);
@@ -433,7 +438,7 @@ class at_vha_blood_swarn : public AreaTriggerEntityScript
                     unit->CastSpell(unit, SPELL_BLOOD_SWARN_AREA, true);
             }
 
-            void OnUnitExit(Unit* unit) override
+            void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
             {
                 if (!unit)
                     return;

@@ -14,7 +14,6 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
 #include "the_arcway.h"
@@ -43,315 +42,291 @@ enum eEvents
     EVENT_CLEANSING_FORCE       = 3,
     EVENT_ENERGY_BURST          = 4,
     EVENT_DESTABILIZED_ORB      = 5,
+
+    EVENT_1                     = 6,
+};
+
+enum Creatures
+{
+    NPC_SUPPRESSION_PROTOCOL    = 99628,
+    NPC_PIPE_STALKER            = 115575,
 };
 
 Position const centrPos = {3147.14f, 4887.08f, 617.62f};
 
-struct boss_corstilaxAI : public BossAI
+struct boss_corstilax : public BossAI
 {
-public:
-    boss_corstilaxAI(Creature* creature) : BossAI(creature) { }
-    struct boss_corstilaxAI : public BossAI
+    boss_corstilax(Creature* creature) : BossAI(creature, DATA_CORSTILAX) { }
+
+    uint16 checkRootTimer;
+
+    void Reset() override
     {
-        boss_corstilaxAI(Creature* creature) : BossAI(creature, DATA_CORSTILAX) {}
+        _Reset();
+        checkRootTimer = 0;
+        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_NIGHTWELL_ENERGY);
+    }
 
-        uint16 checkRootTimer;
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        _JustEngagedWith(me);
 
-        void Reset() override
+        events.RescheduleEvent(EVENT_PROTOCOL, 5000ms);
+        events.RescheduleEvent(EVENT_QUARANTINE, 20000ms);
+        events.RescheduleEvent(EVENT_CLEANSING_FORCE, 28000ms);
+        events.RescheduleEvent(EVENT_ENERGY_BURST, 18000ms);
+        events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 13000ms);
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        _JustDied();
+        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_NIGHTWELL_ENERGY);
+    }
+
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
+    {
+        switch (spell->Id)
         {
-            _Reset();
-            checkRootTimer = 0;
-            instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_NIGHTWELL_ENERGY);
-        }
-
-        void EnterCombat(Unit* /*who*/) override
-        {
-            _EnterCombat();
-
-            events.RescheduleEvent(EVENT_PROTOCOL, 5000ms);
-            events.RescheduleEvent(EVENT_QUARANTINE, 20000ms);
-            events.RescheduleEvent(EVENT_CLEANSING_FORCE, 28000ms); 
-            events.RescheduleEvent(EVENT_ENERGY_BURST, 18000ms);
-            events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 13000ms);
-        }
-
-        void JustDied(Unit* /*killer*/) override
-        {
-            _JustDied();
-            instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_NIGHTWELL_ENERGY);
-        }
-
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
-        {
-            switch (spell->Id)
+            case SPELL_SUPPRESSION_PROTOCOL:
             {
-                case SPELL_SUPPRESSION_PROTOCOL:
+                float x = target->GetPositionX();
+                float y = target->GetPositionY();
+                float z = target->GetPositionZ();
+                if (Creature* protocol = me->SummonCreature(NPC_SUPPRESSION_PROTOCOL, x, y, z, 0.0f, TEMPSUMMON_TIMED_DESPAWN, Milliseconds(12000)))
                 {
-                    float x = target->GetPositionX();
-                    float y = target->GetPositionY();
-                    float z = target->GetPositionZ();
-                    if (Creature* protocol = me->SummonCreature(NPC_SUPPRESSION_PROTOCOL, x, y, z, 0.0f, TEMPSUMMON_TIMED_DESPAWN, 12000))
-                    {
-                        protocol->CastSpell(target, SPELL_S_PROTOCOL_FIXATE, true);
-                        if (target->GetTypeId() == TYPEID_PLAYER)
-                            protocol->AI()->Talk(0, target->ToPlayer()->GetGUID());
-                    }
-                    checkRootTimer = 6000;
-                    me->AddUnitState(UNIT_STATE_ROOT);
-                    DoCast(SPELL_S_PROTOCOL_DMG);
-                    break;
+                    protocol->CastSpell(target, SPELL_S_PROTOCOL_FIXATE, true);
+                    if (target->GetTypeId() == TYPEID_PLAYER)
+                        protocol->AI()->Talk(0, target);
                 }
-                case SPELL_DESTABILIZED_ORB:
-                {
-                    float x = target->GetPositionX();
-                    float y = target->GetPositionY();
-                    float z = target->GetPositionZ();
-                    if (Creature* orb = me->SummonCreature(NPC_DESTABLIZED_ORB, x, y, z, 0.0f, TEMPSUMMON_TIMED_DESPAWN, 60000))
-                        orb->CastSpell(orb, SPELL_DESTABILIZED_ORB_AT, true);
-                    break;
-                }
+                checkRootTimer = 6000;
+                me->AddUnitState(UNIT_STATE_ROOT);
+                DoCast(SPELL_S_PROTOCOL_DMG);
+                break;
+            }
+            case SPELL_DESTABILIZED_ORB:
+            {
+                float x = target->GetPositionX();
+                float y = target->GetPositionY();
+                float z = target->GetPositionZ();
+                if (Creature* orb = me->SummonCreature(NPC_DESTABILIZED_ORB, x, y, z, 0.0f, TEMPSUMMON_TIMED_DESPAWN, Milliseconds(60000)))
+                    orb->CastSpell(orb, SPELL_DESTABILIZED_ORB_AT, true);
+                break;
             }
         }
+    }
 
-        void UpdateAI(uint32 diff) override
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
+        if (checkRootTimer)
         {
-            if (!UpdateVictim())
-                return;
-
-            events.Update(diff);
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (checkRootTimer) //Big hack
+            if (checkRootTimer <= diff)
             {
-                if (checkRootTimer <= diff)
+                if (me->HasUnitState(UNIT_STATE_ROOT))
                 {
-                    if (me->HasUnitState(UNIT_STATE_ROOT))
-                    {
-                        checkRootTimer = 0;
-                        me->ClearUnitState(UNIT_STATE_ROOT);
-                    }
-                } else checkRootTimer -= diff;
+                    checkRootTimer = 0;
+                    me->ClearUnitState(UNIT_STATE_ROOT);
+                }
             }
+            else
+                checkRootTimer -= diff;
+        }
 
-            if (uint32 eventId = events.ExecuteEvent())
+        if (uint32 eventId = events.ExecuteEvent())
+        {
+            switch (eventId)
             {
-                switch (eventId)
-                {
-                    case EVENT_PROTOCOL:
-                        DoCast(SPELL_SUPPRESSION_PROTOCOL);
-                        events.RescheduleEvent(EVENT_PROTOCOL, 36000ms);
-                        break;
-                    case EVENT_QUARANTINE:
-                        DoCast(SPELL_QUARANTINE);
-                        events.RescheduleEvent(EVENT_QUARANTINE, 32000ms);
-                        break;
-                    case EVENT_CLEANSING_FORCE:
-                        DoCast(SPELL_CLEANSING_FORCE);
-                        events.RescheduleEvent(EVENT_CLEANSING_FORCE, 32000ms);
-                        break;
-                    case EVENT_ENERGY_BURST:
-                        if (Creature* pipe = me->SummonCreature(NPC_PIPE_STALKER, 3101.87f, 4908.10f, 622.39f, 5.86f, TEMPSUMMON_TIMED_DESPAWN, 10000))
+                case EVENT_PROTOCOL:
+                    DoCast(SPELL_SUPPRESSION_PROTOCOL);
+                    events.RescheduleEvent(EVENT_PROTOCOL, 36000ms);
+                    break;
+                case EVENT_QUARANTINE:
+                    DoCast(SPELL_QUARANTINE);
+                    events.RescheduleEvent(EVENT_QUARANTINE, 32000ms);
+                    break;
+                case EVENT_CLEANSING_FORCE:
+                    DoCast(SPELL_CLEANSING_FORCE);
+                    events.RescheduleEvent(EVENT_CLEANSING_FORCE, 32000ms);
+                    break;
+                case EVENT_ENERGY_BURST:
+                    if (Creature* pipe = me->SummonCreature(NPC_PIPE_STALKER, 3101.87f, 4908.10f, 622.39f, 5.86f, TEMPSUMMON_TIMED_DESPAWN, Milliseconds(10000)))
+                    {
+                        pipe->CastSpell(pipe, SPELL_ENERGY_BURST_VISUAL, true);
+                        for(uint8 i = 0; i < 10; i++)
                         {
-                            pipe->CastSpell(pipe, SPELL_ENERGY_BURST_VISUAL, true);
-                            for(uint8 i = 0; i < 10; i++)
-                            {
-                                float angle = (float)rand_norm() * static_cast<float>(2 * M_PI);
-                                float dist = 40.0f * (float)rand_norm();
-                                float x = centrPos.GetPositionX() + dist * std::cos(angle);
-                                float y = centrPos.GetPositionY() + dist * std::sin(angle);
-                                Trinity::NormalizeMapCoord(x);
-                                Trinity::NormalizeMapCoord(y);
-                                pipe->CastSpell(x, y, 617.63f, SPELL_ENERGY_BURST_AT, TriggerCastFlags(TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_LOS));
-                            }
+                            float angle = (float)rand_norm() * static_cast<float>(2 * M_PI);
+                            float dist = 40.0f * (float)rand_norm();
+                            float x = centrPos.GetPositionX() + dist * std::cos(angle);
+                            float y = centrPos.GetPositionY() + dist * std::sin(angle);
+                            Trinity::NormalizeMapCoord(x);
+                            Trinity::NormalizeMapCoord(y);
+                            pipe->CastSpell(Position(x, y, 617.63f), SPELL_ENERGY_BURST_AT, CastSpellExtraArgs(TRIGGERED_IGNORE_GCD));
                         }
-                        events.RescheduleEvent(EVENT_ENERGY_BURST, 32000ms);
-                        break;
-                    case EVENT_DESTABILIZED_ORB:
-                        DoCast(SPELL_DESTABILIZED_ORB);
-                        events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 32000ms);
-                        break;
-                }
+                    }
+                    events.RescheduleEvent(EVENT_ENERGY_BURST, 32000ms);
+                    break;
+                case EVENT_DESTABILIZED_ORB:
+                    DoCast(SPELL_DESTABILIZED_ORB);
+                    events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 32000ms);
+                    break;
             }
-            me->DoMeleeAttackIfReady();
         }
-    };
-
+        me->DoMeleeAttackIfReady();
+    }
 };
 
 //99628
-struct npc_corstilax_suppression_protocolAI : public ScriptedAI
+struct npc_corstilax_suppression_protocol : public ScriptedAI
 {
-public:
-    npc_corstilax_suppression_protocolAI(Creature* creature) : ScriptedAI(creature) { }
-    struct npc_corstilax_suppression_protocolAI : public ScriptedAI
+    npc_corstilax_suppression_protocol(Creature* creature) : ScriptedAI(creature)
     {
-        npc_corstilax_suppression_protocolAI(Creature* creature) : ScriptedAI(creature) 
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    EventMap events;
+    Unit* plrTarget = nullptr;
+
+    void Reset() override {}
+
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
+    {
+        if (spell->Id == SPELL_S_PROTOCOL_FIXATE)
         {
-            me->SetReactState(REACT_PASSIVE);
+            plrTarget = target->ToUnit();
+            events.RescheduleEvent(EVENT_1, 500ms);
         }
+    }
 
-        EventMap events;
-        Unit* plrTarget = nullptr;
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damagetype*/, SpellInfo const* /*spellInfo*/) override
+    {
+        damage = 0;
+    }
 
-        void Reset() override {}
+    void UpdateAI(uint32 diff) override
+    {
+        events.Update(diff);
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        if (uint32 eventId = events.ExecuteEvent())
         {
-            if (spell->Id == SPELL_S_PROTOCOL_FIXATE)
+            if (eventId == EVENT_1)
             {
-                plrTarget = target;
-                events.RescheduleEvent(EVENT_1, 500ms);
+                if (plrTarget)
+                    me->GetMotionMaster()->MovePoint(1, plrTarget->GetPositionX(), plrTarget->GetPositionY(), plrTarget->GetPositionZ());
+                events.RescheduleEvent(EVENT_1, 1000ms);
             }
         }
-
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
-        {
-            damage = 0;
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            events.Update(diff);
-
-            if (uint32 eventId = events.ExecuteEvent())
-            {
-                if (eventId == EVENT_1)
-                {
-                    if (plrTarget)
-                        me->GetMotionMaster()->MovePoint(1, plrTarget->GetPositionX(), plrTarget->GetPositionY(), plrTarget->GetPositionZ());
-                    events.RescheduleEvent(EVENT_1, 1000ms);
-                }
-            }
-        }
-    };
-
+    }
 };
 
 //99560
-struct npc_corstilax_quarantineAI : public ScriptedAI
+struct npc_corstilax_quarantine : public ScriptedAI
 {
-public:
-    npc_corstilax_quarantineAI(Creature* creature) : ScriptedAI(creature) { }
-    struct npc_corstilax_quarantineAI : public ScriptedAI
+    npc_corstilax_quarantine(Creature* creature) : ScriptedAI(creature)
     {
-        npc_corstilax_quarantineAI(Creature* creature) : ScriptedAI(creature) 
+        me->SetReactState(REACT_PASSIVE);
+        me->SetFaction(35);
+    }
+
+    Unit* plrTarget = nullptr;
+    uint16 timerDespawn;
+
+    void Reset() override {}
+
+    void IsSummonedBy(WorldObject* summoner) override
+    {
+        if (summoner->GetTypeId() != TYPEID_PLAYER)
+            return;
+
+        timerDespawn = 21000;
+        plrTarget = summoner->ToUnit();
+        summoner->ToUnit()->CastSpell(me, 195820, true); //Ride Veh
+        Talk(0, summoner);
+    }
+
+    void OnSpellClick(Unit* clicker, bool /*repeatClick*/) override
+    {
+        if (!clicker->HasAura(SPELL_QUARANTINE_STUN))
+            clicker->CastSpell(me, 195826);
+    }
+
+    void SpellHit(WorldObject* /*caster*/, const SpellInfo* spell) override
+    {
+        if (spell->Id == 195846)
         {
-            me->SetReactState(REACT_PASSIVE);
-            me->SetFaction(35);
+            if (plrTarget)
+                plrTarget->RemoveAurasDueToSpell(SPELL_QUARANTINE_STUN);
+            me->DespawnOrUnsummon();
         }
+    }
 
-        Unit* plrTarget = nullptr;
-        uint16 timerDespawn;
-
-        void Reset() override {}
-
-        void IsSummonedBy(Unit* summoner) override
+    void UpdateAI(uint32 diff) override
+    {
+        if (timerDespawn)
         {
-            if (summoner->GetTypeId() != TYPEID_PLAYER)
-                return;
-
-            timerDespawn = 21000;
-            plrTarget = summoner;
-            summoner->CastSpell(me, 195820, true); //Ride Veh
-            Talk(0, summoner->ToPlayer()->GetGUID());
-        }
-
-        void OnSpellClick(Unit* clicker) override
-        {
-            if (!clicker->HasAura(SPELL_QUARANTINE_STUN))
-                clicker->CastSpell(me, 195826);
-        }
-
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
-        {
-            if (spell->Id == 195846)
+            if (timerDespawn <= diff)
             {
-                if (plrTarget)
-                    plrTarget->RemoveAurasDueToSpell(SPELL_QUARANTINE_STUN);
                 me->DespawnOrUnsummon();
+                timerDespawn = 0;
             }
+            else
+                timerDespawn -= diff;
         }
-
-        void UpdateAI(uint32 diff) override
-        {
-            if (timerDespawn)
-            {
-                if (timerDespawn <= diff)
-                {
-                    me->DespawnOrUnsummon();
-                    timerDespawn = 0;
-                }
-                else
-                    timerDespawn -= diff;
-            }
-        }
-    };
-
+    }
 };
 
 //196115
+class spell_corstilax_cleansing_force : public AuraScript
 {
-    public:
+    PrepareAuraScript(spell_corstilax_cleansing_force);
 
-        class spell_corstilax_cleansing_force_AuraScript : public AuraScript
+    void OnPeriodic(AuraEffect const* /*aurEff*/)
+    {
+        std::list<Player*> playersList;
+        GetPlayerListInGrid(playersList, GetCaster(), 40.0f);
+        if (!playersList.empty())
         {
-            PrepareAuraScript(spell_corstilax_cleansing_force_AuraScript);
-
-            uint8 stack = 0;
-            uint16 m_Timer = 2000;
-
-            void OnUpdate(uint32 diff, AuraEffect* /*aurEff*/)
+            for (auto player : playersList)
             {
-                if (m_Timer <= diff)
+                if (Aura* aura = player->GetAura(SPELL_NIGHTWELL_ENERGY))
                 {
-                    m_Timer = 2000;
+                    uint8 stack = aura->GetStackAmount();
 
-                    std::list<Player*> playersList;
-                    GetPlayerListInGrid(playersList, GetCaster(), 40.0f);
-                    if (!playersList.empty())
-                    {
-                        for (auto player : playersList)
-                        {
-                            if (Aura* aura = player->GetAura(SPELL_NIGHTWELL_ENERGY))
-                            {
-                                stack = aura->GetStackAmount();
-
-                                if (stack > 1)
-                                    aura->SetStackAmount(stack - 1);
-                                else
-                                    aura->Remove();
-                            }
-                        }
-                    }
+                    if (stack > 1)
+                        aura->SetStackAmount(stack - 1);
+                    else
+                        aura->Remove();
                 }
-                else
-                    m_Timer -= diff;
             }
-            
-            void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
-            {
-                if (!GetCaster())
-                    return;
-
-                GetCaster()->CastSpell(GetCaster(), SPELL_CLEANSING_FORCE_AT, true);
-            }
-
-            void Register() override
-            {
-                OnEffectUpdate += AuraEffectUpdateFn(spell_corstilax_cleansing_force_AuraScript::OnUpdate, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-                OnEffectApply += AuraEffectApplyFn(spell_corstilax_cleansing_force_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
-            }
-        };
-
-        {
         }
+    }
+
+    void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (!GetCaster())
+            return;
+
+        GetCaster()->CastSpell(GetCaster(), SPELL_CLEANSING_FORCE_AT, true);
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_corstilax_cleansing_force::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+        OnEffectApply += AuraEffectApplyFn(spell_corstilax_cleansing_force::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
+    }
+};
 
 void AddSC_boss_corstilax()
 {
-    new boss_corstilax();
-    new npc_corstilax_suppression_protocol();
-    new npc_corstilax_quarantine();
-    RegisterSpellScript(spell_corstilax_cleansing_force_AuraScript);
+    RegisterCreatureAI(boss_corstilax);
+    RegisterCreatureAI(npc_corstilax_suppression_protocol);
+    RegisterCreatureAI(npc_corstilax_quarantine);
+    RegisterSpellScript(spell_corstilax_cleansing_force);
 }

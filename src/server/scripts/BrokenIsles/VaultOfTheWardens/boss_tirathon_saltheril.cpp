@@ -61,6 +61,26 @@ enum eEvents
     EVENT_LASER_BEAM        = 5,
 };
 
+enum TirathonActions
+{
+    ACTION_TIRATHON_BEAM_RESUME  = 1,
+};
+
+enum BeamTargetEvents
+{
+    EVENT_BEAM_MOVE             = 1,
+    EVENT_BEAM_DESPAWN          = 2,
+};
+
+enum SoulrenderEvents
+{
+    EVENT_SOULRAIN             = 1,
+    EVENT_SOUL_CHAIN           = 2,
+    EVENT_SOUL_STORM           = 3,
+    EVENT_SOUL_WAVE            = 4,
+    EVENT_SOUL_BARRAGE         = 5,
+};
+
 //95885
 class boss_tirathon_saltheril : public CreatureScript
 {
@@ -92,10 +112,10 @@ public:
             me->SetReactState(REACT_AGGRESSIVE);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
 
             events.RescheduleEvent(EVENT_DARKSTRIKES, 16000ms);
             events.RescheduleEvent(EVENT_SWOOP, 22000ms);
@@ -110,9 +130,9 @@ public:
                 drelanim->AI()->DoAction(2);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why = EvadeReason::Other) override
         {
-            BossAI::EnterEvadeMode();
+            BossAI::EnterEvadeMode(why);
             Talk(SAY_EVADE);
         }
 
@@ -123,9 +143,7 @@ public:
 
             if (!introDone && me->IsWithinDistInMap(who, 118.0f))
             {
-                Conversation* conversation = new Conversation;
-                if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 873, who, NULL, *who))
-                    delete conversation;
+                Conversation::CreateConversation(873, who, who->GetPosition(), who->GetGUID());
                 introDone = true;
                 timer = 5000;
                 phase = 0;
@@ -145,7 +163,7 @@ public:
             }
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spell*/) override
         {
             if (me->HealthBelowPct(51) && !phaseSecond)
             {
@@ -157,22 +175,21 @@ public:
 
         void DoAction(int32 const action) override
         {
-            if (action == ACTION_1)
+            if (action == ACTION_TIRATHON_BEAM_RESUME)
             {
                 me->InterruptNonMeleeSpells(false);
                 me->SetReactState(REACT_AGGRESSIVE);
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
         {
             switch (spell->Id)
             {
                 case SPELL_FEL_MORTAR:
                 {
-                    Position pos;
-                    target->GetRandomNearPosition(pos, 5.0f);
-                    me->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), 202920, true); //Fel Mortar
+                    Position pos = target->GetRandomNearPosition(5.0f);
+                    me->CastSpell(pos, 202920, CastSpellExtraArgs(true)); //Fel Mortar
                     break;
                 }
             }
@@ -249,7 +266,7 @@ public:
                         events.RescheduleEvent(EVENT_FEL_MORTAR, 16000ms);
                         break;
                     case EVENT_LASER_BEAM:
-                        me->StopAttack();
+                        me->AttackStop();
                         if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                             DoCast(target, SPELL_SUMMON_LASER_BEAM, true);
                         events.RescheduleEvent(EVENT_LASER_BEAM, 30000ms);
@@ -285,13 +302,13 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            summoner->CastSpell(me, SPELL_LASER_BEAM_VISUAL, true);
-            summoner->CastSpell(me, SPELL_LASER_BEAM_AT, true);
+            summoner->CastSpell(me, SPELL_LASER_BEAM_VISUAL, CastSpellExtraArgs(true));
+            summoner->CastSpell(me, SPELL_LASER_BEAM_AT, CastSpellExtraArgs(true));
 
-            events.RescheduleEvent(EVENT_1, 2000ms);
-            events.RescheduleEvent(EVENT_2, 9000ms);
+            events.RescheduleEvent(EVENT_BEAM_MOVE, 2000ms);
+            events.RescheduleEvent(EVENT_BEAM_DESPAWN, 9000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -302,17 +319,16 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_1:
+                    case EVENT_BEAM_MOVE:
                     {
-                        Position pos;
-                        me->GetNearPosition(pos, 40.0f, frand(0, 6.28f));
+                        Position pos = me->GetNearPosition(40.0f, frand(0.0f, 6.28f));
                         me->GetMotionMaster()->MovePoint(1, pos);
                         break;
                     }
-                    case EVENT_2:
-                        if (Unit* owner = me->GetAnyOwner())
-                            owner->GetAI()->DoAction(ACTION_1);
-                        me->DespawnOrUnsummon(100);
+                    case EVENT_BEAM_DESPAWN:
+                        if (Unit* owner = me->GetOwner())
+                            owner->GetAI()->DoAction(ACTION_TIRATHON_BEAM_RESUME);
+                        me->DespawnOrUnsummon(Milliseconds(100));
                         break;
                 }
             }
@@ -347,47 +363,35 @@ public:
         bool phaseSecond;
         bool phaseThree;
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             me->RemoveAurasDueToSpell(200888);
             me->RemoveAurasDueToSpell(204879);
             me->SetDisableGravity(false);
-            events.RescheduleEvent(EVENT_1, 12000ms);
-            events.RescheduleEvent(EVENT_5, 14000ms);
+            events.RescheduleEvent(EVENT_SOULRAIN, 12000ms);
+            events.RescheduleEvent(EVENT_SOUL_BARRAGE, 14000ms);
             phaseSecond = false;
             phaseThree = false;
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spell*/) override
         {
             if (me->HealthBelowPct(60) && !phaseSecond)
             {
                 phaseSecond = true;
-                events.RescheduleEvent(EVENT_2, 0ms);
-                if (Creature* conv = me->SummonCreature(950003, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()-10.0f, me->GetOrientation()))
-                {
-                    Conversation* conversation = new Conversation;
-                    if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 866, attacker, NULL, *attacker))
-                        delete conversation;
-                    conv->DespawnOrUnsummon();
-                }
+                events.RescheduleEvent(EVENT_SOUL_CHAIN, 0ms);
+                Conversation::CreateConversation(866, attacker, attacker->GetPosition(), attacker->GetGUID());
             }            
             if (me->HealthBelowPct(50) && !phaseThree)
             {
                 phaseThree = true;
-                events.RescheduleEvent(EVENT_3, 0ms);
+                events.RescheduleEvent(EVENT_SOUL_STORM, 0ms);
             }
         }
 
         void JustDied(Unit* killer) override
         {
-            if (Creature* conv = me->SummonCreature(950002, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()-10.0f, me->GetOrientation()))
-            {
-                Conversation* conversation = new Conversation;
-                if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 867, killer, NULL, *killer))
-                    delete conversation;
-                conv->DespawnOrUnsummon();
-            }
+            Conversation::CreateConversation(867, killer, killer->GetPosition(), killer->GetGUID());
         }
 
         void MoveInLineOfSight(Unit* who) override
@@ -397,14 +401,8 @@ public:
           
             if (!introDone && me->IsWithinDistInMap(who, 75.0f))
             {
-                if (Creature* conv = me->SummonCreature(950002, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()-10.0f, me->GetOrientation()))
-                {
-                    Conversation* conversation = new Conversation;
-                    if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 559, who, NULL, *who))
-                        delete conversation;
-                    introDone = true;
-                    conv->DespawnOrUnsummon();
-                }
+                Conversation::CreateConversation(559, who, who->GetPosition(), who->GetGUID());
+                introDone = true;
             }
 
             if (!me->IsInCombat() && me->IsWithinDistInMap(who, 35.0f))
@@ -422,25 +420,25 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_1:
+                    case EVENT_SOULRAIN:
                         DoCast(193607);
-                        events.RescheduleEvent(EVENT_1, 12000ms);
+                        events.RescheduleEvent(EVENT_SOULRAIN, 12000ms);
                         break;
-                    case EVENT_2:
+                    case EVENT_SOUL_CHAIN:
                         DoCast(193502);
                         break;
-                    case EVENT_3:
+                    case EVENT_SOUL_STORM:
                         DoCast(193609);
-                        events.RescheduleEvent(EVENT_4, 12000ms);
+                        events.RescheduleEvent(EVENT_SOUL_WAVE, 12000ms);
                         break;
-                    case EVENT_4:
+                    case EVENT_SOUL_WAVE:
                         DoCast(193615);
-                        events.RescheduleEvent(EVENT_4, 12000ms);
+                        events.RescheduleEvent(EVENT_SOUL_WAVE, 12000ms);
                         break;
-                    case EVENT_5:
+                    case EVENT_SOUL_BARRAGE:
                         DoCast(193559);
                         DoCast(193578);
-                        events.RescheduleEvent(EVENT_5, 14000ms);
+                        events.RescheduleEvent(EVENT_SOUL_BARRAGE, 14000ms);
                         break;
                 }
             }
@@ -475,7 +473,7 @@ public:
             switch (action)
             {
                 case 1:
-                    me->GetMotionMaster()->MoveJump(4244.69f, -428.03f, 259.35f, 20, 25);
+                    me->GetMotionMaster()->MoveJump(0, Position(4244.69f, -428.03f, 259.35f), 20.0f, 25.0f);
                     DoCast(194836);
                     break;
                 case 2:
@@ -516,24 +514,16 @@ class spell_tirathon_beam_dmg : public SpellScriptLoader
         {
             PrepareAuraScript(spell_tirathon_beam_dmg_AuraScript);
 
-            uint16 castTimer = 500;
-
-            void OnUpdate(uint32 diff, AuraEffect* /*aurEff*/)
+            void HandlePeriodic(AuraEffect const* /*aurEff*/)
             {
-                if (castTimer <= diff)
-                {
-                    castTimer = 500;
-
-                    if (GetCaster() && GetTarget())
-                        GetCaster()->CastSpell(GetTarget(), SPELL_LASER_BEAM_BETWEEN_DMG, true);
-                }
-                else
-                    castTimer -= diff;
+                if (Unit* caster = GetCaster())
+                    if (Unit* target = GetTarget())
+                        caster->CastSpell(target, SPELL_LASER_BEAM_BETWEEN_DMG, CastSpellExtraArgs(true));
             }
 
             void Register() override
             {
-                OnEffectUpdate += AuraEffectUpdateFn(spell_tirathon_beam_dmg_AuraScript::OnUpdate, EFFECT_0, SPELL_AURA_DUMMY);
+                OnEffectPeriodic += AuraEffectPeriodicFn(spell_tirathon_beam_dmg_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
             }
         };
 
@@ -543,39 +533,6 @@ class spell_tirathon_beam_dmg : public SpellScriptLoader
         }
 };
 
-//191941
-class spell_tirathon_darkstrikes : public AuraScript
-{
-    PrepareAuraScript(spell_tirathon_darkstrikes);
-
-    uint32 procDelay = 0;
-
-    void OnProc(AuraEffect const* /*auraEffect*/, ProcEventInfo& eventInfo)
-    {
-        if (procDelay)
-            PreventDefaultAction();
-        else
-            procDelay = 1000;
-    }
-
-    void OnUpdate(uint32 diff, AuraEffect* /*aurEff*/)
-    {
-        if (procDelay)
-        {
-            if (procDelay <= diff)
-                procDelay = 0;
-            else
-                procDelay -= diff;
-        }
-    }
-
-    void Register() override
-    {
-        OnEffectProc += AuraEffectProcFn(spell_tirathon_darkstrikes::OnProc, EFFECT_0, SPELL_AURA_PROC_MELEE_TRIGGER_SPELL);
-        OnEffectUpdate += AuraEffectUpdateFn(spell_tirathon_darkstrikes::OnUpdate, EFFECT_0, SPELL_AURA_PROC_MELEE_TRIGGER_SPELL);
-    }
-};
-
 //191948
 class spell_tirathon_darkstrike : public SpellScript
     {
@@ -583,7 +540,7 @@ class spell_tirathon_darkstrike : public SpellScript
 
         void HandleDamage(SpellEffIndex /*effectIndex*/)
         {
-            if (!GetCaster() || !GetHitUnit() || GetHitUnit()->IsActiveMitigation())
+            if (!GetCaster() || !GetHitUnit())
                 return;
 
             float damage = GetHitDamage();
@@ -594,7 +551,7 @@ class spell_tirathon_darkstrike : public SpellScript
                 auraEff->GetBase()->SetDuration(auraEff->GetBase()->GetMaxDuration());
             }
             else
-                GetCaster()->CastCustomSpell(GetCaster(), SPELL_DARK_ENERGIES_ABSORB, &damage, NULL, NULL, true);
+                GetCaster()->CastSpell(GetCaster(), SPELL_DARK_ENERGIES_ABSORB, CastSpellExtraArgs(true).AddSpellBP0(damage));
         }
 
         void Register() override
@@ -610,6 +567,5 @@ void AddSC_boss_tirathon_saltheril()
     new npc_glayvianna_soulrender();
     new npc_drelanim();
     new spell_tirathon_beam_dmg();
-    RegisterSpellScript(spell_tirathon_darkstrikes);
     RegisterSpellScript(spell_tirathon_darkstrike);
 }

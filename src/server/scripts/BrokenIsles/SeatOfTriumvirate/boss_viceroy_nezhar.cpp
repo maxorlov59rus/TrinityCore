@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -66,6 +66,13 @@ enum eEvents
     EVENT_ENTROPIC_FORCE        = 3,
 };
 
+enum nEvent
+{
+    EVENT_1 = 1,
+    EVENT_2,
+    EVENT_3,
+};
+
 Position const posC = { 6142.81f, 10388.20f, 19.87f, 0.0f };
 
 //122056
@@ -98,11 +105,11 @@ public:
             adddied = 0;
         }
 
-        void EnterCombat(Unit* /*who*/) override 
+        void JustEngagedWith(Unit* who) override 
         {
-            _EnterCombat();
+            _JustEngagedWith(who);
             Talk(SAY_AGGRO);
-            if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+            if (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
                 DoCast(me, SPELL_ENERGIZE, true);
             if (Creature* center = me->SummonCreature(122832, posC))
                 center->CastSpell(center, SPELL_COLLAPSINGVOID_AT, true);
@@ -112,7 +119,7 @@ public:
             events.RescheduleEvent(EVENT_ENTROPIC_FORCE, 32000ms);
         }
 
-        void KilledUnit(Unit* unit)
+        void KilledUnit(Unit* unit) override
         {
             if (unit->ToPlayer())
                 Talk(SAY_KILL);
@@ -122,14 +129,15 @@ public:
         {
             _JustDied();
             Talk(SAY_DEATH);
-            me->AddDelayedEvent(500, [this] {
+            me->m_Events.AddEventAtOffset([this]
+            {
                 me->SummonCreature(NPC_LURA_INTROPORTAL, 6122.06f, 10366.60f, 19.92f, 3.93f);
-            });
+            }, 500ms);
         }
 
-        void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
+        void OnAuraRemoved(AuraApplication const* aurApp) override
         {
-            if (spellId == SPELL_DARK_PROTECT && !apply)
+            if (aurApp->GetBase()->GetSpellInfo()->Id == SPELL_DARK_PROTECT)
             {
                 ++adddied;
                 if (adddied == 2)
@@ -138,29 +146,28 @@ public:
                     pause = false;
                 }
             }
-
-            if (spellId == SPELL_ENTROPIC_FORCE && !apply)
-                me->RemoveAllAreaObjects();
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_DARK_PROTECT && !pause)
             {
                 pause = true;
                 cast = true;
                 Talk(SAY_CAST);
-                me->AddDelayedEvent(500, [this] {
+                me->m_Events.AddEventAtOffset([this]
+                {
                     me->InterruptSpell(CURRENT_GENERIC_SPELL);
                     DoCast(me, SPELL_ETERNAL_TWILIGHT);
-                });
-                me->AddDelayedEvent(5000, [this] {
+                }, 500ms);
+                me->m_Events.AddEventAtOffset([this]
+                {
                     cast = false;
-                });
+                }, 5000ms);
             }
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_ETERNAL_TWILIGHT)
                 cast = false;
@@ -171,7 +178,7 @@ public:
             uint8 count = 3;
             for (uint8 i = 1; i <= count; ++i)
             {
-                me->AddDelayedEvent(10 * i, [this]() -> void
+                me->m_Events.AddEventAtOffset([this]() -> void
                 {
                     Unit* target = me->FindNearestCreature(122832, 100.0f);
                     if (!target)
@@ -180,7 +187,7 @@ public:
                     Position pos(target->GetPosition());
                     me->MovePosition(pos, frand(12, 25), frand(14, 25));
                     me->SummonCreature(122827, pos);
-                });
+                }, Milliseconds(10 * i));
             }
         }
 
@@ -189,13 +196,7 @@ public:
             if (!UpdateVictim())
                 return;
 
-            if (CheckHomeDistToEvade(diff, 60.0f))
-                return;
-
-            //if (me->HasUnitState(UNIT_STATE_CASTING))
-                //return;
-
-            if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+            if (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
             {
                 if (PowerUpdate)
                 {
@@ -260,7 +261,7 @@ public:
         npc_nezhar_center_pointAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
         }
     };
 
@@ -281,20 +282,22 @@ public:
         npc_sott_void_portalAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         }
 
-        void IsSummonedBy(Unit* summoner) override 
+        void IsSummonedBy(WorldObject* summoner) override 
         { 
             if (summoner->GetEntry() == NPC_NEZHAR)
             {
-                me->AddDelayedEvent(500, [this] {
+                me->m_Events.AddEventAtOffset([this]
+                {
                     me->SummonCreature(NPC_ALLERIA_E1, 6114.09f, 10367.71f, 19.89f, 3.89f);
                     me->SummonCreature(NPC_LURA_LOCUSWALKER, 6120.97f, 10359.79f, 19.89f, 3.87f);
-                });
-                me->AddDelayedEvent(2000, [this] {
+                }, 500ms);
+                me->m_Events.AddEventAtOffset([this]
+                {
                     me->DespawnOrUnsummon();
-                });
+                }, 2000ms);
             }
             if (summoner->GetEntry() == NPC_LURA)
             {
@@ -309,7 +312,7 @@ public:
         void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
         {
             if (summon->GetEntry() == NPC_LURA_RIFT_WARDEN)
-                me->Kill(me);
+                me->KillSelf();
         }
     };
 
@@ -340,16 +343,17 @@ public:
             events.Reset();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, urand(2500, 5000));
+            events.RescheduleEvent(EVENT_1, Milliseconds(urand(2500, 5000)));
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
-            me->AddDelayedEvent(500, [this] {
+            me->m_Events.AddEventAtOffset([this]
+            {
                 DoCast(me, SPELL_UNSTABLE_ENTRANCE);
-            });
+            }, 500ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -394,15 +398,16 @@ public:
             me->ApplySpellImmune(0, IMMUNITY_EFFECT, SPELL_EFFECT_KNOCK_BACK_DEST, true);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
-            me->AddDelayedEvent(1500, [this] {
+            me->m_Events.AddEventAtOffset([this]
+            {
                 if (Creature* nezhar = me->FindNearestCreature(NPC_NEZHAR, 100.0f, true))
                     DoCast(nezhar, SPELL_DARK_PROTECT);
-            });
+            }, 1500ms);
         }
 
-        void UpdateAI(uint32 diff) override { }
+        void UpdateAI(uint32 /*diff*/) override { }
     };
 
     CreatureAI* GetAI(Creature* creature) const override
@@ -431,12 +436,12 @@ public:
             events.Reset();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             events.RescheduleEvent(EVENT_1, 1500ms);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_CALL_FOR_HELP)
                 DoZoneInCombat();
@@ -488,7 +493,7 @@ public:
             summons.DespawnAll();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             events.RescheduleEvent(EVENT_1, 4000ms);
             events.RescheduleEvent(EVENT_2, 10000ms);
@@ -500,7 +505,7 @@ public:
             summons.Summon(summoned);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_CALL_FOR_HELP)
                 DoZoneInCombat();
@@ -556,7 +561,7 @@ public:
 
         EventMap events;
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             events.RescheduleEvent(EVENT_1, 1000ms);
         }
@@ -606,7 +611,7 @@ public:
             events.Reset();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             events.RescheduleEvent(EVENT_1, 3000ms);
         }
@@ -624,7 +629,7 @@ public:
                 {
                 case EVENT_1:
                     DoCast(SPELL_DARK_SPLICE_1);
-                    events.RescheduleEvent(EVENT_1, urand(8000,10000));
+                    events.RescheduleEvent(EVENT_1, Milliseconds(urand(8000,10000)));
                     break;
                 }
             }
@@ -655,12 +660,12 @@ public:
             events.Reset();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, urand(3000, 6000));
+            events.RescheduleEvent(EVENT_1, Milliseconds(urand(3000, 6000)));
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_CALL_FOR_HELP)
                 DoZoneInCombat();
@@ -681,7 +686,7 @@ public:
                 case EVENT_1:
                     if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 40.0f, true))
                         DoCast(target, SPELL_ENTROPIC_MIST);
-                    events.RescheduleEvent(EVENT_1, urand(5000, 8000));
+                    events.RescheduleEvent(EVENT_1, Milliseconds(urand(5000, 8000)));
                     break;
                 }
             }
@@ -712,12 +717,12 @@ public:
             events.Reset();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             events.RescheduleEvent(EVENT_1, 2000ms);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_CALL_FOR_HELP)
                 DoZoneInCombat();
@@ -755,49 +760,38 @@ public:
 };
 
 //244916
-class spell_nezhar_void_lashing : public SpellScriptLoader
+class spell_nezhar_void_lashing : public AuraScript
 {
-public:
-    spell_nezhar_void_lashing() : SpellScriptLoader("spell_nezhar_void_lashing") { }
+    PrepareAuraScript(spell_nezhar_void_lashing)
 
-    class spell_nezhar_void_lashing_AuraScript : public AuraScript
+    void OnTick(AuraEffect const* /*aurEff*/)
     {
-        PrepareAuraScript(spell_nezhar_void_lashing_AuraScript);
+        auto target = GetTarget();
 
-        void OnTick(AuraEffect const* /*aurEff*/)
-        {
-            auto target = GetTarget();
+        if (!target)
+            return;
 
-            if (!target)
-                return;
+        target->CastSpell(target, SPELL_VOID_LASHING_DEBUFF, true);
+    }
 
-            target->CastSpell(target, SPELL_VOID_LASHING_DEBUFF, true);
-        }
-
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_nezhar_void_lashing_AuraScript::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE);
-        }
-    };
-
-    AuraScript* GetAuraScript() const override
+    void Register() override
     {
-        return new spell_nezhar_void_lashing_AuraScript();
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_nezhar_void_lashing::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE);
     }
 };
 
 void AddSC_boss_viceroy_nezhar()
 {
-    new boss_viceroy_nezhar();
-    new npc_nezhar_center_point();
-    new npc_nezhar_tentacle();
-    new npc_nezhar_shadowguard_voidtender();
-    new npc_nezhar_void_flayer();
-    new npc_nezhar_grand_shadow_weaver();
-    new npc_nezhar_unstable_dark_matter();
-    new npc_nezhar_shadow_weaver_essence();
-    new npc_nezhar_shadowguard_voidbender();
-    new npc_sott_void_discharge();
-    new npc_sott_void_portal();
-    new spell_nezhar_void_lashing();
+    RegisterCreatureAI(boss_viceroy_nezhar::boss_viceroy_nezharAI);
+    RegisterCreatureAI(npc_nezhar_center_point::npc_nezhar_center_pointAI);
+    RegisterCreatureAI(npc_nezhar_tentacle::npc_nezhar_tentacleAI);
+    RegisterCreatureAI(npc_nezhar_shadowguard_voidtender::npc_nezhar_shadowguard_voidtenderAI);
+    RegisterCreatureAI(npc_nezhar_void_flayer::npc_nezhar_void_flayerAI);
+    RegisterCreatureAI(npc_nezhar_grand_shadow_weaver::npc_nezhar_grand_shadow_weaverAI);
+    RegisterCreatureAI(npc_nezhar_unstable_dark_matter::npc_nezhar_unstable_dark_matterAI);
+    RegisterCreatureAI(npc_nezhar_shadow_weaver_essence::npc_nezhar_shadow_weaver_essenceAI);
+    RegisterCreatureAI(npc_nezhar_shadowguard_voidbender::npc_nezhar_shadowguard_voidbenderAI);
+    RegisterCreatureAI(npc_sott_void_discharge::npc_sott_void_dischargeAI);
+    RegisterCreatureAI(npc_sott_void_portal::npc_sott_void_portalAI);
+    RegisterSpellScript(spell_nezhar_void_lashing);
 }

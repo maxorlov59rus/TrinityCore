@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -17,6 +17,9 @@
 #include "the_seat_of_the_triumvirate.h"
 #include "ScriptedCreature.h"
 #include "AreaTriggerAI.h"
+#include "GameEventMgr.h"
+#include "Conversation.h"
+#include "Player.h"
 
 enum Says
 {
@@ -64,7 +67,6 @@ enum Spells
     SPELL_RIFT_VISUAL           = 246258,
     SPELL_RIFT_VISUAL_ACTIVE    = 248144,
     SPELL_RIFT_MISSLE           = 246859,
-    SPELL_RIFT_MISSLE_DAMAGE    = 246859,
     SPELL_RIFT_VOID_FRAGMENT    = 250188,
     //rift warden
     SPELL_DARKENED_REMNANT      = 248128,
@@ -78,10 +80,12 @@ enum eEvents
 {
     //saprish
     EVENT_TRAPS                  = 1,
-    EVENT_DETONATE_TRAPS         = 2, 
-    EVENT_GHOSTSTRIKE_PRECAST    = 3, 
+    EVENT_DETONATE_TRAPS         = 2,
+    EVENT_GHOSTSTRIKE_PRECAST    = 3,
     EVENT_GHOSTSTRIKE_CHARGE     = 4,
-    
+    EVENT_GHOSTSTRIKE_CHARGE_2   = 5,
+    EVENT_GHOSTSTRIKE_CHARGE_3   = 6,
+
     //darkfang
     EVENT_POUNCE                 = 1,
     EVENT_JUMPTO                 = 2,
@@ -97,8 +101,11 @@ enum eEvents
     EVENT_PORT3                  = 3,
     EVENT_PORT4                  = 4,
 
-    // rift
-    EVENT_M                      = 1
+    // rift / generic
+    EVENT_M                      = 1,
+    EVENT_1                      = 100,
+    EVENT_2                      = 200,
+    EVENT_3                      = 300,
 };
 
 enum actions
@@ -164,7 +171,7 @@ public:
 
         void PetsVisible(bool apply)
         {
-            if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+            if (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
                 if (Creature* shadewing = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_SHADEWING)))
                     shadewing->SetVisible(apply);
             if (Creature* darkfang = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_DARKFANG)))
@@ -173,12 +180,12 @@ public:
 
         void PetsCombat()
         {
-            if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+            if (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
                 if (Creature * shadewing = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_SHADEWING)))
-                    if (shadewing->IsAIEnabled)
+                    if (shadewing->IsAIEnabled())
                         shadewing->AI()->DoZoneInCombat();
             if (Creature * darkfang = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_DARKFANG)))
-                if (darkfang->IsAIEnabled)
+                if (darkfang->IsAIEnabled())
                     darkfang->AI()->DoZoneInCombat();
         }
 
@@ -187,20 +194,17 @@ public:
             uint8 count = urand(3, 6);
             for (uint8 i = 1; i <= count; ++i)
             {
-                me->AddDelayedEvent(10 * i, [this]() -> void
-                {
-                    Unit* target = SelectTarget(SelectTargetMethod::TopAggro, 0, 50.0f, true);
-                    if (!target)
-                        return;
+                Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 50.0f, true);
+                if (!target)
+                    return;
 
-                    Position pos(target->GetPosition());
-                    me->MovePosition(pos, frand(4, 9), frand(3, 8));
-                    me->SummonCreature(124427, pos);
-                });
+                Position pos(target->GetPosition());
+                me->MovePosition(pos, frand(4, 9), frand(3, 8));
+                me->SummonCreature(124427, pos);
             }
         }
 
-        void Reset() override 
+        void Reset() override
         {
             _Reset();
             PetsVisible(false);
@@ -215,9 +219,9 @@ public:
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override 
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            _EnterCombat();
+            _JustEngagedWith(me->GetVictim());
             Talk(SAY_AGGRO);
             PetsCombat();
             events.RescheduleEvent(EVENT_TRAPS, 8000ms);
@@ -231,7 +235,7 @@ public:
                 Talk(SAY_KILL);
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (attacker == me)
                 return;
@@ -239,37 +243,35 @@ public:
             if (Creature* shadewing = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_SHADEWING)))
             {
                 if (damage >= me->GetHealth())
-                    shadewing->Kill(shadewing, true);
+                    shadewing->KillSelf();
                 else
-                    shadewing->DealDamage(shadewing, damage);
+                    Unit::DealDamage(shadewing, shadewing, damage);
             }
             if (Creature* darkfang = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_DARKFANG)))
             {
                 if (damage >= me->GetHealth())
-                    darkfang->Kill(darkfang, true);
+                    darkfang->KillSelf();
                 else
-                    darkfang->DealDamage(darkfang, damage);
+                    Unit::DealDamage(darkfang, darkfang, damage);
             }
         }
 
-        void JustDied(Unit* /*killer*/) override 
+        void JustDied(Unit* /*killer*/) override
         {
             _JustDied();
             Talk(SAY_DEATH);
-            me->AddDelayedEvent(2000, [this] {
-                DoCast(SPELL_SUM_STAFF);
-            });
-            
+            DoCast(SPELL_SUM_STAFF);
+
             if (Creature* portal = me->FindNearestCreature(NPC_SAPRISH_EVENTPORTAL, 100.0f, true))
-                portal->DespawnOrUnsummon(500);
+                portal->DespawnOrUnsummon(500ms);
         }
 
-        void SummonController() 
+        void SummonController()
         {
             me->SummonCreature(NPC_SAPRISH_CONV_CONTROL, ccPos);
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_GHOSTSTRIKE_MARKED)
                 events.RescheduleEvent(EVENT_GHOSTSTRIKE_CHARGE, 6000ms);
@@ -281,20 +283,29 @@ public:
 
             for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
             {
-                if (Player* player = itr->getSource())
+                if (Player* player = itr->GetSource())
                     if (player->HasAura(SPELL_GHOSTSTRIKE_MARKED))
-                        Talk(SAY_GHOSTSTRIKE_ANNOUNCE, player->GetGUID());
+                        Talk(SAY_GHOSTSTRIKE_ANNOUNCE, player);
             }
         }
 
-        void UpdateAI(uint32 diff) override 
+        void GhostStrikeChargeDamage(Unit* target)
+        {
+            if (!target)
+                return;
+            DoCast(target, SPELL_CHARGE);
+            target->RemoveAura(SPELL_GHOSTSTRIKE_MARKED);
+            if (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC)
+                Unit::DealDamage(target, target, urand(165747, 182748));
+            else
+                Unit::DealDamage(target, target, urand(415160, 484839));
+        }
+
+        void UpdateAI(uint32 diff) override
         {
             if (!UpdateVictim())
                 return;
 
-            if (CheckHomeDistToEvade(diff, 70.0f))
-                return;
-            
             if (me->IsInCombat())
             {
                 if (CheckPets <= diff)
@@ -329,41 +340,33 @@ public:
                     events.RescheduleEvent(EVENT_GHOSTSTRIKE_PRECAST, 35000ms);
                     break;
                 case EVENT_GHOSTSTRIKE_CHARGE:
-                        me->AddDelayedEvent(500, [this] {
-                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
-                            {
-                                DoCast(target, SPELL_CHARGE);
-                                target->RemoveAura(SPELL_GHOSTSTRIKE_MARKED);
-                                Talk(SAY_GHOSTSTRIKE);
-                                if (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC)
-                                    target->DealDamage(target, urand(165747, 182748));
-                                else
-                                    target->DealDamage(target, urand(415160, 484839));
-                            }
-                        });
-                        me->AddDelayedEvent(1500, [this] {
-                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
-                            {
-                                DoCast(target, SPELL_CHARGE);
-                                target->RemoveAura(SPELL_GHOSTSTRIKE_MARKED);
-                                if (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC)
-                                    target->DealDamage(target, urand(165747, 182748));
-                                else
-                                    target->DealDamage(target, urand(415160, 484839));
-                            }
-                        });
-                        me->AddDelayedEvent(1500, [this] {
-                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
-                            {
-                                DoCast(target, SPELL_CHARGE);
-                                target->RemoveAura(SPELL_GHOSTSTRIKE_MARKED);
-                                me->AddAura(SPELL_HUNTERS_RUSH, me);
-                                if (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC)
-                                    target->DealDamage(target, urand(165747, 182748));
-                                else
-                                    target->DealDamage(target, urand(415160, 484839));
-                            }
-                        });
+                    {
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, true, SPELL_GHOSTSTRIKE_MARKED);
+                        if (target)
+                        {
+                            GhostStrikeChargeDamage(target);
+                            Talk(SAY_GHOSTSTRIKE);
+                        }
+                    }
+                    events.RescheduleEvent(EVENT_GHOSTSTRIKE_CHARGE_2, 1500ms);
+                    break;
+                case EVENT_GHOSTSTRIKE_CHARGE_2:
+                    {
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, true, SPELL_GHOSTSTRIKE_MARKED);
+                        if (target)
+                            GhostStrikeChargeDamage(target);
+                    }
+                    events.RescheduleEvent(EVENT_GHOSTSTRIKE_CHARGE_3, 1500ms);
+                    break;
+                case EVENT_GHOSTSTRIKE_CHARGE_3:
+                    {
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, true, SPELL_GHOSTSTRIKE_MARKED);
+                        if (target)
+                        {
+                            GhostStrikeChargeDamage(target);
+                            me->AddAura(SPELL_HUNTERS_RUSH, me);
+                        }
+                    }
                     break;
                 }
             }
@@ -386,7 +389,7 @@ public:
 
     struct npc_saprish_conv_controlAI : public ScriptedAI
     {
-        npc_saprish_conv_controlAI(Creature* creature) : ScriptedAI(creature) 
+        npc_saprish_conv_controlAI(Creature* creature) : ScriptedAI(creature)
         {
             instance = me->GetInstanceScript();
             eventportalclosed = 0;
@@ -450,7 +453,7 @@ public:
             {
             case NPC_SAPRISH_EVENTPORTAL:
                 eventportalclosed++;
-                events.RescheduleEvent(urand(EVENT_PORT2, EVENT_PORT4), 1000);
+                events.RescheduleEvent(urand(EVENT_PORT2, EVENT_PORT4), 1000ms);
                 break;
             }
             if (eventportalclosed == 3)
@@ -461,7 +464,7 @@ public:
                     if (Creature* saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
                     {
                         saprish->GetAI()->DoAction(PORTAL_EVENT_DONE);
-                        me->Kill(me);
+                        me->KillSelf();
                     }
                 }
             }
@@ -561,12 +564,12 @@ public:
             summons.Summon(summoned);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, urand(8000, 12000));
+            events.RescheduleEvent(EVENT_1, Milliseconds(urand(8000, 12000)));
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             DoCast(me, SPELL_RIFT_VISUAL_ACTIVE, true);
             float position_x = me->GetPositionX() + frand(2, 5);
@@ -581,12 +584,12 @@ public:
             switch (summon->GetEntry())
             {
             case NPC_SAPRISH_RIFT_WARDEN:
-                me->Kill(me);
+                me->KillSelf();
                 break;
             }
         }
 
-        void UpdateAI(uint32 diff) override 
+        void UpdateAI(uint32 diff) override
         {
             if (!me->IsInCombat())
                 return;
@@ -631,12 +634,10 @@ public:
                 portal->AI()->DoAction(1);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, urand(8000, 12000));
-            events.RescheduleEvent(EVENT_2, urand(13000, 16000));
-            if (Creature* portal = me->FindNearestCreature(NPC_SAPRISH_EVENTPORTAL, 15.0f, true))
-                portal->SetInCombatWithZone();
+            events.RescheduleEvent(EVENT_1, Milliseconds(urand(8000, 12000)));
+            events.RescheduleEvent(EVENT_2, Milliseconds(urand(13000, 16000)));
         }
 
         void UpdateAI(uint32 diff) override
@@ -652,12 +653,12 @@ public:
                 {
                 case EVENT_1:
                     DoCast(SPELL_DARKENED_REMNANT);
-                    events.RescheduleEvent(EVENT_1, urand(25000, 30000));
+                    events.RescheduleEvent(EVENT_1, Milliseconds(urand(25000, 30000)));
                     break;
                 case EVENT_2:
                     if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 30.0f, true))
                         DoCast(target, SPELL_STYGIAN_BLAST);
-                    events.RescheduleEvent(EVENT_2, urand(20000, 25000));
+                    events.RescheduleEvent(EVENT_2, Milliseconds(urand(20000, 25000)));
                     break;
                 }
             }
@@ -679,31 +680,28 @@ public:
 
     struct npc_saprish_void_trapAI : public ScriptedAI
     {
-        npc_saprish_void_trapAI(Creature* creature) : ScriptedAI(creature) 
+        npc_saprish_void_trapAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            me->AddDelayedEvent(1500, [this] {
-                DoCast(me, SPELL_TRAP_AT);
-            });
+            DoCast(me, SPELL_TRAP_AT);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* caster, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_DETONATE_TRAPS)
             {
-                me->RemoveAllAreaObjects();
                 DoCast(SPELL_DETONATE_TRAPS_DAM);
             }
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_DETONATE_TRAPS_DAM)
-                me->DespawnOrUnsummon(500);
+                me->DespawnOrUnsummon(500ms);
         }
 
         void DoAction(int32 const action) override
@@ -712,7 +710,7 @@ public:
             {
             case 1:
                 DoCast(me, SPELL_TRAP_ONENTER_STUN, true);
-                me->DespawnOrUnsummon(500);
+                me->DespawnOrUnsummon(500ms);
                 break;
             }
         }
@@ -732,7 +730,7 @@ public:
 
     struct npc_saprish_darkfangAI : public ScriptedAI
     {
-        npc_saprish_darkfangAI(Creature* creature) : ScriptedAI(creature) 
+        npc_saprish_darkfangAI(Creature* creature) : ScriptedAI(creature)
         {
             instance = me->GetInstanceScript();
             me->SetVisible(false);
@@ -753,7 +751,6 @@ public:
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-                instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_END, me);
             }
         }
 
@@ -762,11 +759,10 @@ public:
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-                instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_END, me);
             }
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (attacker == me)
                 return;
@@ -774,48 +770,44 @@ public:
             if (Creature* shadewing = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_SHADEWING)))
             {
                 if (damage >= me->GetHealth())
-                    shadewing->Kill(shadewing, true);
+                    shadewing->KillSelf();
                 else
-                    shadewing->DealDamage(shadewing, damage);
+                    Unit::DealDamage(shadewing, shadewing, damage);
             }
             if (Creature* saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
             {
                 if (damage >= me->GetHealth())
-                    saprish->Kill(saprish, true);
+                    saprish->KillSelf();
                 else
-                    saprish->DealDamage(saprish, damage);
+                    Unit::DealDamage(saprish, saprish, damage);
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             events.RescheduleEvent(EVENT_POUNCE, 1500ms);
             events.RescheduleEvent(EVENT_JUMPTO, 3000ms);
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-                instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_START, me);
-                if (auto saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
+                if (Creature* saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
                 {
-                    me->AddDelayedCombat(500, [this, saprish]() -> void
+                    if (uint64 hp = saprish->GetMaxHealth())
                     {
-                        if (auto hp = saprish->GetMaxHealth())
-                        {
-                            me->SetMaxHealth(hp);
-                            me->SetHealth(hp);
-                        }
-                    });
+                        me->SetMaxHealth(hp);
+                        me->SetHealth(hp);
+                    }
                 }
             }
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_SHADOWSTEP_DAMAGE)
                 me->SetControlled(0, UNIT_STATE_NOT_MOVE);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_SHADOWSTEP_DAMAGE_P)
             {
@@ -890,7 +882,6 @@ public:
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-                instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_END, me);
             }
         }
 
@@ -899,32 +890,27 @@ public:
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-                instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_END, me);
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             events.RescheduleEvent(EVENT_SWOOP, 3000ms);
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-                instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_START, me);
-                if (auto saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
+                if (Creature* saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
                 {
-                    me->AddDelayedCombat(500, [this, saprish]() -> void
+                    if (uint64 hp = saprish->GetMaxHealth())
                     {
-                        if (auto hp = saprish->GetMaxHealth())
-                        {
-                            me->SetMaxHealth(hp);
-                            me->SetHealth(hp);
-                        }
-                    });
+                        me->SetMaxHealth(hp);
+                        me->SetHealth(hp);
+                    }
                 }
             }
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (attacker == me)
                 return;
@@ -932,26 +918,24 @@ public:
             if (Creature* darkfang = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_DARKFANG)))
             {
                 if (damage >= me->GetHealth())
-                    darkfang->Kill(darkfang, true);
+                    darkfang->KillSelf();
                 else
-                    darkfang->DealDamage(darkfang, damage);
+                    Unit::DealDamage(darkfang, darkfang, damage);
             }
             if (Creature* saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
             {
                 if (damage >= me->GetHealth())
-                    saprish->Kill(saprish, true);
+                    saprish->KillSelf();
                 else
-                    saprish->DealDamage(saprish, damage);
+                    Unit::DealDamage(saprish, saprish, damage);
             }
         }
 
-        void SpellFinishCast(SpellInfo const* spellInfo) override
+        void OnSpellCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_SWOOP)
             {
-                me->AddDelayedEvent(1500, [this] {
-                    DoCast(SPELL_SWOOP_DAMAGE);
-                });
+                DoCast(SPELL_SWOOP_DAMAGE);
             }
             if (spellInfo->Id == SPELL_SWOOP_DAMAGE)
                 DoCast(SPELL_SCREAM);
@@ -975,7 +959,7 @@ public:
                     if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                         DoCast(target, SPELL_SWOOP);
 
-                    events.RescheduleEvent(EVENT_SWOOP, urand(13000,15000));
+                    events.RescheduleEvent(EVENT_SWOOP, Milliseconds(urand(13000, 15000)));
                     break;
                 }
             }
@@ -1003,16 +987,16 @@ public:
             me->SetDisableGravity(true);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             DoCast(SPELL_SUM_WALKER);
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* caster, SpellInfo const* spell) override
         {
             if (spell->Id == 249967)
             {
-                me->DespawnOrUnsummon(500);
+                me->DespawnOrUnsummon(500ms);
             }
         }
 
@@ -1041,28 +1025,20 @@ public:
 
         InstanceScript* instance;
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             Talk(0);
             if (Creature* staff = me->FindNearestCreature(125131, 30.0f, true))
                 me->GetMotionMaster()->MoveFollow(staff, 2.0f, 2.0f);
 
-            me->AddDelayedEvent(2500, [this] {
-                DoCast(me, 249967);
-            });
+            DoCast(me, 249967);
 
-            me->AddDelayedEvent(4000, [this] {
-                if (instance)
-                {
-                    Conversation* conversation = new Conversation;
-                    if (!conversation->CreateConversation(sObjectMgr->GetGenerator<HighGuid::Conversation>()->Generate(), 5639, me, NULL, *me))
-                        delete conversation;
-                }
-            });
+            if (instance)
+            {
+                Conversation::CreateConversation(5639, me, me->GetPosition(), ObjectGuid::Empty);
+            }
 
-            me->AddDelayedEvent(38000, [this] {
-                me->DespawnOrUnsummon();
-            });
+            me->DespawnOrUnsummon(38s);
         }
 
         void UpdateAI(uint32 diff) override {}
@@ -1096,33 +1072,22 @@ class spell_ravaging_darkness_teleport : public SpellScript
 };
 
 //245802
-class spell_ravaging_darkness_pereodic : public SpellScriptLoader
+class spell_ravaging_darkness_pereodic : public AuraScript
 {
-public:
-    spell_ravaging_darkness_pereodic() : SpellScriptLoader("spell_ravaging_darkness_pereodic") { }
+    PrepareAuraScript(spell_ravaging_darkness_pereodic)
 
-    class spell_ravaging_darkness_pereodic_AuraScript : public AuraScript
+    void HandleTriggerSpell(AuraEffect const* /*aurEff*/)
     {
-        PrepareAuraScript(spell_ravaging_darkness_pereodic_AuraScript)
+        auto caster = GetCaster();
+        if (!caster)
+            return;
 
-        void HandleTriggerSpell(AuraEffect const* /*aurEff*/)
-        {
-            auto caster = GetCaster();
-            if (!caster)
-                return;
+        caster->CastSpell(caster, SPELL_SHADOWSTEP_DOT, true);
+    }
 
-            caster->CastSpell(caster, SPELL_SHADOWSTEP_DOT, true);
-        }
-
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_ravaging_darkness_pereodic_AuraScript::HandleTriggerSpell, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const override
+    void Register() override
     {
-        return new spell_ravaging_darkness_pereodic_AuraScript();
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_ravaging_darkness_pereodic::HandleTriggerSpell, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
     }
 };
 
@@ -1137,53 +1102,23 @@ struct at_saprish_void_trap : AreaTriggerAI
         if (!caster)
             return;
 
-        if (caster->IsAIEnabled)
-            caster->GetAI()->DoAction(ACTION_1);
-    }
-};
-
-//1542  
-class eventobject_sott_saprish_portal_event : public EventObjectScript
-{
-public:
-    eventobject_sott_saprish_portal_event() : EventObjectScript("eventobject_sott_saprish_portal_event") {}
-
-    bool IsTriggerMeets(Player* player, EventObject* eo) override
-    {
-        if (!player->isGameMaster())
-        {
-            if (InstanceScript* instance = eo->GetInstanceScript())
-            {
-                if ((instance->GetBossState(DATA_ZURAAL) == DONE))
-                {
-                    if (instance->GetData(SAPRISH_PORTALS) != IN_PROGRESS || instance->GetData(SAPRISH_PORTALS) != DONE)
-                    {
-                        if (auto cc = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH_CONV_CONTROL)))
-                            if (cc->IsAIEnabled)
-                                cc->AI()->DoAction(1);
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
+        if (caster->IsAIEnabled())
+            caster->GetAI()->DoAction(1);
     }
 };
 
 void AddSC_boss_saprish()
 {
-    new boss_saprish();
-    new npc_saprish_conv_control();
-    new npc_saprish_portal_event();
-    new npc_saprish_rift_warden();
-    new npc_saprish_void_trap();
-    new npc_saprish_darkfang();
-    new npc_saprish_shadewing();
-    new npc_saprish_staff();
-    new npc_saprish_locus_walker_after_boss();
-    new spell_ravaging_darkness_pereodic();
-    new eventobject_sott_saprish_portal_event();
+    RegisterCreatureAI(boss_saprish::boss_saprishAI);
+    RegisterCreatureAI(npc_saprish_conv_control::npc_saprish_conv_controlAI);
+    RegisterCreatureAI(npc_saprish_portal_event::npc_saprish_portal_eventAI);
+    RegisterCreatureAI(npc_saprish_rift_warden::npc_saprish_rift_wardenAI);
+    RegisterCreatureAI(npc_saprish_void_trap::npc_saprish_void_trapAI);
+    RegisterCreatureAI(npc_saprish_darkfang::npc_saprish_darkfangAI);
+    RegisterCreatureAI(npc_saprish_shadewing::npc_saprish_shadewingAI);
+    RegisterCreatureAI(npc_saprish_staff::npc_saprish_staffAI);
+    RegisterCreatureAI(npc_saprish_locus_walker_after_boss::npc_saprish_locus_walker_after_bossAI);
     RegisterSpellScript(spell_ravaging_darkness_teleport);
+    RegisterSpellScript(spell_ravaging_darkness_pereodic);
     RegisterAreaTriggerAI(at_saprish_void_trap);
 }
