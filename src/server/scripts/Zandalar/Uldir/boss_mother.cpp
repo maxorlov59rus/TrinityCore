@@ -140,7 +140,7 @@ struct boss_mother : public BossAI
             {
                 cache->RemoveFlag(GO_FLAG_LOCKED);
             }
-            me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             me->SetWalk(true);
             me->SetHealth(me->GetMaxHealth());            
            // me->DeleteThreatList();
@@ -524,7 +524,7 @@ struct npc_surgical_grid : public ScriptedAI
 
     void IsSummonedBy(Unit* unit) override
     {
-        //me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        //me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->SetDisplayId(16925);
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);        
         me->m_Events.AddEventAtOffset([this]()

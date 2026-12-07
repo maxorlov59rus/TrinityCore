@@ -31,10 +31,10 @@ public:
     {
             instance_necrotic_wake_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
             {
-                if (Transport* transport = sTransportMgr->CreateTransport(GO_NECROPOLIS_TRANSPORT, UI64LIT(0), instance))
+                if (Transport* transport = sTransportMgr->CreateTransport(GO_NECROPOLIS_TRANSPORT, instance))
                 {
-                    transport->SetDynamicFlags(GO_DYNFLAG_LO_STOPPED);
-                    transport->SetFlags(GameObjectFlags(GO_FLAG_MAP_OBJECT | GO_FLAG_NODESPAWN | GO_FLAG_TRANSPORT));
+                    transport->SetDynamicFlag(GO_DYNFLAG_LO_STOPPED);
+                    transport->ReplaceAllFlags(GameObjectFlags(GO_FLAG_MAP_OBJECT | GO_FLAG_NODESPAWN | GO_FLAG_TRANSPORT));
                 }
             }
     };

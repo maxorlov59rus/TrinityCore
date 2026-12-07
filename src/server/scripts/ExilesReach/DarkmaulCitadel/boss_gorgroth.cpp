@@ -35,7 +35,7 @@ struct boss_gorgroth : public BossAI
         me->SetPowerType(POWER_MANA);
         me->SetMaxPower(POWER_MANA, 191);
         me->SetPower(POWER_MANA, 191);
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
         me->SetReactState(REACT_PASSIVE);
         std::list<Creature*> decayCorpseList;
         me->GetCreatureListWithEntryInGrid(decayCorpseList, NPC_DECAYING_CORPSE, 25.0f);
@@ -73,7 +73,7 @@ private:
         if (this->decayingCorpse = 5)
         {
             me->RemoveAura(306097);
-            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));           
+            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE));           
             me->SetReactState(REACT_DEFENSIVE);
         }
     }
@@ -101,7 +101,7 @@ private:
         if (me->HealthBelowPct(50) && !sacrifice)
         {
             sacrifice = true;
-            me->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE));
+            me->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE));
             events.Reset();
             me->SetReactState(REACT_PASSIVE);
             me->GetMotionMaster()->MovePoint(1, 837.639f, -1785.040f, 248.593f);

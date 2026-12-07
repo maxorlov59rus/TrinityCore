@@ -183,28 +183,28 @@ public:
             switch (phase)
             {
                 case PHASE_1:
-                    events.RescheduleEvent(EVENT_BURNING_BLAST, 2000);
-                    events.RescheduleEvent(EVENT_COMMAND_FEL_BEAM, 6000);
-                    events.RescheduleEvent(EVENT_DISINTEGRATE, 11000);
-                    events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 16000);
-                    events.RescheduleEvent(EVENT_COMMAND_BOMBARDMENT, 26000);
+                    events.RescheduleEvent(EVENT_BURNING_BLAST, 2000ms);
+                    events.RescheduleEvent(EVENT_COMMAND_FEL_BEAM, 6000ms);
+                    events.RescheduleEvent(EVENT_DISINTEGRATE, 11000ms);
+                    events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 16000ms);
+                    events.RescheduleEvent(EVENT_COMMAND_BOMBARDMENT, 26000ms);
                     break;
                 case PHASE_2:
-                    events.RescheduleEvent(EVENT_BURNING_BLAST, 2000);
-                    events.RescheduleEvent(EVENT_DISINTEGRATE, 11000);
-                    events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 16000);
-                    events.RescheduleEvent(EVENT_COMMAND_BOMBARDMENT, 26000);
+                    events.RescheduleEvent(EVENT_BURNING_BLAST, 2000ms);
+                    events.RescheduleEvent(EVENT_DISINTEGRATE, 11000ms);
+                    events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 16000ms);
+                    events.RescheduleEvent(EVENT_COMMAND_BOMBARDMENT, 26000ms);
                     break;
                 case PHASE_3:
-                    events.RescheduleEvent(EVENT_BURNING_BLAST, 2000);
-                    events.RescheduleEvent(EVENT_DISINTEGRATE, 11000);
-                    events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 16000);
-                    events.RescheduleEvent(EVENT_SUMMON_GUARD, 2000);
+                    events.RescheduleEvent(EVENT_BURNING_BLAST, 2000ms);
+                    events.RescheduleEvent(EVENT_DISINTEGRATE, 11000ms);
+                    events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 16000ms);
+                    events.RescheduleEvent(EVENT_SUMMON_GUARD, 2000ms);
                     break;
                 case PHASE_CHANGE:
                     if (healthPct == 33)
                         Talk(SAY_DEMONIC_PORTAL);
-                    events.RescheduleEvent(EVENT_DEMONIC_PORTAL_1, 1000);
+                    events.RescheduleEvent(EVENT_DEMONIC_PORTAL_1, 1000ms);
                     break;
             }
         }
@@ -305,13 +305,13 @@ public:
                     DoResetThreat();
                     SetFlyMode(false);
                     me->RemoveAurasDueToSpell(SPELL_DEMONIC_PORTAL_SCALE);
-                    events.RescheduleEvent(EVENT_CHECK_PLAYER, 1000);
+                    events.RescheduleEvent(EVENT_CHECK_PLAYER, 1000ms);
                     eventCheckPlayer = true;
 
                     if (!healthPct)
                     {
                         me->SetFacingTo(1.1f);
-                        events.RescheduleEvent(EVENT_STABILIZE_RIFT, 2000);
+                        events.RescheduleEvent(EVENT_STABILIZE_RIFT, 2000ms);
 
                         for (uint8 i = 2; i < 8; i++)
                             me->SummonCreature(NPC_FELGUARD_SENTRY, guardPos[i]);
@@ -351,26 +351,26 @@ public:
                 {
                     case EVENT_BURNING_BLAST:
                         DoCastVictim(SPELL_BURNING_BLAST);
-                        events.RescheduleEvent(EVENT_BURNING_BLAST, 5000);
+                        events.RescheduleEvent(EVENT_BURNING_BLAST, 5000ms);
                         break;
                     case EVENT_COMMAND_FEL_BEAM:
                         CannonTargetGUID.Clear();
                         Talk(SAY_COMMAND_FEL_BEAM);
                         DoCast(SPELL_COMMAND_FEL_BEAM);
-                        events.RescheduleEvent(EVENT_COMMAND_FEL_BEAM, 40000);
+                        events.RescheduleEvent(EVENT_COMMAND_FEL_BEAM, 40000ms);
                         break;
                     case EVENT_DISINTEGRATE:
                         me->StopAttack();
                         DoCast(SPELL_DISINTEGRATE_FILTER);
-                        events.RescheduleEvent(EVENT_DISINTEGRATE, 11000);
+                        events.RescheduleEvent(EVENT_DISINTEGRATE, 11000ms);
                         break;
                     case EVENT_CHAOTIC_SHADOWS:
                         DoCast(SPELL_CHAOTIC_SHADOWS);
-                        events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 30000);
+                        events.RescheduleEvent(EVENT_CHAOTIC_SHADOWS, 30000ms);
                         break;
                     case EVENT_COMMAND_BOMBARDMENT: 
                         DoCast(SPELL_COMMAND_BOMBARDMENT);
-                        events.RescheduleEvent(EVENT_COMMAND_BOMBARDMENT, 25000);
+                        events.RescheduleEvent(EVENT_COMMAND_BOMBARDMENT, 25000ms);
                         break;
                     case EVENT_DEMONIC_PORTAL_1:
                     {
@@ -381,12 +381,12 @@ public:
                         me->SummonCreature(NPC_DEMONIC_PORTAL, x, y, me->GetPositionZ(), 0.0f, TEMPSUMMON_TIMED_DESPAWN, 10000);
                         Talk(SAY_DEMONIC_PORTAL_WARN);
                         ///<<<
-                        events.RescheduleEvent(EVENT_DEMONIC_PORTAL_2, 500);
+                        events.RescheduleEvent(EVENT_DEMONIC_PORTAL_2, 500ms);
                         break;
                     }
                     case EVENT_DEMONIC_PORTAL_2:
                         me->CastSpell(me, SPELL_DEMONIC_PORTAL_AT, true);
-                        events.RescheduleEvent(EVENT_DEMONIC_PORTAL_3, 3000);
+                        events.RescheduleEvent(EVENT_DEMONIC_PORTAL_3, 3000ms);
                         break;
                     case EVENT_DEMONIC_PORTAL_3:
                         evadePhase = 0;
@@ -402,7 +402,7 @@ public:
                             me->GetMotionMaster()->MovePath(me->GetEntry() * 100 + 1, false);
                         break;
                     case EVENT_CHECK_PLAYER:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_NEAREST, 0, 30.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Nearest, 0, 30.0f, true))
                         {
                             me->InterruptNonMeleeSpells(false);
                             me->AddThreat(target, 1000.0f);
@@ -414,7 +414,7 @@ public:
                         {
                             if (healthPct)
                                 me->CastSpellDuration(me, SPELL_DISINTEGRATE, false, 0, 0, 4000);
-                            events.RescheduleEvent(EVENT_CHECK_PLAYER, 3000);
+                            events.RescheduleEvent(EVENT_CHECK_PLAYER, 3000ms);
                         }
                         break;
                     case EVENT_STABILIZE_RIFT:
@@ -433,7 +433,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -468,8 +468,8 @@ public:
             if (Creature* boss = instance->instance->GetCreature(instance->GetGuidData(NPC_VIZADUUM_THE_WATCHER)))
                 targetGUID = boss->GetAI()->GetGUID(DATA_CANNON_TARGET_GUID);
 
-            events.RescheduleEvent(EVENT_1, 1000);
-            events.RescheduleEvent(EVENT_2, 2000);
+            events.RescheduleEvent(EVENT_1, 1000ms);
+            events.RescheduleEvent(EVENT_2, 2000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -492,7 +492,7 @@ public:
                             me->DespawnOrUnsummon(100);
                             break;
                         }
-                        events.RescheduleEvent(EVENT_2, 1000);
+                        events.RescheduleEvent(EVENT_2, 1000ms);
                         break;
                 }
             }
@@ -525,7 +525,7 @@ public:
 
         void IsSummonedBy(Unit* summoner) override
         {
-            events.RescheduleEvent(EVENT_1, 3000);
+            events.RescheduleEvent(EVENT_1, 3000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -540,18 +540,18 @@ public:
                 switch (eventId)
                 {
                     case EVENT_1:
-                        if (!me->isInCombat())
+                        if (!me->IsInCombat())
                             DoZoneInCombat(me, 200.0f);
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 200.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 200.0f, true))
                         {
                             me->SetFacingToObject(target);
                             DoCast(target, 230066, true);
                         }
-                        events.RescheduleEvent(EVENT_1, 5000);
+                        events.RescheduleEvent(EVENT_1, 5000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -581,12 +581,12 @@ public:
             switch (me->GetEntry())
             {
                 case NPC_ARCHMAGE_KHADGAR_VIZADUUM:
-                    events.RescheduleEvent(EVENT_1, 3000);
+                    events.RescheduleEvent(EVENT_1, 3000ms);
                     DelayTalk(4, 0);
                     DelayTalk(24, 1);
                     DelayTalk(43, 2);
                     DelayTalk(76, 3);
-                    events.RescheduleEvent(EVENT_2, 80000);
+                    events.RescheduleEvent(EVENT_2, 80000ms);
                     break;
                 case NPC_MEDIVH_VIZADUUM:
                     DelayTalk(15, 0);
@@ -761,7 +761,7 @@ class spell_vizaduum_demonic_portal : public SpellScriptLoader
                     {
                         if (Creature* boss = instance->instance->GetCreature(instance->GetGuidData(NPC_VIZADUUM_THE_WATCHER)))
                         {
-                            if (boss->isAlive())
+                            if (boss->IsAlive())
                                 eventPhaseHP = boss->GetAI()->GetData(DATA_VIZADUUM_HP_PHASE);
                             else
                                 alive = false;

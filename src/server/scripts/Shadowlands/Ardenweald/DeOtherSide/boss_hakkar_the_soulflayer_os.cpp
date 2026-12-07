@@ -24,6 +24,7 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "SpellAuraEffects.h"
+#include "SpellScript.h"
 #include "de_other_side.h"
 
 enum Spells
@@ -55,9 +56,9 @@ struct boss_hakkar_the_soulflayer_os : public BossAI
         me->SetPower(POWER_ENERGY, 0);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(EVENT_ENERGY_GAIN, 1s);
         events.ScheduleEvent(SPELL_PIERCING_BARB, 3s);
@@ -65,7 +66,7 @@ struct boss_hakkar_the_soulflayer_os : public BossAI
         events.ScheduleEvent(SPELL_CORRUPTED_BLOOD, 10s);
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -91,7 +92,7 @@ struct boss_hakkar_the_soulflayer_os : public BossAI
             break;
 
         case SPELL_PIERCING_BARB:
-            DoCastRandom(SPELL_PIERCING_BARB, 20.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 20.0f, true), SPELL_PIERCING_BARB, false);
             events.Repeat(8s, 10s);
             break;
 
@@ -101,7 +102,7 @@ struct boss_hakkar_the_soulflayer_os : public BossAI
             break;
 
         case SPELL_CORRUPTED_BLOOD:
-            DoCastRandom(SPELL_CORRUPTED_BLOOD, 100.0f, true);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_CORRUPTED_BLOOD, true);
             events.Repeat(12s, 15s);
             break;
         }
@@ -179,6 +180,6 @@ class aura_blood_barrage : public AuraScript
 void AddSC_boss_hakkar_the_soulflayer_os()
 {
     RegisterCreatureAI(boss_hakkar_the_soulflayer_os);
-    RegisterAuraScript(aura_corrupted_blood);
-    RegisterAuraScript(aura_blood_barrage);
+    RegisterSpellScript(aura_corrupted_blood);
+    RegisterSpellScript(aura_blood_barrage);
 }

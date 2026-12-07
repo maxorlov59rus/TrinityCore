@@ -14,6 +14,8 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "Creature.h"
+#include "Player.h"
 #include "ScriptMgr.h"
 #include "halls_of_valor.h"
 
@@ -46,24 +48,25 @@ struct boss_king_ranulf : public BossAI
 
     ObjectGuid targetGuid;
 
-    void sGossipHello(Player* /*player*/) override
+    bool OnGossipHello(Player* /*player*/) override
     {
-        me->setFaction(14);
+        me->SetFaction(14);
         me->SetReactState(REACT_DEFENSIVE);
         me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         if (InstanceScript* instance = me->GetInstanceScript())
             instance->SetBossState(DATA_GODKING_SKOVALD, NOT_STARTED);
+        return false;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
         if (instance)
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
-        events.ScheduleEvent(EVENT_SEVER, 3000);
+        events.ScheduleEvent(EVENT_SEVER, 3000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -89,12 +92,12 @@ struct boss_king_ranulf : public BossAI
                     if (Unit* target = me->GetVictim())
                         me->CastSpell(target, SPELL_UNRULY_YELL, true);
 
-                    events.ScheduleEvent(EVENT_UNRULY_YELL, 16000);
+                    events.ScheduleEvent(EVENT_UNRULY_YELL, 16000ms);
                     break;
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -105,21 +108,22 @@ struct boss_king_haldor : public BossAI
 
     ObjectGuid targetGuid;
 
-    void sGossipHello(Player* /*player*/) override
+    bool OnGossipHello(Player* /*player*/) override
     {
-        me->setFaction(14);
+        me->SetFaction(14);
         me->SetReactState(REACT_DEFENSIVE);
         me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         if (InstanceScript* instance = me->GetInstanceScript())
             instance->SetBossState(DATA_KING_HALDOR, NOT_STARTED);
+        return false;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.ScheduleEvent(EVENT_SEVER, 3000);
+        events.ScheduleEvent(EVENT_SEVER, 3000ms);
 
         if (instance)
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
@@ -149,7 +153,7 @@ struct boss_king_haldor : public BossAI
                     if (Unit* target = me->GetVictim())
                         me->CastSpell(target, SPELL_SEVER, true);
 
-                    events.ScheduleEvent(EVENT_SEVER, 16000);
+                    events.ScheduleEvent(EVENT_SEVER, 16000ms);
                     break;
                 }
                 default:
@@ -157,7 +161,7 @@ struct boss_king_haldor : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -168,21 +172,22 @@ struct boss_king_bjorn : public BossAI
 
     ObjectGuid targetGuid;
 
-    void sGossipHello(Player* /*player*/) override
+    bool OnGossipHello(Player* /*player*/) override
     {
-        me->setFaction(14);
+        me->SetFaction(14);
         me->SetReactState(REACT_DEFENSIVE);
         me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         if (InstanceScript* instance = me->GetInstanceScript())
             instance->SetBossState(DATA_KING_BJORN, NOT_STARTED);
+        return false;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.ScheduleEvent(EVENT_WICKED_DAGGER, 3000);
+        events.ScheduleEvent(EVENT_WICKED_DAGGER, 3000ms);
 
         if (instance)
             instance->SetBossState(DATA_KING_BJORN, IN_PROGRESS);
@@ -212,12 +217,12 @@ struct boss_king_bjorn : public BossAI
                     if (Unit* target = me->GetVictim())
                         me->CastSpell(target, SPELL_WICKED_DAGGER, true);
 
-                    events.ScheduleEvent(EVENT_WICKED_DAGGER, 16000);
+                    events.ScheduleEvent(EVENT_WICKED_DAGGER, 16000ms);
                     break;
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -226,23 +231,24 @@ struct boss_king_tor : public BossAI
 {
     boss_king_tor(Creature* creature) : BossAI(creature, DATA_KING_TOR) { }
 
-    void sGossipHello(Player* /*player*/) override
+    bool OnGossipHello(Player* /*player*/) override
     {
-        me->setFaction(14);
+        me->SetFaction(14);
         me->SetReactState(REACT_DEFENSIVE);
         me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         if (InstanceScript* instance = me->GetInstanceScript())
             instance->SetBossState(DATA_KING_TOR, NOT_STARTED);
+        return false;
     }
 
     ObjectGuid targetGuid;
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.ScheduleEvent(EVENT_CALL_ANCESTOR, 1000);
+        events.ScheduleEvent(EVENT_CALL_ANCESTOR, 1000ms);
 
         if (instance)
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
@@ -268,7 +274,7 @@ struct boss_king_tor : public BossAI
             if (me->IsWithinMeleeRange(creature))
             {
                 me->CastSpell(me, 199747, true);
-                creature->DespawnOrUnsummon(0);
+                creature->DespawnOrUnsummon(0ms);
             }
         }
 
@@ -278,16 +284,16 @@ struct boss_king_tor : public BossAI
             {
                 case EVENT_CALL_ANCESTOR:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 50.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                         me->CastSpell(target, SPELL_CALL_ANCESTOR, true);
 
                     if (Creature* creature = me->FindNearestCreature(101326, 50.0f))
                     {
                         creature->SetLevel(110);
-                        creature->setFaction(14);
+                        creature->SetFaction(14);
                         creature->GetMotionMaster()->MovePoint(0, me->GetPosition(), true);
                     }
-                    events.ScheduleEvent(EVENT_CALL_ANCESTOR, 16000);
+                    events.ScheduleEvent(EVENT_CALL_ANCESTOR, 16000ms);
                     break;
                 }
                 default:
@@ -295,7 +301,7 @@ struct boss_king_tor : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -329,6 +335,6 @@ void AddSC_halls_of_valor()
     RegisterCreatureAI(boss_king_haldor);
     RegisterCreatureAI(boss_king_bjorn);
     RegisterCreatureAI(boss_king_tor);
-    new npc_field_of_eternal_hunt();
-    new npc_halls_of_valor();
+    RegisterCreatureAI(npc_field_of_eternal_hunt);
+    RegisterCreatureAI(npc_halls_of_valor);
 }

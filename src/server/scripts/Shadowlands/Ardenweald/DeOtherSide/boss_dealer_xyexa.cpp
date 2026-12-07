@@ -24,6 +24,7 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "SpellAuraEffects.h"
+#include "SpellScript.h"
 #include "de_other_side.h"
 
 enum Spells
@@ -50,15 +51,15 @@ struct boss_dealer_xyexa : public BossAI
         BossAI::Reset();
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         events.ScheduleEvent(SPELL_DISPLACEMENT_TRAP, 3s);
         events.ScheduleEvent(SPELL_LOCALIZED_EXPOSIVE_CONTRIVANCE_MARK, 5s);
         events.ScheduleEvent(SPELL_EXPLOSIVE_CONTRIVANCE_PERIODIC, 10s);
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -75,13 +76,12 @@ struct boss_dealer_xyexa : public BossAI
     
         case SPELL_EXPLOSIVE_CONTRIVANCE_CAST:
         {
-            std::list<AreaTrigger*> atList;
-            me->GetAreaTriggerListWithSpellIDInRange(atList, SPELL_LOCALIZED_EXPOSIVE_CONTRIVANCE_MARK, 100.0f);
-            for (AreaTrigger* at : atList)
+            for (AreaTrigger* at : me->GetAreaTriggers(SPELL_LOCALIZED_EXPOSIVE_CONTRIVANCE_MARK))
             {
                 if (at->GetPositionZ() < -45.0f)
                 {
-                    at->GetCaster()->CastSpell(at->GetPosition(), SPELL_LOCALIZED_EXPLOSIVE_CONTRIVANCE_CREATE_VISUAL_AT, true);
+                    if (Unit* caster = at->GetCaster())
+                        caster->CastSpell(at->GetPosition(), SPELL_LOCALIZED_EXPLOSIVE_CONTRIVANCE_CREATE_VISUAL_AT, true);
                     at->Remove();
                 }
             }
@@ -153,7 +153,7 @@ struct at_displacement_trap : public AreaTriggerAI
 
         at->GetCaster()->CastSpell(target, SPELL_DISPLACEMENT_TRAP_DAMAGE, true);
         at->GetCaster()->CastSpell(target, SPELL_DISPLACEMENT_TRAP_MAIN, true);
-        target->UpdatePosition(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ() + 30, target->GetOrientation());
+        target->UpdatePosition(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ() + 30, target->GetOrientation(), false);
 	}
 };
 
@@ -164,14 +164,16 @@ struct at_localized_explosive_contrivance : public AreaTriggerAI
 
     void OnRemove() override
     {
-        std::list<AreaTrigger*> atList;
-        at->GetCaster()->GetAreaTriggerListWithSpellIDInRange(atList, SPELL_LOCALIZED_EXPOSIVE_CONTRIVANCE_MARK, 100.0f);
-        for (AreaTrigger* at : atList)
+        Unit* caster = at->GetCaster();
+        if (!caster)
+            return;
+
+        for (AreaTrigger* other : caster->GetAreaTriggers(SPELL_LOCALIZED_EXPOSIVE_CONTRIVANCE_MARK))
         {
-            if (at->GetPositionZ() < -45.0f)
+            if (other != at && other->GetPositionZ() < -45.0f)
             {
-                at->GetCaster()->CastSpell(at->GetPosition(), SPELL_LOCALIZED_EXPLOSIVE_CONTRIVANCE_CREATE_VISUAL_AT, true);
-                at->Remove();
+                caster->CastSpell(other->GetPosition(), SPELL_LOCALIZED_EXPLOSIVE_CONTRIVANCE_CREATE_VISUAL_AT, true);
+                other->Remove();
             }
         }
     }
@@ -184,8 +186,9 @@ class spell_explosive_contrivance : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        if (GetHitUnit()->GetPositionZ() < -45.0f)
-            targets.remove(GetHitUnit());
+        Unit* caster = GetCaster();
+        if (caster && caster->GetPositionZ() < -45.0f)
+            targets.remove(caster);
     }
 
     void Register() override

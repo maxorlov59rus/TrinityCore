@@ -132,7 +132,7 @@ class boss_fel_lord_betrug : public CreatureScript
                     me->SetReactState(REACT_PASSIVE);
                     me->AttackStop();
                     DoCast(me, SPELL_MIGHTY_SLASH_JUMP_BELTRUG, true);
-                    events.ScheduleEvent(EVENT_EXECUTION, 1500);
+                    events.ScheduleEvent(EVENT_EXECUTION, 1500ms);
                 }
                 else if (action == ACTION_EXECUTED_FINISHED)
                 {

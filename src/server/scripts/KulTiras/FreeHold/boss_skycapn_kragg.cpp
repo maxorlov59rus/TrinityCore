@@ -295,7 +295,7 @@ struct boss_skycap_kragg : public BossAI
                     }
                 }
 
-                events.Repeat(8000);
+                events.Repeat(8000ms);
                 break;
             }
             case KraggEvents::EventPistolShot:
@@ -303,7 +303,7 @@ struct boss_skycap_kragg : public BossAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0.0, 0.0, true))
                     me->CastSpell(target, KraggSpells::PistolShot, false);
 
-                events.Repeat(8000);
+                events.Repeat(8000ms);
                 break;
             }
             case KraggEvents::EventAzeritePowderShot:
@@ -316,20 +316,20 @@ struct boss_skycap_kragg : public BossAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0.0, 0.0, true))
                     me->CastSpell(target, KraggSpells::AzeritePowderShot, false);
 
-                events.Repeat(8000);
+                events.Repeat(8000ms);
                 break;
             }
             case KraggEvents::EventRevitalizingBrew:
             {
                 me->CastSpell(me, KraggSpells::RevitalizingBrewSkyCap, false);
 
-                events.Repeat(15000);
+                events.Repeat(15000ms);
                 break;
             }
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
 
     }
 
@@ -426,7 +426,7 @@ struct npc_sharkbait : public ScriptedAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0.0, 0.0, true))
                     me->CastSpell(target, KraggSpells::VileBombadment, false);
 
-                events.Repeat(5000);
+                events.Repeat(5000ms);
                 break;
             }
             case KraggEvents::EventDiveBombs:

@@ -22,43 +22,58 @@
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 
-DoorData const doorData[] =
+static constexpr DoorData doorData[] =
 {
-    { GOB_NYTHENDRA_ENTRANCE_1,     DATA_NYTHENDRA,     DOOR_TYPE_ROOM  },
-    { GOB_NYTHENDRA_ENTRANCE_2,     DATA_NYTHENDRA,     DOOR_TYPE_ROOM  },
+    { GOB_NYTHENDRA_ENTRANCE_1,     DATA_NYTHENDRA,     EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GOB_NYTHENDRA_ENTRANCE_2,     DATA_NYTHENDRA,     EncounterDoorBehavior::OpenWhenNotInProgress },
 };
 
-struct instance_emerald_nightmare : public InstanceScript
+class instance_emerald_nightmare : public InstanceMapScript
 {
-    instance_emerald_nightmare(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_emerald_nightmare() : InstanceMapScript("instance_emerald_nightmare", 1520) { }
 
-    void Initialize() override
+    struct instance_emerald_nightmare_InstanceMapScript : public InstanceScript
     {
-        SetBossNumber(DATA_MAX_ENCOUNTERS);
-        LoadDoorData(doorData);
+        instance_emerald_nightmare_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+        {
+            SetBossNumber(DATA_MAX_ENCOUNTERS);
+            LoadDoorData(doorData);
 
-        if (GetBossState(DATA_XAVIUS) != DONE)
-            SetBossState(DATA_PRE_EVENT_XAVIUS, NOT_STARTED); // Reset event
-    }
+            if (GetBossState(DATA_XAVIUS) != DONE)
+                SetBossState(DATA_PRE_EVENT_XAVIUS, NOT_STARTED); // Reset event
+        }
 
-    void OnPlayerEnter(Player* player) override
+        void OnPlayerEnter(Player* player) override
+        {
+            if (GetBossState(DATA_XAVIUS) == IN_PROGRESS)
+                player->CastSpell(player, 189960, true); //Alter power
+        }
+
+        void OnCreatureCreate(Creature* creature) override
+        {
+            InstanceScript::OnCreatureCreate(creature);
+
+            if (instance->IsHeroic())
+            {
+                creature->SetMaxHealth(creature->GetMaxHealth() * 2.f);
+                creature->SetHealth(creature->GetMaxHealth());
+            }
+            if (instance->IsMythic())
+            {
+                creature->SetMaxHealth(creature->GetMaxHealth() * 1.33f);
+                creature->SetHealth(creature->GetMaxHealth());
+            }
+        }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        if (GetBossState(DATA_XAVIUS) == IN_PROGRESS)
-            player->CastSpell(player, 189960, true); //Alter power
-    }
-
-    void OnCreatureCreate(Creature* creature) override
-    {
-        InstanceScript::OnCreatureCreate(creature);
-
-        if (instance->IsHeroic())
-            creature->SetBaseHealth(creature->GetMaxHealth() * 2.f);
-        if (instance->IsMythic())
-            creature->SetBaseHealth(creature->GetMaxHealth() * 1.33f);
+        return new instance_emerald_nightmare_InstanceMapScript(map);
     }
 };
 
 void AddSC_instance_emerald_nightmare()
 {
-    RegisterInstanceScript(instance_emerald_nightmare, 1520);
+    new instance_emerald_nightmare();
 }

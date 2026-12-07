@@ -16,6 +16,7 @@
  */
 
 #include "MotionMaster.h"
+#include "MoveSplineInit.h"
 #include "MovementTypedefs.h"
 #include "ObjectAccessor.h"
 #include "PhasingHandler.h"
@@ -57,6 +58,29 @@ enum Items
     ITEM_HOV_1H_SWORD                   = 137263,
     ITEM_HOV_SHIELD_2                   = 137265
 };
+
+// Current core has no MotionMaster::MoveSmoothPath, so spline movement is launched
+// through MoveSplineInit directly, which is what MoveSmoothPath used to wrap.
+// walk - trim path end to the closest reachable point, smooth - Catmull-Rom interpolation
+static void MoveByPath(MotionMaster* motionMaster, uint32 id, Position const* path, size_t pathSize,
+    bool walk = false, bool smooth = false)
+{
+    if (!motionMaster || !path || !pathSize)
+        return;
+
+    Movement::PointsArray points;
+    points.reserve(pathSize);
+    for (size_t i = 0; i < pathSize; ++i)
+        points.emplace_back(path[i].GetPositionX(), path[i].GetPositionY(), path[i].GetPositionZ());
+
+    motionMaster->LaunchMoveSpline([id, points = std::move(points), walk, smooth](Movement::MoveSplineInit& init)
+    {
+        init.MovebyPath({ points.data(), points.size() });
+        if (smooth)
+            init.SetSmooth();
+        init.SetWalk(walk);
+    }, id);
+}
 
 struct npc_danica_the_reclaimer : public ScriptedAI
 {
@@ -113,7 +137,7 @@ struct npc_danica_the_reclaimer : public ScriptedAI
 
     // Should be the player
     // Personal spawn ? Demon Creator is the player who accepts the quest, no phasing involved but the quest giver dissapears and gets replaced with a new one
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         if (summoner->GetTypeId() != TYPEID_PLAYER)
             return;
@@ -122,7 +146,7 @@ struct npc_danica_the_reclaimer : public ScriptedAI
         _summonerGuid = summoner->GetGUID();
         _scheduler.Schedule(2s, [this, summoner](TaskContext /*context*/)
         {
-            me->GetMotionMaster()->MoveSmoothPath(POINT_FORGE_OF_ODYN, DanicaPath01, DanicaPath01Size::value, false, true);
+            MoveByPath(me->GetMotionMaster(), POINT_FORGE_OF_ODYN, DanicaPath01, DanicaPath01Size::value, false, true);
             Talk(SAY_FIRST_LINE, summoner);
         });
     }
@@ -135,7 +159,7 @@ struct npc_danica_the_reclaimer : public ScriptedAI
                 _scheduler.Schedule(10s, [this](TaskContext /*context*/)
                 {
                     Player* player = ObjectAccessor::FindConnectedPlayer(_summonerGuid);
-                    me->GetMotionMaster()->MoveSmoothPath(POINT_INTRODUCE_MEAD_HALL, DanicaPath02, DanicaPath02Size::value, false, true);
+                    MoveByPath(me->GetMotionMaster(), POINT_INTRODUCE_MEAD_HALL, DanicaPath02, DanicaPath02Size::value, false, true);
                     Talk(SAY_SECOND_LINE, player);
                 });
                 break;
@@ -143,7 +167,7 @@ struct npc_danica_the_reclaimer : public ScriptedAI
                 _scheduler.Schedule(10s, [this](TaskContext /*context*/)
                 {
                     Player* player = ObjectAccessor::FindConnectedPlayer(_summonerGuid);
-                    me->GetMotionMaster()->MoveSmoothPath(POINT_ODYN, DanicaPath03, DanicaPath03Size::value, false, true);
+                    MoveByPath(me->GetMotionMaster(), POINT_ODYN, DanicaPath03, DanicaPath03Size::value, false, true);
                     Talk(SAY_THIRD_LINE, player);
 
                     if (player)
@@ -164,9 +188,9 @@ struct npc_danica_the_reclaimer : public ScriptedAI
     }
 
     // Should be some other way to do this...
-    void QuestAccept(Player* player, Quest const* /*quest*/) override
+    void OnQuestAccept(Player* player, Quest const* /*quest*/) override
     {
-        TempSummon* summon = player->SummonCreature(NPC_DANICA_THE_RECLAIMER, 1059.613f, 7224.605f, 100.4608f, 0.03462749f, TEMPSUMMON_MANUAL_DESPAWN, 0, player->GetGUID());
+        TempSummon* summon = player->SummonCreature(NPC_DANICA_THE_RECLAIMER, 1059.613f, 7224.605f, 100.4608f, 0.03462749f, TEMPSUMMON_MANUAL_DESPAWN, 0s, player->GetGUID());
         if (!summon)
             return;
 
@@ -198,19 +222,19 @@ struct npc_feasting_valarjar : public ScriptedAI
     {
         _scheduler.Schedule(5s, 30s, [this](TaskContext context)
         {
-            uint32 emoteID = Trinity::Containers::SelectRandomContainerElement(_randomEmotes);
-            if (emoteID == EMOTE_ONESHOT_EAT_NO_SHEATHE)
+            Emote emote = Trinity::Containers::SelectRandomContainerElement(_randomEmotes);
+            if (emote == EMOTE_ONESHOT_EAT_NO_SHEATHE)
             {
                 me->SetVirtualItem(0, urand(0, 1) ? ITEM_MONSTER_ITEM_MUTTON_WITH_BITE : ITEM_MONSTER_ITEM_TANKARD_WOODEN);
                 _scheduler.Schedule(1s, [this](TaskContext /*context*/)
                 {
                     me->SetVirtualItem(0, 0);
-                    if (roll_chance_i(85))
+                    if (roll_chance(85))
                         DoCastSelf(SPELL_EMOTE_BELCH);
                 });
             }
 
-            me->HandleEmoteCommand(emoteID);
+            me->HandleEmoteCommand(emote);
             context.Repeat();
         });
 
@@ -235,7 +259,7 @@ struct npc_feasting_valarjar : public ScriptedAI
 
 private:
     TaskScheduler _scheduler;
-    std::unordered_set<uint32> _randomEmotes;
+    std::unordered_set<Emote> _randomEmotes;
 };
 
 struct npc_valarjar_paying_respect_to_odyn : ScriptedAI
@@ -259,7 +283,7 @@ struct npc_valarjar_paying_respect_to_odyn : ScriptedAI
 
     void Reset() override
     {
-        me->GetMotionMaster()->MoveSmoothPath(POINT_TABLE, GetPathToTable(), GetPathToTableSize(), true);
+        MoveByPath(me->GetMotionMaster(), POINT_TABLE, GetPathToTable(), GetPathToTableSize(), true);
     }
 
     void UpdateAI(uint32 diff) override
@@ -279,7 +303,7 @@ struct npc_valarjar_paying_respect_to_odyn : ScriptedAI
 
                 _scheduler.Schedule(7s, 15s, [this](TaskContext /*context*/)
                 {
-                    me->GetMotionMaster()->MoveSmoothPath(POINT_ODYN, GetPathToOdyn(), GetPathToOdynSize(), true);
+                    MoveByPath(me->GetMotionMaster(), POINT_ODYN, GetPathToOdyn(), GetPathToOdynSize(), true);
                 });
                 break;
             case POINT_ODYN:
@@ -288,7 +312,7 @@ struct npc_valarjar_paying_respect_to_odyn : ScriptedAI
                     me->PlayOneShotAnimKitId(1431);
                     _scheduler.Schedule(3s, 10s, [this](TaskContext /*context*/)
                     {
-                        me->GetMotionMaster()->MoveSmoothPath(POINT_DESPAWN, GetPathToDespawnPoint(), GetPathToDespawnPointSize());
+                        MoveByPath(me->GetMotionMaster(), POINT_DESPAWN, GetPathToDespawnPoint(), GetPathToDespawnPointSize());
                     });
                 });
                 break;
@@ -302,7 +326,7 @@ struct npc_valarjar_paying_respect_to_odyn : ScriptedAI
 
 private:
     TaskScheduler _scheduler;
-    std::unordered_set<uint32> _randomEmotes;
+    std::unordered_set<Emote> _randomEmotes;
 };
 
 struct npc_incoming_valarjar_aspirant_1 : public npc_valarjar_paying_respect_to_odyn
@@ -537,7 +561,7 @@ struct npc_odyn : public ScriptedAI
                 if (player->IsInDist(me, 60.0f))
                 {
                     player->KilledMonsterCredit(NPC_KILL_CREDIT_ARRIVED_AT_ODYN); // SPELL_WARRIOR_ORDER_FORMATION_SCENE does not has this credit.
-                    player->CastSpell(player, SPELL_WARRIOR_ORDER_FORMATION_SCENE);
+                    player->CastSpell(player, SPELL_WARRIOR_ORDER_FORMATION_SCENE, true);
                 }
             }
         }
@@ -583,7 +607,7 @@ struct npc_spectating_valarjar : public ScriptedAI
 
 private:
     TaskScheduler _scheduler;
-    std::unordered_set<uint32> _randomEmotes;
+    std::unordered_set<Emote> _randomEmotes;
 };
 
 struct npc_valkyr_of_odyn : public ScriptedAI
@@ -606,11 +630,11 @@ struct npc_valkyr_of_odyn : public ScriptedAI
         {
             _scheduler.Schedule(3s, [this](TaskContext /*context*/)
             {
-                me->GetMotionMaster()->MoveSmoothPath(POINT_JUMP, GetPath(), GetPathSize(), false, true);
+                MoveByPath(me->GetMotionMaster(), POINT_JUMP, GetPath(), GetPathSize(), false, true);
             });
         }
         else
-            me->GetMotionMaster()->MoveSmoothPath(POINT_DESPAWN, GetPath(), GetPathSize(), false, true);
+            MoveByPath(me->GetMotionMaster(), POINT_DESPAWN, GetPath(), GetPathSize(), false, true);
     }
 
     void UpdateAI(uint32 diff) override
@@ -631,7 +655,7 @@ struct npc_valkyr_of_odyn : public ScriptedAI
                      * 1.4125f is guessed value. Which makes the JumpGravity way closer to the intended one. Not sure how to do it 100% blizzlike.
                      * Also the MoveTime is not correct but I don't know how to set it here.
                      */
-                    me->GetMotionMaster()->MoveJump({ 1107.84f, 7222.57f, 38.9725f, me->GetOrientation() }, me->GetSpeed(MOVE_RUN), Movement::gravity * 1.4125f, POINT_DESPAWN_JUMP);
+                    me->GetMotionMaster()->MoveJump(POINT_DESPAWN_JUMP, { 1107.84f, 7222.57f, 38.9725f, me->GetOrientation() }, me->GetSpeed(MOVE_RUN));
                 });
                 break;
             case POINT_DESPAWN:
@@ -898,7 +922,7 @@ public:
     {
         PhasingHandler::AddPhase(player, PHASE_ODYN, true);
         player->SetControlled(false, UNIT_STATE_ROOT);
-        player->CastSpell(player, SPELL_CANCEL_COMPLETE_SCENE_WARRIOR_ORDER_FORMATION);
+        player->CastSpell(player, SPELL_CANCEL_COMPLETE_SCENE_WARRIOR_ORDER_FORMATION, true);
     }
 };
 

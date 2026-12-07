@@ -187,7 +187,7 @@ struct boss_naltira_AI : public BossAI
                     {
                         _victimGUID = me->GetVictim()->GetGUID();
 
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, NonMeleeTargetSelector(me, true)))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonMeleeTargetSelector(me, true)))
                             DoCast(target, SPELL_BLINK_STRIKES, true);
                         else
                             DoCastVictim(SPELL_BLINK_STRIKES, true);
@@ -331,7 +331,7 @@ struct npc_arc_vicious_manafang_AI : public ScriptedAI
                 {
                     if (eventId == EVENT_DEVOUR)
                     {
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, NonTankTargetSelector(me, true)))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me, true)))
                             DoCast(target, SPELL_DEVOUR_DMG, true);
                         else
                             DoCastVictim(SPELL_DEVOUR_DMG, true);
@@ -341,7 +341,7 @@ struct npc_arc_vicious_manafang_AI : public ScriptedAI
                 }
 
                 if (me->HasReactState(REACT_AGGRESSIVE))
-                    DoMeleeAttackIfReady();
+                    me->DoMeleeAttackIfReady();
             }
 
             private:

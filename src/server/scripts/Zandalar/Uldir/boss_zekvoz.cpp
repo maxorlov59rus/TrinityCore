@@ -865,7 +865,7 @@ struct npc_orb_of_corruption : public ScriptedAI
     { 
         SetCombatMovement(false);
         me->SetReactState(REACT_PASSIVE);        
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_NPC));
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC));
     }
 
 private:
@@ -1083,14 +1083,14 @@ void AddSC_boss_zekvoz()
     RegisterSpellScript(spell_roiling_deceit_selector);
     RegisterSpellScript(spell_roiling_deceit_dummy);
     RegisterSpellScript(spell_titan_spark_selector);
-    RegisterAuraScript(spell_titan_spark_aura);
-    RegisterAuraScript(spell_roiling_deceit_aura);
+    RegisterSpellScript(spell_titan_spark_aura);
+    RegisterSpellScript(spell_roiling_deceit_aura);
     RegisterAreaTriggerAI(areatrigger_ominous_cloud);
     RegisterCreatureAI(npc_nerubian_voidweaver);
     RegisterCreatureAI(npc_orb_of_corruption);
     RegisterCreatureAI(npc_projection_of_cthun);
     RegisterCreatureAI(npc_projection_of_yogg_saron);
     RegisterCreatureAI(npc_ominous_cloud_stalker);
-    RegisterAuraScript(aura_corruptors_path);
+    RegisterSpellScript(aura_corruptors_path);
     RegisterSpellScript(spell_roiling_deceit_damage);
 }

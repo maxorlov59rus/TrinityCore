@@ -24,7 +24,6 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "InstanceScript.h"
-#include "theater_of_pain.h"
 
  //2293
 class instance_theater_of_pain : public InstanceMapScript

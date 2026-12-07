@@ -240,12 +240,12 @@ struct noTanks : public std::unary_function<Unit*, bool>
     {
         Player* player = const_cast<Player*>(pTarget->ToPlayer());
         uint32 specialization = player->GetSpecializationId();
-        return ((player->getClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BEAR)
-            || (player->getClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_PROTECTION)
-            || (player->getClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_PROTECTION)
-            || (player->getClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_BLOOD)
-            || (player->getClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_VENGEANCE)
-            || (player->getClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BREWMASTER));
+        return ((player->GetClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BEAR)
+            || (player->GetClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_PROTECTION)
+            || (player->GetClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_PROTECTION)
+            || (player->GetClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_BLOOD)
+            || (player->GetClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_VENGEANCE)
+            || (player->GetClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BREWMASTER));
     }
 };
 
@@ -315,15 +315,15 @@ struct bfa_boss_queen_azshara : public BossAI
             me->SetCanFly(true);
             me->AddUnitState(UNIT_STATE_ROOT);
             me->SetReactState(REACT_DEFENSIVE);
-            me->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE));
+            me->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE));
             me->SummonCreature(NPC_FIRST_ARCANIST_THALYSSRA, 206.12f, 2408.97f, 710.80f, 1.280f);
             me->SummonCreature(NPC_JAINA_PROUDMOORE, 201.291f, 2413.060f, 710.797f, 1.425f);
             me->SummonCreature(NPC_LORTHEMAR_THERON, 227.574f, 2412.920f, 710.791f, 1.818f);
             me->SummonCreature(NPC_SHANDRIS_FEATHERMOON, 230.994f, 2416.348f, 710.785f, 1.952f);
             if (Creature* titanConsole = me->FindNearestCreature(NPC_TITAN_CONSOLE, 100.0f, true))
             {
-                titanConsole->AddNpcFlag(UNIT_NPC_FLAG_GOSSIP);
-                titanConsole->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                titanConsole->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+                titanConsole->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
             }
             me->SetPowerType(POWER_MANA);
             me->SetMaxPower(POWER_MANA, 100);
@@ -422,7 +422,7 @@ struct bfa_boss_queen_azshara : public BossAI
         void Intermission()
         {
             me->ClearUnitState(UNIT_STATE_ROOT);
-            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE));            
+            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE));            
 
             me->CastSpell(me, SPELL_QUEENS_DECREE);
             for (uint8 i = 0; i < 4; ++i)
@@ -557,7 +557,7 @@ struct bfa_boss_queen_azshara : public BossAI
                 summon->SetObjectScale(2.0f);
                 break;
             case NPC_WARD:
-                summon->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                summon->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 break;
             }
         }
@@ -2213,7 +2213,7 @@ struct bfa_npc_tidemistresses : public ScriptedAI
                 }
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 private:
     InstanceScript* instance;
@@ -2246,7 +2246,7 @@ private:
 
     void IsSummonedBy(Unit* summoner) override
     {
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         this->bounceCount = 0;
         me->AddAura(SPELL_LIGHTNING_ORB_VISUAL, me);
         me->SetReactState(REACT_PASSIVE);        
@@ -2284,19 +2284,19 @@ void AddSC_boss_queen_azshara_ep()
     RegisterCreatureAI(bfa_npc_tidemistresses);
     RegisterCreatureAI(bfa_npc_titan_console);
     RegisterSpellScript(bfa_spell_overload_dummy);
-    RegisterAuraScript(bfa_spell_arcane_burst_aura);
+    RegisterSpellScript(bfa_spell_arcane_burst_aura);
     RegisterSpellScript(bfa_spell_arcane_burst_dummy);
     RegisterSpellScript(bfa_spell_arcane_jolt);
-    RegisterAuraScript(bfa_spell_arcane_mastery_periodic);
+    RegisterSpellScript(bfa_spell_arcane_mastery_periodic);
     RegisterSpellAndAuraScriptPair(bfa_spell_beckon_cast_SpellScript, bfa_spell_beckon_cast_AuraScript);
-    RegisterAuraScript(bfa_spell_cursed_heart);
+    RegisterSpellScript(bfa_spell_cursed_heart);
     RegisterSpellScript(bfa_spell_divide_and_conquer_cast);
-    RegisterAuraScript(bfa_spell_ground_pound);
+    RegisterSpellScript(bfa_spell_ground_pound);
     RegisterSpellScript(bfa_spell_longing);
-    RegisterAuraScript(bfa_spell_longing_aura);
-    RegisterAuraScript(bfa_spell_march);
-    RegisterAuraScript(bfa_spell_stay);
+    RegisterSpellScript(bfa_spell_longing_aura);
+    RegisterSpellScript(bfa_spell_march);
+    RegisterSpellScript(bfa_spell_stay);
     RegisterSpellScript(bfa_spell_painful_memories);
-    RegisterAuraScript(bfa_spell_painful_memories_aura);
+    RegisterSpellScript(bfa_spell_painful_memories_aura);
     RegisterCreatureAI(npc_lightning_orbs_ep);
 }

@@ -35,6 +35,7 @@
 #include "Unit.h"
 #include "ObjectAccessor.h"
 #include "MotionMaster.h"
+#include "DB2Structure.h"
 
 enum Spells
 {
@@ -148,8 +149,7 @@ public:
 
         void DespawnAreaTriggers(uint32 spellId)
         {
-            std::vector<AreaTrigger*> areaTriggers;
-            me->GetAreaTriggerList(areaTriggers, spellId);
+            std::vector<AreaTrigger*> areaTriggers = me->GetAreaTriggers(spellId);
             if (areaTriggers.empty())
                 return;
 
@@ -159,14 +159,14 @@ public:
 
         void StartSlowSpeed()
         {
-            events.RescheduleEvent(EVENT_TIME_RELEASE, 5000);
-            events.RescheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 1000);
-            events.RescheduleEvent(EVENT_BURST_OF_TIME, 13000);
-            events.RescheduleEvent(EVENT_WANING_TIME_PARTICLE_SUMMON, 50000);
-            events.RescheduleEvent(EVENT_TIME_BOMB, 20000);
-            events.RescheduleEvent(EVENT_TEMPORAL_ORB_FIRST_WAVE, 30000);
-            events.RescheduleEvent(EVENT_TEMPORAL_ORB_SECOND_WAVE, 31000);
-            events.RescheduleEvent(EVENT_POWER_OVERWHELMING, 55000);
+            events.RescheduleEvent(EVENT_TIME_RELEASE, 5000ms);
+            events.RescheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 1000ms);
+            events.RescheduleEvent(EVENT_BURST_OF_TIME, 13000ms);
+            events.RescheduleEvent(EVENT_WANING_TIME_PARTICLE_SUMMON, 50000ms);
+            events.RescheduleEvent(EVENT_TIME_BOMB, 20000ms);
+            events.RescheduleEvent(EVENT_TEMPORAL_ORB_FIRST_WAVE, 30000ms);
+            events.RescheduleEvent(EVENT_TEMPORAL_ORB_SECOND_WAVE, 31000ms);
+            events.RescheduleEvent(EVENT_POWER_OVERWHELMING, 55000ms);
             me->CastStop();
             me->RemoveAura(SPELL_POWER_OVERWHELMING_STACKS);
             Talk(SAY_SPEED_SLOW_FIRST);
@@ -180,14 +180,14 @@ public:
 
         void StartNormalSpeed()
         {
-            events.RescheduleEvent(EVENT_TIME_RELEASE, 5000);
-            events.RescheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 11000);
-            events.RescheduleEvent(EVENT_BURST_OF_TIME, 13000);
-            events.RescheduleEvent(EVENT_WANING_TIME_PARTICLE_SUMMON, 35000);
-            events.RescheduleEvent(EVENT_TIME_BOMB, 35000);
-            events.RescheduleEvent(EVENT_TEMPORAL_ORB_FIRST_WAVE, 48000);
-            events.RescheduleEvent(EVENT_TEMPORAL_ORB_SECOND_WAVE, 49000);
-            events.RescheduleEvent(EVENT_POWER_OVERWHELMING, 55000);
+            events.RescheduleEvent(EVENT_TIME_RELEASE, 5000ms);
+            events.RescheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 11000ms);
+            events.RescheduleEvent(EVENT_BURST_OF_TIME, 13000ms);
+            events.RescheduleEvent(EVENT_WANING_TIME_PARTICLE_SUMMON, 35000ms);
+            events.RescheduleEvent(EVENT_TIME_BOMB, 35000ms);
+            events.RescheduleEvent(EVENT_TEMPORAL_ORB_FIRST_WAVE, 48000ms);
+            events.RescheduleEvent(EVENT_TEMPORAL_ORB_SECOND_WAVE, 49000ms);
+            events.RescheduleEvent(EVENT_POWER_OVERWHELMING, 55000ms);
             me->CastStop();
             me->RemoveAura(SPELL_POWER_OVERWHELMING_STACKS);
             Talk(SAY_SPEED_NORMAL);
@@ -200,12 +200,12 @@ public:
 
         void StartFastSpeed()
         {
-            events.RescheduleEvent(EVENT_TIME_RELEASE, 10000);
-            events.RescheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 1000);
-            events.RescheduleEvent(EVENT_BURST_OF_TIME, 5000);
-            events.RescheduleEvent(EVENT_WANING_TIME_PARTICLE_SUMMON, 45000);
-            events.RescheduleEvent(EVENT_TIME_BOMB, 5000);
-            events.RescheduleEvent(EVENT_POWER_OVERWHELMING, 55000);
+            events.RescheduleEvent(EVENT_TIME_RELEASE, 10000ms);
+            events.RescheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 1000ms);
+            events.RescheduleEvent(EVENT_BURST_OF_TIME, 5000ms);
+            events.RescheduleEvent(EVENT_WANING_TIME_PARTICLE_SUMMON, 45000ms);
+            events.RescheduleEvent(EVENT_TIME_BOMB, 5000ms);
+            events.RescheduleEvent(EVENT_POWER_OVERWHELMING, 55000ms);
             me->CastStop();
             me->RemoveAura(SPELL_POWER_OVERWHELMING_STACKS);
             Talk(SAY_SPEED_FAST_FIRST);
@@ -226,9 +226,9 @@ public:
             _triggersCount = 0;
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
-            _EnterCombat();
+            _JustEngagedWith(who);
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
             StartNormalSpeed();
             events.SetPhase(EVENT_PHASE_NORMAL_SLOW_FAST);
@@ -307,11 +307,11 @@ public:
                         DoCastAOE(SPELL_BURST_OF_TIME_AREA, true);
 
                         if (me->HasAura(SPELL_SPEED_SLOW))
-                            events.ScheduleEvent(EVENT_BURST_OF_TIME, 6000);
+                            events.ScheduleEvent(EVENT_BURST_OF_TIME, 6000ms);
                         else if (me->HasAura(SPELL_SPEED_NORMAL))
-                            events.ScheduleEvent(EVENT_BURST_OF_TIME, 5000);
+                            events.ScheduleEvent(EVENT_BURST_OF_TIME, 5000ms);
                         else if (me->HasAura(SPELL_SPEED_FAST))
-                            events.ScheduleEvent(EVENT_BURST_OF_TIME, 4000);
+                            events.ScheduleEvent(EVENT_BURST_OF_TIME, 4000ms);
                         _wavesBurstOfTimeCount--;
                     }
                     break;
@@ -321,17 +321,17 @@ public:
                         DoCastAOE(SPELL_TIME_RELEASE_AREA, true);
 
                         if (me->HasAura(SPELL_SPEED_SLOW))
-                            events.ScheduleEvent(EVENT_TIME_RELEASE, 23000);
+                            events.ScheduleEvent(EVENT_TIME_RELEASE, 23000ms);
                         else if (me->HasAura(SPELL_SPEED_NORMAL))
-                            events.ScheduleEvent(EVENT_TIME_RELEASE, 15000);
+                            events.ScheduleEvent(EVENT_TIME_RELEASE, 15000ms);
                         else if (me->HasAura(SPELL_SPEED_FAST))
-                            events.ScheduleEvent(EVENT_TIME_RELEASE, urand(10000, 15000));
+                            events.ScheduleEvent(EVENT_TIME_RELEASE, Milliseconds(urand(10000, 15000)));
                         _wavesTimeReleaseCount--;
                     }
                     break;
                 case EVENT_TEMPORAL_ORB_FIRST_WAVE:
                     for (uint8 i = 0; i < 36; i++)
-                        me->CastSpell(temporalOrbsSpawnPosition.GetPositionX(), temporalOrbsSpawnPosition.GetPositionY(), temporalOrbsSpawnPosition.GetPositionZ(), SPELL_TEMPORAL_ORB_AREATRIGGER_FIRST, true);
+                        me->CastSpell(CastSpellTargetArg(temporalOrbsSpawnPosition), SPELL_TEMPORAL_ORB_AREATRIGGER_FIRST, CastSpellExtraArgs(true));
                     for (auto at : me->GetAreaTriggers(SPELL_TEMPORAL_ORB_AREATRIGGER_FIRST))
                     {
                         at->AI()->DoAction(_triggersCount);
@@ -341,7 +341,7 @@ public:
                     break;
                 case EVENT_TEMPORAL_ORB_SECOND_WAVE:
                     for (uint8 i = 0; i < 36; i++)
-                        me->CastSpell(temporalOrbsSpawnPosition.GetPositionX(), temporalOrbsSpawnPosition.GetPositionY(), temporalOrbsSpawnPosition.GetPositionZ(), SPELL_TEMPORAL_ORB_AREATRIGGER_SECOND, true);
+                        me->CastSpell(CastSpellTargetArg(temporalOrbsSpawnPosition), SPELL_TEMPORAL_ORB_AREATRIGGER_SECOND, CastSpellExtraArgs(true));
                     for (auto at : me->GetAreaTriggers(SPELL_TEMPORAL_ORB_AREATRIGGER_SECOND))
                     {
                         at->AI()->DoAction(_triggersCount);
@@ -350,7 +350,7 @@ public:
                     break;
                 case EVENT_CHRONOMETRIC_PARTICLES:
                     DoCastVictim(SPELL_CHRONOMETRIC_PARTICLES);
-                    events.ScheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 6000);
+                    events.ScheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 6000ms);
                     break;
                 case EVENT_TIME_BOMB:
                     DoCastAOE(SPELL_TIME_BOMB_AREA);
@@ -359,7 +359,7 @@ public:
                 {
                     Talk(SAY_WANING_TIME_PARTICLE);
                     uint8 randPos = urand(0, 1);
-                    me->CastSpell(waningTimeParticleSpawnPositions[randPos].GetPositionX(), waningTimeParticleSpawnPositions[randPos].GetPositionY(), waningTimeParticleSpawnPositions[randPos].GetPositionZ(), SPELL_WANING_TIME_PARTICLE_SUMMON, true);
+                    me->CastSpell(CastSpellTargetArg(waningTimeParticleSpawnPositions[randPos]), SPELL_WANING_TIME_PARTICLE_SUMMON, CastSpellExtraArgs(true));
                     break;
                 }
                 case EVENT_POWER_OVERWHELMING:
@@ -371,7 +371,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -399,13 +399,13 @@ public:
             _instance = creature->GetInstanceScript();
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             _ownerGuid = summoner->GetGUID();
             me->SetControlled(true, UNIT_STATE_ROOT);
             DoCastSelf(SPELL_PASSAGE_OF_TIME);
-            events.ScheduleEvent(EVENT_CHRONOMATE, 5000);
-            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000);
+            events.ScheduleEvent(EVENT_CHRONOMATE, 5000ms);
+            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000ms);
             _instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me, 1);
         }
 
@@ -418,10 +418,10 @@ public:
             if (auto summoner = ObjectAccessor::GetCreature(*me, _ownerGuid))
             {
                 summoner->CastSpell(me, SPELL_TEMPORAL_RIFT_SUMMON, true);
-                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX(), me->GetPositionY() - 5, me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000);
-                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX() + 5, me->GetPositionY(), me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000);
-                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX(), me->GetPositionY() + 5, me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000);
-                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX() - 5, me->GetPositionY(), me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000);
+                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX(), me->GetPositionY() - 5, me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10s);
+                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX() + 5, me->GetPositionY(), me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10s);
+                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX(), me->GetPositionY() + 5, me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10s);
+                summoner->SummonCreature(NPC_FRAGMENTED_TIME_PARTICLE, me->GetPositionX() - 5, me->GetPositionY(), me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10s);
             }
         }
 
@@ -437,34 +437,35 @@ public:
                 switch (eventId)
                 {
                 case EVENT_CHRONOMATE:
-                    if (auto target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 0, true))
+                    if (auto target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 0, true))
                         DoCast(target, SPELL_CHRONOMATE);
-                    else if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                    else if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                         DoCast(target, SPELL_CHRONOMATE);
-                    events.ScheduleEvent(EVENT_CHRONOMATE, 5000);
+                    events.ScheduleEvent(EVENT_CHRONOMATE, 5000ms);
                     break;
                 case EVENT_WARP_NIGHTWELL:
                     DoCastSelf(SPELL_WARP_NIGHTWELL);
                     if (auto summoner = ObjectAccessor::GetCreature(*me, _ownerGuid))
                     {
                         if (summoner->HasAura(SPELL_SPEED_SLOW))
-                            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000);
+                            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000ms);
                         else if (summoner->HasAura(SPELL_SPEED_NORMAL))
-                            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 5000);
+                            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 5000ms);
                         else if (summoner->HasAura(SPELL_SPEED_FAST))
-                            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 1000);
+                            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 1000ms);
                     }
                     break;
                 default:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
     private:
         ObjectGuid _ownerGuid;
         InstanceScript* _instance;
+        EventMap events;
     };
 
     CreatureAI* GetAI(Creature* creature) const override
@@ -483,12 +484,12 @@ public:
     {
         npc_fragmented_time_particleAI(Creature* creature) : ScriptedAI(creature) { }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             me->SetControlled(true, UNIT_STATE_ROOT);
             DoCastSelf(SPELL_PASSAGE_OF_TIME);
-            events.ScheduleEvent(EVENT_CHRONOMATE, 5000);
-            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000);
+            events.ScheduleEvent(EVENT_CHRONOMATE, 5000ms);
+            events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000ms);
         }
 
         void JustDied(Unit* /*killer*/)
@@ -509,22 +510,25 @@ public:
                 switch (eventId)
                 {
                 case EVENT_CHRONOMATE:
-                    if (auto target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 0, true))
+                    if (auto target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 0, true))
                         DoCast(target, SPELL_CHRONOMATE);
-                    else if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                    else if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                         DoCast(target, SPELL_CHRONOMATE);
-                    events.ScheduleEvent(EVENT_CHRONOMATE, 5000);
+                    events.ScheduleEvent(EVENT_CHRONOMATE, 5000ms);
                     break;
                 case EVENT_WARP_NIGHTWELL:
                     DoCastSelf(SPELL_WARP_NIGHTWELL_SMALL);
-                    events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000);
+                    events.ScheduleEvent(EVENT_WARP_NIGHTWELL, 10000ms);
                     break;
                 default:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
+
+    private:
+        EventMap events;
     };
 
     CreatureAI* GetAI(Creature* creature) const override
@@ -543,12 +547,12 @@ public:
     {
         npc_temporal_riftAI(Creature* creature) : ScriptedAI(creature) { }
 
-        void IsSummonedBy(Unit* /*summoner*/) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCastSelf(SPELL_TEMPORAL_RIFT_VISUAL);
         }
 
-        void OnSpellClick(Unit* /*clicker*/, bool& /*result*/) override
+        void OnSpellClick(Unit* /*clicker*/, bool /*result*/) override
         {
             me->DespawnOrUnsummon();
         }
@@ -562,10 +566,7 @@ public:
 
 // 219984 - Burst Of Time
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_burst_of_time_area_SpellScript : public SpellScript
+class spell_chronomatic_anomaly_burst_of_time_area_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_chronomatic_anomaly_burst_of_time_area_SpellScript);
 
@@ -613,15 +614,9 @@ public:
         }
     };
 
-    {
-    }
-
 // 206610 - Time Release
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_time_release_area_SpellScript : public SpellScript
+class spell_chronomatic_anomaly_time_release_area_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_chronomatic_anomaly_time_release_area_SpellScript);
 
@@ -668,18 +663,18 @@ public:
 
             if (caster->HasAura(SPELL_SPEED_SLOW))
             {
-                caster->CastCustomSpell(SPELL_TIME_RELEASE_ABSORB, SPELLVALUE_BASE_POINT0, GetEffectValue() / 3, target, TRIGGERED_FULL_MASK);
-                target->CastCustomSpell(SPELL_TIME_RELEASE_RED, SPELLVALUE_BASE_POINT0, GetEffectValue() / 3, target, TRIGGERED_FULL_MASK);
+                caster->CastSpell(target, SPELL_TIME_RELEASE_ABSORB, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, GetEffectValue() / 3));
+                target->CastSpell(target, SPELL_TIME_RELEASE_RED, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, GetEffectValue() / 3));
             }
             else if (caster->HasAura(SPELL_SPEED_NORMAL))
             {
-                caster->CastCustomSpell(SPELL_TIME_RELEASE_ABSORB, SPELLVALUE_BASE_POINT0, GetEffectValue() / 2, target, TRIGGERED_FULL_MASK);
-                target->CastCustomSpell(SPELL_TIME_RELEASE_RED, SPELLVALUE_BASE_POINT0, GetEffectValue() / 2, target, TRIGGERED_FULL_MASK);
+                caster->CastSpell(target, SPELL_TIME_RELEASE_ABSORB, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, GetEffectValue() / 2));
+                target->CastSpell(target, SPELL_TIME_RELEASE_RED, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, GetEffectValue() / 2));
             }
             else if (caster->HasAura(SPELL_SPEED_FAST))
             {
-                caster->CastCustomSpell(SPELL_TIME_RELEASE_ABSORB, SPELLVALUE_BASE_POINT0, GetEffectValue(), target, TRIGGERED_FULL_MASK);
-                target->CastCustomSpell(SPELL_TIME_RELEASE_RED, SPELLVALUE_BASE_POINT0, GetEffectValue(), target, TRIGGERED_FULL_MASK);
+                caster->CastSpell(target, SPELL_TIME_RELEASE_ABSORB, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, GetEffectValue()));
+                target->CastSpell(target, SPELL_TIME_RELEASE_RED, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, GetEffectValue()));
             }
 
             if (caster->HasAura(SPELL_SPEED_SLOW))
@@ -730,15 +725,9 @@ public:
         }
     };
 
-    {
-    }
-
 // 206609 - Time Release
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_time_release_absorb_AuraScript : public AuraScript
+class spell_chronomatic_anomaly_time_release_absorb_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_chronomatic_anomaly_time_release_absorb_AuraScript);
 
@@ -789,7 +778,7 @@ public:
 
             if (curAbsorb <= countForYellow && curAbsorb >= countForGreen)
             {
-                target->CastCustomSpell(SPELL_TIME_RELEASE_YELLOW, SPELLVALUE_BASE_POINT0, curAbsorb, target, TRIGGERED_FULL_MASK);
+                target->CastSpell(target, SPELL_TIME_RELEASE_YELLOW, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, curAbsorb));
 
                 if (Aura* timeReleaseYellow = target->GetAura(SPELL_TIME_RELEASE_YELLOW))
                 {
@@ -799,7 +788,7 @@ public:
             }
             else if (curAbsorb <= countForGreen)
             {
-                target->CastCustomSpell(SPELL_TIME_RELEASE_GREEN, SPELLVALUE_BASE_POINT0, curAbsorb, target, TRIGGERED_FULL_MASK);
+                target->CastSpell(target, SPELL_TIME_RELEASE_GREEN, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, curAbsorb));
 
                 if (Aura* timeReleaseGreen = target->GetAura(SPELL_TIME_RELEASE_GREEN))
                 {
@@ -809,7 +798,7 @@ public:
             }
             else if (curAbsorb)
             {
-                target->CastCustomSpell(SPELL_TIME_RELEASE_RED, SPELLVALUE_BASE_POINT0, curAbsorb, target, TRIGGERED_FULL_MASK);
+                target->CastSpell(target, SPELL_TIME_RELEASE_RED, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, curAbsorb));
 
                 if (Aura* timeReleaseRed = target->GetAura(SPELL_TIME_RELEASE_RED))
                 {
@@ -827,7 +816,7 @@ public:
             if (!caster || !target || removeMode != AURA_REMOVE_BY_EXPIRE)
                 return;
 
-            caster->CastCustomSpell(SPELL_TIME_RELEASE_DAMAGE, SPELLVALUE_BASE_POINT0, aurEff->GetAmount(), caster, TRIGGERED_FULL_MASK);
+            caster->CastSpell(caster, SPELL_TIME_RELEASE_DAMAGE, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, aurEff->GetAmount()));
         }
 
         void Register() override
@@ -842,15 +831,9 @@ public:
         uint32 curAbsorb;
     };
 
-    {
-    }
-
 // 206607 - Chronometric Particles
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_chronometric_particles_AuraScript : public AuraScript
+class spell_chronomatic_anomaly_chronometric_particles_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_chronomatic_anomaly_chronometric_particles_AuraScript);
 
@@ -900,15 +883,10 @@ public:
             OnEffectApply += AuraEffectApplyFn(spell_chronomatic_anomaly_chronometric_particles_AuraScript::HandleEffectApply, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);
         }
     };
-    {
-    }
 
 // 206618 - Time Bomb Area
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_time_bomb_area_SpellScript : public SpellScript
+class spell_chronomatic_anomaly_time_bomb_area_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_chronomatic_anomaly_time_bomb_area_SpellScript);
 
@@ -925,7 +903,8 @@ public:
                 if (!player)
                     return true;
 
-                if (player->GetRoleForGroup() == ROLE_TANK)
+                ChrSpecializationEntry const* spec = player->GetPrimarySpecializationEntry();
+                if (spec && spec->GetRole() == ChrSpecializationRole::Tank)
                     return true;
                 return false;
             });
@@ -953,15 +932,9 @@ public:
         }
     };
 
-    {
-    }
-
 // 206617 - Time Bomb Periodic
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_time_bomb_periodic_AuraScript : public AuraScript
+class spell_chronomatic_anomaly_time_bomb_periodic_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_chronomatic_anomaly_time_bomb_periodic_AuraScript);
 
@@ -1026,15 +999,9 @@ public:
         }
     };
 
-    {
-    }
-
 // 206615 - Time Bomb Damage
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_time_bomb_damage_SpellScript : public SpellScript
+class spell_chronomatic_anomaly_time_bomb_damage_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_chronomatic_anomaly_time_bomb_damage_SpellScript);
 
@@ -1057,15 +1024,9 @@ public:
         }
     };
 
-    {
-    }
-
 // 212109 - Temporal Smash Jump
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_temporal_smash_SpellScript : public SpellScript
+class spell_chronomatic_anomaly_temporal_smash_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_chronomatic_anomaly_temporal_smash_SpellScript);
 
@@ -1083,31 +1044,25 @@ public:
 
             if (WorldLocation const* dest = GetExplTargetDest())
             {
-                int32 speedxy = caster->GetExactDist2d(dest);
-                int32 speedz = 25;
+                Position destPos{ dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ() };
+                float speedxy = caster->GetExactDist2d(destPos);
+                float speedz = 25.0f;
                 JumpArrivalCastArgs arrivalCast;
                 arrivalCast.SpellId = SPELL_TEMPORAL_SMASH_VISUAL;
                 arrivalCast.Target = target->GetGUID();
-                //arrivalCast.Triggered = true;
-                caster->GetMotionMaster()->MoveJump(*dest, speedxy, speedz, 0, false, &arrivalCast);
+                caster->GetMotionMaster()->MoveJump(EVENT_JUMP, destPos, speedxy, {}, speedz, {}, false, false, {}, &arrivalCast);
             }
         }
 
         void Register() override
         {
-            OnEffectHitTarget += SpellEffectFn(spell_chronomatic_anomaly_temporal_smash_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_DASH);
+            OnEffectHitTarget += SpellEffectFn(spell_chronomatic_anomaly_temporal_smash_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_CHARGE);
         }
     };
 
-    {
-    }
-
 // 212115 - Temporal Smash Dest
 // 7.1.5
-{
-public:
-
-    class spell_chronomatic_anomaly_temporal_smash_dest_SpellScript : public SpellScript
+class spell_chronomatic_anomaly_temporal_smash_dest_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_chronomatic_anomaly_temporal_smash_dest_SpellScript);
 
@@ -1132,9 +1087,6 @@ public:
             OnEffectHitTarget += SpellEffectFn(spell_chronomatic_anomaly_temporal_smash_dest_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_DUMMY);
         }
     };
-
-    {
-    }
 
 // 11521 - Temporal Orb
 // 7.1.5
@@ -1164,7 +1116,7 @@ public:
             caster->CastSpell(target, SPELL_TEMPORAL_ORB_DAMAGE, true);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             Player* target = unit->ToPlayer();
             if (!target)

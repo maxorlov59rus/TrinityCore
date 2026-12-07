@@ -367,7 +367,7 @@ struct npc_oblivion_sphere : public ScriptedAI
     {
         me->SetReactState(REACT_PASSIVE);
         SetCombatMovement(false);
-        me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
     }
 
     void Reset() override
@@ -400,7 +400,7 @@ enum Xalzaix
 struct npc_xalzaix : public ScriptedAI
 {
     npc_xalzaix(Creature* creature) : ScriptedAI(creature) {
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
 private:
@@ -463,7 +463,7 @@ private:
 void AddSC_boss_mythrax()
 {
     RegisterCreatureAI(boss_mythrax);
-    RegisterAuraScript(aura_imminent_ruin);
+    RegisterSpellScript(aura_imminent_ruin);
     RegisterCreatureAI(npc_oblivion_sphere);
     RegisterCreatureAI(npc_xalzaix);
 }

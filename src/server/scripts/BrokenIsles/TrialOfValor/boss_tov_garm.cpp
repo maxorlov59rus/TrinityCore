@@ -16,6 +16,12 @@
 
 #include "trial_of_valor.h"
 #include "AreaTriggerAI.h"
+#include "Conversation.h"
+#include "Creature.h"
+#include "Player.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellDefines.h"
 
 namespace
 {
@@ -92,6 +98,13 @@ namespace
         PHASE_1 = 1,
         PHASE_2
     };
+
+    enum Actions
+    {
+        ACTION_1 = 1,
+        ACTION_2,
+        ACTION_3
+    };
 }
 
 uint32 RandSpellGuardiansBreath[3] =
@@ -124,6 +137,7 @@ struct boss_garm : BossAI
     uint32 countTarget;
     bool berserkcharge = {};
     bool frothingRage = {};
+    int32 lastPower = 0;
 
     void Reset() override
     {
@@ -136,14 +150,15 @@ struct boss_garm : BossAI
         DespawnAllSummons();
         RemoveDebaffsOnPlayer();
 
-        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNK_6 | UNIT_FLAG_UNK_15);
-        me->SetFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_UNK5);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag2(UNIT_FLAG2_UNINTERACTIBLE_IF_HOSTILE);
         me->SetPower(POWER_ENERGY, 0);
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetReactState(REACT_AGGRESSIVE);
         me->SetControlled(0, UNIT_STATE_ROOT);
         me->RemoveAllAuras();
-        me->AddDelayedEvent(2000, [=]() -> void
+
+        scheduler.Schedule(2s, [this](TaskContext /*context*/)
         {
             for (auto x = 0; x < std::extent<decltype(passengerData)>::value; x++)
             {
@@ -153,7 +168,7 @@ struct boss_garm : BossAI
                     passenger->SetReactState(REACT_PASSIVE);
                 }
                 else
-                    BossAI::EnterEvadeMode();
+                    CreatureAI::EnterEvadeMode();
             }
         });
 
@@ -189,30 +204,27 @@ struct boss_garm : BossAI
                 sum->DespawnOrUnsummon();
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        BossAI::EnterEvadeMode();
+        CreatureAI::EnterEvadeMode(why);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         StartEvents(PHASE_1);
         DoCast(SpellHelyatosis_AddPower);
 
-        if (IsHeroicRaid() || IsNormalRaid())
+        if (me->GetMap()->IsHeroic() || me->GetMap()->IsNormal())
             berserk = 300000;
-        else if (IsMythicRaid())
+        else if (me->GetMap()->IsMythic())
             berserk = 240000;
-        else if (IsLfrRaid())
+        else if (me->GetMap()->IsLFR())
             berserk = 420000;
     }
 
-    void SetPower(Powers power, int32 value) override
+    void OnPowerChanged(int32 value)
     {
-        if (power != POWER_ENERGY || !me->isInCombat())
-            return;
-
         if (value == 0)
         {
             if (!me->HasAura(SpellHelyatosis))
@@ -223,11 +235,11 @@ struct boss_garm : BossAI
         {
             frothingRage = false;
             countTarget = 0;
-            ZoneTalk(SAY_RAID_CAST);
+            Talk(SAY_RAID_CAST);
             me->RemoveAura(SpellHelyatosis);
-            me->AddDelayedEvent(1000, [=]() -> void { me->SetPower(POWER_ENERGY, 0); });
+            scheduler.Schedule(1s, [this](TaskContext /*context*/) { me->SetPower(POWER_ENERGY, 0); });
             DoCast(RandSpellGuardiansBreath[urand(0, 2)]);
-            me->SetFacingTo(me->getVictim());
+            me->SetFacingToObject(me->GetVictim());
         }
 
         if (value == 53 || value == 70)
@@ -237,9 +249,9 @@ struct boss_garm : BossAI
     void JustDied(Unit* /*killer*/) override
     {
         _JustDied();
-        instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, 1962);
+        instance->DoUpdateCriteria(CriteriaType::DefeatDungeonEncounter, 1962);
         RemoveDebaffsOnPlayer();
-        me->CreateConversation(3917);
+        Conversation::CreateConversation(3917, me, me->GetPosition(), ObjectGuid::Empty);
     }
 
     void DoAction(int32 const action) override
@@ -253,30 +265,31 @@ struct boss_garm : BossAI
         {
             frothingRage = true;
             countTarget++;
-            me->AddDelayedEvent(500, [=]() -> void
+            scheduler.Schedule(500ms, [this](TaskContext /*context*/)
             {
                 if (countTarget == 0)
                     return;
 
                 uint32 targets = 0;
-                uint32 StackAuras = 0;
-                uint32 diffRaid = IsMythicRaid() ? 20 : 30;
-                auto threatlist = me->getThreatManager().getThreatList();
+                uint32 stackAuras = 0;
+                uint32 diffRaid = me->GetMap()->IsMythic() ? 20 : 30;
+                auto threatlist = me->GetThreatManager().GetModifiableThreatList();
                 if (!threatlist.empty())
                 {
                     targets = threatlist.size();
-                    StackAuras = (targets - countTarget);
+                    stackAuras = (targets - countTarget);
 
-                    if (StackAuras >= 1 && StackAuras <= diffRaid)
+                    if (stackAuras >= 1 && stackAuras <= diffRaid)
                     {
-                        if (StackAuras > targets)
+                        if (stackAuras > targets)
                             return;
 
-                        me->AddAura(SpellFrothingRage, me, 0, StackAuras);
+                        if (Aura* aura = me->AddAura(SpellFrothingRage, me))
+                            aura->SetStackAmount(static_cast<uint8>(stackAuras));
                     }
                     else if (targets == 1 && countTarget < 1)
                         me->AddAura(SpellFrothingRage, me);
-                    else if (StackAuras < 0)
+                    else if (stackAuras < 0)
                         me->AddAura(SpellFrothingRage, me);
                 }
             });
@@ -284,17 +297,18 @@ struct boss_garm : BossAI
         }
         case ACTION_3:
         {
-            me->AddDelayedEvent(700, [=]() -> void
+            scheduler.Schedule(700ms, [this](TaskContext /*context*/)
             {
                 if (!frothingRage)
                 {
                     uint32 targets = 0;
 
-                    auto threatlist = me->getThreatManager().getThreatList();
+                    auto threatlist = me->GetThreatManager().GetModifiableThreatList();
                     if (!threatlist.empty())
                     {
                         targets = threatlist.size();
-                        me->AddAura(SpellFrothingRage, me, 0, targets);
+                        if (Aura* aura = me->AddAura(SpellFrothingRage, me))
+                            aura->SetStackAmount(static_cast<uint8>(targets));
                     }
                 }
             });
@@ -305,18 +319,18 @@ struct boss_garm : BossAI
         }
     }
 
-    void SpellHit(Unit* /*owner*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*who*/, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
         case SpellHeadlongCharge:
-            me->GetMotionMaster()->MoveJump(456.3476f, 449.91302f, 4.778366f, 30, 30);
-            events.RescheduleEvent(EVENT_HEADLONG_CHARGE_WP, 2000);
+            me->GetMotionMaster()->MoveJump(0, Position(456.3476f, 449.91302f, 4.778366f), 30.0f);
+            events.RescheduleEvent(EVENT_HEADLONG_CHARGE_WP, 2000ms);
             break;
         case SpellGuardiansBreath_1:
         case SpellGuardiansBreath_2:
         case SpellGuardiansBreath_3:
-            me->AddDelayedEvent(500, [=]() -> void
+            scheduler.Schedule(500ms, [this](TaskContext /*context*/)
             {
                 DoCast(me, SpellFieryPhlegmAOE, true);
                 DoCast(me, SpellDarkDischargeAOE, true);
@@ -335,27 +349,27 @@ struct boss_garm : BossAI
         {
         case PHASE_1:
             DoCast(SpellHelyatosis);
-            events.RescheduleEvent(EVENT_OFF_THE_LEASH, 30000);
-            events.RescheduleEvent(EVENT_FLAME_LICK, 12000);
-            events.RescheduleEvent(EVENT_FROST_LICK, 24000);
-            events.RescheduleEvent(EVENT_SHADOW_LICK, 27000);
+            events.RescheduleEvent(EVENT_OFF_THE_LEASH, 30000ms);
+            events.RescheduleEvent(EVENT_FLAME_LICK, 12000ms);
+            events.RescheduleEvent(EVENT_FROST_LICK, 24000ms);
+            events.RescheduleEvent(EVENT_SHADOW_LICK, 27000ms);
 
-            if (IsMythicRaid())
+            if (me->GetMap()->IsMythic())
             {
-                events.RescheduleEvent(EVENT_FLAMING_VOLATILE_FOAM, 10000);
-                events.RescheduleEvent(EVENT_BRINEY_VOLATILE_FOAM, 10000);
-                events.RescheduleEvent(EVENT_SHADOWY_VOLATILE_FOAM, 10000);
+                events.RescheduleEvent(EVENT_FLAMING_VOLATILE_FOAM, 10000ms);
+                events.RescheduleEvent(EVENT_BRINEY_VOLATILE_FOAM, 10000ms);
+                events.RescheduleEvent(EVENT_SHADOWY_VOLATILE_FOAM, 10000ms);
             }
             break;
         case PHASE_2:
             me->RemoveAura(SpellHelyatosis);
-            me->StopAttack(true);
+            me->AttackStop();
 
             DoCast(SpellClearAllDebuffs);
             DoCast(SpellOffTheLeash);
 
-            events.RescheduleEvent(EVENT_ROARING_LEAP, 2000);
-            events.RescheduleEvent(EVENT_HEADLONG_CHARGE, 7000);
+            events.RescheduleEvent(EVENT_ROARING_LEAP, 2000ms);
+            events.RescheduleEvent(EVENT_HEADLONG_CHARGE, 7000ms);
             break;
         }
     }
@@ -367,13 +381,13 @@ struct boss_garm : BossAI
             switch (data)
             {
             case 1:
-                events.RescheduleEvent(EVENT_POINT_2, 100);
+                events.RescheduleEvent(EVENT_POINT_2, 100ms);
                 break;
             case 2:
-                events.RescheduleEvent(EVENT_POINT_3, 100);
+                events.RescheduleEvent(EVENT_POINT_3, 100ms);
                 break;
             case 3:
-                events.RescheduleEvent(EVENT_POINT_COMPLETE, 100);
+                events.RescheduleEvent(EVENT_POINT_COMPLETE, 100ms);
                 break;
             }
         }
@@ -391,9 +405,21 @@ struct boss_garm : BossAI
         if (!UpdateVictim())
             return;
 
-        if (CheckHomeDistToEvade(diff, 60.0f))
+        if (me->GetDistance(me->GetHomePosition()) > 60.0f)
+        {
+            EnterEvadeMode(EvadeReason::Other);
             return;
+        }
 
+        int32 power = me->GetPower(POWER_ENERGY);
+        if (power != lastPower)
+        {
+            lastPower = power;
+            if (me->IsInCombat())
+                OnPowerChanged(power);
+        }
+
+        scheduler.Update(diff);
         events.Update(diff);
 
         if (me->HasUnitState(UNIT_STATE_CASTING))
@@ -419,32 +445,32 @@ struct boss_garm : BossAI
                 DoCast(SpellHeadlongChargeDmg);
 
                 me->SetControlled(0, UNIT_STATE_ROOT);
-                me->StopAttack(true);
+                me->AttackStop();
                 me->GetMotionMaster()->MovePoint(1, WPphaseTwo[0]);
                 break;
             case EVENT_ROARING_LEAP:
                 me->SetControlled(1, UNIT_STATE_ROOT);
                 DoCast(SpellRoaringLeap);
-                events.RescheduleEvent(EVENT_ROARING_LEAP_JUMP, 2000);
+                events.RescheduleEvent(EVENT_ROARING_LEAP_JUMP, 2000ms);
                 break;
             case EVENT_ROARING_LEAP_JUMP:
                 me->SetControlled(0, UNIT_STATE_ROOT);
 
-                if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 15.0f, true))
+                if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 15.0f, true))
                     DoCast(target, SpellRoaringLeapJump);
                 break;
             case EVENT_FLAME_LICK:
                 if (eventPhase != PHASE_2)
                 {
                     DoCast(SpellFlameLick);
-                    events.RescheduleEvent(EVENT_FLAME_LICK, 13000);
+                    events.RescheduleEvent(EVENT_FLAME_LICK, 13000ms);
                 }
                 break;
             case EVENT_FROST_LICK:
                 if (eventPhase != PHASE_2)
                 {
                     DoCast(SpellFrostLick);
-                    events.RescheduleEvent(EVENT_FROST_LICK, 24000);
+                    events.RescheduleEvent(EVENT_FROST_LICK, 24000ms);
                 }
                 break;
             case EVENT_SHADOW_LICK:
@@ -452,14 +478,14 @@ struct boss_garm : BossAI
                     return;
 
                 DoCast(SpellShadowLick);
-                events.RescheduleEvent(EVENT_SHADOW_LICK, 27000);
+                events.RescheduleEvent(EVENT_SHADOW_LICK, 27000ms);
                 break;
             case EVENT_POINT_2:
-                me->StopAttack(true);
+                me->AttackStop();
                 me->GetMotionMaster()->MovePoint(2, WPphaseTwo[1]);
                 break;
             case EVENT_POINT_3:
-                me->StopAttack(true);
+                me->AttackStop();
                 me->GetMotionMaster()->MovePoint(3, WPphaseTwo[2]);
                 break;
             case EVENT_POINT_COMPLETE:
@@ -472,31 +498,31 @@ struct boss_garm : BossAI
             case EVENT_FLAMING_VOLATILE_FOAM:
                 if (eventPhase != PHASE_2)
                 {
-                    if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true))
+                    if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                         if (!target->HasAura(SpellFlamingVolatileFoam) && !target->HasAura(SpellBrineyVolatileFoam) && !target->HasAura(SpellShadowyVolatileFoam))
                             me->AddAura(SpellFlamingVolatileFoam, target);
 
-                    events.RescheduleEvent(EVENT_FLAMING_VOLATILE_FOAM, 30000);
+                    events.RescheduleEvent(EVENT_FLAMING_VOLATILE_FOAM, 30000ms);
                 }
                 break;
             case EVENT_BRINEY_VOLATILE_FOAM:
                 if (eventPhase != PHASE_2)
                 {
-                    if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true))
+                    if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                         if (!target->HasAura(SpellFlamingVolatileFoam) && !target->HasAura(SpellBrineyVolatileFoam) && !target->HasAura(SpellShadowyVolatileFoam))
                             me->AddAura(SpellBrineyVolatileFoam, target);
 
-                    events.RescheduleEvent(EVENT_BRINEY_VOLATILE_FOAM, 30000);
+                    events.RescheduleEvent(EVENT_BRINEY_VOLATILE_FOAM, 30000ms);
                 }
                  break;
             case EVENT_SHADOWY_VOLATILE_FOAM:
                 if (eventPhase != PHASE_2)
                 {
-                    if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true))
+                    if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                         if (!target->HasAura(SpellFlamingVolatileFoam) && !target->HasAura(SpellBrineyVolatileFoam) && !target->HasAura(SpellShadowyVolatileFoam))
                             me->AddAura(SpellShadowyVolatileFoam, target);
 
-                    events.RescheduleEvent(EVENT_SHADOWY_VOLATILE_FOAM, 30000);
+                    events.RescheduleEvent(EVENT_SHADOWY_VOLATILE_FOAM, 30000ms);
                 }
                 break;
             }
@@ -514,7 +540,7 @@ struct boss_garm : BossAI
             else
                 berserk -= diff;
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -563,7 +589,7 @@ class spell_multi_headed : public SpellScript
         if (!caster)
             return;
 
-        if (auto target = caster->getVictim())
+        if (auto target = caster->GetVictim())
             m_target = target->GetGUID();
     }
 
@@ -902,7 +928,7 @@ struct at_guardians_breath : AreaTriggerAI
 
     uint32 targetCounts{};
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*spell*/) override
     {
         targetCounts = 0;
     }
@@ -917,7 +943,7 @@ struct at_guardians_breath : AreaTriggerAI
             caster->GetAI()->DoAction(ACTION_3);
     }
 
-    void BeforeRemove(Unit* target)
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/)
     {
         Unit* caster = at->GetCaster()->ToCreature();
         if (!caster || !target)
@@ -937,7 +963,7 @@ struct at_guardians_breath : AreaTriggerAI
 void AddSC_boss_garm()
 {
     RegisterCreatureAI(boss_garm);
-    RegisterAuraScript(spell_multi_headed_aura);
+    RegisterSpellScript(spell_multi_headed_aura);
     RegisterSpellScript(spell_multi_headed);
     RegisterSpellScript(spell_flaming_volatile_foam);
     RegisterSpellScript(spell_briney_volatile_foam);
@@ -946,8 +972,8 @@ void AddSC_boss_garm()
     RegisterSpellScript(spell_salty_spittle);
     RegisterSpellScript(spell_dark_discharge);
     RegisterSpellScript(spell_fiery_phlegm);
-    RegisterAuraScript(spell_flaming_volatile_foam_dispell);
-    RegisterAuraScript(spell_briney_volatile_foam_dispell);
-    RegisterAuraScript(spell_shadowy_volatile_foam_dispell);
+    RegisterSpellScript(spell_flaming_volatile_foam_dispell);
+    RegisterSpellScript(spell_briney_volatile_foam_dispell);
+    RegisterSpellScript(spell_shadowy_volatile_foam_dispell);
     RegisterAreaTriggerAI(at_guardians_breath);
 }

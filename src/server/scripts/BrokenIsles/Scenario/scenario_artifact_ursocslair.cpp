@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,14 +15,20 @@
  */
 
 
-#include "Log.h"
-#include "Scenario.h"
+#include "Creature.h"
+#include "EventMap.h"
 #include "GameObject.h"
+#include "GameObjectAI.h"
 #include "InstanceScenario.h"
+#include "InstanceScript.h"
+#include "Log.h"
+#include "Map.h"
 #include "PhasingHandler.h"
+#include "Player.h"
 #include "SceneMgr.h"
 #include "ScriptMgr.h"
-#include "ObjectMgr.h"
+#include "ScriptedCreature.h"
+#include "TemporarySummon.h"
 
 enum DataTypes
 {
@@ -76,7 +82,7 @@ enum DataTypes
     TEST_EVENT = 9999,
 };
 
-struct SpawnData
+struct ScenarioSpawnData
 {
     uint32 event, npcId;
     float X;
@@ -85,7 +91,7 @@ struct SpawnData
     float orientation;
 };
 
-SpawnData const spawnData[] =
+ScenarioSpawnData const spawnData[] =
 {
     { EVENT_STEP_1, NPC_ROTHOOF_SHADOWSTALKER_101388, -12224.7998f, -13092.7f,      326.7f,     5.703f },
     { EVENT_STEP_1, NPC_ROTHOOF_SHADOWSTALKER_101388, -12214.0f,    -13129.0f,      326.56f,    0.872626f },
@@ -136,12 +142,18 @@ SpawnData const spawnData[] =
 };
 
 
-struct scenario_artifact_ursocslair : public InstanceScript
+struct scenario_artifact_ursocslair : public InstanceMapScript
 {
-    scenario_artifact_ursocslair(InstanceMap* map) : InstanceScript(map) { }
+    scenario_artifact_ursocslair() : InstanceMapScript("scenario_artifact_ursocslair", 1536) { }
 
-    void Initialize() override
+    struct scenario_artifact_ursocslair_InstanceMapScript : public InstanceScript
     {
+    scenario_artifact_ursocslair_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+
+    void Create() override
+    {
+        InstanceScript::Create();
+
         SetBossNumber(DATA_MAX_ENCOUNTERS);
         //events.ScheduleEvent(DATA_STEP_1, 3s);
         SetData(DATA_CLAWS_OF_URSOC, NOT_STARTED);
@@ -183,15 +195,16 @@ struct scenario_artifact_ursocslair : public InstanceScript
         default:
             break;
         }
+        return 0;
     }
 
-    void LoadNPC(uint32 event, const SpawnData* data)
+    void LoadNPC(uint32 event, const ScenarioSpawnData* data)
     {
         while (data->event)
         {
             if (data->event == event)
             {
-                    if (TempSummon* personalCreature = instance->SummonCreature(data->npcId, Position(data->X,data->Y,data->Z,data->orientation), NULL, 600000, 0, true))
+                    if (TempSummon* personalCreature = instance->SummonCreature(data->npcId, Position(data->X,data->Y,data->Z,data->orientation), nullptr, Minutes(10)))
                     {
                         m_targetMobs.insert(personalCreature->GetGUID());
                     }
@@ -222,16 +235,16 @@ struct scenario_artifact_ursocslair : public InstanceScript
         if (StepID < EVENT_STEP_8)
         {
             ++StepID;
-            if(Scenario* scenario=instance->GetInstanceScenario())
-                scenario->CompleteCurrStep();
+            if(InstanceScenario* scenario=instance->GetInstanceScenario())
+                scenario->CompleteStep(scenario->GetStep());
 
             //SendScenarioState(ScenarioData(SCENARIO_ID, GetStepID()));
         }
         else if(StepID == EVENT_STEP_8)
         {
             if(!isComplete)
-                if (Scenario* scenario = instance->GetInstanceScenario())
-                    scenario->CompleteCurrStep();
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteStep(scenario->GetStep());
                // SendScenarioState(ScenarioData(SCENARIO_ID, GetStepID()));
             if (GameObject* go =instance->GetGameObject(GUID_CYLINDER_COLLISION))
             {
@@ -240,7 +253,7 @@ struct scenario_artifact_ursocslair : public InstanceScript
                 go->DestroyForNearbyPlayers();
             }
             ///COMPLETE SCENARIO
-            if (Scenario* scenario = instance->GetInstanceScenario())
+            if (InstanceScenario* scenario = instance->GetInstanceScenario())
                 scenario->CompleteScenario();
         }
 
@@ -248,11 +261,12 @@ struct scenario_artifact_ursocslair : public InstanceScript
 
     void OnPlayerEnter(Player* player) override
     {
+        InstanceScript::OnPlayerEnter(player);
         //instance->GetInstanceScenario()->SendScenarioEvent(player, 46437);
         ///first talk
         TC_LOG_ERROR("server.worldserver", "====================scenario_artifact_ursocslair====================== ");
-        //DoUpdateCriteria(CRITERIA_TYPE_SEND_EVENT_SCENARIO, 46437, 0, nullptr);
-        //DoUpdateCriteria(CRITERIA_TYPE_SEND_EVENT_SCENARIO, 47340, 0, nullptr);
+        //DoUpdateCriteria(CRITERIA_TYPE_ACHIEVEMENT, 46437, 0, nullptr);
+        //DoUpdateCriteria(CRITERIA_TYPE_ACHIEVEMENT, 47340, 0, nullptr);
         //Scenario::CompleteScenario();
         //SendScenarioState(ScenarioData(SCENARIO_ID, DATA_STEP_2));
         if (!isIntr)
@@ -260,19 +274,11 @@ struct scenario_artifact_ursocslair : public InstanceScript
             isIntr = true;
             events.ScheduleEvent(SCENE_PLAYER_ENTER, 5s);
         }
-        events.ScheduleEvent(TEST_EVENT, 10 * IN_MILLISECONDS);
+        events.ScheduleEvent(TEST_EVENT, 10s);
         if (InstanceScenario* scenario = instance->GetInstanceScenario())
         {
-            DoUpdateCriteria(CRITERIA_TYPE_SEND_EVENT_SCENARIO, 46437, 0, nullptr);
-            //scenario->CompleteCurrStep();
-            //TC_LOG_ERROR("server.worldserver", "====================scenario_artifact_ursocslair  InstanceScenario====================== ");
-            //scenario->CompleteScenario();
-            //scenario->CompleteScenario();
-            //UpdateCriteria(CRITERIA_TYPE_SEND_EVENT_SCENARIO, eventId, 0, 0, nullptr, player);
-            //scenario->SendScenarioEvent(player, 46437);
-            //if (players.begin() != players.end())
-            //    scenario->UpdateCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, encounter->dbcEntry->ID, 0, 0, nullptr, players.begin()->GetSource());
-       }
+            scenario->CompleteStep(scenario->GetStep());
+        }
 
     }
 
@@ -287,25 +293,28 @@ struct scenario_artifact_ursocslair : public InstanceScript
     {
         events.Update(diff);
 
-        switch (events.ExecuteEvent())
+        while (uint32 eventId = events.ExecuteEvent())
         {
-        case SCENE_PLAYER_ENTER:
-        {
-            Map::PlayerList const& players = instance->GetPlayers();
-            for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-                itr->GetSource()->GetSceneMgr().PlayScene(SCENE_PLAYER_ENTER);
-            LoadNPC(EVENT_STEP_1, spawnData);
-            break;
-        }
+            switch (eventId)
+            {
+            case SCENE_PLAYER_ENTER:
+            {
+                Map::PlayerList const& players = instance->GetPlayers();
+                for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
+                    itr->GetSource()->GetSceneMgr().PlayScene(SCENE_PLAYER_ENTER);
+                LoadNPC(EVENT_STEP_1, spawnData);
+                break;
+            }
 
-        case TEST_EVENT:
-            NextStep();
-            LoadNPC(StepID, spawnData);
-            events.ScheduleEvent(TEST_EVENT, 10 * IN_MILLISECONDS);
-            break;
+            case TEST_EVENT:
+                NextStep();
+                LoadNPC(StepID, spawnData);
+                events.ScheduleEvent(TEST_EVENT, 10s);
+                break;
 
-        default:
-            break;
+            default:
+                break;
+            }
         }
     }
 private:
@@ -319,6 +328,12 @@ private:
     uint32 KillCount;
     uint8 StepID;
     bool isComplete;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_artifact_ursocslair_InstanceMapScript(map);
+    }
 };
 
 
@@ -333,7 +348,7 @@ struct npc_mylune_101393 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -367,7 +382,7 @@ struct npc_lea_stonepaw_101742 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -401,7 +416,7 @@ struct npc_lea_stonepaw_101743 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -435,7 +450,7 @@ struct npc_verdant_warder_101754 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -469,7 +484,7 @@ struct npc_shade_of_xavius_101403 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -503,7 +518,7 @@ struct npc_claws_of_ursoc_105331 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -537,7 +552,7 @@ struct npc_spirit_of_ursoc_101362 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -570,7 +585,7 @@ struct npc_lea_stonepaw_105243 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     void Initialize()
     {
@@ -579,18 +594,18 @@ struct npc_lea_stonepaw_105243 : public ScriptedAI
         isStep1 = true;
     }
 
-    void EnterCombat(Unit* victim)
+    void JustEngagedWith(Unit* victim) override
     {
         TC_LOG_ERROR("server.worldserver", "====================scenario_artifact_ursocslair  EnterCombat====================== ");
         if (!me->HasAura(186588))
             me->CastSpell(me, 186588, true);
         Player* player = me->GetCharmerOrOwnerPlayerOrPlayerItself();
-        _scheduler.Schedule(1s, 2s, [this, player, victim](TaskContext context)
+        _scheduler.Schedule(1s, 2s, [this, victim](TaskContext context)
         {
             me->GetMotionMaster()->Clear();
             me->GetMotionMaster()->MoveCloserAndStop(1, victim, PET_FOLLOW_DIST);
             me->Say(104079);
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
             context.Repeat(2s);
         });
     }
@@ -612,7 +627,7 @@ struct npc_lea_stonepaw_105243 : public ScriptedAI
             isSayHi = true;
             me->Say(104079);
             me->SetOwnerGUID(player->GetGUID());
-            me->SetFaction(player->getFaction());
+            me->SetFaction(player->GetFaction());
             //PhasingHandler::InheritPhaseShift(tempSumm, caster);
             //me->GetMotionMaster()->MoveFollow(player, PET_FOLLOW_DIST, me->GetFollowAngle());
         }
@@ -657,21 +672,9 @@ struct npc_lea_stonepaw_105243 : public ScriptedAI
 
         if (InstanceScenario* scenario = me->GetMap()->ToInstanceMap()->GetInstanceScenario())
         {
-
-            //TC_LOG_ERROR("server.worldserver", "====================scenario_artifact_ursocslair  InstanceScenario111====================== ");
-            //instance->SendScenarioState(InstanceScript::ScenarioData(SCENARIO_ID, DATA_STEP_1));
-
-            //instance->SendScenarioProgressUpdate(InstanceScript::CriteriaProgressData(SCENARIO_ID, 1, me->GetInstanceId(), uint32(time(nullptr)), 0, 0));
-            //scenario->CompleteScenario();
-            //scenario->SendScenarioEvent(player, 47340);
-            //scenario->CompleteScenario();
-            //UpdateCriteria(CRITERIA_TYPE_SEND_EVENT_SCENARIO, eventId, 0, 0, nullptr, player);
-            //scenario->SendScenarioEvent(player, 46437);
-            //if (players.begin() != players.end())
-            //    scenario->UpdateCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, encounter->dbcEntry->ID, 0, 0, nullptr, players.begin()->GetSource());
         }
 
-        ///if (InstanceScenario* scenario = instance->ToInstanceMap()->GetInstanceScenario())        DoUpdateCriteria(CRITERIA_TYPE_SEND_EVENT_SCENARIO, 46437, 0, nullptr);
+        ///if (InstanceScenario* scenario = instance->ToInstanceMap()->GetInstanceScenario())        DoUpdateCriteria(CRITERIA_TYPE_ACHIEVEMENT, 46437, 0, nullptr);
         //instance->SendScenarioState(InstanceScript::ScenarioData(SCENARIO_ID, DATA_STEP_2));
     }
 private:
@@ -687,55 +690,62 @@ class go_claws_of_ursoc_248853 : public GameObjectScript
 public:
     go_claws_of_ursoc_248853() : GameObjectScript("go_claws_of_ursoc_248853") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+    class go_claws_of_ursoc_248853_AI : public GameObjectAI
     {
+    public:
+        go_claws_of_ursoc_248853_AI(GameObject* go) : GameObjectAI(go) { }
 
-        return false;
-    }
+        bool OnGossipHello(Player* /*player*/) override
+        {
+            return false;
+        }
 
-    void OnLootStateChanged(GameObject* go, uint32 state, Unit* unit)
+        void OnLootStateChanged(uint32 state, Unit* unit) override
+        {
+            if (state == GO_ACTIVATED && unit)
+                if (Player* player = unit->ToPlayer())
+                    if (player->GetQuestStatus(QUEST_WHEN_DREAMS_BECOME_NIGHTMARES) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(QUEST_WHEN_DREAMS_BECOME_NIGHTMARES) == QUEST_STATUS_COMPLETE)
+                    {
+                        ///Scenaro Complete
+                        if (InstanceScript* instance = me->GetInstanceScript())
+                        {
+                            instance->instance->DoOnPlayers([this](Player* target)
+                            {
+                                target->GetSceneMgr().PlaySceneByPackageId(DRUID_GUARDIA_ACQUISTION_ARTIFACT_LOOTED_SCENE, SceneFlag::None);
+                            });
+                            player->GetScenario()->CompleteScenario();
+                        }
+                        player->KilledMonsterCredit(101334);
+                        if (Creature* lea = me->FindNearestCreature(NPC_LEA_STONEPAW_101742, 25.0f))
+                        {
+                            ///TO DO
+                            //lea->AI()->DoAction(1);
+                            lea->m_Events.AddEventAtOffset([lea, player]()
+                            {
+                                lea->RemoveAurasDueToSpell(208707);
+                                lea->Say(108061, player);
+                            }, Seconds(10));
+
+                            lea->m_Events.AddEventAtOffset([lea, player]()
+                            {
+                                lea->Say("balarabala", LANG_UNIVERSAL, player);
+                                ///player->TeleportTo();
+                            }, Seconds(14));
+                            ///BroadcastTextId: 108061 SoundId: 69750
+                        }
+                    }
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
     {
-        if (state == GO_ACTIVATED && unit)
-            if (Player* player = unit->ToPlayer())
-                if (player->GetQuestStatus(QUEST_WHEN_DREAMS_BECOME_NIGHTMARES) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(QUEST_WHEN_DREAMS_BECOME_NIGHTMARES) == QUEST_STATUS_COMPLETE)
-                {
-                    //player->CastSpell(player, 199963, true);
-                    //player->CastSpell(player, 199960, true);
-                    //player->CastSpell(player, 208779, true);
-
-                    ///Scenaro Complete
-                    if (instance = go->GetInstanceScript())
-                    {
-                        instance->DoPlayScenePackageIdOnPlayers(DRUID_GUARDIA_ACQUISTION_ARTIFACT_LOOTED_SCENE);
-                        player->GetScenario()->CompleteScenario();
-                    }
-                    player->KilledMonsterCredit(101334);
-                    if (Creature* lea = go->FindNearestCreature(NPC_LEA_STONEPAW_101742, 25.0f))
-                    {
-                        ///TO DO
-                        //lea->AI()->DoAction(1);
-                        lea->GetScheduler().Schedule(10s, 11s, [lea, player](TaskContext context)
-                        {
-                            lea->RemoveAurasDueToSpell(208707);
-                            lea->Say(108061, player);
-                        });
-
-                        lea->GetScheduler().Schedule(14s, 15s, [lea, player](TaskContext context)
-                        {
-                            lea->Say("balarabala", LANG_UNIVERSAL, player);
-                            ///player->TeleportTo();
-                        });
-                        ///BroadcastTextId: 108061 SoundId: 69750 ?????????????????????????,??????????????
-                    }
-                }
+        return new go_claws_of_ursoc_248853_AI(go);
     }
-
-    InstanceScript* instance;
 };
 
 void AddSC_scenario_artifact_ursocslair()
 {
-    RegisterInstanceScript(scenario_artifact_ursocslair, 1536);
+    new scenario_artifact_ursocslair();
     RegisterCreatureAI(npc_mylune_101393);
     RegisterCreatureAI(npc_shade_of_xavius_101403);
     RegisterCreatureAI(npc_lea_stonepaw_101742);

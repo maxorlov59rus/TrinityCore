@@ -16,8 +16,10 @@
 
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
+#include "Player.h"
 #include "ScriptMgr.h"
 #include "halls_of_valor.h"
+#include <vector>
 
 enum odynHoVSpells
 {
@@ -74,8 +76,8 @@ struct boss_odyn_hov : public BossAI
     {
         me->SetReactState(REACT_DEFENSIVE);
         me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-        me->setFaction(35);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        me->SetFaction(35);
         me->SetCanFly(false);
     }
 
@@ -96,14 +98,14 @@ struct boss_odyn_hov : public BossAI
         spearOfLightCount = 0;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
         me->SetWalk(true);
 
-        events.ScheduleEvent(EVENT_RADIANT_TEMPEST, 60 * IN_MILLISECONDS);
-        events.ScheduleEvent(EVENT_SPEAR_OF_LIGHT, 8 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_RADIANT_TEMPEST, 60s);
+        events.ScheduleEvent(EVENT_SPEAR_OF_LIGHT, 8s);
     }
 
     void UpdateAI(uint32 diff) override
@@ -117,7 +119,7 @@ struct boss_odyn_hov : public BossAI
 
             me->SummonCreature(98364, 2402.76f, 528.64f, 748.99f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
 
-            events.ScheduleEvent(EVENT_START_TALK, 5 * IN_MILLISECONDS);
+            events.ScheduleEvent(EVENT_START_TALK, 5s);
             startEvent = true;
         }
 
@@ -130,7 +132,7 @@ struct boss_odyn_hov : public BossAI
             Talk(SAY_PRE_COMBAT);
 
             startCombat = true;
-            events.ScheduleEvent(EVENT_SAY_PRE_COMBAT, 7 * IN_MILLISECONDS);
+            events.ScheduleEvent(EVENT_SAY_PRE_COMBAT, 7s);
         }
 
         if (!UpdateVictim() && me->IsInCombat())
@@ -150,64 +152,61 @@ struct boss_odyn_hov : public BossAI
 
                     canSummonSpear = false;
 
-                    events.ScheduleEvent(EVENT_RADIANT_TEMPEST, 60 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_RADIANT_TEMPEST, 60s);
                     break;
 
                 case EVENT_SPEAR_OF_LIGHT:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 50.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                     {
                         me->CastSpell(target, SPELL_SPEAR_OF_LIGHT, true);
                         ++spearOfLightCount;
                         if (spearOfLightCount >= 3)
                         {
                             spearOfLightCount = 0;
-                            events.ScheduleEvent(EVENT_SHATTER_SPEARS, 1 * IN_MILLISECONDS);
+                            events.ScheduleEvent(EVENT_SHATTER_SPEARS, 1s);
                         }
                     }
 
                     if (canSummonSpear)
-                        events.ScheduleEvent(EVENT_SPEAR_OF_LIGHT, 8 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_SPEAR_OF_LIGHT, 8s);
 
                     break;
 
                 case EVENT_SHATTER_SPEARS:
                     DoCast(SPELL_SHATTER_SPEARS);
 
-                    events.ScheduleEvent(EVENT_RUNIC_BRAND, 1 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_RUNIC_BRAND, 1s);
                     break;
 
-                case EVENT_RUNIC_BRAND:
+case EVENT_RUNIC_BRAND:
 
-                    if (!PlayerList.isEmpty())
+                    for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
                     {
-                        for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
+                        if (Player *player = i->GetSource())
                         {
-                            if (Player *player = i->GetSource())
+                            if (player->IsAlive() && player->GetDistance(me) <= 150.0f)
                             {
-                                if (player->IsAlive() && player->GetDistance(me) <= 150.0f)
-                                {
-                                    if (players == 1)
-                                        me->CastSpell(player, SPELL_RUNIC_MARK1, true);
-                                    else if (players == 2)
-                                        me->CastSpell(player, SPELL_RUNIC_MARK2, true);
-                                    else if (players == 3)
-                                        me->CastSpell(player, SPELL_RUNIC_MARK3, true);
-                                    else if (players == 4)
-                                        me->CastSpell(player, SPELL_RUNIC_MARK4, true);
-                                    else if (players == 5)
-                                        me->CastSpell(player, SPELL_RUNIC_MARK5, true);
+                                if (players == 1)
+                                    me->CastSpell(player, SPELL_RUNIC_MARK1, true);
+                                else if (players == 2)
+                                    me->CastSpell(player, SPELL_RUNIC_MARK2, true);
+                                else if (players == 3)
+                                    me->CastSpell(player, SPELL_RUNIC_MARK3, true);
+                                else if (players == 4)
+                                    me->CastSpell(player, SPELL_RUNIC_MARK4, true);
+                                else if (players == 5)
+                                    me->CastSpell(player, SPELL_RUNIC_MARK5, true);
 
-                                    ++players;
-                                }
+                                ++players;
                             }
                         }
                     }
 
-                    me->CastSpell(2437.733f, 497.3854f, 749.4288f, SPELL_RUNIC_MARK_AT1, true);
-                    me->CastSpell(2403.48f, 509.241f, 749.66f, SPELL_RUNIC_MARK_AT2, true);
-                    me->CastSpell(2403.48f, 547.997f, 749.716f, SPELL_RUNIC_MARK_AT3, true);
-                    me->CastSpell(2437.67f, 559.781f, 749.638f, SPELL_RUNIC_MARK_AT4, true);
-                    me->CastSpell(2461.51f, 528.667f, 749.589f, SPELL_RUNIC_MARK_AT5, true);
+                    me->CastSpell(Position(2437.733f, 497.3854f, 749.4288f), SPELL_RUNIC_MARK_AT1, true);
+                    me->CastSpell(Position(2403.48f, 509.241f, 749.66f), SPELL_RUNIC_MARK_AT2, true);
+                    me->CastSpell(Position(2403.48f, 547.997f, 749.716f), SPELL_RUNIC_MARK_AT3, true);
+                    me->CastSpell(Position(2437.67f, 559.781f, 749.638f), SPELL_RUNIC_MARK_AT4, true);
+                    me->CastSpell(Position(2461.51f, 528.667f, 749.589f), SPELL_RUNIC_MARK_AT5, true);
 
                     break;
 
@@ -224,7 +223,7 @@ struct boss_odyn_hov : public BossAI
                     if (Creature* kovald = instance->GetCreature(BOSS_GOD_KING_SKOVALD))
                         kovald->AI()->DoAction(ACTION_EVENT_START);
 
-                    events.ScheduleEvent(EVENT_TALK, 12 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_TALK, 12s);
                     break;
 
                 case EVENT_TALK:
@@ -233,11 +232,11 @@ struct boss_odyn_hov : public BossAI
                     break;
 
                 case EVENT_SAY_PRE_COMBAT:
-                    me->setFaction(14);
+                    me->SetFaction(14);
                     me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                    me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                     me->SetWalk(false);
-                    me->GetMotionMaster()->MoveJump(2402.76f, 528.64f, 748.99f, 0.0f, 20.0f, 5.0f);
+                    me->GetMotionMaster()->MoveJump(0, { 2402.76f, 528.64f, 748.99f }, 20.0f, 5.0f);
                     me->SetHomePosition(2402.76f, 528.64f, 748.99f, 0.0f);
                     Talk(SAY_COMBAT_START);
                     break;
@@ -247,7 +246,7 @@ struct boss_odyn_hov : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -255,12 +254,11 @@ struct areatrigger_glowing_fragment : AreaTriggerAI
 {
     areatrigger_glowing_fragment(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnInitialize() override
+void OnInitialize() override
     {
-        Position pos;
-        GetPositionWithDistInFront(at, 40.f, pos);
-
-        at->SetDestination(pos, at->GetDuration());
+        Position pos = at->GetNearPosition(40.0f, 0.0f);
+        std::vector<G3D::Vector3> path = { G3D::Vector3(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ()) };
+        at->InitSplines(path, at->GetDuration());
     }
 };
 
@@ -268,7 +266,7 @@ struct areatrigger_runic_mark_1 : AreaTriggerAI
 {
     areatrigger_runic_mark_1(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnUnitEnter(Unit* unit)
+    void OnUnitEnter(Unit* unit) override
     {
         if (Player* player = unit->ToPlayer())
         {
@@ -285,7 +283,7 @@ struct areatrigger_runic_mark_2 : AreaTriggerAI
 {
     areatrigger_runic_mark_2(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnUnitEnter(Unit* unit)
+    void OnUnitEnter(Unit* unit) override
     {
         if (Player* player = unit->ToPlayer())
         {
@@ -302,7 +300,7 @@ struct areatrigger_runic_mark_3 : AreaTriggerAI
 {
     areatrigger_runic_mark_3(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnUnitEnter(Unit* unit)
+    void OnUnitEnter(Unit* unit) override
     {
         if (Player* player = unit->ToPlayer())
         {
@@ -319,7 +317,7 @@ struct areatrigger_runic_mark_4 : AreaTriggerAI
 {
     areatrigger_runic_mark_4(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnUnitEnter(Unit* unit)
+    void OnUnitEnter(Unit* unit) override
     {
         if (unit->GetTypeId() != TYPEID_PLAYER)
             return;
@@ -339,7 +337,7 @@ struct areatrigger_runic_mark_5 : AreaTriggerAI
 {
     areatrigger_runic_mark_5(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnUnitEnter(Unit* unit)
+    void OnUnitEnter(Unit* unit) override
     {
         if (Player* player = unit->ToPlayer())
         {
@@ -375,14 +373,14 @@ struct npc_spear_of_light : public ScriptedAI
 {
     npc_spear_of_light(Creature* creature) : ScriptedAI(creature) { }
 
-    void Reset()
+void Reset() override
     {
         me->SetLevel(110);
         me->CastSpell(me, 198059, true);
-        me->setFaction(14);
+        me->SetFaction(14);
         me->SetReactState(REACT_PASSIVE);
         me->SetDisplayId(11686);
-        me->DespawnOrUnsummon(30000);
+        me->DespawnOrUnsummon(30000ms);
     }
 };
 
@@ -390,14 +388,14 @@ struct areatrigger_spear_of_light : AreaTriggerAI
 {
     areatrigger_spear_of_light(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnUnitEnter(Unit* unit)
+    void OnUnitEnter(Unit* unit) override
     {
         if (Player* player = unit->ToPlayer())
             if (!player->HasAura(SPELL_SPEAR_OF_LIGHT_DMG))
                 player->CastSpell(player, SPELL_SPEAR_OF_LIGHT_DMG, true);
     }
 
-    void OnUnitExit(Unit* unit)
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         unit->RemoveAurasDueToSpell(SPELL_SPEAR_OF_LIGHT_DMG);
     }

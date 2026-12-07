@@ -103,7 +103,7 @@ public:
             _EnterCombat();
             me->RemoveAurasDueToSpell(SPELL_TORMENT);
 
-            events.RescheduleEvent(EVENT_SAP_SOUL, 15000);
+            events.RescheduleEvent(EVENT_SAP_SOUL, 15000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -125,7 +125,7 @@ public:
                 healthPct -= 30;
                 me->StopAttack();
                 me->StopMoving();
-                events.RescheduleEvent(EVENT_TELEPORT, 500);
+                events.RescheduleEvent(EVENT_TELEPORT, 500ms);
             }
         }
 
@@ -209,24 +209,24 @@ public:
                         DoCast(SPELL_SAP_SOUL);
                         me->AddUnitState(UNIT_STATE_CASTING);
                         me->StopMoving();
-                        events.RescheduleEvent(EVENT_SAP_SOUL, 21000);
+                        events.RescheduleEvent(EVENT_SAP_SOUL, 21000ms);
                         break;
                     case EVENT_TELEPORT:
                         me->CastSpell(tpPos[tpRand[tpCount]].GetPositionX(), tpPos[tpRand[tpCount]].GetPositionY(), tpPos[tpRand[tpCount]].GetPositionZ(), SPELL_TELEPORT);
                         Talk(SAY_TELEPORT);
-                        events.RescheduleEvent(EVENT_OPEN_PRISON, 2500);
+                        events.RescheduleEvent(EVENT_OPEN_PRISON, 2500ms);
                         break;
                     case EVENT_OPEN_PRISON:
                         DoCast(SPELL_OPEN_PRISONS_AURA);
                         me->SetFacingTo(tpPos[tpRand[tpCount]].GetOrientation());
-                        events.RescheduleEvent(EVENT_SUM_PRISON_ADDS, 5000);
+                        events.RescheduleEvent(EVENT_SUM_PRISON_ADDS, 5000ms);
                         break;
                     case EVENT_SUM_PRISON_ADDS:
                         OpenPrisonSumAdds();
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

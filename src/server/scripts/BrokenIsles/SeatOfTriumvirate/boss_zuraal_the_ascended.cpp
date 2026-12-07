@@ -123,12 +123,12 @@ public:
     {
         boss_zuraal_the_ascendedAI(Creature* creature) : BossAI(creature, DATA_ZURAAL)
         {
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetReactState(REACT_PASSIVE);
             me->SetDisableGravity(true);
             AddsDiedCount = 0;
             phase = 0;
-            if (me->isAlive())
+            if (me->IsAlive())
                 SummonAdds();
         }
 
@@ -153,10 +153,10 @@ public:
         {
             _EnterCombat();
             Talk(SAY_AGGRO);
-            events.RescheduleEvent(EVENT_NULL_PALM, 11000);
-            events.RescheduleEvent(EVENT_DECIMATE, 18000);
-            events.RescheduleEvent(EVENT_COALESCED_VOID, 20000);
-            events.RescheduleEvent(EVENT_UMBRA_SHIFT, 41000);
+            events.RescheduleEvent(EVENT_NULL_PALM, 11000ms);
+            events.RescheduleEvent(EVENT_DECIMATE, 18000ms);
+            events.RescheduleEvent(EVENT_COALESCED_VOID, 20000ms);
+            events.RescheduleEvent(EVENT_UMBRA_SHIFT, 41000ms);
         }
 
         void JustDied(Unit* /*killer*/) override 
@@ -203,14 +203,14 @@ public:
                 AddsDiedCount++;
                 break;
             }
-            if (AddsDiedCount == 4 && !me->isInCombat())  
+            if (AddsDiedCount == 4 && !me->IsInCombat())  
             {
                 me->SetHomePosition(zurHome);
                 me->SetDisableGravity(false);
                 me->GetMotionMaster()->MovePoint(0, zurHome);
                 me->RemoveAura(244087);
                 me->RemoveAura(246913);
-                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                 me->SetReactState(REACT_DEFENSIVE);
             }
         }
@@ -220,7 +220,7 @@ public:
             if (spell->Id == 244621)
             {
                 me->SetReactState(REACT_AGGRESSIVE);
-                me->getThreatManager().resetAllAggro();
+                me->GetThreatManager().resetAllAggro();
             }
         }
 
@@ -244,10 +244,10 @@ public:
 
             if (spell->Id == SPELL_FIXATE)
             {
-                me->getThreatManager().resetAllAggro();
+                me->GetThreatManager().resetAllAggro();
                 me->AddThreat(target, 50000000.0f);
                 me->GetMotionMaster()->MoveChase(target);
-                events.RescheduleEvent(EVENT_FIXATE, 10000);
+                events.RescheduleEvent(EVENT_FIXATE, 10000ms);
             }
         }
 
@@ -267,10 +267,10 @@ public:
                 }
                 else
                 {
-                    events.RescheduleEvent(EVENT_NULL_PALM, 11000);
-                    events.RescheduleEvent(EVENT_DECIMATE, 18000);
-                    events.RescheduleEvent(EVENT_COALESCED_VOID, 20000);
-                    events.RescheduleEvent(EVENT_UMBRA_SHIFT, 41000);
+                    events.RescheduleEvent(EVENT_NULL_PALM, 11000ms);
+                    events.RescheduleEvent(EVENT_DECIMATE, 18000ms);
+                    events.RescheduleEvent(EVENT_COALESCED_VOID, 20000ms);
+                    events.RescheduleEvent(EVENT_UMBRA_SHIFT, 41000ms);
                 }
             }
         }
@@ -289,7 +289,7 @@ public:
             Map::PlayerList const &players = me->GetMap()->GetPlayers();
             for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
                 if (Player* player = itr->getSource()->ToPlayer())
-                    if (!player->isGameMaster() && player->isAlive())
+                    if (!player->isGameMaster() && player->IsAlive())
                         if (player->IsRangedDamageDealer(false) || player->IsMeleeDamageDealer())
                             DPSSelector.push_back(player);
                     
@@ -317,16 +317,16 @@ public:
                 {
                 case EVENT_NULL_PALM:
                     if (!phase)
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 39.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 39.0f, true))
                             DoCast(target, SPELL_NULL_PALM);
                         
-                    events.RescheduleEvent(EVENT_NULL_PALM, 55000);
+                    events.RescheduleEvent(EVENT_NULL_PALM, 55000ms);
                     break;
                 case EVENT_DECIMATE:
                     if (!phase)
                         DoCast(SPELL_DECIMATE);
 
-                    events.RescheduleEvent(EVENT_DECIMATE, 12000);
+                    events.RescheduleEvent(EVENT_DECIMATE, 12000ms);
                     break;
                 case EVENT_COALESCED_VOID:
                     if (!phase)
@@ -335,7 +335,7 @@ public:
                             if (auto voids = me->SummonCreature(NPC_COALESCED_VOID, voidPos[i]))
                                 voids->AI()->DoZoneInCombat(voids, 100.0f);
                     }
-                    events.RescheduleEvent(EVENT_COALESCED_VOID, 55000);
+                    events.RescheduleEvent(EVENT_COALESCED_VOID, 55000ms);
                     break;
                 case EVENT_UMBRA_SHIFT:
                     if (!phase)
@@ -346,7 +346,7 @@ public:
                             plr->CastSpell(plr, SPELL_UMBRA_SHIFT);
                             phase = 1;
                         }
-                        events.RescheduleEvent(EVENT_FIXATE, 1000);
+                        events.RescheduleEvent(EVENT_FIXATE, 1000ms);
                     }
                     break;
                 case EVENT_FIXATE:
@@ -360,7 +360,7 @@ public:
                 }
             }
             if (!phase)
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
             else
                 DoSpellAttackIfReady(249298);
         }
@@ -393,7 +393,7 @@ public:
 
         void IsSummonedBy(Unit* summoner) override
         {
-            if (!summoner->isInCombat())
+            if (!summoner->IsInCombat())
             {
                 me->DespawnOrUnsummon();
                 return;
@@ -462,7 +462,7 @@ public:
         void EnterCombat(Unit* /*who*/) override
         {
             events.RescheduleEvent(EVENT_NB, urand(10000,15000));
-            events.RescheduleEvent(EVENT_FIELD, 20000);
+            events.RescheduleEvent(EVENT_FIELD, 20000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -481,13 +481,13 @@ public:
                     events.RescheduleEvent(EVENT_NB, urand(10000, 15000));
                     break;
                 case EVENT_FIELD:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 1, 30.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 30.0f, true))
                         DoCast(target, SPELL_SUPPRESSION_FIELD);
                     events.RescheduleEvent(EVENT_FIELD, urand(20000, 25000));
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -562,7 +562,7 @@ public:
         {
             if (summoner->GetEntry() == NPC_ZURAAL)
             {
-                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
                 me->AddDelayedEvent(1000, [this] {
                     Talk(SAY_1);
                 });
@@ -673,8 +673,8 @@ public:
         npc_sott_lura_doorAI(Creature* creature) : ScriptedAI(creature)
         {
             instance = me->GetInstanceScript();
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
-            if (me->isAlive())
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+            if (me->IsAlive())
                 instance->SetBossState(DATA_ALLERIA2, NOT_STARTED);
         }
 

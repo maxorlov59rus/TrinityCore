@@ -23,6 +23,7 @@
 #include "Item.h"
 #include "ObjectMgr.h"
 #include "GridNotifiersImpl.h"
+#include "Conversation.h"
 
 enum
 {
@@ -56,12 +57,12 @@ struct npc_korvas_bloodthorn_99343 : public ScriptedAI
         }
     }
 
-    void sQuestAccept(Player* player, Quest const* quest) override
+    void OnQuestAccept(Player* player, Quest const* quest) override
     {
         if (quest->GetQuestId() == QUEST_CALL_OF_THE_ILLIDARI_39261 || quest->GetQuestId() == QUEST_CALL_OF_THE_ILLIDARI_39047)
         {
             Talk(1, player);
-            me->DespawnOrUnsummon(5000);
+            me->DespawnOrUnsummon(5s);
         }
     }
 private:
@@ -83,15 +84,25 @@ public:
         KILL_CREDIT_ACTIVATE_THE_FEL_HAMMER = 102921,
     };
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+    struct go_mardum_control_consoleAI : public GameObjectAI
     {
-        go->SetGoState(GO_STATE_READY);
-        if (player->GetQuestStatus(QUEST_UNBRIDLED_POWER_ALTRUIS) == QUEST_STATUS_INCOMPLETE ||
-            player->GetQuestStatus(QUEST_UNBRIDLED_POWER_KAYN) == QUEST_STATUS_INCOMPLETE) {
-                player->CastSpell(go, SPELL_ASSUMING_CONTROL, false);
-                go->ResetDoorOrButton();
-        }        
-        return true;
+        go_mardum_control_consoleAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->SetGoState(GO_STATE_READY);
+            if (player->GetQuestStatus(QUEST_UNBRIDLED_POWER_ALTRUIS) == QUEST_STATUS_INCOMPLETE ||
+                player->GetQuestStatus(QUEST_UNBRIDLED_POWER_KAYN) == QUEST_STATUS_INCOMPLETE) {
+                    player->CastSpell(me, SPELL_ASSUMING_CONTROL, false);
+                    me->ResetDoorOrButton();
+            }
+            return true;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_mardum_control_consoleAI(go);
     }
 };
 
@@ -134,29 +145,29 @@ public:
         WP_LAST_TALK = 17,
     };
 
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 /*action*/) override
+    struct npc_mardum_battlelord_gaardoun_AI : public EscortAI
     {
-        if (player->GetQuestStatus(QUEST_SPOILS_OF_VICTORY) == QUEST_STATUS_INCOMPLETE)
-        {
-            if (TempSummon* waypointGaardoun = player->SummonCreature(creature->GetEntry(), creature->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 0, 0, true))
-            {
-                waypointGaardoun->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
-                waypointGaardoun->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_VENDOR);
-                waypointGaardoun->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
-                waypointGaardoun->AI()->Talk(1);
-                waypointGaardoun->AI()->SetGUID(player->GetGUID());
-                player->KilledMonsterCredit(98650, ObjectGuid::Empty);
-            }
-        }
-
-        return true;
-    }
-    
-    struct npc_mardum_battlelord_gaardoun_AI : public npc_escortAI
-    {
-        npc_mardum_battlelord_gaardoun_AI(Creature* creature) : npc_escortAI(creature)
+        npc_mardum_battlelord_gaardoun_AI(Creature* creature) : EscortAI(creature)
         {
             Initialize();
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*sender*/, uint32 /*action*/) override
+        {
+            if (player->GetQuestStatus(QUEST_SPOILS_OF_VICTORY) == QUEST_STATUS_INCOMPLETE)
+            {
+                if (TempSummon* waypointGaardoun = player->SummonCreature(me->GetEntry(), me->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 0ms))
+                {
+                    waypointGaardoun->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+                    waypointGaardoun->RemoveNpcFlag(UNIT_NPC_FLAG_VENDOR);
+                    waypointGaardoun->RemoveNpcFlag(UNIT_NPC_FLAG_QUESTGIVER);
+                    waypointGaardoun->AI()->Talk(1);
+                    waypointGaardoun->AI()->SetGUID(player->GetGUID(), 0);
+                    player->KilledMonsterCredit(98650, ObjectGuid::Empty);
+                }
+            }
+
+            return true;
         }
 
         void Initialize()
@@ -173,20 +184,11 @@ public:
             return ObjectGuid::Empty;
         }
 
-        void SetGUID(ObjectGuid guid, int32 /*id*/) override
+        void SetGUID(ObjectGuid const& guid, int32 /*id*/) override
         {
             _eventStarterGuid = guid;
-            Start(false, true, guid);
+            Start(false, guid);
             SetDespawnAtFar(false);
-        }
-
-        void LastWaypointReached() override
-        {
-            me->DespawnOrUnsummon();
-            me->SetOrientation(2.990351f);
-
-            if (Player* player = ObjectAccessor::FindPlayer(_eventStarterGuid))
-                player->KilledMonsterCredit(FOLLOW_GAARDOUN_KILLCREDIT, ObjectGuid::Empty);
         }
 
         void Reset() override
@@ -203,13 +205,13 @@ public:
 
             if (UpdateVictim())
             {
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
             }
 
             if (HasEscortState(STATE_ESCORT_NONE))
                 return;
 
-            npc_escortAI::UpdateAI(diff);
+            EscortAI::UpdateAI(diff);
 
             if (_phase)
             {
@@ -219,7 +221,7 @@ public:
                     {
                     case PHASE_CONTINUE:
                         SetEscortPaused(false);
-                        _moveTimer = 0 * IN_MILLISECONDS;
+                        _moveTimer = 0;
                         _phase = PHASE_NONE;
                         break;
                     default:
@@ -231,7 +233,7 @@ public:
             }
         }
 
-        void WaypointReached(uint32 waypointId) override
+        void WaypointReached(uint32 waypointId, uint32 /*pathId*/) override
         {
             Player* player = GetPlayerForEscort();
             if (!player)
@@ -247,6 +249,9 @@ public:
                 break;
             case WP_LAST_TALK:
                 Talk(4);
+                if (Player* starter = ObjectAccessor::FindPlayer(_eventStarterGuid))
+                    starter->KilledMonsterCredit(FOLLOW_GAARDOUN_KILLCREDIT, ObjectGuid::Empty);
+                me->DespawnOrUnsummon();
                 break;
             default:
                 break;
@@ -277,16 +282,25 @@ class npc_mardum_battlelord_gaardoun_103025 : public CreatureScript
 public:
     npc_mardum_battlelord_gaardoun_103025() : CreatureScript("npc_mardum_battlelord_gaardoun_103025") { }
 
-    bool OnQuestAccept(Player* player, Creature* /*creature*/, Quest const* quest) override
+    struct npc_mardum_battlelord_gaardoun_103025AI : public ScriptedAI
     {
-        if (quest->GetQuestId() == QUEST_CURSED_FORGE_OF_NATHREZIM)
+        npc_mardum_battlelord_gaardoun_103025AI(Creature* creature) : ScriptedAI(creature) { }
+
+        void OnQuestAccept(Player* player, Quest const* quest) override
         {
-            if (Aura* artifactAura = player->GetAura(ARTIFACTS_ALL_WEAPONS_GENERAL_WEAPON_EQUIPPED_PASSIVE))
-                if (Item* artifact = player->GetItemByGuid(artifactAura->GetCastItemGUID()))
-                    if (artifact->GetTotalPurchasedArtifactPowers() == 0)
-                        artifact->GiveArtifactXp(100, nullptr, 0);
+            if (quest->GetQuestId() == QUEST_CURSED_FORGE_OF_NATHREZIM)
+            {
+                if (Aura* artifactAura = player->GetAura(ARTIFACTS_ALL_WEAPONS_GENERAL_WEAPON_EQUIPPED_PASSIVE))
+                    if (Item* artifact = player->GetItemByGuid(artifactAura->GetCastItemGUID()))
+                        if (artifact->GetTotalPurchasedArtifactPowers() == 0)
+                            artifact->GiveArtifactXp(100, nullptr, 0);
+            }
         }
-        return true;
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_mardum_battlelord_gaardoun_103025AI(creature);
     }
 };
 
@@ -296,29 +310,21 @@ class PlayerScript_mardum_artifact_empowered : public PlayerScript
 public:
     PlayerScript_mardum_artifact_empowered() : PlayerScript("PlayerScript_mardum_artifact_empowered") {}
 
-    uint32 checkTimer = 1000;
-
-    void OnUpdate(Player* player, uint32 diff) override
+    void OnUpdateZone(Player* player, uint32 /*newZone*/, uint32 /*newArea*/) override
     {
-        if (checkTimer <= diff)
+        if (player->GetClass() == CLASS_DEMON_HUNTER && player->GetZoneId() == 8022 && player->GetQuestStatus(QUEST_CURSED_FORGE_OF_NATHREZIM) == QUEST_STATUS_INCOMPLETE)
         {
-            if (player->getClass() == CLASS_DEMON_HUNTER && player->GetZoneId() == 8022 && player->GetQuestStatus(QUEST_CURSED_FORGE_OF_NATHREZIM) == QUEST_STATUS_INCOMPLETE)
-            {
-                if (Aura* artifactAura = player->GetAura(ARTIFACTS_ALL_WEAPONS_GENERAL_WEAPON_EQUIPPED_PASSIVE))
-                    if (Item* artifact = player->GetItemByGuid(artifactAura->GetCastItemGUID()))
-                        if (artifact->GetTotalPurchasedArtifactPowers() != 0)
-                            if (Quest const* quest = sObjectMgr->GetQuestTemplate(QUEST_CURSED_FORGE_OF_NATHREZIM))
-                                for (QuestObjective const& obj : quest->GetObjectives())
-                                    if (obj.ObjectID == OBJECTIVE_CURSED_FORGE_OF_NATHREZIM) {
-                                        player->SetQuestObjectiveData(obj, 1);
-                                        player->SendQuestUpdateAddCredit(quest, ObjectGuid::Empty, obj, 1);
-                                        player->ForceCompleteQuest(QUEST_CURSED_FORGE_OF_NATHREZIM);
-                                    }
-            }
-
-            checkTimer = 1000;
+            if (Aura* artifactAura = player->GetAura(ARTIFACTS_ALL_WEAPONS_GENERAL_WEAPON_EQUIPPED_PASSIVE))
+                if (Item* artifact = player->GetItemByGuid(artifactAura->GetCastItemGUID()))
+                    if (artifact->GetTotalPurchasedArtifactPowers() != 0)
+                        if (Quest const* quest = sObjectMgr->GetQuestTemplate(QUEST_CURSED_FORGE_OF_NATHREZIM))
+                            for (QuestObjective const& obj : quest->GetObjectives())
+                                if (obj.ObjectID == OBJECTIVE_CURSED_FORGE_OF_NATHREZIM) {
+                                    player->SetQuestObjectiveData(obj, 1);
+                                    player->SendQuestUpdateAddCredit(quest, ObjectGuid::Empty, obj, 1);
+                                    player->CompleteQuest(QUEST_CURSED_FORGE_OF_NATHREZIM);
+                                }
         }
-        else checkTimer -= diff;
     }
 };
 
@@ -351,13 +357,23 @@ class go_mardum_empowered_nether_crusible : public GameObjectScript
 public:
     go_mardum_empowered_nether_crusible() : GameObjectScript("go_mardum_empowered_nether_crusible") { }
 
-    bool OnGossipSelect(Player* player, GameObject* go, uint32 /*sender*/, uint32 /*action*/) override
+    struct go_mardum_empowered_nether_crusibleAI : public GameObjectAI
     {
-        if (player->GetQuestStatus(QUEST_THE_HUNTERS_GAZE) == QUEST_STATUS_INCOMPLETE)
+        go_mardum_empowered_nether_crusibleAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipSelect(Player* player, uint32 /*sender*/, uint32 /*action*/) override
         {
-            player->CastSpell(player, SPELL_GAZING);
+            if (player->GetQuestStatus(QUEST_THE_HUNTERS_GAZE) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->CastSpell(player, SPELL_GAZING);
+            }
+            return true;
         }
-        return true;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_mardum_empowered_nether_crusibleAI(go);
     }
 };
 
@@ -367,25 +383,20 @@ class PlayerScript_start_gazing : public PlayerScript
 public:
     PlayerScript_start_gazing() : PlayerScript("PlayerScript_start_gazing") {}
 
-    uint32 checkTimer = 200;
-    bool _sceneStarted = false;
-
-    void OnUpdate(Player* player, uint32 diff) override
+    void OnUpdateZone(Player* player, uint32 /*newZone*/, uint32 newArea) override
     {
-        if (checkTimer <= diff)
+        if (player->GetClass() == CLASS_DEMON_HUNTER && newArea == 8553 &&
+            player->GetQuestStatus(QUEST_THE_HUNTERS_GAZE) == QUEST_STATUS_INCOMPLETE &&
+            !_sceneStarted)
         {
-            if (player->getClass() == CLASS_DEMON_HUNTER && player->GetAreaId() == 8553 &&
-                player->GetQuestStatus(QUEST_THE_HUNTERS_GAZE) == QUEST_STATUS_INCOMPLETE &&
-                !_sceneStarted)
-            {
-                _sceneStarted = true;
-                player->GetSceneMgr().PlayScene(SCENE_GAZE_UPON_LEGION_ID);
-                player->AddDelayedConversation(2000, 6801); // update sql file 
-            }
-            checkTimer = 200;
+            _sceneStarted = true;
+            player->GetSceneMgr().PlayScene(SCENE_GAZE_UPON_LEGION_ID);
+            Conversation::CreateConversation(6801, player, player->GetPosition(), player->GetGUID());
         }
-        else checkTimer -= diff;
     }
+
+private:
+    bool _sceneStarted = false;
 };
 
 class q_paradise_lost : public QuestScript

@@ -237,7 +237,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         void OnSpellFinished(SpellInfo const* spellInfo) //override

@@ -226,7 +226,7 @@ struct npc_nathanos_blightcaller_149506 : public ScriptedAI
         if (point == 1)
         {
             Talk(2);
-            me->AddNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+            me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
         }
     }
 

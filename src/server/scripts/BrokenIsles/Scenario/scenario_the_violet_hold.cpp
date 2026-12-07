@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -14,9 +14,21 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "Creature.h"
+#include "EventMap.h"
 #include "GameObject.h"
-#include "PhasingHandler.h"
+#include "InstanceScript.h"
 #include "Log.h"
+#include "Map.h"
+#include "ObjectAccessor.h"
+#include "PhasingHandler.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "Random.h"
+#include "TaskScheduler.h"
+#include "TemporarySummon.h"
+
 enum StepID
 {
     STEP_0 = 2175,
@@ -52,7 +64,7 @@ enum
     SPELL_CONVERSATION_KATHRA_FIGHT2 = 205451,
     SPELL_CONVERSATION_KATHRA_FIGHT3 = 205452,
     SPELL_CONVERSATION_KATHRA_FIGHT4 = 205453,
-    ///205453 1421 ?????????
+    ///205453 1421
     SPELL_CONVERSATION_KATHRA_FIGHT5 = 205454,
     SPELL_CONVERSATION_KATHRA_FIGHT6 = 203444,
     SPELL_CONVERSATION_KATHRA_FIGHT7 = 205455,//death
@@ -70,12 +82,18 @@ enum
     GO_PRISON_SEAL = 105772,
 };
 
-struct scenario_the_violet_hold : public InstanceScript
+struct scenario_the_violet_hold : public InstanceMapScript
 {
-    scenario_the_violet_hold(InstanceMap* map) : InstanceScript(map) { Initialize(); }
+    scenario_the_violet_hold() : InstanceMapScript("scenario_the_violet_hold", 1494) { }
 
-    void Initialize() override
+    struct scenario_the_violet_hold_InstanceMapScript : public InstanceScript
     {
+    scenario_the_violet_hold_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+
+    void Create() override
+    {
+        InstanceScript::Create();
+
         KillCount = 0;
         m_meryl_felstormGUID = ObjectGuid::Empty;
         m_kathra_natirGUID = ObjectGuid::Empty;
@@ -85,10 +103,10 @@ struct scenario_the_violet_hold : public InstanceScript
 
     void OnPlayerEnter(Player* player) override
     {
-        instance->SetDifficultyID(DIFFICULTY_3_MAN_SCENARIO_N);
+        InstanceScript::OnPlayerEnter(player);
 
         TC_LOG_ERROR("scripts", "DoSendDiffcultyOnPlayers SendDungeonDifficulty %s", player->GetName().c_str());
-        player->SendDungeonDifficulty(DIFFICULTY_3_MAN_SCENARIO_N);
+        player->SendDungeonDifficulty();
     }
 
     void OnCreatureCreate(Creature* creature) override
@@ -111,20 +129,7 @@ struct scenario_the_violet_hold : public InstanceScript
         }
     }
 
-    void OnGameObjectCreate(GameObject* go) override
-    {
-        InstanceScript::OnGameObjectCreate(go);
-        /*
-        switch (go->GetEntry())
-        {
-        case GO_PRISON_SEAL:
-            m_prison_sealGUID = go->GetGUID();
-            break;
-        }*/
-    }
-
-
-    void OnUnitDeath(Unit* who)
+    void OnUnitDeath(Unit* who) override
     {
         if (who->GetEntry() == NPC_SIPHONING_RIFT_102787)
         {
@@ -146,21 +151,6 @@ struct scenario_the_violet_hold : public InstanceScript
             DoCastSpellOnPlayers(SPELL_CONVERSATION_KATHRA_FIGHT7);///to do
             DoCastSpellOnPlayers(203446);
             DoCastSpellOnPlayers(205456);
-            /*
-            Map::PlayerList const &PlayerList = instance->GetPlayers();
-
-            if (!PlayerList.isEmpty())
-            {
-                for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
-                {
-                    if (Player* player = i->GetSource())
-                    {
-                        PhasingHandler::AddPhase(player, 5847, true);
-                    }
-                }
-            }
-            */
-           // DoDelayedConversation(4000, 1359);
             ///player 203458 clear buff
             DoCastSpellOnPlayers(203458);
             DoCastSpellOnPlayers(203461);
@@ -198,6 +188,12 @@ struct scenario_the_violet_hold : public InstanceScript
     ObjectGuid m_forge_of_the_guardianGUID;
     ObjectGuid m_prison_sealGUID;
     ObjectGuid m_alodiGUID;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_the_violet_hold_InstanceMapScript(map);
+    }
 };
 
 
@@ -212,7 +208,7 @@ struct npc_kathra_natir_102785 : public ScriptedAI
         m_meryl_felstormGUID = ObjectGuid::Empty;
         Step2 = false;
     }
-    void SetGUID(ObjectGuid guid, int32 id = 0) override
+    void SetGUID(ObjectGuid const& guid, int32 id = 0) override
     {
         switch (id)
         {
@@ -230,7 +226,7 @@ struct npc_kathra_natir_102785 : public ScriptedAI
     }
 
     ///on death kill 102785
-    void DamageTaken(Unit* /*attacker*/, uint32& /*damage*/) override
+    void DamageTaken(Unit* /*attacker*/, uint32& /*damage*/, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (me->GetHealthPct() < 90.0f && !Step2)
         {
@@ -239,7 +235,7 @@ struct npc_kathra_natir_102785 : public ScriptedAI
         }
     }
     //in com 1419
-    void EnterCombat(Unit* /*victim*/)
+    void JustEngagedWith(Unit* /*victim*/) override
     {
         if (Player* player = ObjectAccessor::GetPlayer(*me, m_playerGUID))
             player->CastSpell(player, SPELL_CONVERSATION_KATHRA_FIGHT2, true);
@@ -253,9 +249,9 @@ struct npc_kathra_natir_102785 : public ScriptedAI
         //{
         //    ps->SetGoState(GO_STATE_READY);
         //}
-        me->AddAura(207647);
-        events.ScheduleEvent(EVENT_ATTACK_2, 5000);
-        events.ScheduleEvent(EVENT_ATTACK_1, 2000);
+        me->AddAura(207647, me);
+        events.ScheduleEvent(EVENT_ATTACK_2, 5000ms);
+        events.ScheduleEvent(EVENT_ATTACK_1, 2000ms);
 
     }
     void DoAction(int32 param) override
@@ -265,28 +261,29 @@ struct npc_kathra_natir_102785 : public ScriptedAI
         case TALK_INTRO:
         {
             Player* player = me->SelectNearestPlayer(100.0f);
-            SetGUID(player->GetGUID(), PLAYER_GUID);
+            if (player)
+                SetGUID(player->GetGUID(), PLAYER_GUID);
             if (Creature* marker = me->FindNearestCreature(NPC_MERYL_FELSTORM_102850, 100.0f))
             {
                 SetGUID(marker->GetGUID(), NPC_MERYL_FELSTORM_102850);
                 me->SetFacingToObject(marker);
             }
 
-            events.ScheduleEvent(EVENT_INTRO, 1000);
+            events.ScheduleEvent(EVENT_INTRO, 1000ms);
             break;
         }
         case EVENT_PART2:
 
-            events.ScheduleEvent(EVENT_PART2, 1000);
+            events.ScheduleEvent(EVENT_PART2, 1000ms);
             break;
         case EVENT_PART3:
             //events.Reset();
-            events.ScheduleEvent(EVENT_PART3, 10000);
+            events.ScheduleEvent(EVENT_PART3, 10000ms);
             break;
         case EVENT_PART4:
             //events.Reset();
-            //events.ScheduleEvent(EVENT_ATTACK_1, 1000);
-            //events.ScheduleEvent(EVENT_ATTACK_2, 1000);
+            //events.ScheduleEvent(EVENT_ATTACK_1, 1000ms);
+            //events.ScheduleEvent(EVENT_ATTACK_2, 1000ms);
             break;
 
         }
@@ -308,7 +305,7 @@ struct npc_kathra_natir_102785 : public ScriptedAI
                 if (Player* player = ObjectAccessor::GetPlayer(*me, m_playerGUID))
                 {
                     DoSpellAttackIfReady(SPELL_ATTACK_KATHRA_DRAIN_LIFE);
-                    events.Repeat(7500, 12500);
+                    events.Repeat(7500ms, 12500ms);
                 }
                 break;
             case EVENT_ATTACK_2:
@@ -316,10 +313,6 @@ struct npc_kathra_natir_102785 : public ScriptedAI
                     player->CastSpell(player, SPELL_CONVERSATION_KATHRA_FIGHT3, true);
                 break;
             case EVENT_PART2:
-                /*if (InstanceScript* l_InstanceScript = me->GetInstanceScript())
-                {
-                    l_InstanceScript->SendScenarioState(InstanceScript::ScenarioData(1034, STEP_1));
-                }*/
                 if (Creature* meryl = ObjectAccessor::GetCreature(*me, m_meryl_felstormGUID))
                     meryl->AI()->DoAction(EVENT_PART2);
 
@@ -333,14 +326,15 @@ struct npc_kathra_natir_102785 : public ScriptedAI
                 if (Player* player = ObjectAccessor::GetPlayer(*me, m_playerGUID))
                 {
                     player->CastSpell(player, SPELL_CONVERSATION_KATHRA_FIGHT5, true);
-                    player->AddDelayedConversation(1000, 1255);
+                    player->m_Events.AddEventAtOffset([player]()
+                    {
+                        player->CastSpell(player, 203444, true);
+                    }, Seconds(1));
                 }
 
                 if (Creature* meryl = ObjectAccessor::GetCreature(*me, m_meryl_felstormGUID))
                 {
                     meryl->CastSpell(meryl, 203440);
-                    //meryl->GetInstanceScript()->DoDelayedConversation(1000, 1255);
-
                 }
                 ///203440 ON MEYL
 
@@ -354,7 +348,7 @@ struct npc_kathra_natir_102785 : public ScriptedAI
         if (!UpdateVictim())
             return;
         else
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
     }
 private:
     EventMap events;
@@ -375,7 +369,7 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
         //Intro = false;
         //FirstMove = false;
     }
-    void SetGUID(ObjectGuid guid, int32 id = 0) override
+    void SetGUID(ObjectGuid const& guid, int32 id = 0) override
     {
         switch (id)
         {
@@ -432,10 +426,6 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
                 FirstMove = true;
                 Position fistpos = { 1303.22f, -264.677f, 44.3579f, 0.1396263f };
                 //me->GetMotionMaster()->MovePoint(1, fistpos);
-                /*if (InstanceScript* l_InstanceScript = me->GetInstanceScript())
-                {
-                    l_InstanceScript->SendScenarioState(InstanceScript::ScenarioData(1034, STEP_0));
-                }*/
                 me->GetMotionMaster()->MovePoint(1, Position(1302.7479f, -264.6903f, 44.3579f, 0.02832f));
                 //me->GetMotionMaster()->MovePoint(1, me->GetNearPosition(30.0f, 0.0f));
 
@@ -449,25 +439,25 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
         switch (param)
         {
         case EVENT_ATTACK_1:
-            events.ScheduleEvent(EVENT_ATTACK_1, 1000);
-            //events.ScheduleEvent(EVENT_ATTACK_2, 10000);
+            events.ScheduleEvent(EVENT_ATTACK_1, 1000ms);
+            //events.ScheduleEvent(EVENT_ATTACK_2, 10000ms);
             break;
         case EVENT_PART2:
-            events.ScheduleEvent(EVENT_PART2, 500);
-            events.ScheduleEvent(DELAY_EVENT_1, 10000);
-            events.ScheduleEvent(DELAY_EVENT_2, 12000);
+            events.ScheduleEvent(EVENT_PART2, 500ms);
+            events.ScheduleEvent(DELAY_EVENT_1, 10000ms);
+            events.ScheduleEvent(DELAY_EVENT_2, 12000ms);
             break;
         case EVENT_PART3:
             //events.Reset();
             break;
         case EVENT_PART4:
-            events.ScheduleEvent(EVENT_PART4, 5000);
+            events.ScheduleEvent(EVENT_PART4, 5000ms);
             break;
         case EVENT_MOVE_TO:
-            events.ScheduleEvent(EVENT_MOVE_TO, 5000);
+            events.ScheduleEvent(EVENT_MOVE_TO, 5000ms);
             break;
         case EVENT_MOVE_TO_POSITION:
-            events.ScheduleEvent(EVENT_MOVE_TO_POSITION, 7000);
+            events.ScheduleEvent(EVENT_MOVE_TO_POSITION, 7000ms);
             break;
         }
     }
@@ -487,13 +477,13 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
                         return;
                     else
                     {
-                        if (roll_chance_i(50))
+                        if (roll_chance(50))
                             DoSpellAttackIfReady(SPELL_ATTACK_MERYL_1);
                         else
                             DoSpellAttackIfReady(SPELL_ATTACK_MERYL_2);
                     }
                 }
-                events.Repeat(1000);
+                events.Repeat(1000ms);
                 break;
 
             case EVENT_PART2:
@@ -517,7 +507,7 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
             case DELAY_EVENT_2:
                 if (InstanceScript* l_InstanceScript = me->GetInstanceScript())
                 {
-                    l_InstanceScript->DoPlayConversation(1247);
+                    l_InstanceScript->DoCastSpellOnPlayers(1247);
                 }
                 break;
             case EVENT_PART3:
@@ -531,21 +521,6 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
                 //me->MovePosition(Position(1302.7479f, -264.6903f, 44.2903f, 0.02832f));
                 me->GetMotionMaster()->MovePoint(1, Position(1302.7479f, -264.6903f, 44.2903f, 0.02832f),true);
                 me->SetHomePosition(1302.7479f, -264.6903f, 44.2903f, 0.02832f);
-                //npc_alodi_102846
-                if (!me->FindNearestCreature(NPC_ALODI, 50.0f, true))
-                {
-                   // if (Creature* alodi = me->SummonCreature(NPC_ALODI, Position(1303.271f, -260.0243f, 44.32788f, 0.02832f), TEMPSUMMON_TIMED_DESPAWN,7200))
-                    //{
-
-                   //}
-                }
-                else
-                {
-                    if(Creature* alodime=me->FindNearestCreature(NPC_ALODI, 50.0f, true))
-                    {
-
-                    }
-                }
                 if (InstanceScript* l_InstanceScript = me->GetInstanceScript())
                 {
                     ///part 5 talk
@@ -556,11 +531,6 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
                 DoAction(EVENT_MOVE_TO);
                 break;
             case EVENT_MOVE_TO:
-                /*if (InstanceScript* l_InstanceScript = me->GetInstanceScript())
-                {
-                    l_InstanceScript->SendScenarioState(InstanceScript::ScenarioData(1034, STEP_5));
-                }*/
-
                 ///move
                 me->GetMotionMaster()->MovePoint(1, Position(1327.17f, -266.4983f, 44.3579f), true);
                 me->GetMotionMaster()->MovePoint(2, Position(1334.598f, -267.1635f, 39.3824f), true);
@@ -586,7 +556,7 @@ struct npc_meryl_felstorm_102850 : public ScriptedAI
                 {
                     alodime->AI()->DoCast(182938);
                 }
-                events.Repeat(1000);
+                events.Repeat(1000ms);
                 break;
             }
 
@@ -640,7 +610,7 @@ struct npc_forge_of_the_guardian_102786 : public ScriptedAI
     ///EVENT_FORGE_OF_THE_GUARDIAN_1
     void DoAction(int32 param) override
     {
-        me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE));
+        me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE));
         switch (param)
         {
         case EVENT_FORGE_OF_THE_GUARDIAN_1:
@@ -653,7 +623,7 @@ struct npc_forge_of_the_guardian_102786 : public ScriptedAI
 
         }
     }
-    void OnSpellClick(Unit* who, bool& /*result*/) override
+    void OnSpellClick(Unit* who, bool /*spellClickHandled*/) override
     {
 
         if (!who || !who->IsInWorld())
@@ -696,7 +666,7 @@ struct npc_forge_of_the_guardian_102786 : public ScriptedAI
 
             player->TeleportTo(1513,  -823.27f, 4693.47f, 939.66f, 6.167819f);
         }
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));//| UNIT_FLAG_NOT_SELECTABLE
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE));//| UNIT_FLAG_UNINTERACTIBLE
     }
 
     void UpdateAI(uint32 diff) override
@@ -730,7 +700,7 @@ private:
 
 void AddSC_scenario_the_violet_hold()
 {
-    RegisterInstanceScript(scenario_the_violet_hold, 1494);
+    new scenario_the_violet_hold();
     RegisterCreatureAI(npc_kathra_natir_102785);
     RegisterCreatureAI(npc_meryl_felstorm_102850);
     RegisterCreatureAI(npc_siphoning_rift_102787);

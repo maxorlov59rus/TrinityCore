@@ -46,9 +46,9 @@ struct boss_doctor_ickus : public BossAI
         BossAI::Reset();
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(SPELL_SLIME_INJECTION, 5s);
         //events.ScheduleEvent(, 10s); PB
@@ -60,7 +60,7 @@ struct boss_doctor_ickus : public BossAI
         switch (eventId)
         {
         case SPELL_SLIME_INJECTION:
-            DoCastVictim(SPELL_SLIME_INJECTION, false);
+            DoCastVictim(SPELL_SLIME_INJECTION);
             events.Repeat(30s, 35s);
             break;
 
@@ -71,14 +71,14 @@ struct boss_doctor_ickus : public BossAI
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
         case SPELL_SLIME_LUNGE_CAST:
             if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 100.0f, true))
             {
-                me->GetMotionMaster()->MoveJump(target->GetPosition(), 30, 30);
+                me->GetMotionMaster()->MoveJump(0, target->GetPosition(), 30.0f, 30.0f);
                 me->CastSpell(target->GetPosition(), SPELL_SLIME_LUNGE_DAMAGE, false);
             }
             break;
@@ -124,5 +124,5 @@ struct aura_slime_injection : public AuraScript
 void AddSC_boss_doctor_ickus()
 {
     RegisterCreatureAI(boss_doctor_ickus);
-    RegisterAuraScript(aura_slime_injection);
+    RegisterSpellScript(aura_slime_injection);
 }

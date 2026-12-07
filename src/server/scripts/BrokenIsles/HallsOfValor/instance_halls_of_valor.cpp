@@ -19,46 +19,72 @@
 #include "InstanceScript.h"
 #include "ScriptMgr.h"
 
-DoorData const doorData[] =
+static constexpr ObjectData creatureData[] =
 {
-    { GOB_DOOR_HYMDALL_ENTRANCE,    DATA_HYMDALL,           DOOR_TYPE_ROOM      },
-    { GOB_DOOR_HYMDALL_EXIT,        DATA_HYMDALL,           DOOR_TYPE_PASSAGE   },
-
-    { GOB_DOOR_HYRJA_ROOM,          DATA_HYRJA,             DOOR_TYPE_ROOM      },
-
-    { GOB_DOOR_ODYN_PASSAGE,        DATA_HYRJA,             DOOR_TYPE_PASSAGE   },
-    { GOB_DOOR_ODYN_BRIDGE,         DATA_HYRJA,             DOOR_TYPE_PASSAGE   },
-
-    { GOB_DOOR_ODYN_ROOM,           DATA_GODKING_SKOVALD,   DOOR_TYPE_ROOM      },
-    { GOB_DOOR_ODYN_ROOM,           DATA_ODYN,              DOOR_TYPE_ROOM      },
+    { BOSS_HYMDALL,                 DATA_HYMDALL                },
+    { BOSS_HYRJA,                   DATA_HYRJA                  },
+    { BOSS_FENRYR,                  DATA_FENRYR                 },
+    { BOSS_GOD_KING_SKOVALD,        DATA_GODKING_SKOVALD        },
+    { BOSS_ODYN,                    DATA_ODYN                   },
+    { NPC_KING_RANULF,              DATA_KING_RANULF            },
+    { NPC_KING_HALDOR,              DATA_KING_HALDOR            },
+    { NPC_KING_BJORN,               DATA_KING_BJORN             },
+    { NPC_KING_TOR,                 DATA_KING_TOR               },
+    { NPC_SOLSTEN,                  DATA_SOLSTEN                },
+    { NPC_OLMYR_THE_ENLIGHTENED,    DATA_OLMYR                  },
 };
 
-struct instance_halls_of_valor : public InstanceScript
+static constexpr DoorData doorData[] =
 {
-    instance_halls_of_valor(InstanceMap* map) : InstanceScript(map) { }
+    { GOB_DOOR_HYMDALL_ENTRANCE,    DATA_HYMDALL,           EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GOB_DOOR_HYMDALL_EXIT,        DATA_HYMDALL,           EncounterDoorBehavior::OpenWhenDone          },
 
-    void Initialize() override
-    {
-        SetBossNumber(DATA_MAX_ENCOUNTERS);
-        LoadDoorData(doorData);
-    }
+    { GOB_DOOR_HYRJA_ROOM,          DATA_HYRJA,             EncounterDoorBehavior::OpenWhenNotInProgress },
 
-    void OnGameObjectCreate(GameObject* gob) override
-    {
-        InstanceScript::OnGameObjectCreate(gob);
+    { GOB_DOOR_ODYN_PASSAGE,        DATA_HYRJA,             EncounterDoorBehavior::OpenWhenDone          },
+    { GOB_DOOR_ODYN_BRIDGE,         DATA_HYRJA,             EncounterDoorBehavior::OpenWhenDone          },
 
-        switch (gob->GetEntry())
+    { GOB_DOOR_ODYN_ROOM,           DATA_GODKING_SKOVALD,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GOB_DOOR_ODYN_ROOM,           DATA_ODYN,              EncounterDoorBehavior::OpenWhenNotInProgress },
+};
+
+class instance_halls_of_valor : public InstanceMapScript
+{
+    public:
+        instance_halls_of_valor() : InstanceMapScript("instance_halls_of_valor", 1477) { }
+
+        struct instance_halls_of_valor_InstanceMapScript : public InstanceScript
         {
-            case GOB_DOOR_ODYN_BRIDGE:
-                gob->setActive(true);
-                break;
-            default:
-                break;
+            instance_halls_of_valor_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+            {
+                SetHeaders(DataHeader);
+                SetBossNumber(DATA_MAX_ENCOUNTERS);
+                LoadObjectData(creatureData, {});
+                LoadDoorData(doorData);
+            }
+
+            void OnGameObjectCreate(GameObject* gob) override
+            {
+                InstanceScript::OnGameObjectCreate(gob);
+
+                switch (gob->GetEntry())
+                {
+                    case GOB_DOOR_ODYN_BRIDGE:
+                        gob->setActive(true);
+                        break;
+                    default:
+                        break;
+                }
+            }
+        };
+
+        InstanceScript* GetInstanceScript(InstanceMap* map) const override
+        {
+            return new instance_halls_of_valor_InstanceMapScript(map);
         }
-    }
 };
 
 void AddSC_instance_halls_of_valor()
 {
-    RegisterInstanceScript(instance_halls_of_valor, 1477);
+    new instance_halls_of_valor();
 }

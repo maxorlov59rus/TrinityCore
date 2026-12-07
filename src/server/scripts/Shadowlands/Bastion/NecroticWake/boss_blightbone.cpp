@@ -49,9 +49,9 @@ struct boss_blightbone : public BossAI
         BossAI::Reset();
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         if (auto* encounterDoor = me->FindNearestGameObject(GO_BLIGHTBONE_EXIT, 100.0f))
             encounterDoor->SetGoState(GO_STATE_READY);
@@ -60,12 +60,13 @@ struct boss_blightbone : public BossAI
         events.ScheduleEvent(SPELL_FETID_GAS_CREATE_AT, 10s);
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override 
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override 
     { 
         switch (spellInfo->Id)
         {
         case SPELL_HEAVING_RETCH:
-            me->AddAura(SPELL_HEAVING_RETCH, target);
+            if (Unit* unit = target->ToUnit())
+                me->AddAura(SPELL_HEAVING_RETCH, unit);
             break;
         }
     }
@@ -75,14 +76,14 @@ struct boss_blightbone : public BossAI
         switch (eventId)
         {
         case SPELL_CRUNCH:
-            DoCastVictim(SPELL_CRUNCH, false);
+            DoCastVictim(SPELL_CRUNCH);
             events.Repeat(15s);
             break;
         case SPELL_HEAVING_RETCH:
             if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
             {
-                me->CastSpell(target, SPELL_HEAVING_RETCH), false;
-                AddTimedDelayedOperation(2600, [this, target]() -> void
+                me->CastSpell(target, SPELL_HEAVING_RETCH, false);
+                scheduler.Schedule(2600ms, [this, target](TaskContext const&)
                 {
                     for (uint8 i = 0; i < 3; i++)
                     {
@@ -129,7 +130,7 @@ struct at_fetid_gas : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_FETID_GAS_AURA, target);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (target->HasAura(SPELL_FETID_GAS_AURA))
             target->RemoveAura(SPELL_FETID_GAS_AURA);
@@ -141,17 +142,19 @@ struct npc_carrion_worm_nw : public ScriptedAI
 {
     npc_carrion_worm_nw(Creature* c) : ScriptedAI(c) { }
     
-    void Reset() override
+    void JustEngagedWith(Unit* who) override
     {
-        ScriptedAI::Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
+        me->EngageWithTarget(who);
         events.ScheduleEvent(SPELL_BLOOD_GORGE, 3s);
     }
 
-    void ExecuteEvent(uint32 eventId) override
+    void Reset() override
+    {
+        ScriptedAI::Reset();
+        events.Reset();
+    }
+
+    void ExecuteEvent(uint32 eventId)
     {
         if (Aura const* gorge = me->GetAura(SPELL_BLOOD_GORGE_BUFF))
             if (gorge->GetStackAmount() == 3)
@@ -163,11 +166,24 @@ struct npc_carrion_worm_nw : public ScriptedAI
         switch (eventId)
         {
         case SPELL_BLOOD_GORGE:
-            DoCastVictim(SPELL_BLOOD_GORGE, false);
-            me->AddAura(SPELL_BLOOD_GORGE_BUFF);
+            DoCastVictim(SPELL_BLOOD_GORGE);
+            me->AddAura(SPELL_BLOOD_GORGE_BUFF, me);
             events.Repeat(10s);
             break;
         }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+            ExecuteEvent(eventId);
+
+        me->DoMeleeAttackIfReady();
     }
 
     void JustDied(Unit* /*who*/) override
@@ -175,6 +191,9 @@ struct npc_carrion_worm_nw : public ScriptedAI
         if (IsMythic())
             me->CastSpell(nullptr, SPELL_FETID_GAS_CREATE_AT, true);
     }
+
+private:
+    EventMap events;
 };
 
 void AddSC_boss_blightbone()

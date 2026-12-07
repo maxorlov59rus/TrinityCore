@@ -15,7 +15,42 @@
  */
 
 
-#include "the_nighthold.h"
+#include "thenighthold.h"
+
+#include <cmath>
+
+enum ElisandeData
+{
+    DATA_ELISANDE = 10,
+};
+
+enum ElisandeActions
+{
+    ACTION_1 = 1,
+    ACTION_2 = 2,
+    ACTION_3 = 3,
+    ACTION_4 = 4,
+};
+
+enum ElisandeCreatures
+{
+    NPC_ELISANDE                       = 105364,
+    NPC_ECHO_OF_ELISANDE_RING          = 105622, // Echo of Elisande (Arcanetic Ring)
+    NPC_ECHO_OF_ELISANDE_SINGULAR      = 105624, // Echo of Elisande (Spanning Singularity)
+    NPC_ECHO_OF_ELISANDE_BEAM          = 105958, // Echo of Elisande (Delphuric Beam)
+    NPC_ECHO_OF_ELISANDE_ORB_VIS       = 106680, // Echo of Elisande (Epocheric Orb, visual)
+    NPC_ECHO_OF_ELISANDE_ORB_TRIG      = 105959, // Echo of Elisande (Epocheric Orb, trigger)
+    NPC_ARCANETIC_RING                 = 105315,
+    NPC_RECURSIVE_ELEMENTAL            = 105299,
+    NPC_EXPEDIENT_ELEMENTAL            = 105301,
+    NPC_EPOCHERIC_ORB_TRIGGER          = 107754,
+};
+
+enum ElisandeEvents
+{
+    EVENT_1 = 1,
+    EVENT_2 = 2,
+};
 
 enum Says
 {
@@ -199,6 +234,13 @@ Position const ringPos[25] =
     {339.93f, 3135.88f, 226.84f, 3.14f}
 };
 
+Position SimplePosXYRelocationByAngle(Position const& from, float dist, float angle)
+{
+    Position pos = from;
+    pos.Relocate(from.GetPositionX() + dist * std::cos(angle), from.GetPositionY() + dist * std::sin(angle), from.GetPositionZ());
+    return pos;
+}
+
 //106643
 struct boss_elisande : BossAI
 {
@@ -227,10 +269,16 @@ struct boss_elisande : BossAI
     uint32 killCDTimer = 0;
     uint32 berserkTimer = 0;
 
+    bool IsLfrRaid() const { return me->GetMap()->GetDifficultyID() == DIFFICULTY_LFR_NEW; }
+    bool IsMythicRaid() const { return me->GetMap()->IsMythic(); }
+    bool IsHeroicRaid() const { return me->GetMap()->IsHeroic(); }
+    bool IsHeroicPlusRaid() const { return me->GetMap()->GetDifficultyID() >= DIFFICULTY_MYTHIC; }
+    bool IsNormalRaid() const { return me->GetMap()->IsNormal(); }
+
     void Reset() override
     {
         _Reset();
-        SetFlyMode(true);
+        me->SetDisableGravity(true);
         me->SetReactState(REACT_PASSIVE);
         me->SetPower(POWER_ENERGY, 100);
         me->RemoveAllAuras();
@@ -245,10 +293,10 @@ struct boss_elisande : BossAI
         killCDTimer = 0;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         Talk(SAY_AGGRO);
-        _EnterCombat();
+        _JustEngagedWith(who);
         DoCast(me, SPELL_LEAVE_NIGHTWELL_FILTER, true);
         DefaultEvents(true);
     }
@@ -260,10 +308,10 @@ struct boss_elisande : BossAI
         RemoveDebuffPlayers();
     }
 
-    void EnterEvadeMode()
+    void EnterEvadeMode(EvadeReason why) override
     {
         Talk(SAY_EVADE);
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
         me->NearTeleportTo(me->GetHomePosition());
         RemoveDebuffPlayers();
     }
@@ -336,48 +384,48 @@ struct boss_elisande : BossAI
             conflexiveBurstTimeList = { 48000, 67000, 50000, 45000, 10000 };
         }
 
-        events.RescheduleEvent(EVENT_SPANNING_SINGULARITY, singularityTimeList.front());
+        events.RescheduleEvent(EVENT_SPANNING_SINGULARITY, Milliseconds(singularityTimeList.front()));
 
         if (!IsLfrRaid())
-            events.RescheduleEvent(EVENT_ARCANETIC_RING, arcaneticRingTimeList.front());
+            events.RescheduleEvent(EVENT_ARCANETIC_RING, Milliseconds(arcaneticRingTimeList.front()));
 
         if (phase > 1)
         {
-            events.RescheduleEvent(EVENT_DELPHURIC_BEAM, delphuricBeamTimeList.front());
+            events.RescheduleEvent(EVENT_DELPHURIC_BEAM, Milliseconds(delphuricBeamTimeList.front()));
             if (!IsLfrRaid())
-                events.RescheduleEvent(EVENT_EPOCHERIC_ORB, epochericTimeList.front());
+                events.RescheduleEvent(EVENT_EPOCHERIC_ORB, Milliseconds(epochericTimeList.front()));
         }
 
         if (IsMythicRaid())
         {
-            events.RescheduleEvent(EVENT_SUM_SLOW_ELEMENTAL, SummonElementalTimeList[0][phase].front() + modTime);
-            events.RescheduleEvent(EVENT_SUM_FAST_ELEMENTAL, SummonElementalTimeList[1][phase].front() + modTime);
+            events.RescheduleEvent(EVENT_SUM_SLOW_ELEMENTAL, Milliseconds(SummonElementalTimeList[0][phase].front() + modTime));
+            events.RescheduleEvent(EVENT_SUM_FAST_ELEMENTAL, Milliseconds(SummonElementalTimeList[1][phase].front() + modTime));
         }
         else
         {
-            events.RescheduleEvent(EVENT_SUM_SLOW_ELEMENTAL, SummonElementalTimeList[0][0].front() + modTime);
-            events.RescheduleEvent(EVENT_SUM_FAST_ELEMENTAL, SummonElementalTimeList[1][0].front() + modTime);
+            events.RescheduleEvent(EVENT_SUM_SLOW_ELEMENTAL, Milliseconds(SummonElementalTimeList[0][0].front() + modTime));
+            events.RescheduleEvent(EVENT_SUM_FAST_ELEMENTAL, Milliseconds(SummonElementalTimeList[1][0].front() + modTime));
         }
 
         switch (phase)
         {
             case 1:
-                events.RescheduleEvent(EVENT_CASCADENT_STAR, 12000);
-                events.RescheduleEvent(EVENT_ABLATION, 13000);
+                events.RescheduleEvent(EVENT_CASCADENT_STAR, 12000ms);
+                events.RescheduleEvent(EVENT_ABLATION, 13000ms);
                 break;
             case 2:
-                events.RescheduleEvent(EVENT_ABLATING_EXPLOSION, 24000);
+                events.RescheduleEvent(EVENT_ABLATING_EXPLOSION, 24000ms);
                 break;
             case 3:
-                events.RescheduleEvent(EVENT_ABLATIVE_PULSE, 24000);
-                events.RescheduleEvent(EVENT_PERMELIATIVE_TORMENT, permeliativeTormentTimeList.front());
+                events.RescheduleEvent(EVENT_ABLATIVE_PULSE, 24000ms);
+                events.RescheduleEvent(EVENT_PERMELIATIVE_TORMENT, Milliseconds(permeliativeTormentTimeList.front()));
                 if (!IsLfrRaid())
-                    events.RescheduleEvent(EVENT_CONFLEXIVE_BURST, conflexiveBurstTimeList.front());
+                    events.RescheduleEvent(EVENT_CONFLEXIVE_BURST, Milliseconds(conflexiveBurstTimeList.front()));
                 break;
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (phase < 3)
         {
@@ -392,54 +440,31 @@ struct boss_elisande : BossAI
                 switchPhase = true;
                 ++phase;
                 events.Reset();
-                me->KillAllDelayedEvents();
                 me->m_Events.KillAllEvents(true);
-                me->StopAttack(true);
-                events.RescheduleEvent(EVENT_CHANGE_PHASE_1, 100);
+                DoStopAttack();
+                events.RescheduleEvent(EVENT_CHANGE_PHASE_1, 100ms);
                 Talk(phase == 2 ? SAY_CHANGE_PHASE_2 : SAY_CHANGE_PHASE_3);
             }
         }
     }
 
-    void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
+    void OnAuraRemoved(AuraApplication const* aurApp) override
     {
-        if (apply || mode != AURA_REMOVE_BY_EXPIRE || !me->isInCombat())
+        if (aurApp->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE || !me->IsInCombat())
             return;
 
-        if (spellId == SPELL_LEAVE_NIGHTWELL_END)
+        Aura* aura = aurApp->GetBase();
+        if (aura && aura->GetId() == SPELL_LEAVE_NIGHTWELL_END)
         {
-            SetFlyMode(false);
+            me->SetDisableGravity(false);
             switchPhase = false;
-            me->SetReactState(REACT_AGGRESSIVE, 2000);
+            me->SetReactState(REACT_AGGRESSIVE);
             if (IsHeroicPlusRaid())
                 me->CastSpell(leaveNightwellSingularPos.back(), SPELL_SPANNING_SINGULARITY_AT, true);
         }
     }
 
-    void OnRemoveAuraTarget(Unit* target, uint32 spellId, AuraRemoveMode mode) override
-    {
-        if (target && mode == AURA_REMOVE_BY_EXPIRE)
-        {
-            switch (spellId)
-            {
-                case SPELL_DELPHURIC_BEAM_MARK:
-                {
-                    float angle = me->GetAngle(target);
-                    me->PlayOrphanSpellVisual(me->GetPosition(), {0.f, 0.f, angle}, target->GetPosition(), 55186, 0.5f, ObjectGuid::Empty, true);
-                    DoCast(target, SPELL_DELPHURIC_BEAM_DMG, true);
-                    break;
-                }
-                case SPELL_ABLATING_EXPLOSION:
-                    DoCast(target, SPELL_ABLATING_EXPLOSION_DMG, true);
-                    break;
-                case SPELL_CONFLEXIVE_BURST_AURA:
-                    DoCast(target, SPELL_CONFLEXIVE_BURST_DMG, true);
-                    break;
-            }
-        }
-    }
-
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -451,7 +476,7 @@ struct boss_elisande : BossAI
                         me->CastSpell(pos, GetSingularitySpellId(), true);
                 }
                 leaveNightwellSingularPos.push_back(target->GetPosition());
-                DoCast(target, SPELL_LEAVE_NIGHTWELL, true);
+                DoCast(target->ToUnit(), SPELL_LEAVE_NIGHTWELL, true);
                 break;
             }
             case SPELL_SPANNING_SINGULARITY_FILTER:
@@ -470,8 +495,8 @@ struct boss_elisande : BossAI
                     if (target->GetGUID() == guid)
                         continue;
 
-                    if (Unit* cascadentTarget = Unit::GetUnit(*me, guid))
-                        target->CastSpell(cascadentTarget, SPELL_CASCADENT_STAR_VISUAL, true, nullptr, nullptr, me->GetGUID());
+                    if (Unit* cascadentTarget = ObjectAccessor::GetUnit(*me, guid))
+                        target->CastSpell(cascadentTarget, SPELL_CASCADENT_STAR_VISUAL, CastSpellExtraArgs(true).SetOriginalCaster(me->GetGUID()));
                 }
                 break;
             }
@@ -480,23 +505,23 @@ struct boss_elisande : BossAI
                     cascadentTargetsList.push_back(target->GetGUID());
                 break;
             case SPELL_DELPHURIC_BEAM_FILTER:
-                DoCast(target, SPELL_DELPHURIC_BEAM_MARK, true);
+                DoCast(target->ToUnit(), SPELL_DELPHURIC_BEAM_MARK, true);
                 break;
             case SPELL_PERMELIATIVE_TORMENT_FILTER_2:
-                DoCast(target, SPELL_PERMELIATIVE_TORMENT_DOT, true);
+                DoCast(target->ToUnit(), SPELL_PERMELIATIVE_TORMENT_DOT, true);
                 break;
             case SPELL_CONFLEXIVE_BURST_FILTER:
-                DoCast(target, SPELL_CONFLEXIVE_BURST_AURA, true);
+                DoCast(target->ToUnit(), SPELL_CONFLEXIVE_BURST_AURA, true);
                 break;
         }
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
             case SPELL_TIME_STOP:
-                events.RescheduleEvent(EVENT_CHANGE_PHASE_2, 3000);
+                events.RescheduleEvent(EVENT_CHANGE_PHASE_2, 3000ms);
                 break;
             case SPELL_ARCANETIC_RING_DUMMY_CAST:
             {
@@ -506,7 +531,7 @@ struct boss_elisande : BossAI
                         echoGuidVector[1].push_back(echo->GetGUID());
                 }
                 DoCast(me, SPELL_ARCANETIC_RING_FILTER, true);
-                me->SetReactState(REACT_AGGRESSIVE, 3000);
+                me->SetReactState(REACT_AGGRESSIVE);
                 break;
             }
             case SPELL_SPANNING_SINGULARITY_FILTER:
@@ -550,7 +575,7 @@ struct boss_elisande : BossAI
                 float angle = frand(0.0f, 6.28f);
                 for (uint8 i = 0; i < count; ++i)
                 {
-                    centrPos.SimplePosXYRelocationByAngle(pos, frand(25.0f, 35.0f), angle);
+                    pos = SimplePosXYRelocationByAngle(centrPos, frand(25.0f, 35.0f), angle);
                     angle += 6.28f / count;
                     me->CastSpell(pos, SPELL_EPOCHERIC_ORB_MISSLE_NORMAL, true);
                     me->SummonCreature(NPC_EPOCHERIC_ORB_TRIGGER, pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ() + 18.0f);
@@ -603,7 +628,6 @@ struct boss_elisande : BossAI
     void DespawnEventTrash()
     {
         RemoveDebuffPlayers();
-        me->RemoveAllAreaObjects();
         summons.DespawnEntry(NPC_RECURSIVE_ELEMENTAL);
         summons.DespawnEntry(NPC_EXPEDIENT_ELEMENTAL);
         summons.DespawnEntry(NPC_EPOCHERIC_ORB_TRIGGER);
@@ -639,13 +663,13 @@ struct boss_elisande : BossAI
             {
                 berserkTimer = 0;
                 events.Reset();
-                me->StopAttack(true);
+                DoStopAttack();
                 DoCast(me, SPELL_TERMINATE, true);
-                me->AddDelayedCombat(60000, [this] () -> void
+                me->m_Events.AddEventAtOffset([me] () -> void
                 {
-                    if (me && me->isAlive() && me->isInCombat())
+                    if (me && me->IsAlive() && me->IsInCombat())
                         me->AI()->EnterEvadeMode();
-                });
+                }, 60000ms);
             }
             else
                 berserkTimer -= diff;
@@ -654,8 +678,11 @@ struct boss_elisande : BossAI
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
-        if (CheckHomeDistToEvade(diff, 60.0f))
+        if (me->GetDistance(me->GetHomePosition()) > 60.0f)
+        {
+            EnterEvadeMode(EvadeReason::Other);
             return;
+        }
 
         if (uint32 eventId = events.ExecuteEvent())
         {
@@ -671,14 +698,14 @@ struct boss_elisande : BossAI
                     DespawnEventTrash();
                     DoCast(me, SPELL_TIME_LAYER_CHANGE, true);
                     DoCast(me, SPELL_DISAPPEAR_VISUAL, true);
-                    events.RescheduleEvent(EVENT_CHANGE_PHASE_3, 2000);
+                    events.RescheduleEvent(EVENT_CHANGE_PHASE_3, 2000ms);
                     break;
                 case EVENT_CHANGE_PHASE_3:
-                    SetFlyMode(true);
+                    me->SetDisableGravity(true);
                     me->SetHealth(me->GetMaxHealth());
                     me->NearTeleportTo(me->GetHomePosition());
                     DoCast(me, SPELL_ETCHED_IN_TIME, true);
-                    events.RescheduleEvent(EVENT_CHANGE_PHASE_4, 5000);
+                    events.RescheduleEvent(EVENT_CHANGE_PHASE_4, 5000ms);
                     break;
                 case EVENT_CHANGE_PHASE_4:
                     DoCast(me, SPELL_LEAVE_NIGHTWELL_FILTER, true);
@@ -686,37 +713,37 @@ struct boss_elisande : BossAI
                 case EVENT_SUM_SLOW_ELEMENTAL:
                 {
                     Position pos;
-                    centrPos.SimplePosXYRelocationByAngle(pos, frand(30.0f, 40.0f), frand(0.0f, 6.28f));
+                    pos = SimplePosXYRelocationByAngle(centrPos, frand(30.0f, 40.0f), frand(0.0f, 6.28f));
                     me->CastSpell(me, SPELL_SUM_TIME_ELEMENTAL_SLOW_DUMMY, true);
                     me->CastSpell(pos, SPELL_SUM_TIME_ELEMENTAL_SLOW, true);
                     SummonElementalTimeList[0][IsMythicRaid() ? phase : 0].pop_front();
                     if (!SummonElementalTimeList[0][IsMythicRaid() ? phase : 0].empty())
-                        events.RescheduleEvent(EVENT_SUM_SLOW_ELEMENTAL, SummonElementalTimeList[0][IsMythicRaid() ? phase : 0].front());
+                        events.RescheduleEvent(EVENT_SUM_SLOW_ELEMENTAL, Milliseconds(SummonElementalTimeList[0][IsMythicRaid() ? phase : 0].front()));
                     break;
                 }
                 case EVENT_SUM_FAST_ELEMENTAL:
                 {
                     Position pos;
-                    centrPos.SimplePosXYRelocationByAngle(pos, frand(20.0f, 35.0f), frand(0.0f, 6.28f));
+                    pos = SimplePosXYRelocationByAngle(centrPos, frand(20.0f, 35.0f), frand(0.0f, 6.28f));
                     me->CastSpell(me, SPELL_SUM_TIME_ELEMENTAL_FAST_DUMMY, true);
                     me->CastSpell(pos, SPELL_SUM_TIME_ELEMENTAL_FAST, true);
                     SummonElementalTimeList[1][IsMythicRaid() ? phase : 0].pop_front();
                     if (!SummonElementalTimeList[1][IsMythicRaid() ? phase : 0].empty())
-                        events.RescheduleEvent(EVENT_SUM_FAST_ELEMENTAL, SummonElementalTimeList[1][IsMythicRaid() ? phase : 0].front());
+                        events.RescheduleEvent(EVENT_SUM_FAST_ELEMENTAL, Milliseconds(SummonElementalTimeList[1][IsMythicRaid() ? phase : 0].front()));
                     break;
                 }
                 case EVENT_SPANNING_SINGULARITY:
                 {
                     if (phase == 1)
                     {
-                        events.DelayEvents(200);
+                        events.DelayEvents(200ms);
                         Talk(SAY_SPANNING_SINGULARITY);
                         DoCast(SPELL_SPANNING_SINGULARITY_FILTER);
                     }
                     else if (singularityCount < singularityPos.size() && singularityCount < echoGuidVector[0].size())
                     {
                         if (IsMythicRaid())
-                            if (auto echo = Creature::GetCreature(*me, echoGuidVector[0][singularityCount]))
+                            if (auto echo = ObjectAccessor::GetCreature(*me, echoGuidVector[0][singularityCount]))
                                 echo->GetAI()->DoAction(ACTION_1);
 
                         for (auto pos : singularityPos[singularityCount])
@@ -725,59 +752,45 @@ struct boss_elisande : BossAI
                     ++singularityCount;
                     singularityTimeList.pop_front();
                     if (!singularityTimeList.empty())
-                        events.RescheduleEvent(EVENT_SPANNING_SINGULARITY, singularityTimeList.front());
+                        events.RescheduleEvent(EVENT_SPANNING_SINGULARITY, Milliseconds(singularityTimeList.front()));
                     break;
                 }
                 case EVENT_ARCANETIC_RING:
                 {
                     if (phase == 1)
                     {
-                        me->StopAttack(true);
+                        DoStopAttack();
                         for (uint8 i = 0; i < 25; ++i)
                             me->SummonCreature(NPC_ARCANETIC_RING, ringPos[i]);
-                        Position pos;
-                        std::list<AreaTrigger*> listAT;
-                        me->GetAreaObjectList(listAT, SPELL_TIME_ELEMENTAL_DIES_SLOW_AT);
-                        bool found = false;
-                        while (!found)
-                        {
-                            centrPos.SimplePosXYRelocationByAngle(pos, 30.0f, frand(0.0f, 6.28f));
-                            found = true;
-
-                            for (auto const& at : listAT)
-                            {
-                                if (at->GetDistance(pos) <= 15.0f)
-                                    found = false;
-                            }
-                        }
+                        Position pos = SimplePosXYRelocationByAngle(centrPos, 30.0f, frand(0.0f, 6.28f));
                         me->CastSpell(pos, SPELL_ARCANETIC_TELEPORT, true);
                         me->CastSpell(me, SPELL_ARCANETIC_RING_DUMMY, true);
-                        me->CastSpellDelay(me, SPELL_ARCANETIC_RING_DUMMY_CAST, false, 1000);
+                        me->m_Events.AddEventAtOffset([me] { if (me) me->CastSpell(me, SPELL_ARCANETIC_RING_DUMMY_CAST, CastSpellExtraArgs(false)); }, 1000ms);
                         Talk(SAY_ARCANETIC_RING);
                         Talk(SAY_ARCANETIC_RING_WARN);
                     }
                     else
                     {
                         if (IsHeroicPlusRaid() && arcaneticRingCount < echoGuidVector[1].size())
-                            if (auto echo = Creature::GetCreature(*me, echoGuidVector[1][arcaneticRingCount++]))
+                            if (auto echo = ObjectAccessor::GetCreature(*me, echoGuidVector[1][arcaneticRingCount++]))
                                 echo->GetAI()->DoAction(ACTION_2);
                     }
                     arcaneticRingTimeList.pop_front();
                     if (!arcaneticRingTimeList.empty())
-                        events.RescheduleEvent(EVENT_ARCANETIC_RING, arcaneticRingTimeList.front());
+                        events.RescheduleEvent(EVENT_ARCANETIC_RING, Milliseconds(arcaneticRingTimeList.front()));
                 }
                 case EVENT_CASCADENT_STAR:
                     if (me->GetReactState() != REACT_PASSIVE)
                     {
                         cascadentTargetsList.clear();
-                        DoCastTopAggro(SPELL_CASCADENT_STAR);
+                        DoCastVictim(SPELL_CASCADENT_STAR);
                     }
-                    events.RescheduleEvent(EVENT_CASCADENT_STAR, 5000);
+                    events.RescheduleEvent(EVENT_CASCADENT_STAR, 5000ms);
                     break;
                 case EVENT_ABLATION:
                     if (me->GetReactState() != REACT_PASSIVE)
-                        DoCastTopAggro(SPELL_ABLATION);
-                    events.RescheduleEvent(EVENT_ABLATION, 5000);
+                        DoCastVictim(SPELL_ABLATION);
+                    events.RescheduleEvent(EVENT_ABLATION, 5000ms);
                     break;
                 case EVENT_DELPHURIC_BEAM:
                 {
@@ -788,12 +801,12 @@ struct boss_elisande : BossAI
                     }
                     else if (IsMythicRaid() && phase == 3 && delphuricBeamCount < echoGuidVector[2].size())
                     {
-                        if (auto echo = Creature::GetCreature(*me, echoGuidVector[2][delphuricBeamCount++]))
+                        if (auto echo = ObjectAccessor::GetCreature(*me, echoGuidVector[2][delphuricBeamCount++]))
                             echo->GetAI()->DoAction(ACTION_3);
                     }
                     delphuricBeamTimeList.pop_front();
                     if (!delphuricBeamTimeList.empty())
-                        events.RescheduleEvent(EVENT_DELPHURIC_BEAM, delphuricBeamTimeList.front());
+                        events.RescheduleEvent(EVENT_DELPHURIC_BEAM, Milliseconds(delphuricBeamTimeList.front()));
                     break;
                 }
                 case EVENT_EPOCHERIC_ORB:
@@ -807,7 +820,7 @@ struct boss_elisande : BossAI
                     else if (IsHeroicPlusRaid() && phase == 3 && echoOrbCount < echoOrbList.size())
                     {
                         for (auto const& guid : echoOrbList[echoOrbCount])
-                            if (auto echo = Creature::GetCreature(*me, guid))
+                            if (auto echo = ObjectAccessor::GetCreature(*me, guid))
                                 echo->GetAI()->DoAction(ACTION_4);
 
                         ++echoOrbCount;
@@ -817,22 +830,22 @@ struct boss_elisande : BossAI
                     else if (epochericTimeList.size() > 1)
                         epochericTimeList.pop_front();
                     if (!epochericTimeList.empty())
-                        events.RescheduleEvent(EVENT_EPOCHERIC_ORB, epochericTimeList.front());
+                        events.RescheduleEvent(EVENT_EPOCHERIC_ORB, Milliseconds(epochericTimeList.front()));
                     break;
                 }
                 case EVENT_ABLATING_EXPLOSION:
-                    DoCastTopAggro(SPELL_ABLATING_EXPLOSION);
-                    events.RescheduleEvent(EVENT_ABLATING_EXPLOSION, 21000);
+                    DoCastVictim(SPELL_ABLATING_EXPLOSION);
+                    events.RescheduleEvent(EVENT_ABLATING_EXPLOSION, 21000ms);
                     break;
                 case EVENT_ABLATIVE_PULSE:
-                    DoCastTopAggro(SPELL_ABLATIVE_PULSE);
-                    events.RescheduleEvent(EVENT_ABLATIVE_PULSE, 6000);
+                    DoCastVictim(SPELL_ABLATIVE_PULSE);
+                    events.RescheduleEvent(EVENT_ABLATIVE_PULSE, 6000ms);
                     break;
                 case EVENT_PERMELIATIVE_TORMENT:
                     DoCast(SPELL_PERMELIATIVE_TORMENT_FILTER_2);
                     permeliativeTormentTimeList.pop_front();
                     if (!permeliativeTormentTimeList.empty())
-                        events.RescheduleEvent(EVENT_PERMELIATIVE_TORMENT, permeliativeTormentTimeList.front());
+                        events.RescheduleEvent(EVENT_PERMELIATIVE_TORMENT, Milliseconds(permeliativeTormentTimeList.front()));
                     break;
                 case EVENT_CONFLEXIVE_BURST:
                     Talk(SAY_CONFLEXIVE_BURST);
@@ -843,11 +856,11 @@ struct boss_elisande : BossAI
                     else if (conflexiveBurstTimeList.size() > 1)
                         conflexiveBurstTimeList.pop_front();
                     if (!conflexiveBurstTimeList.empty())
-                        events.RescheduleEvent(EVENT_CONFLEXIVE_BURST, conflexiveBurstTimeList.front());
+                        events.RescheduleEvent(EVENT_CONFLEXIVE_BURST, Milliseconds(conflexiveBurstTimeList.front()));
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -857,10 +870,10 @@ struct npc_elisande_echo_of_elisande : ScriptedAI
     explicit npc_elisande_echo_of_elisande(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         SetWaitState();
 
@@ -887,6 +900,10 @@ struct npc_elisande_echo_of_elisande : ScriptedAI
         }
     }
 
+    bool IsLfrRaid() const { return me->GetMap()->GetDifficultyID() == DIFFICULTY_LFR_NEW; }
+    bool IsMythicRaid() const { return me->GetMap()->IsMythic(); }
+    bool IsHeroicRaid() const { return me->GetMap()->IsHeroic(); }
+
     uint32 GetSingularitySpellId()
     {
         if (IsLfrRaid())
@@ -909,7 +926,7 @@ struct npc_elisande_echo_of_elisande : ScriptedAI
                 break;
             case ACTION_2: //Echo Arcanetic Ring
             {
-                if (auto owner = me->GetAnyOwner())
+                if (WorldObject* owner = me->ToTempSummon()->GetSummoner())
                 {
                     for (uint8 i = 0; i < 25; ++i)
                         owner->SummonCreature(NPC_ARCANETIC_RING, ringPos[i]);
@@ -939,26 +956,14 @@ struct npc_elisande_echo_of_elisande : ScriptedAI
         }
     }
 
-    void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
+    void OnAuraRemoved(AuraApplication const* aurApp) override
     {
-        if (apply || mode != AURA_REMOVE_BY_EXPIRE)
-            return;
-
-        if (spellId == SPELL_ECHO_DELPHURIC_BEAM)
+        Aura* aura = aurApp->GetBase();
+        if (aura && aura->GetId() == SPELL_ECHO_DELPHURIC_BEAM)
             DoCast(me, SPELL_DISSOLVE_VISUAL, true);
     }
 
-    void OnRemoveAuraTarget(Unit* target, uint32 spellId, AuraRemoveMode mode) override
-    {
-        if (target && spellId == SPELL_DELPHURIC_BEAM_MARK && mode == AURA_REMOVE_BY_EXPIRE)
-        {
-            float angle = me->GetAngle(target);
-            me->PlayOrphanSpellVisual(me->GetPosition(), {0.f, 0.f, angle}, target->GetPosition(), 55186, 0.5f, ObjectGuid::Empty, true);
-            DoCast(target, SPELL_DELPHURIC_BEAM_DMG, true);
-        }
-    }
-
-    void SpellHit(Unit* caster, SpellInfo const* spellInfo) override
+    void SpellHit(WorldObject* /*caster*/, SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -968,20 +973,20 @@ struct npc_elisande_echo_of_elisande : ScriptedAI
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
             case SPELL_SPANNING_SINGULARITY_FILTER:
-                DoCast(target, GetSingularitySpellId());
+                DoCast(target->ToUnit(), GetSingularitySpellId());
                 break;
             case SPELL_DELPHURIC_BEAM_FILTER:
-                DoCast(target, SPELL_DELPHURIC_BEAM_MARK, true);
+                DoCast(target->ToUnit(), SPELL_DELPHURIC_BEAM_MARK, true);
                 break;
         }
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         if (spell->Id == GetSingularitySpellId())
             DoCast(me, SPELL_DISSOLVE_VISUAL, true);
@@ -996,7 +1001,7 @@ struct npc_elisande_echo_of_elisande : ScriptedAI
         {
             DoCast(me, SPELL_EPOCHERIC_ORB_MISSLE_NORMAL, true);
 
-            if (Unit* owner = me->GetAnyOwner())
+            if (WorldObject* owner = me->ToTempSummon()->GetSummoner())
                 owner->SummonCreature(NPC_EPOCHERIC_ORB_TRIGGER, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 18.0f);
         }
     }
@@ -1010,9 +1015,9 @@ struct npc_elisande_arcanetic_ring : ScriptedAI
     explicit npc_elisande_arcanetic_ring(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
-        me->SetSpeed(MOVE_FLIGHT, 1.0f, true);
-        SetFlyMode(true);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
+        me->SetSpeed(MOVE_FLIGHT, 1.0f);
+        me->SetDisableGravity(true);
     }
 
     Position pos;
@@ -1022,31 +1027,27 @@ struct npc_elisande_arcanetic_ring : ScriptedAI
     float targetDist = 0.0f;
     float mod = 1.15f;
 
-    void IsSummonedBy(Unit* summoner) override {}
+    bool IsMythicRaid() const { return me->GetMap()->IsMythic(); }
 
-    void SpellHit(Unit* caster, SpellInfo const* spellInfo) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override {}
+
+    void SpellHit(WorldObject* caster, SpellInfo const* spellInfo) override
     {
         if (!activeMoving && spellInfo->Id == SPELL_ARCANETIC_RING_FILTER)
         {
             activeMoving = true;
             DoCast(me, SPELL_ARCANETIC_RING_AT, true);
-            centrPos.SimplePosXYRelocationByAngle(pos, 115.0f, me->GetAngle(caster));
+            pos = SimplePosXYRelocationByAngle(centrPos, 115.0f, me->GetAbsoluteAngle(caster));
             casterPos = {caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ()};
             targetDist = me->GetDistance(caster);
-            G3D::Vector3 path[3] =
-            {
-                {me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()},
-                {caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ()},
-                {pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ()}
-            };
-            me->GetMotionMaster()->MoveSmoothFlyPath(1, path, IsMythicRaid() ? 3 : 2);
+            me->GetMotionMaster()->MovePoint(1, casterPos, false);
             scaleTimer = 200;
         }
     }
 
     void MovementInform(uint32 type, uint32 id) override
     {
-        if (type == EFFECT_MOTION_TYPE)
+        if (type == POINT_MOTION_TYPE || type == EFFECT_MOTION_TYPE)
         {
             if (id == 1)
                 me->DespawnOrUnsummon();
@@ -1060,16 +1061,9 @@ struct npc_elisande_arcanetic_ring : ScriptedAI
             if (scaleTimer <= diff)
             {
                 scaleTimer = 200;
-                if (auto at = me->GetAreaObject(SPELL_ARCANETIC_RING_AT))
-                {
-                    float scaleStep = (me->GetDistance(casterPos) / targetDist) * mod;
-                    if (scaleStep <= 0.35f && mod == 1.15f)
-                        mod = 0.6f;
-                    if (scaleStep > 0.35f && scaleStep < 0.7f)
-                        at->SetSphereScale(scaleStep, 200, true);
-                    else if (scaleStep > 0.7f)
-                        at->SetSphereScale(0.7f, 200, true);
-                }
+                float scaleStep = (me->GetDistance(casterPos) / targetDist) * mod;
+                if (scaleStep <= 0.35f && mod == 1.15f)
+                    mod = 0.6f;
             }
             else
                 scaleTimer -= diff;
@@ -1089,14 +1083,16 @@ struct npc_elisande_recursive_elemental : ScriptedAI
     InstanceScript* instance;
     EventMap events;
 
-    void IsSummonedBy(Unit* summoner) override
+    bool IsMythicRaid() const { return me->GetMap()->IsMythic(); }
+
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
         DoCast(me, SPELL_CHANGE_MODE_TIME_ELEMENTAL_SLOW, true);
-        events.RescheduleEvent(EVENT_1, 1000);
+        events.RescheduleEvent(EVENT_1, 1000ms);
 
         if (IsMythicRaid())
-            events.RescheduleEvent(EVENT_2, 12000);
+            events.RescheduleEvent(EVENT_2, 12000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -1120,16 +1116,16 @@ struct npc_elisande_recursive_elemental : ScriptedAI
             switch (eventId)
             {
                 case EVENT_1:
-                    DoCastTopAggro(SPELL_BLAST);
-                    events.RescheduleEvent(EVENT_1, 4000);
+                    DoCastVictim(SPELL_BLAST);
+                    events.RescheduleEvent(EVENT_1, 4000ms);
                     break;
                 case EVENT_2:
                     DoCast(SPELL_RECURSION);
-                    events.RescheduleEvent(EVENT_2, 16000);
+                    events.RescheduleEvent(EVENT_2, 16000ms);
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1144,14 +1140,16 @@ struct npc_elisande_expedient_elemental : ScriptedAI
     InstanceScript* instance;
     EventMap events;
 
-    void IsSummonedBy(Unit* summoner) override
+    bool IsMythicRaid() const { return me->GetMap()->IsMythic(); }
+
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
         DoCast(me, SPELL_CHANGE_MODE_TIME_ELEMENTAL_FAST, true);
-        events.RescheduleEvent(EVENT_1, 1000);
+        events.RescheduleEvent(EVENT_1, 1000ms);
 
         if (IsMythicRaid())
-            events.RescheduleEvent(EVENT_2, 11000);
+            events.RescheduleEvent(EVENT_2, 11000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -1176,15 +1174,15 @@ struct npc_elisande_expedient_elemental : ScriptedAI
             {
                 case EVENT_1:
                     DoCast(SPELL_EXOTHERMIC_RELEASE);
-                    events.RescheduleEvent(EVENT_1, 4500);
+                    events.RescheduleEvent(EVENT_1, 4500ms);
                     break;
                 case EVENT_2:
                     DoCast(SPELL_EXPEDITE_FILTER);
-                    events.RescheduleEvent(EVENT_2, 16000);
+                    events.RescheduleEvent(EVENT_2, 16000ms);
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1194,14 +1192,14 @@ struct npc_elisande_epocheric_orb : ScriptedAI
     explicit npc_elisande_epocheric_orb(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
-        SetFlyMode(true);
-        me->SetSpeed(MOVE_FLIGHT, 0.2f, true);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
+        me->SetDisableGravity(true);
+        me->SetSpeed(MOVE_FLIGHT, 0.2f);
     }
 
     uint32 startTimer = 0;
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         startTimer = 2000;
     }
@@ -1213,30 +1211,9 @@ struct npc_elisande_epocheric_orb : ScriptedAI
             if (id == 1)
             {
                 me->RemoveAurasDueToSpell(SPELL_EPOCHERIC_ORB_VISUAL);
-                bool playerFound = false;
-                auto at = me->GetAreaObject(SPELL_EPOCHERIC_ORB_AT);
-                if (!at)
-                {
-                    me->DespawnOrUnsummon();
-                    return;
-                }
-                for (auto playerGuid : *at->GetAffectedPlayers())
-                {
-                    if (auto const& player = ObjectAccessor::GetPlayer(*me, playerGuid))
-                    {
-                        playerFound = true;
-                        break;
-                    }
-                }
-                if (auto owner = me->GetAnyOwner())
-                {
-                    if (playerFound)
-                        owner->CastSpell(me, SPELL_EPOCHERIC_ORB_SMALL_DMG, true);
-                    else
-                        owner->CastSpell(me, SPELL_EPOCHERIC_ORB_BIG_DMG, true);
-                }
-                at->Despawn();
-                me->AddDelayedEvent(1000, [this] () -> void { me->DespawnOrUnsummon(); });
+                if (WorldObject* owner = me->ToTempSummon()->GetSummoner())
+                    owner->CastSpell(me, SPELL_EPOCHERIC_ORB_BIG_DMG, true);
+                me->m_Events.AddEventAtOffset([me] () -> void { me->DespawnOrUnsummon(); }, 1000ms);
             }
         }
     }
@@ -1249,7 +1226,7 @@ struct npc_elisande_epocheric_orb : ScriptedAI
             {
                 startTimer = 0;
                 DoCast(me, SPELL_EPOCHERIC_ORB_VISUAL, true);
-                float z = me->GetHeight(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
+                float z = me->GetMap()->GetHeight(me->GetPhaseShift(), me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
                 me->GetMotionMaster()->MovePoint(1, me->GetPositionX(), me->GetPositionY(), z, false);
             }
             else
@@ -1269,11 +1246,11 @@ class spell_elisande_spanning_singularity_filter : public SpellScript
             return;
 
         if (targets.size() < 15)
-            Trinity::Containers::RandomResizeList(targets, 1);
+            Trinity::Containers::RandomResize(targets, 1);
         else if (targets.size() < 25)
-            Trinity::Containers::RandomResizeList(targets, 2);
+            Trinity::Containers::RandomResize(targets, 2);
         else
-            Trinity::Containers::RandomResizeList(targets, 3);
+            Trinity::Containers::RandomResize(targets, 3);
     }
 
     void Register() override
@@ -1294,7 +1271,7 @@ class spell_elisande_spanning_singularity : public SpellScript
 
         if (InstanceScript* instance = GetCaster()->GetInstanceScript())
             if (Creature* elisande = instance->instance->GetCreature(instance->GetGuidData(DATA_ELISANDE)))
-                elisande->CastSpell(GetHitDest(), SPELL_SPANNING_SINGULARITY_AT, true);
+                elisande->CastSpell(*GetHitDest(), SPELL_SPANNING_SINGULARITY_AT, true);
     }
 
     void Register() override
@@ -1312,8 +1289,8 @@ class spell_elisande_cascadent_star_filter : public SpellScript
     {
         if (GetCaster())
         {
-            if (GetCaster()->getVictim())
-                targets.remove(GetCaster()->getVictim());
+            if (GetCaster()->GetVictim())
+                targets.remove(GetCaster()->GetVictim());
 
             if (targets.size() > 1)
             {
@@ -1328,7 +1305,7 @@ class spell_elisande_cascadent_star_filter : public SpellScript
                     mod = 0.3f;
 
                 size = uint32(targets.size() * mod);
-                Trinity::Containers::RandomResizeList(targets, size < 1 ? 1 : size);
+                Trinity::Containers::RandomResize(targets, size < 1 ? 1 : size);
             }
         }
     }
@@ -1369,14 +1346,14 @@ class spell_elisande_delphuric_beam_filter : public SpellScript
     {
         if (GetCaster() && !targets.empty())
         {
-            if (GetCaster()->GetMap()->IsMythicRaid())
-                Trinity::Containers::RandomResizeList(targets, 5);
+            if (GetCaster()->GetMap()->IsMythic())
+                Trinity::Containers::RandomResize(targets, 5);
             else if (targets.size() <= 10)
-                Trinity::Containers::RandomResizeList(targets, 2);
+                Trinity::Containers::RandomResize(targets, 2);
             else if (targets.size() <= 20)
-                Trinity::Containers::RandomResizeList(targets, 3);
+                Trinity::Containers::RandomResize(targets, 3);
             else if (targets.size() <= 30)
-                Trinity::Containers::RandomResizeList(targets, 4);
+                Trinity::Containers::RandomResize(targets, 4);
         }
     }
 
@@ -1395,7 +1372,7 @@ class spell_elisande_delphuric_beam_dmg_filter : public SpellScript
     {
         std::list<WorldObject*> tempTargets;
 
-        if (!GetCaster() || !GetExplTargetUnit() || GetCaster()->GetMap()->IsMythicRaid())
+        if (!GetCaster() || !GetExplTargetUnit() || GetCaster()->GetMap()->IsMythic())
             return;
 
         for (auto const& target : targets)
@@ -1426,7 +1403,7 @@ class spell_elisande_epocheric_orb_at : public SpellScript
     void HandleOnHit(SpellEffIndex /*effIndex*/)
     {
         if (Unit* caster = GetCaster())
-            GetSpell()->destTarget->Relocate(caster->GetPositionX(), caster->GetPositionY(), caster->GetHeight(caster->GetPositionX(), caster->GetPositionY(),caster->GetPositionZ()));
+            GetSpell()->destTarget->Relocate(caster->GetPositionX(), caster->GetPositionY(), caster->GetMap()->GetHeight(caster->GetPhaseShift(), caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ()));
     }
 
     void Register()
@@ -1449,11 +1426,11 @@ class spell_elisande_epocheric_orb_dmg : public SpellScript
 
         if (GetSpellInfo()->Id == SPELL_EPOCHERIC_ORB_BIG_DMG)
         {
-            if (const SpellInfo* info = sSpellMgr->GetSpellInfo(SPELL_EPOCHERIC_ORB_SMALL_DMG))
-                damage = info->GetEffect(EFFECT_0, GetCaster()->GetMap()->GetDifficultyID())->BasePoints;
+            if (const SpellInfo* info = sSpellMgr->GetSpellInfo(SPELL_EPOCHERIC_ORB_SMALL_DMG, GetCaster()->GetMap()->GetDifficultyID()))
+                damage = info->GetEffect(EFFECT_0).BasePoints;
         }
 
-        if (GetCaster()->GetMap()->IsMythicRaid())
+        if (GetCaster()->GetMap()->IsMythic())
         {
             GetCaster()->CastSpell(GetHitUnit(), SPELL_EPOCHERIC_VULNERABILITY, true);
 
@@ -1482,7 +1459,7 @@ class spell_elisande_ablating_explosion_dmg : public SpellScript
 
         if (WorldLocation const* loc = GetExplTargetDest())
         {
-            float distance = GetHitUnit()->GetExactDist2d(loc) * 2.0f;
+            float distance = GetHitUnit()->GetDistance2d(loc->GetPositionX(), loc->GetPositionY()) * 2.0f;
             uint32 perc = 10;
             if (distance < 100.0f)
                 perc = 100.0f - distance;
@@ -1505,12 +1482,12 @@ class spell_elisande_conflexive_burst_dmg : public SpellScript
 
     void HandleDamage(SpellEffIndex /*effIndex*/)
     {
-        if (!GetHitUnit() || !GetHitUnit()->GetMap()->IsMythicRaid())
+        if (!GetHitUnit() || !GetHitUnit()->GetMap()->IsMythic())
             return;
 
         if (WorldLocation const* loc = GetExplTargetDest())
         {
-            float distance = GetHitUnit()->GetExactDist2d(loc) * 2.0f;
+            float distance = GetHitUnit()->GetDistance2d(loc->GetPositionX(), loc->GetPositionY()) * 2.0f;
             uint32 perc = 10;
             if (distance < 100.0f)
                 perc = 100.0f - distance;
@@ -1535,14 +1512,14 @@ class spell_elisande_permeliative_torment_filter : public SpellScript
     {
         if (GetCaster() && !targets.empty())
         {
-            if (GetCaster()->GetMap()->IsMythicRaid() || targets.size() <= 10)
-                Trinity::Containers::RandomResizeList(targets, 2);
+            if (GetCaster()->GetMap()->IsMythic() || targets.size() <= 10)
+                Trinity::Containers::RandomResize(targets, 2);
             else if (targets.size() <= 20)
-                Trinity::Containers::RandomResizeList(targets, 3);
+                Trinity::Containers::RandomResize(targets, 3);
             else if (targets.size() <= 25)
-                Trinity::Containers::RandomResizeList(targets, 4);
+                Trinity::Containers::RandomResize(targets, 4);
             else if (targets.size() <= 30)
-                Trinity::Containers::RandomResizeList(targets, 5);
+                Trinity::Containers::RandomResize(targets, 5);
         }
     }
 
@@ -1601,13 +1578,13 @@ class spell_elisande_conflexive_burst_filter : public SpellScript
         if (!GetCaster())
             return;
 
-        targets.remove_if(Trinity::UnitTypeCheck(true, TYPEID_PLAYER));
+        targets.remove_if([](WorldObject const* target) { return target->IsPlayer(); });
 
-        if (targets.size() > 1 && GetCaster()->getVictim())
-            targets.remove(GetCaster()->getVictim());
+        if (targets.size() > 1 && GetCaster()->GetVictim())
+            targets.remove(GetCaster()->GetVictim());
 
         if (targets.size() > 2)
-            Trinity::Containers::RandomResizeList(targets, 2);
+            Trinity::Containers::RandomResize(targets, 2);
     }
 
     void Register() override
@@ -1621,12 +1598,12 @@ class spell_elisande_permeliative_torment : public AuraScript
 {
     PrepareAuraScript(spell_elisande_permeliative_torment);
 
-    void OnTick(AuraEffect const* aurEff)
+    void OnTick(AuraEffect const* /*aurEff*/)
     {
-        if (auto aurEff = GetAura()->GetEffect(EFFECT_0))
+        if (AuraEffect* aurEff = GetAura()->GetEffect(EFFECT_0))
         {
-            float damage = aurEff->GetBaseAmount() * aurEff->GetTickNumber();
-            aurEff->SetBaseSendAmount(damage);
+            SpellEffectValue damage = aurEff->GetBaseAmount() * aurEff->GetTickNumber();
+            aurEff->SetAmount(damage);
         }
     }
 
@@ -1641,7 +1618,7 @@ class spell_elisande_time_slow_regulator : public AuraScript
 {
     PrepareAuraScript(spell_elisande_time_slow_regulator);
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, float & amount, bool& /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
     {
         if (GetUnitOwner() && GetUnitOwner()->IsCreature() && GetUnitOwner()->GetEntry() == NPC_ARCANETIC_RING)
             amount = -70;
@@ -1661,28 +1638,17 @@ class spell_elisande_delphuric_beam : public AuraScript
 {
     PrepareAuraScript(spell_elisande_delphuric_beam);
 
-    void CalculateMaxDuration(int32& duration)
-    {
-        if (GetCaster() && GetCaster()->GetMap()->IsMythicRaid())
-        {
-            if (GetId() == SPELL_DELPHURIC_BEAM)
-                duration = 12000;
-            else if (GetId() == SPELL_ECHO_DELPHURIC_BEAM)
-                duration = 9000;
-        }
-    }
-
     void OnTick(AuraEffect const* aurEff)
     {
-        if (!GetCaster() || !GetCaster()->isInCombat())
+        if (!GetCaster() || !GetCaster()->IsInCombat())
             return;
 
         if (GetId() == SPELL_DELPHURIC_BEAM)
         {
-            if (GetCaster()->GetMap()->IsMythicRaid())
+            if (GetCaster()->GetMap()->IsMythic())
             {
                 if (aurEff->GetTickNumber() == 1 || aurEff->GetTickNumber() == 2 || aurEff->GetTickNumber() == 3)
-                    GetCaster()->CastSpellDelay(GetCaster(), SPELL_DELPHURIC_BEAM_FILTER, true, 100 * aurEff->GetTickNumber());
+                    GetCaster()->m_Events.AddEventAtOffset([caster = GetCaster()] { if (caster) caster->CastSpell(caster, SPELL_DELPHURIC_BEAM_FILTER, CastSpellExtraArgs(true)); }, Milliseconds(100 * aurEff->GetTickNumber()));
             }
             else if (aurEff->GetTickNumber() == 1)
             {
@@ -1692,13 +1658,12 @@ class spell_elisande_delphuric_beam : public AuraScript
         else if (GetId() == SPELL_ECHO_DELPHURIC_BEAM)
         {
             if (aurEff->GetTickNumber() == 1 || aurEff->GetTickNumber() == 2 || aurEff->GetTickNumber() == 3)
-                GetCaster()->CastSpellDelay(GetCaster(), SPELL_DELPHURIC_BEAM_FILTER, true, 100 * aurEff->GetTickNumber());
+                GetCaster()->m_Events.AddEventAtOffset([caster = GetCaster()] { if (caster) caster->CastSpell(caster, SPELL_DELPHURIC_BEAM_FILTER, CastSpellExtraArgs(true)); }, Milliseconds(100 * aurEff->GetTickNumber()));
         }
     }
 
     void Register() override
     {
-        DoCalcMaxDuration += AuraCalcMaxDurationFn(spell_elisande_delphuric_beam::CalculateMaxDuration);
         OnEffectPeriodic += AuraEffectPeriodicFn(spell_elisande_delphuric_beam::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
     }
 };
@@ -1724,7 +1689,7 @@ void AddSC_boss_elisande()
     RegisterSpellScript(spell_elisande_permeliative_torment_filter);
     RegisterSpellScript(spell_elisande_recursion);
     RegisterSpellScript(spell_elisande_conflexive_burst_filter);
-    RegisterAuraScript(spell_elisande_permeliative_torment);
-    RegisterAuraScript(spell_elisande_time_slow_regulator);
-    RegisterAuraScript(spell_elisande_delphuric_beam);
+    RegisterSpellScript(spell_elisande_permeliative_torment);
+    RegisterSpellScript(spell_elisande_time_slow_regulator);
+    RegisterSpellScript(spell_elisande_delphuric_beam);
 }

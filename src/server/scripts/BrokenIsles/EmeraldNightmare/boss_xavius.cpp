@@ -238,10 +238,10 @@ public:
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
             ClearPlayerAuras();
             DoCast(me, SPELL_XAVIUS_ENERGIZE_PHASE_1, true);
             DoCast(me, SPELL_UNFATHOMABLE_REALITY, true);
@@ -250,12 +250,7 @@ public:
             StartEvents(PHASE_1);
 
             if (Creature* yzera = me->SummonCreature(NPC_YZERA, -2988.90f, -5028.98f, 182.07f))
-            {
-                AddTimedDelayedOperation(5000, [yzera]() -> void
-                {
-                    yzera->CastSpell(yzera, 222713);
-                });
-            }
+                yzera->CastSpell(yzera, 222713);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -279,28 +274,28 @@ public:
             switch (phase)
             {
                 case PHASE_1:
-                    events.ScheduleEvent(EVENT_ABOMINATION_CRUSHING, 12000);
-                    events.ScheduleEvent(EVENT_DARKENING_SOUL, 7000);
-                    events.ScheduleEvent(EVENT_NIGHTMARE_BLADES, 18000);
+                    events.ScheduleEvent(EVENT_ABOMINATION_CRUSHING, 12000ms);
+                    events.ScheduleEvent(EVENT_DARKENING_SOUL, 7000ms);
+                    events.ScheduleEvent(EVENT_NIGHTMARE_BLADES, 18000ms);
                     break;
                 case PHASE_2:
-                    events.ScheduleEvent(EVENT_BLACKENING_SOUL, 7000);
-                    events.ScheduleEvent(EVENT_CORRUPTION_METEOR, 21000);
-                    events.ScheduleEvent(EVENT_NIGHTMARE_INFUSION, 32000);
+                    events.ScheduleEvent(EVENT_BLACKENING_SOUL, 7000ms);
+                    events.ScheduleEvent(EVENT_CORRUPTION_METEOR, 21000ms);
+                    events.ScheduleEvent(EVENT_NIGHTMARE_INFUSION, 32000ms);
                     if (GetDifficulty() == DIFFICULTY_HEROIC_RAID || GetDifficulty() == DIFFICULTY_MYTHIC_RAID)
-                        events.ScheduleEvent(EVENT_BONDS_OF_TERROR, 12000);
+                        events.ScheduleEvent(EVENT_BONDS_OF_TERROR, 12000ms);
                     break;
                 case PHASE_3:
-                    events.ScheduleEvent(EVENT_BLACKENING_SOUL, 7000);
-                    events.ScheduleEvent(EVENT_NIGHTMARE_BLADES, 18000);
-                    events.ScheduleEvent(EVENT_CORRUPTION_METEOR, 21000);
-                    events.ScheduleEvent(EVENT_NIGHTMARE_INFUSION, 32000);
+                    events.ScheduleEvent(EVENT_BLACKENING_SOUL, 7000ms);
+                    events.ScheduleEvent(EVENT_NIGHTMARE_BLADES, 18000ms);
+                    events.ScheduleEvent(EVENT_CORRUPTION_METEOR, 21000ms);
+                    events.ScheduleEvent(EVENT_NIGHTMARE_INFUSION, 32000ms);
                     break;
             }
-            events.ScheduleEvent(EVENT_CHECK_ALT_POWER, 2000);
+            events.ScheduleEvent(EVENT_CHECK_ALT_POWER, 2000ms);
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage) override
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType, SpellInfo const*) override
         {
             if (!attacker->HasAura(SPELL_NIGHTMARE_TORMENT_ALT_POWER))
             {
@@ -331,12 +326,7 @@ public:
                     }
 
                     if (Creature* yzera = me->FindNearestCreature(NPC_YZERA, 100.0f, true))
-                    {
-                        AddTimedDelayedOperation(5000, [yzera]() -> void
-                        {
-                            yzera->CastSpell(yzera, 222713);
-                        });
-                    }
+                        yzera->CastSpell(yzera, 222713);
                 }
             }
 
@@ -357,7 +347,7 @@ public:
             }
         }
 
-        void SpellHit(Unit* caster, const SpellInfo* spell) override
+        void SpellHit(WorldObject* caster, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_CALL_OF_NIGHTMARES)
             {
@@ -372,11 +362,11 @@ public:
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_NIGHTMARE_BLADES_MARK)
             {
-                if (Unit* pTarget = SelectTarget(SELECT_TARGET_RANDOM, checkPlayers(), 150.0f, true, -SPELL_NIGHTMARE_BLADES_MARK))
+                if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, checkPlayers(), 150.0f, true, -SPELL_NIGHTMARE_BLADES_MARK))
                     DoCast(pTarget, SPELL_NIGHTMARE_BLADES_MARK_2, true);
                 Talk(SAY_NIGHTMARE_BLADES);
             }
@@ -411,8 +401,7 @@ public:
 
         bool checkPlayers()
         {
-            std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
-            if (threatList.size() > 1)
+            if (me->GetThreatManager().GetThreatListPlayerCount() > 1)
                 return true;
 
             return false;
@@ -439,34 +428,34 @@ public:
                     {
                         EntryCheckPredicate pred(NPC_DREAD_ABOMINATION);
                         summons.DoAction(1, pred, 1);
-                        events.ScheduleEvent(EVENT_ABOMINATION_CRUSHING, 10000);
+                        events.ScheduleEvent(EVENT_ABOMINATION_CRUSHING, 10000ms);
                         break;
                     }
                     case EVENT_DARKENING_SOUL:
                         DoCastVictim(SPELL_DARKENING_SOUL);
-                        events.ScheduleEvent(EVENT_DARKENING_SOUL, 8000);
+                        events.ScheduleEvent(EVENT_DARKENING_SOUL, 8000ms);
                         if (urand(0, 3) == 3)
                             Talk(SAY_DARKENING_SOUL);
                         break;
                     case EVENT_NIGHTMARE_BLADES:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, checkPlayers(), 150.0f, true, -SPELL_NIGHTMARE_BLADES_MARK_2))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, checkPlayers(), 150.0f, true, -SPELL_NIGHTMARE_BLADES_MARK_2))
                         {
                             DoCast(target, SPELL_NIGHTMARE_BLADES_MARK, true);
                             DoCast(target, SPELL_NIGHTMARE_BLADES_MARK_2, true);
                         }
-                        events.ScheduleEvent(EVENT_NIGHTMARE_BLADES, 16000);
+                        events.ScheduleEvent(EVENT_NIGHTMARE_BLADES, 16000ms);
                         break;
                     case EVENT_BLACKENING_SOUL:
                         DoCastVictim(SPELL_BLACKENING_SOUL);
-                        events.ScheduleEvent(EVENT_BLACKENING_SOUL, 7000);
+                        events.ScheduleEvent(EVENT_BLACKENING_SOUL, 7000ms);
                         break;
                     case EVENT_NIGHTMARE_INFUSION:
                         DoCast(me, SPELL_NIGHTMARE_INFUSION, true);
-                        events.ScheduleEvent(EVENT_NIGHTMARE_INFUSION, 62000);
+                        events.ScheduleEvent(EVENT_NIGHTMARE_INFUSION, 62000ms);
                         break;
                     case EVENT_CORRUPTION_METEOR:
                         DoCast(me, SPELL_CORRUPTION_METEOR, true);
-                        events.ScheduleEvent(EVENT_CORRUPTION_METEOR, 29000);
+                        events.ScheduleEvent(EVENT_CORRUPTION_METEOR, 29000ms);
                         break;
                     case EVENT_CHECK_ALT_POWER:
                     {
@@ -477,33 +466,28 @@ public:
                                 if (player->IsAlive() && !player->IsGameMaster() && !player->HasAura(SPELL_NIGHTMARE_TORMENT_ALT_POWER))
                                     player->CastSpell(player, SPELL_NIGHTMARE_TORMENT_ALT_POWER, true);
                         }
-                        events.ScheduleEvent(EVENT_CHECK_ALT_POWER, 2000);
+                        events.ScheduleEvent(EVENT_CHECK_ALT_POWER, 2000ms);
                         break;
                     }
                     case EVENT_BONDS_OF_TERROR:
                     {
                         uint8 freePlayerCount = 0;
-                        std::list<HostileReference*> threatlist = me->getThreatManager().getThreatList();
-
-                        if (!threatlist.empty())
-                        {
-                            for (std::list<HostileReference*>::const_iterator itr = threatlist.begin(); itr != threatlist.end(); ++itr)
-                                if (Player* player = ObjectAccessor::GetPlayer(*me, (*itr)->getUnitGuid()))
-                                    if (!player->HasAura(SPELL_BONDS_OF_TERROR_AURA) && !player->HasAura(SPELL_BONDS_OF_TERROR_AURA_2) &&
-                                        (me->GetVictim() && me->GetVictim()->GetGUID() != player->GetGUID()))
-                                    {
-                                        freePlayerCount++;
-                                    }
-                        }
+                        for (ThreatReference const* ref : me->GetThreatManager().GetSortedThreatList())
+                            if (Player* player = ref->GetVictim()->ToPlayer())
+                                if (!player->HasAura(SPELL_BONDS_OF_TERROR_AURA) && !player->HasAura(SPELL_BONDS_OF_TERROR_AURA_2) &&
+                                    (me->GetVictim() && me->GetVictim()->GetGUID() != player->GetGUID()))
+                                {
+                                    freePlayerCount++;
+                                }
 
                         if (freePlayerCount > 1)
                             DoCast(me, SPELL_BONDS_OF_TERROR, true);
-                        events.ScheduleEvent(EVENT_BONDS_OF_TERROR, 12000);
+                        events.ScheduleEvent(EVENT_BONDS_OF_TERROR, 12000ms);
                         break;
                     }
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -532,7 +516,7 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             checkStateBoss = 1000;
             summoner->CastSpell(me, SPELL_THE_DREAMING_CLONE_IMAGE, true);
@@ -573,7 +557,7 @@ public:
     {
         npc_xavius_dread_abominationAI(Creature* creature) : ScriptedAI(creature)
         {
-            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
             me->SetReactState(REACT_PASSIVE);
             me->SetVisible(false);
         }
@@ -584,27 +568,23 @@ public:
 
         void DoAction(int32 const action) override
         {
-            events.ScheduleEvent(1, 100);
+            events.ScheduleEvent(1, 100ms);
         }
 
         bool RegulatePersonnalVisibility()
         {
             if (Unit* owner = me->GetOwner())
             {
-                std::list<HostileReference*> threatlist = owner->getThreatManager().getThreatList();
-                if (!threatlist.empty())
-                {
-                    for (std::list<HostileReference*>::const_iterator itr = threatlist.begin(); itr != threatlist.end(); ++itr)
-                        if (Player* player = ObjectAccessor::GetPlayer(*me, (*itr)->getUnitGuid()))
-                        {
-                            if (player->HasAura(SPELL_INSANITY_LEVEL_1)) // anon_me enemy cannot determine friend from foe ignore player if aura activated
+                for (ThreatReference const* ref : owner->GetThreatManager().GetSortedThreatList())
+                    if (Player* player = ref->GetVictim()->ToPlayer())
+                    {
+                        if (player->HasAura(SPELL_INSANITY_LEVEL_1)) // anon_me enemy cannot determine friend from foe ignore player if aura activated
                             return false;
 
-                        }
-                                //if (!me->IsInPersonnalVisibilityList(player->GetGUID()))
-                                   // me->AddPlayerInPersonnalVisibilityList(player->GetGUID());
-                    return true;
-                }
+                    }
+                            //if (!me->IsInPersonnalVisibilityList(player->GetGUID()))
+                               // me->AddPlayerInPersonnalVisibilityList(player->GetGUID());
+                return true;
             }
             events.Reset();
             me->SetVisible(false);
@@ -621,15 +601,15 @@ public:
                 {
                 case 1:
                     if (RegulatePersonnalVisibility())
-                        events.ScheduleEvent(2, 500);
+                        events.ScheduleEvent(2, 500ms);
                     break;
                 case 2:
                     me->SetVisible(true);
-                    events.ScheduleEvent(3, 1000);
+                    events.ScheduleEvent(3, 1000ms);
                     break;
                 case 3:
                     DoCast(SPELL_CORRUPTION_CRUSHING_SHADOWS);
-                    events.ScheduleEvent(4, 5000);
+                    events.ScheduleEvent(4, 5000ms);
                     break;
                 case 4:
                     me->SetVisible(false);
@@ -637,7 +617,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -667,26 +647,30 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            events.ScheduleEvent(1, 2000);
-            events.ScheduleEvent(3, 3000);
+            events.ScheduleEvent(1, 2000ms);
+            events.ScheduleEvent(3, 3000ms);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* obj, SpellInfo const* spell) override
         {
+            Unit* target = obj->ToUnit();
+            if (!target)
+                return;
+
             if (spell->Id == SPELL_TORMENTING_FIXATION_FILTER)
             {
                 DoCast(target, SPELL_TORMENTING_FIXATION, true);
                 targetGUID = target->GetGUID();
-                events.ScheduleEvent(2, 1000);
+                events.ScheduleEvent(2, 1000ms);
             }
 
             if (spell->Id == SPELL_TORMENTING_INFECTION_DMG || spell->Id == SPELL_TORMENTING_DETONATION_DMG)
             {
                 events.Reset();
                 me->GetMotionMaster()->Clear();
-                me->DespawnOrUnsummon(1000);
+                me->DespawnOrUnsummon(1000ms);
             }
         }
 
@@ -705,10 +689,10 @@ public:
                     if (Unit* target = ObjectAccessor::GetUnit(*me, targetGUID))
                     {
                         me->GetMotionMaster()->MovePoint(1, target->GetPosition());
-                        events.ScheduleEvent(2, 500);
+                        events.ScheduleEvent(2, 500ms);
                     }
                     else
-                        events.ScheduleEvent(1, 1000);
+                        events.ScheduleEvent(1, 1000ms);
                     break;
                 case 3:
                     if (GetDifficulty() != DIFFICULTY_MYTHIC_RAID)
@@ -741,16 +725,16 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             DoCast(me, SPELL_CORRUPTION_HORROR_BIRTH, true);
-            DoZoneInCombat(me, 100.0f);
+            DoZoneInCombat();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.ScheduleEvent(1, 9000);
-            events.ScheduleEvent(2, 14000);
+            events.ScheduleEvent(1, 9000ms);
+            events.ScheduleEvent(2, 14000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -769,15 +753,15 @@ public:
                 {
                 case 1:
                     DoCastVictim(SPELL_TORMENTING_SWIPE);
-                    events.ScheduleEvent(1, 10000);
+                    events.ScheduleEvent(1, 10000ms);
                     break;
                 case 2:
                     DoCast(SPELL_CORRUPTING_NOVA);
-                    events.ScheduleEvent(2, 20000);
+                    events.ScheduleEvent(2, 20000ms);
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -805,10 +789,10 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             listGuid.clear();
-            events.ScheduleEvent(1, 200);
+            events.ScheduleEvent(1, 200ms);
         }
 
         /*bool LoadObjectData(ObjectGuid const& guid) override
@@ -835,20 +819,20 @@ public:
                 {
                     case 1:
                     {
-                        if (Unit* owner = me->GetOwner())
-                            if (Unit* target = owner->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, 0, 150.0f, true, SPELL_NIGHTMARE_BLADES_MARK))
+                        if (Creature* owner = me->GetOwner()->ToCreature())
+                            if (Unit* target = owner->GetAI()->SelectTarget(SelectTargetMethod::Random, 0, 150.0f, true, SPELL_NIGHTMARE_BLADES_MARK))
                             {
                                 Position pos;
                                 float angle = target->GetRelativeAngle(me);
                                 float dist = me->GetDistance(target) + 20.0f;
-                                target->GetNearPosition(dist, angle);
+                                pos = target->GetNearPosition(dist, angle);
 
                                 float angle2 = pos.GetRelativeAngle(target);
                                 float dist2 = 8.0f;
                                 for (uint8 i = 0; i < 18; i++)
                                 {
                                    // pos.SimplePosXYRelocationByAngle(pos, dist2, angle2);
-                                    me->m_Events.AddEvent(new DelayDestCastEvent(*me, pos, SPELL_NIGHTMARE_BLADES_DMG, true), me->m_Events.CalculateTime(i * 150));
+                                    me->m_Events.AddEvent(new DelayDestCastEvent(*me, pos, SPELL_NIGHTMARE_BLADES_DMG, true), me->m_Events.CalculateTime(Milliseconds(i * 150)));
                                 }
                             }
                     break;
@@ -883,9 +867,9 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            events.ScheduleEvent(1, 1000);
+            events.ScheduleEvent(1, 1000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -914,14 +898,14 @@ public:
                             Position pos;
                             me->GetNearPosition(me->GetDistance(owner) / 2, me->GetRelativeAngle(owner));
                             me->GetMotionMaster()->MovePoint(1, pos);
-                            events.ScheduleEvent(1, 1000);
+                            events.ScheduleEvent(1, 1000ms);
                         }
                         else
                         {
                             me->GetMotionMaster()->Clear();
                             me->SetFacingToObject(owner);
                             DoCast(SPELL_DARK_RUINATION);
-                            events.ScheduleEvent(1, 5000);
+                            events.ScheduleEvent(1, 5000ms);
                         }
                     }
                     break;
@@ -954,9 +938,9 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            events.ScheduleEvent(1, 500);
+            events.ScheduleEvent(1, 500ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -971,9 +955,9 @@ public:
                 switch (eventId)
                 {
                 case 1:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 150.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 150.0f, true))
                         DoCast(target, SPELL_NIGHTMARE_BOLT);
-                    events.ScheduleEvent(1, urand(3, 5) * IN_MILLISECONDS);
+                    events.ScheduleEvent(1, Milliseconds(urand(3, 5) * IN_MILLISECONDS));
                     break;
                 }
             }
@@ -999,24 +983,24 @@ public:
             instance = me->GetInstanceScript();
             countAdds = 0;
             checkevade = 1000;
-            SetCanSeeEvenInPassiveMode(true);
+
             if (instance->GetBossState(DATA_PRE_EVENT_XAVIUS) == NOT_STARTED)
             {
                 for (int i = 0; i < 9; ++i)
                 {
-                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[6].GetPositionX() + irand(-15, 15), eventPos[6].GetPositionY() + irand(-15, 15), eventPos[6].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[6].GetPositionX() + irand(-15, 15), eventPos[6].GetPositionY() + irand(-15, 15), eventPos[6].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                 }
                 for (int i = 0; i < 9; ++i)
                 {
-                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[7].GetPositionX() + irand(-15, 15), eventPos[7].GetPositionY() + irand(-15, 15), eventPos[7].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[7].GetPositionX() + irand(-15, 15), eventPos[7].GetPositionY() + irand(-15, 15), eventPos[7].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                 }
                 for (int i = 0; i < 9; ++i)
                 {
-                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[8].GetPositionX() + irand(-15, 15), eventPos[8].GetPositionY() + irand(-15, 15), eventPos[8].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[8].GetPositionX() + irand(-15, 15), eventPos[8].GetPositionY() + irand(-15, 15), eventPos[8].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                 }
                 for (int i = 0; i < 9; ++i)
                 {
-                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[9].GetPositionX() + irand(-15, 15), eventPos[9].GetPositionY() + irand(-15, 15), eventPos[9].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                    me->SummonCreature(NPC_SMALL_TRASH, eventPos[9].GetPositionX() + irand(-15, 15), eventPos[9].GetPositionY() + irand(-15, 15), eventPos[9].GetPositionZ(), 0, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                 }
             }
         }
@@ -1045,11 +1029,11 @@ public:
             if (!adds.empty())
                 for (std::list<Creature*>::iterator itr = adds.begin(); itr != adds.end(); ++itr)
                 {
-                    (*itr)->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+                    (*itr)->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
                     (*itr)->GetMotionMaster()->MovePoint(0, (2.0*(*itr)->GetPositionX() - me->GetPositionX()), (2.0*(*itr)->GetPositionY() - me->GetPositionY()), (*itr)->GetPositionZ()); // way for nice despawn
-                    (*itr)->DespawnOrUnsummon(3000);
+                    (*itr)->DespawnOrUnsummon(3000ms);
                 }
-            events.ScheduleEvent(1, 5000);
+            events.ScheduleEvent(1, 5000ms);
             countAdds = 0;
         }
 
@@ -1073,13 +1057,13 @@ public:
             switch (countAdds)
             {
             case 3:
-                events.ScheduleEvent(2, 3000);
+                events.ScheduleEvent(2, 3000ms);
                 break;
             case 6:
-                events.ScheduleEvent(3, 3000);
+                events.ScheduleEvent(3, 3000ms);
                 break;
             case 12:
-                events.ScheduleEvent(5, 5000);
+                events.ScheduleEvent(5, 5000ms);
                 break;
             default:
                 break;
@@ -1110,24 +1094,24 @@ public:
                 {
                     case 1:
                         for (uint8 i = 0; i < 3; i++)
-                            me->SummonCreature(NPC_IN_THE_SHADOW, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
-                        events.ScheduleEvent(6, 5000);
+                            me->SummonCreature(NPC_IN_THE_SHADOW, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
+                        events.ScheduleEvent(6, 5000ms);
                         break;
                     case 2:
                         for (uint8 i = 0; i < 3; i++)
-                            me->SummonCreature(NPC_NIGHTMARE_AMALGAMATION, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
-                        events.ScheduleEvent(6, 5000);
+                            me->SummonCreature(NPC_NIGHTMARE_AMALGAMATION, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
+                        events.ScheduleEvent(6, 5000ms);
                         break;
                     case 3:
                         for (uint8 i = 0; i < 2; i++)
-                            me->SummonCreature(NPC_NIGHTMARE_AMALGAMATION, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
-                        me->SummonCreature(NPC_IN_THE_SHADOW, eventPos[2], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
-                        events.ScheduleEvent(4, 7000);
-                        events.ScheduleEvent(6, 5000);
+                            me->SummonCreature(NPC_NIGHTMARE_AMALGAMATION, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
+                        me->SummonCreature(NPC_IN_THE_SHADOW, eventPos[2], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
+                        events.ScheduleEvent(4, 7000ms);
+                        events.ScheduleEvent(6, 5000ms);
                         break;
                     case 4:
                         for (uint8 i = 3; i < 6; i++)
-                            me->SummonCreature(NPC_SHADOW_POUNDER, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                            me->SummonCreature(NPC_SHADOW_POUNDER, eventPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                         break;
                     case 5:
                     {
@@ -1154,10 +1138,7 @@ public:
 };
 
 // 226184 - Xavius Energize Phase 1
-{
-public:
-
-    class spell_xavius_periodic_energize_AuraScript : public AuraScript
+class spell_xavius_periodic_energize_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_periodic_energize_AuraScript);
 
@@ -1224,14 +1205,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 206005 - Dream Simulacrum
-{
-public:
-
-    class spell_xavius_dream_simulacrum_AuraScript : public AuraScript
+class spell_xavius_dream_simulacrum_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_dream_simulacrum_AuraScript);
 
@@ -1276,14 +1251,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 189960 - Nightmare Torment
-{
-public:
-
-    class spell_xavius_nightmare_torment_alt_power_AuraScript : public AuraScript
+class spell_xavius_nightmare_torment_alt_power_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_nightmare_torment_alt_power_AuraScript);
 
@@ -1319,7 +1288,7 @@ public:
             }
         }
 
-        void CalculateAmount(AuraEffect const* aurEff, int32 & amount, bool& /*canBeRecalculated*/)
+        void CalculateAmount(AuraEffect const* aurEff, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
         {
             amount = 1;
         }
@@ -1337,14 +1306,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 208860 - Corruption: Crushing Shadows
-{
-public:
-
-    class spell_xavius_crushing_shadows_SpellScript : public SpellScript
+class spell_xavius_crushing_shadows_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_xavius_crushing_shadows_SpellScript);
 
@@ -1355,7 +1318,7 @@ public:
 
             Position const* pos = GetExplTargetDest();
             float distance = pos->GetExactDist2d(GetHitUnit());
-            float radius = GetSpellInfo()->GetEffect(EFFECT_0)->CalcRadius(GetCaster());
+            float radius = GetSpellInfo()->GetEffect(EFFECT_0).CalcRadius(GetCaster()).Max;
             uint32 damage = GetHitDamage() * (1 - ((distance * 3) / radius));
 
             SetHitDamage(damage);
@@ -1367,14 +1330,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 207160 - Corruption: Unfathomable Reality
-{
-public:
-
-    class spell_xavius_unfathomable_reality_AuraScript : public AuraScript
+class spell_xavius_unfathomable_reality_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_unfathomable_reality_AuraScript);
 
@@ -1394,14 +1351,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 208431 - Corruption: Descent into Madness
-{
-public:
-
-    class spell_xavius_descent_into_madness_AuraScript : public AuraScript
+class spell_xavius_descent_into_madness_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_descent_into_madness_AuraScript);
 
@@ -1430,15 +1381,9 @@ public:
         }
     };
 
-    {
-    }
-
 // 206651 - Darkening Soul
 // 209158 - Blackening Soul
-{
-public:
-
-    class spell_xavius_darkening_soul_AuraScript : public AuraScript
+class spell_xavius_darkening_soul_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_darkening_soul_AuraScript);
 
@@ -1466,7 +1411,7 @@ public:
             if (!GetCaster() || dispel)
                 return;
 
-            if (Unit* dispeller = dispelInfo->GetDispeller())
+            if (Unit* dispeller = dispelInfo->GetDispeller()->ToUnit())
             {
                 dispel = true;
 
@@ -1484,14 +1429,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 211802 - Nightmare Blades
-{
-public:
-
-    class spell_xavius_nightmare_blades_AuraScript : public AuraScript
+class spell_xavius_nightmare_blades_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_nightmare_blades_AuraScript);
 
@@ -1510,14 +1449,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 206656 - Nightmare Blades
-{
-public:
-
-    class spell_xavius_nightmare_blades_dmg_filter_SpellScript : public SpellScript
+class spell_xavius_nightmare_blades_dmg_filter_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_xavius_nightmare_blades_dmg_filter_SpellScript);
 
@@ -1538,14 +1471,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 210451 - Bonds of Terror
-{
-public:
-
-    class spell_xavius_bonds_of_terror_AuraScript : public AuraScript
+class spell_xavius_bonds_of_terror_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_xavius_bonds_of_terror_AuraScript);
 
@@ -1561,14 +1488,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 226194 - Writhing Deep
-{
-public:
-
-    class spell_xavius_writhing_deep_SpellScript : public SpellScript
+class spell_xavius_writhing_deep_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_xavius_writhing_deep_SpellScript);
 
@@ -1580,9 +1501,9 @@ public:
             {
                 Position pos;
                 caster->GetNearPosition(frand(15.0f, 25.0f), (urand(0, 6)));
-                uint32 spellId = GetSpellInfo()->GetEffect(effIndex)->TriggerSpell;
-                uint32 delay = GetSpellInfo()->GetEffect(effIndex)->MiscValue;
-                caster->m_Events.AddEvent(new DelayDestCastEvent(*caster, pos, spellId, true), caster->m_Events.CalculateTime(delay));
+uint32 spellId = GetSpellInfo()->GetEffect(effIndex).TriggerSpell;
+uint32 delay = GetSpellInfo()->GetEffect(effIndex).MiscValue;
+caster->m_Events.AddEvent(new DelayDestCastEvent(*caster, pos, spellId, true), caster->m_Events.CalculateTime(Milliseconds(delay)));
             }
         }
 
@@ -1595,14 +1516,8 @@ public:
         }
     };
 
-    {
-    }
-
 // 207830 - Corrupting Nova
-{
-public:
-
-    class spell_xavius_corrupting_nova_SpellScript : public SpellScript
+class spell_xavius_corrupting_nova_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_xavius_corrupting_nova_SpellScript);
 
@@ -1624,15 +1539,9 @@ public:
         }
     };
 
-    {
-    }
-
 // 206369 - Corruption Meteor
 // 207849 - Corruption Meteor
-{
-public:
-
-    class spell_xavius_corruption_meteor_SpellScript : public SpellScript
+class spell_xavius_corruption_meteor_SpellScript : public SpellScript
     {
         PrepareSpellScript(spell_xavius_corruption_meteor_SpellScript);
 
@@ -1657,7 +1566,7 @@ public:
             if (!GetCaster() || !GetHitUnit() || targetCount == 0)
                 return;
 
-            SetEffectValue(GetSpellInfo()->GetEffect(EFFECT_0)->BasePoints / targetCount);
+            SetEffectValue(GetSpellInfo()->GetEffect(EFFECT_0).BasePoints / targetCount);
         }
 
         void Register() override
@@ -1667,9 +1576,6 @@ public:
             OnEffectHitTarget += SpellEffectFn(spell_xavius_corruption_meteor_SpellScript::HandleEnergy, EFFECT_0, SPELL_EFFECT_ENERGIZE);
         }
     };
-
-    {
-    }
 
 // 208593 - Teleport: Xavius Boss
 class teleport_xavius : public CreatureScript
@@ -1709,10 +1615,7 @@ public:
 };
 
 // 223216 - Teleport to Rift
-{
-public:
-
-    class spell_teleport_to_rift_AuraScript : public AuraScript
+class spell_teleport_to_rift_AuraScript : public AuraScript
     {
         PrepareAuraScript(spell_teleport_to_rift_AuraScript);
 
@@ -1745,9 +1648,6 @@ public:
             OnEffectRemove += AuraEffectRemoveFn(spell_teleport_to_rift_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_TRANSFORM, AURA_EFFECT_HANDLE_REAL);
         }
     };
-
-    {
-    }
 
 void AddSC_xavius()
 {

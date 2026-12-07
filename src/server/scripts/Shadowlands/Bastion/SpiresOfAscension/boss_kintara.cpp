@@ -52,10 +52,10 @@ struct boss_kintara : public BossAI
     void Reset() override
     {
         BossAI::Reset();
-        me->AddAura(SPELL_LIFE_LINK);
+        me->AddAura(SPELL_LIFE_LINK, me);
         if (Creature* azules = me->FindNearestCreature(NPC_AZULES, 100.0f, true))
         {
-            azules->AddAura(SPELL_LIFE_LINK);
+            azules->AddAura(SPELL_LIFE_LINK, azules);
             me->CastSpell(azules, SPELL_LIFE_LINK, true);
         }
         me->SetPowerType(POWER_ENERGY);
@@ -63,9 +63,9 @@ struct boss_kintara : public BossAI
         me->SetPower(POWER_ENERGY, 0);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(EVENT_ENERGY_GAIN, 1s);
         events.ScheduleEvent(SPELL_OVERHEAD_SLASH, 5s);
@@ -74,15 +74,15 @@ struct boss_kintara : public BossAI
         if (Creature* azules = me->FindNearestCreature(NPC_AZULES, 100.0f, true))
         {
             azules->NearTeleportTo(me->GetPosition());
-            azules->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
+            azules->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE));
             azules->AI()->DoZoneInCombat();
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, azules);
         }
     }
 
-    void DamageTaken(Unit* target, uint32& damage) override
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType damageType, SpellInfo const* spellInfo = nullptr) override
     {
-        _DamageTaken(target, damage);
+        BossAI::DamageTaken(attacker, damage, damageType, spellInfo);
         TransferDamage(NPC_AZULES, damage);
     }
 
@@ -92,7 +92,6 @@ struct boss_kintara : public BossAI
         {
             uint64 health = target->GetHealth() - damage;
             target->SetHealth(health > 0 ? health : 0);
-
             if (health <= 0)
                 target->setDeathState(JUST_DIED);
         }
@@ -107,23 +106,23 @@ struct boss_kintara : public BossAI
             events.Repeat(500ms);
             break;
         case SPELL_OVERHEAD_SLASH:
-            DoCastVictim(SPELL_OVERHEAD_SLASH, false);
+            DoCastVictim(SPELL_OVERHEAD_SLASH);
             events.Repeat(15s, 18s);
             break;
 
         case SPELL_DARK_LANCE:
-            DoCastRandom(SPELL_DARK_LANCE, 100.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_DARK_LANCE, false);
             events.Repeat(20s, 23s);
             break;
 
         case SPELL_CHARGED_SPEAR_MISSILE:
-            DoCastRandom(SPELL_CHARGED_SPEAR_MISSILE, 100.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_CHARGED_SPEAR_MISSILE, false);
             events.Repeat(24s, 27s);
             break;
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override 
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override 
     { 
         switch (spellInfo->Id)
         {
@@ -171,7 +170,7 @@ struct at_ionized_plasma : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_IONIZED_PLASMA_AT_DAMAGE, unit);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (unit->HasAura(SPELL_IONIZED_PLASMA_AT_DAMAGE))
             unit->RemoveAura(SPELL_IONIZED_PLASMA_AT_DAMAGE);
@@ -183,18 +182,25 @@ struct npc_azules : public ScriptedAI
 {
     npc_azules(Creature* c) : ScriptedAI(c) { }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void Reset() override
     {
+        ScriptedAI::Reset();
+        events.Reset();
+    }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        me->EngageWithTarget(who);
         events.ScheduleEvent(SPELL_INSIDIOUS_VENOM, 5s);
         events.ScheduleEvent(SPELL_ATTENUATED_BARRAGE, 10s);
     }
 
-    void ExecuteEvent(uint32 eventId) override
+    void ExecuteEvent(uint32 eventId)
     {
         switch (eventId)
         {   
         case SPELL_INSIDIOUS_VENOM:
-            DoCastVictim(SPELL_INSIDIOUS_VENOM, false);
+            DoCastVictim(SPELL_INSIDIOUS_VENOM);
             events.Repeat(15s, 18s);
             break;
 
@@ -205,7 +211,20 @@ struct npc_azules : public ScriptedAI
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo)
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+            ExecuteEvent(eventId);
+
+        me->DoMeleeAttackIfReady();
+    }
+
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -217,6 +236,9 @@ struct npc_azules : public ScriptedAI
             break;
         }
     }
+
+private:
+    EventMap events;
 };
 
 //23839
@@ -232,7 +254,6 @@ struct at_attenuated_barrage : public AreaTriggerAI
 
         Position movePos = caster->GetPosition();
         at->MovePosition(movePos, 30.0f, 0.0f);
-        at->SetDestination(movePos, 3500);
     }
 
     void OnUnitEnter(Unit* target) override

@@ -97,10 +97,10 @@ public:
         void Reset() override
         {
             _Reset();
-            events.ScheduleEvent(EVENT_NIGHTMARE_BOLT, urand(17000, 25000));
-            events.ScheduleEvent(EVENT_FEED_ON_THE_WEAK, urand(15000, 20000));
-            events.ScheduleEvent(EVENT_FESTERING_RIP, urand(17000, 21000));
-            //events.ScheduleEvent(EVENT_INDUCED_PARANOIA, urand(18000, 28000));
+            events.ScheduleEvent(EVENT_NIGHTMARE_BOLT, Milliseconds(urand(17000, 25000)));
+            events.ScheduleEvent(EVENT_FEED_ON_THE_WEAK, Milliseconds(urand(15000, 20000)));
+            events.ScheduleEvent(EVENT_FESTERING_RIP, Milliseconds(urand(17000, 21000)));
+            //events.ScheduleEvent(EVENT_INDUCED_PARANOIA, Milliseconds(urand(18000, 28000)));
 
             me->CastSpell(me, SPELL_SHADE_OF_XAVIUS_VISUAL, true);
 
@@ -117,15 +117,15 @@ public:
             me->CastSpell(me, SPELL_SHADE_OF_XAVIUS_VISUAL, true);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             me->setActive(true);
             DoZoneInCombat();
 
-            events.ScheduleEvent(EVENT_NIGHTMARE_BOLT, urand(17000, 25000));
-            events.ScheduleEvent(EVENT_FEED_ON_THE_WEAK, urand(15000, 20000));
-            events.ScheduleEvent(EVENT_FESTERING_RIP, urand(17000, 21000));
-            //events.ScheduleEvent(EVENT_INDUCED_PARANOIA, urand(18000, 28000));
+            events.ScheduleEvent(EVENT_NIGHTMARE_BOLT, Milliseconds(urand(17000, 25000)));
+            events.ScheduleEvent(EVENT_FEED_ON_THE_WEAK, Milliseconds(urand(15000, 20000)));
+            events.ScheduleEvent(EVENT_FESTERING_RIP, Milliseconds(urand(17000, 21000)));
+            //events.ScheduleEvent(EVENT_INDUCED_PARANOIA, Milliseconds(urand(18000, 28000)));
 
             Talk(SAY_PULL);
             instance->SetBossState(DATA_SHADE_OF_XAVIUS, IN_PROGRESS);
@@ -173,8 +173,8 @@ public:
                 {
                     case EVENT_NIGHTMARE_BOLT:
                     {
-                        events.ScheduleEvent(EVENT_NIGHTMARE_BOLT, urand(17000, 25000));
-                        Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0, true);
+                        events.ScheduleEvent(EVENT_NIGHTMARE_BOLT, Milliseconds(urand(17000, 25000)));
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true);
                         if (!target)
                             break;
 
@@ -183,9 +183,9 @@ public:
                     }
                     case EVENT_INDUCED_PARANOIA:
                     {
-                        events.ScheduleEvent(EVENT_INDUCED_PARANOIA, urand(18000, 28000));
+                        events.ScheduleEvent(EVENT_INDUCED_PARANOIA, Milliseconds(urand(18000, 28000)));
 
-                        Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0, true);
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true);
                         if (!target)
                             break;
 
@@ -194,8 +194,8 @@ public:
                     }
                     case EVENT_FESTERING_RIP:
                     {
-                        events.ScheduleEvent(EVENT_FESTERING_RIP, urand(17000, 21000));
-                        Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0, true);
+                        events.ScheduleEvent(EVENT_FESTERING_RIP, Milliseconds(urand(17000, 21000)));
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true);
                         if (!target)
                             break;
 
@@ -204,8 +204,8 @@ public:
                     }
                     case EVENT_FEED_ON_THE_WEAK:
                     {
-                        events.ScheduleEvent(EVENT_FEED_ON_THE_WEAK, urand(15000, 20000));
-                        Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0, true);
+                        events.ScheduleEvent(EVENT_FEED_ON_THE_WEAK, Milliseconds(urand(15000, 20000)));
+                        Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true);
                         if (!target)
                             break;
 
@@ -215,7 +215,7 @@ public:
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
         private:
             bool hp90;
@@ -235,11 +235,8 @@ public:
 */
 
 //204808
+class spell_shade_of_xavius_nightmare_bolt_target_SpellScript : public SpellScript
 {
-public:
-
-    class spell_shade_of_xavius_nightmare_bolt_target_SpellScript : public SpellScript
-    {
         PrepareSpellScript(spell_shade_of_xavius_nightmare_bolt_target_SpellScript);
 
         void HandleHit(SpellEffIndex /*effIndex*/)
@@ -259,19 +256,13 @@ public:
         }
     };
 
-    {
-    }
-
 /*
     Induced Paranoia
 */
 
 //200359
+class spell_shade_of_xavius_induced_paranoia_target_SpellScript : public SpellScript
 {
-public:
-
-    class spell_shade_of_xavius_induced_paranoia_target_SpellScript : public SpellScript
-    {
         PrepareSpellScript(spell_shade_of_xavius_induced_paranoia_target_SpellScript);
 
         void HandleHitTarget(SpellEffIndex /*effIndex*/)
@@ -289,9 +280,6 @@ public:
             OnEffectHitTarget += SpellEffectFn(spell_shade_of_xavius_induced_paranoia_target_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_DUMMY);
         }
     };
-
-    {
-    }
 
 //AT ID : 5631
 //Spell ID : 200289
@@ -339,11 +327,8 @@ public:
 */
 
 //200050
+class spell_shade_of_xavius_apocalyptic_nightmare_AuraScript : public AuraScript
 {
-public:
-
-    class spell_shade_of_xavius_apocalyptic_nightmare_AuraScript : public AuraScript
-    {
         PrepareAuraScript(spell_shade_of_xavius_apocalyptic_nightmare_AuraScript);
 
         void HandlePeriodic(AuraEffect const* /*aurEff*/)
@@ -355,9 +340,8 @@ public:
             int32 deltaX = urand(0, 150);
             int32 deltaY = urand(0, 150);
 
-            if (Creature* tempSumm = caster->SummonCreature(WORLD_TRIGGER, caster->GetPositionX() + deltaX - 75, caster->GetPositionY() + deltaY - 75, caster->GetPositionZ(), 0, TEMPSUMMON_TIMED_DESPAWN, 2000))
+            if (Creature* tempSumm = caster->SummonCreature(WORLD_TRIGGER, caster->GetPositionX() + deltaX - 75, caster->GetPositionY() + deltaY - 75, caster->GetPositionZ(), 0, TEMPSUMMON_TIMED_DESPAWN, 2000ms))
             {
-                tempSumm->SetGuidValue(UNIT_FIELD_SUMMONEDBY, caster->GetGUID());
                 PhasingHandler::InheritPhaseShift(tempSumm, caster);
                 tempSumm->SetName(caster->GetName());
                 caster->CastSpell(tempSumm, SPELL_AN_TRIGGERMISSILE, false);
@@ -369,9 +353,6 @@ public:
             OnEffectPeriodic += AuraEffectPeriodicFn(spell_shade_of_xavius_apocalyptic_nightmare_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
         }
     };
-
-    {
-    }
 
 void AddSC_boss_shade_of_xavius()
 {

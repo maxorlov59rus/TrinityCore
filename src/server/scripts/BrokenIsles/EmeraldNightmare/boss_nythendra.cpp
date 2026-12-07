@@ -75,6 +75,13 @@ struct boss_nythendra : public BossAI
         EVENTS_PHASE_2 = 2,
     };
 
+    enum PrivateEvents
+    {
+        EVENT_ENRAGE = 1,
+        EVENT_PHASE2_HEART,
+        EVENT_PHASE2_CLEANUP,
+    };
+
     void Reset() override
     {
         _Reset();
@@ -84,23 +91,23 @@ struct boss_nythendra : public BossAI
         me->SetPowerType(POWER_ENERGY);
         me->SetPower(POWER_ENERGY, 100);
         instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_INFESTED);
-        instance->DoKillPlayersWithAura(SPELL_INFESTED_MIND);
+
+        Map::PlayerList const& players = me->GetMap()->GetPlayers();
+        for (MapReference const& ref : players)
+            if (Player* player = ref.GetSource())
+                if (player->HasAura(SPELL_INFESTED_MIND))
+                    player->KillSelf(true);
     }
 
     void ScheduleTasks() override
     {
-        events.ScheduleEvent(SPELL_ROT,             10s,    EVENTS_PHASE_1);
-        events.ScheduleEvent(SPELL_VOLATILE_ROT,    30s,    EVENTS_PHASE_1);
-        events.ScheduleEvent(SPELL_INFESTED_BREATH, 60s,    EVENTS_PHASE_1);
-        events.ScheduleEvent(SPELL_TAIL_LASH,       20s,    EVENTS_PHASE_1);
+        events.ScheduleEvent(SPELL_ROT, 10s, EVENTS_PHASE_1);
+        events.ScheduleEvent(SPELL_VOLATILE_ROT, 30s, EVENTS_PHASE_1);
+        events.ScheduleEvent(SPELL_INFESTED_BREATH, 60s, EVENTS_PHASE_1);
+        events.ScheduleEvent(SPELL_TAIL_LASH, 20s, EVENTS_PHASE_1);
 
         if (IsHeroic())
-        {
-            me->GetScheduler().Schedule(8min, [this](TaskContext /*context*/)
-            {
-                me->CastSpell(me, SPELL_ENRAGE, true);
-            });
-        }
+            events.ScheduleEvent(EVENT_ENRAGE, 8min);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -111,9 +118,9 @@ struct boss_nythendra : public BossAI
         instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_INFESTED);
     }
 
-    void DamageDealt(Unit* victim, uint32& /*damage*/, DamageEffectType damageType, SpellInfo const* spellInfo) override
+    void DamageDealt(Unit* victim, uint32& /*damage*/, DamageEffectType damageType) override
     {
-        if (spellInfo && spellInfo->Id != SPELL_INFESTED_DAMAGE && damageType != DIRECT_DAMAGE && IsHeroic())
+        if (damageType != DIRECT_DAMAGE && IsHeroic())
         {
             me->CastSpell(victim, SPELL_INFESTED_TARGET, true);
             me->CastSpell(victim, SPELL_INFESTED, true);
@@ -136,7 +143,7 @@ struct boss_nythendra : public BossAI
         }
 
         if (!me->HasUnitState(UNIT_STATE_CASTING))
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
     }
 
     void ExecuteEvent(uint32 eventId) override
@@ -146,7 +153,7 @@ struct boss_nythendra : public BossAI
             case SPELL_ROT:
             {
                 for (uint8 i = 0; i < 2; ++i)
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 2))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 2))
                         me->CastSpell(target, SPELL_ROT, true);
 
                 events.Repeat(10s);
@@ -154,7 +161,7 @@ struct boss_nythendra : public BossAI
             }
             case SPELL_VOLATILE_ROT:
             {
-                if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO))
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat))
                     me->CastSpell(target, SPELL_VOLATILE_ROT, true);
 
                 events.Repeat(25s);
@@ -186,6 +193,24 @@ struct boss_nythendra : public BossAI
                 events.Repeat(2s);
                 break;
             }
+            case EVENT_ENRAGE:
+            {
+                DoCastSelf(SPELL_ENRAGE, true);
+                break;
+            }
+            case EVENT_PHASE2_HEART:
+            {
+                DoCastSelf(SPELL_HEART_OF_THE_SWARM, false);
+                me->SummonCreatureGroup(0);
+                events.ScheduleEvent(SPELL_BURST_OF_CORRUPTION, 2s);
+                break;
+            }
+            case EVENT_PHASE2_CLEANUP:
+            {
+                summons.DespawnEntry(NPC_CORRUPTED_VERMIN);
+                events.CancelEvent(SPELL_BURST_OF_CORRUPTION);
+                break;
+            }
             default:
                 break;
         }
@@ -195,39 +220,14 @@ private:
     void SwitchPhase2()
     {
         events.DelayEvents(31s);
-
-        me->GetScheduler()
-            .Schedule(10s, [this](TaskContext /*context*/)
-            {
-                me->CastSpell(me, SPELL_HEART_OF_THE_SWARM, false);
-                me->SummonCreatureGroup(0);
-                events.ScheduleEvent(SPELL_BURST_OF_CORRUPTION, 2s);
-            })
-            .Schedule(14s, [this](TaskContext /*context*/)
-            {
-                instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_INFESTED);
-
-                std::list<AreaTrigger*> ats;
-                me->GetAreaTriggerListWithSpellIDInRange(ats, SPELL_INFESTED_GROUND, 500.f);
-                for (AreaTrigger* at : ats)
-                    at->SetDestination(me->GetPosition(), 5000);
-            })
-            .Schedule(31s, [this](TaskContext /*context*/)
-            {
-                summons.DespawnEntry(NPC_CORRUPTED_VERMIN);
-                events.CancelEvent(SPELL_BURST_OF_CORRUPTION);
-            });
+        events.ScheduleEvent(EVENT_PHASE2_HEART, 10s);
+        events.ScheduleEvent(EVENT_PHASE2_CLEANUP, 31s);
     }
 
     // Some AT are spawned by players, force remove them
     void RemoveAllAreaTriggers()
     {
         me->RemoveAllAreaTriggers();
-
-        std::list<AreaTrigger*> ats;
-        me->GetAreaTriggerListWithSpellIDInRange(ats, SPELL_INFESTED_GROUND, 500.f);
-        for (AreaTrigger* at : ats)
-            at->SetDuration(0);
     }
 };
 
@@ -236,22 +236,46 @@ struct npc_nythendra_corrupted_vermin : public ScriptedAI
 {
     npc_nythendra_corrupted_vermin(Creature* creature) : ScriptedAI(creature) { }
 
+    enum VerminEvents
+    {
+        EVENT_VERMIN_BURST = 1,
+    };
+
     void Reset() override
     {
         me->SetObjectScale(0.2f);
+        _events.Reset();
     }
 
     void DoAction(int32 /*action*/) override
     {
         me->SetObjectScale(1.f);
-        me->GetScheduler().Schedule(2s, [](TaskContext context)
-        {
-            GetContextUnit()->CastSpell(GetContextUnit(), SPELL_BURST_OF_CORRUPTION, false);
-
-            if (context.GetRepeatCounter() < 3)
-                context.Repeat(2s);
-        });
+        _burstCount = 0;
+        _events.ScheduleEvent(EVENT_VERMIN_BURST, 2s);
     }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _events.Update(diff);
+
+        while (uint32 eventId = _events.ExecuteEvent())
+        {
+            if (eventId == EVENT_VERMIN_BURST)
+            {
+                DoCastSelf(SPELL_BURST_OF_CORRUPTION, false);
+
+                if (_burstCount < 3)
+                {
+                    ++_burstCount;
+                    _events.ScheduleEvent(EVENT_VERMIN_BURST, 2s);
+                }
+            }
+        }
+    }
+
+private:
+    EventMap _events;
+    uint8 _burstCount = 0;
 };
 
 //204504
@@ -269,7 +293,7 @@ class aura_nythendra_infested : public AuraScript
 
         // Periodic is 250ms, we want to damage only every 2s
         if (aurEff->GetTickNumber() % 8 == 0)
-            caster->CastCustomSpell(SPELL_INFESTED_DAMAGE, SPELLVALUE_BASE_POINT0, aurEff->GetAmount(), target, TRIGGERED_FULL_MASK);
+            caster->CastSpell(target, SPELL_INFESTED_DAMAGE, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, aurEff->GetAmount()));
 
         if (caster->GetMap() && caster->GetMap()->IsMythic())
         {
@@ -360,7 +384,9 @@ class aura_nythendra_volatile_rot : public AuraScript
             for (uint8 i = 0; i < 3; ++i)
             {
                 Position castPos;
-                GetRandPosFromCenterInDist(GetTarget(), 10.0f, castPos);
+                float angle = frand(0.0f, 2.0f * float(M_PI));
+                float dist = frand(0.0f, 10.0f);
+                castPos.Relocate(GetTarget()->GetPositionX() + dist * std::cos(angle), GetTarget()->GetPositionY() + dist * std::sin(angle), GetTarget()->GetPositionZ());
                 caster->CastSpell(castPos, SPELL_INFESTED_GROUND, true);
             }
         }
@@ -411,7 +437,7 @@ struct at_nythendra_infested_ground : AreaTriggerAI
                         nythendra->CastSpell(unit, SPELL_INFESTED_GROUND_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         unit->RemoveAurasDueToSpell(SPELL_INFESTED_GROUND_DAMAGE);
     }
@@ -427,11 +453,11 @@ void AddSC_nythendra()
     RegisterCreatureAI(boss_nythendra);
     RegisterCreatureAI(npc_nythendra_corrupted_vermin);
 
-    RegisterAuraScript(aura_nythendra_infested);
-    RegisterAuraScript(aura_nythendra_infested_mind);
-    RegisterAuraScript(aura_nythendra_infested_breath);
-    RegisterAuraScript(aura_nythendra_rot);
-    RegisterAuraScript(aura_nythendra_volatile_rot);
+    RegisterSpellScript(aura_nythendra_infested);
+    RegisterSpellScript(aura_nythendra_infested_mind);
+    RegisterSpellScript(aura_nythendra_infested_breath);
+    RegisterSpellScript(aura_nythendra_rot);
+    RegisterSpellScript(aura_nythendra_volatile_rot);
     RegisterSpellScript(spell_nythendra_volatile_rot_damage);
 
     RegisterAreaTriggerAI(at_nythendra_infested_ground);

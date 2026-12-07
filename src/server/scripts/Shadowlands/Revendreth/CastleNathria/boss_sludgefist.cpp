@@ -62,7 +62,7 @@ struct boss_sludgefist : public BossAI
     boss_sludgefist(Creature* creature) : BossAI(creature, DATA_SLUDGEFIST) { }
 
 private:
-    bool hp30;
+    bool hp30 = false;
 
     void Reset() override
     {
@@ -71,17 +71,16 @@ private:
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 0);
         me->SetReactState(REACT_DEFENSIVE);
-        me->AddAura(AURA_OVERRIDE_POWER_COLOR_RAGE);
         me->CastSpell(nullptr, SPELL_GIANT_FISTS_DUMMY, true);
         if (instance->GetBossState(DATA_COUNCIL_OF_BLOOD) != DONE)
-            me->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE));
+            me->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE));
         else
             me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE));
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         hp30 = false;
         events.ScheduleEvent(EVENT_ENERGY_GAIN, 1s);
         events.ScheduleEvent(SPELL_COLOSSAL_ROAR_CAST, 1s);
@@ -102,13 +101,12 @@ private:
                 me->AddAura(SPELL_HATEFUL_GAZE_MARK, target);
                 me->m_Events.AddEventAtOffset([this, target]()
                 {
-                    {
-                        if (!target)
-                            return;
+                    if (!target)
+                        return;
 
-                        me->AddAura(SPELL_HEADLESS_CHARGE_APPLY_AT);
-                        me->GetMotionMaster()->MoveCharge(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), 20.0f, 0, true);
-                }, Milliseconds(6100));
+                    me->AddAura(SPELL_HEADLESS_CHARGE_APPLY_AT, me);
+                    me->GetMotionMaster()->MoveCharge(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), 20.0f, 0, true);
+                }, 6100ms);
             }
         }
         switch (eventId)
@@ -139,8 +137,8 @@ private:
 
         case SPELL_FALLING_RUMBLE_MISSILE:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 5, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 5, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(targets, SPELL_FALLING_RUMBLE_MISSILE, true);
@@ -163,7 +161,7 @@ private:
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -179,21 +177,20 @@ private:
             for (Player* targets : playerList)
             {
                 me->AddAura(SPELL_SEISMIC_SHIFT_TARGET_DEBUFF, targets);
-                targets->m_Events.AddEventAtOffset([this, targets]()
+                me->m_Events.AddEventAtOffset([this, targets]()
                 {
-                    {
-                        if (!targets)
-                            return;
+                    if (!targets)
+                        return;
 
-                        me->CastSpell(targets, SPELL_SEISMIC_SHIFT_DAMAGE, true);
-                }, Milliseconds(4100));
+                    me->CastSpell(targets, SPELL_SEISMIC_SHIFT_DAMAGE, true);
+                }, 4100ms);
             }
             break;
         }
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo = nullptr*/) override
     {
         if (me->HealthBelowPct(30) && !hp30)
         {
@@ -244,10 +241,10 @@ struct at_headless_charge : public AreaTriggerAI
     at_headless_charge(AreaTrigger* at) : AreaTriggerAI(at) { }
 
 private:
-    bool pillarCharged;
-    bool wallHit;
+    bool pillarCharged = false;
+    bool wallHit = false;
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         pillarCharged = false;
         wallHit = false;
@@ -280,7 +277,7 @@ struct at_stonequake : public AreaTriggerAI
 {
     at_stonequake(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(360000);
     }
@@ -294,7 +291,7 @@ struct at_stonequake : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_STONEQUAKE_AT_DAMAGE, target);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;

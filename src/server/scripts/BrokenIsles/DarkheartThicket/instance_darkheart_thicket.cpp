@@ -22,91 +22,100 @@
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 
-DoorData const doorData[] =
+static constexpr DoorData doorData[] =
 {
-    { GO_DOOR_ROOM_GLAIDALIS_1,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_2,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_3,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_4,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_5,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_6,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_7,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_8,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_9,        DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_10,       DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_11,       DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_12,       DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_13,       DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_14,       DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_15,       DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_GLAIDALIS_16,       DATA_ARCHDRUID_GLAIDALIS,   DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_DRESARON_1,         DATA_DRESARON,              DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_DRESARON_2,         DATA_DRESARON,              DOOR_TYPE_ROOM },
-    { GO_DOOR_ROOM_XAVIUS,             DATA_SHADE_OF_XAVIUS,       DOOR_TYPE_ROOM }
+    { GO_DOOR_ROOM_GLAIDALIS_1,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_2,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_3,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_4,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_5,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_6,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_7,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_8,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_9,        DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_10,       DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_11,       DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_12,       DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_13,       DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_14,       DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_15,       DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GLAIDALIS_16,       DATA_ARCHDRUID_GLAIDALIS,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_DRESARON_1,         DATA_DRESARON,              EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_DRESARON_2,         DATA_DRESARON,              EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_XAVIUS,             DATA_SHADE_OF_XAVIUS,       EncounterDoorBehavior::OpenWhenNotInProgress }
 };
 
-struct instance_darkheart_thicket : public InstanceScript
+static constexpr ObjectData creatureData[] =
 {
-    instance_darkheart_thicket(InstanceMap* map) : InstanceScript(map), _introDone(false) { }
+    { NPC_ARCHDRUID_GLAIDALIS,  NPC_ARCHDRUID_GLAIDALIS },
+    { NPC_TRIGGER_SHIELD,       NPC_TRIGGER_SHIELD },
+    { NPC_MALFURION_STORMRAGE,  NPC_MALFURION_STORMRAGE }
+};
 
-    void Initialize() override
-    {
-        SetBossNumber(DATA_MAX_ENCOUNTERS);
-        LoadDoorData(doorData);
-        SetChallengeDoorPos({ 3231.927979f, 1826.731812f, 233.376038f, 3.374087f });
-    }
+static constexpr ObjectData gameObjectData[] =
+{
+    { GO_GLAIDALIS_EVENT,       GO_GLAIDALIS_EVENT }
+};
 
-    void OnUnitDeath(Unit* unit) override
+class instance_darkheart_thicket : public InstanceMapScript
+{
+public:
+    instance_darkheart_thicket() : InstanceMapScript("instance_darkheart_thicket", 1466) { }
+
+    struct instance_darkheart_thicket_InstanceMapScript : public InstanceScript
     {
-        if (unit->IsCreature() && !_introDone)
+        instance_darkheart_thicket_InstanceMapScript(InstanceMap* map) : InstanceScript(map), _introDone(false)
         {
-            DoCastSpellOnPlayers(SPELL_CONVERSATION_INTRO);
-            _introDone = true;
-        }
-    }
-
-    void OnCreatureCreate(Creature* creature) override
-    {
-        InstanceScript::OnCreatureCreate(creature);
-
-        if (instance->IsHeroic())
-            creature->SetBaseHealth(creature->GetMaxHealth() * 2.f);
-        if (instance->IsMythic())
-            creature->SetBaseHealth(creature->GetMaxHealth() * 1.33f);
-    }
-
-    bool SetBossState(uint32 type, EncounterState state) override
-    {
-        if (!InstanceScript::SetBossState(type, state))
-            return false;
-
-        switch (type)
-        {
-            case DATA_ARCHDRUID_GLAIDALIS:
-            {
-                if (state == DONE)
-                    DoCastSpellOnPlayers(SPELL_CONVERSATION_AFTER_FIRST_BOSS);
-
-                break;
-            }
-            case DATA_SHADE_OF_XAVIUS:
-            {
-                if (state == DONE)
-                    if (Creature* malfurion = GetCreature(NPC_MALFURION_STORMRAGE))
-                        malfurion->AI()->DoAction(ACTION_MALFURION_OUTRO);
-                break;
-            }
-            default:
-                break;
+            SetHeaders("DARKHEART_THICKET");
+            SetBossNumber(DATA_MAX_ENCOUNTERS);
+            LoadDoorData(doorData);
+            LoadObjectData(creatureData, gameObjectData);
         }
 
-        return true;
-    }
+        bool SetBossState(uint32 type, EncounterState state) override
+        {
+            if (!InstanceScript::SetBossState(type, state))
+                return false;
 
-    bool _introDone;
+            switch (type)
+            {
+                case DATA_ARCHDRUID_GLAIDALIS:
+                {
+                    if (state == IN_PROGRESS && !_introDone)
+                    {
+                        DoCastSpellOnPlayers(SPELL_CONVERSATION_INTRO);
+                        _introDone = true;
+                    }
+                    else if (state == DONE)
+                        DoCastSpellOnPlayers(SPELL_CONVERSATION_AFTER_FIRST_BOSS);
+
+                    break;
+                }
+                case DATA_SHADE_OF_XAVIUS:
+                {
+                    if (state == DONE)
+                        if (Creature* malfurion = GetCreature(NPC_MALFURION_STORMRAGE))
+                            malfurion->AI()->DoAction(ACTION_MALFURION_OUTRO);
+                    break;
+                }
+                default:
+                    break;
+            }
+
+            return true;
+        }
+
+    private:
+        bool _introDone;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_darkheart_thicket_InstanceMapScript(map);
+    }
 };
 
 void AddSC_instance_darkheart_thicket()
 {
-    RegisterInstanceScript(instance_darkheart_thicket, 1466);
+    new instance_darkheart_thicket();
 }

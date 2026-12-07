@@ -61,7 +61,7 @@ struct boss_viqgoth : public BossAI
 	{
 		BossAI::Reset();		
 		me->SetReactState(REACT_PASSIVE);
-		me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);		
+		me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);		
 		me->SetSwim(true);
 		this->encountered = 0;
 	}
@@ -260,8 +260,8 @@ struct npc_cannon_viq : public ScriptedAI
 						viqgoth->SetReactState(REACT_PASSIVE);
 						//instance->SetBossState(DATA_VIQGOTH, DONE);	
 						//instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, viqgoth);
-						viqgoth->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-						viqgoth->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+						viqgoth->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+						viqgoth->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
 						viqgoth->RemoveAllAuras();
 						viqgoth->SetCanTransitionBetweenSwimAndFly(true);
 						viqgoth->SetSwim(true);
@@ -325,7 +325,7 @@ struct npc_jaina_sob_outro_ali : public ScriptedAI
 	void Reset() override
 	{
 		ScriptedAI::Reset();
-		me->AddNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+		me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 		me->SetVisible(false);
 	}
 

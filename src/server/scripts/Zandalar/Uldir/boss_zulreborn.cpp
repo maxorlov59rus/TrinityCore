@@ -107,7 +107,7 @@ private:
     {
         BossAI::Reset();
         //me->SetReactState(REACT_PASSIVE);
-        //me->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+        //me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
         //me->SetVisible(false);
         spawn = false;
         me->SetPowerType(POWER_ENERGY);
@@ -573,11 +573,11 @@ class aura_decaying_flesh : public AuraScript
 void AddSC_boss_zul()
 {
     RegisterCreatureAI(boss_zul);
-    RegisterAuraScript(aura_dark_revelation);
-    RegisterAuraScript(aura_deathwish);
+    RegisterSpellScript(aura_dark_revelation);
+    RegisterSpellScript(aura_deathwish);
     RegisterCreatureAI(npc_generic_zul_minion);
     RegisterCreatureAI(npc_pool_of_darkness);
     RegisterGameObjectAI(go_zul_trapdoor);
     RegisterCreatureAI(npc_animated_ichor);
-    RegisterAuraScript(aura_decaying_flesh);
+    RegisterSpellScript(aura_decaying_flesh);
 }

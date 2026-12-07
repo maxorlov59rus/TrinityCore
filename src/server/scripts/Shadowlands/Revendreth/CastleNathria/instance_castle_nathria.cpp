@@ -23,28 +23,28 @@
 #include "GameObjectAI.h"
 #include "castle_nathria.h"
 
-DoorData const doorData[] =
+static constexpr DoorData doorData[] =
 {
     //Shriekwing
-    { GO_DOOR_SHRIEKWING_LEFT, DATA_SHRIEKWING, DOOR_TYPE_PASSAGE },
-    { GO_DOOR_SHRIEKWING_LEFT2, DATA_SHRIEKWING, DOOR_TYPE_PASSAGE },
+    { GO_DOOR_SHRIEKWING_LEFT, DATA_SHRIEKWING, EncounterDoorBehavior::OpenWhenDone },
+    { GO_DOOR_SHRIEKWING_LEFT2, DATA_SHRIEKWING, EncounterDoorBehavior::OpenWhenDone },
     //Altimor
-    { GO_DOOR_ALTIMOR_EXIT_LEFT, DATA_HUNTSMAN_ALTIMOR, DOOR_TYPE_PASSAGE },
-    { GO_DOOR_ALTIMOR_EXIT_RIGHT, DATA_HUNTSMAN_ALTIMOR, DOOR_TYPE_PASSAGE },
+    { GO_DOOR_ALTIMOR_EXIT_LEFT, DATA_HUNTSMAN_ALTIMOR, EncounterDoorBehavior::OpenWhenDone },
+    { GO_DOOR_ALTIMOR_EXIT_RIGHT, DATA_HUNTSMAN_ALTIMOR, EncounterDoorBehavior::OpenWhenDone },
     //Hungering
-    { GO_DOOR_HUNGERING_LEFT, DATA_HUNGERING_DESTROYER, DOOR_TYPE_PASSAGE },
-    { GO_DOOR_HUNGERING_RIGHT, DATA_HUNGERING_DESTROYER, DOOR_TYPE_PASSAGE },
+    { GO_DOOR_HUNGERING_LEFT, DATA_HUNGERING_DESTROYER, EncounterDoorBehavior::OpenWhenDone },
+    { GO_DOOR_HUNGERING_RIGHT, DATA_HUNGERING_DESTROYER, EncounterDoorBehavior::OpenWhenDone },
     //Lady Inerva Darkevein
-    { GO_DOOR_LADY_ONE, DATA_LADY_INERVA_DARKVEIN, DOOR_TYPE_PASSAGE },
-    { GO_DOOR_LADY_TWO, DATA_LADY_INERVA_DARKVEIN, DOOR_TYPE_PASSAGE },
+    { GO_DOOR_LADY_ONE, DATA_LADY_INERVA_DARKVEIN, EncounterDoorBehavior::OpenWhenDone },
+    { GO_DOOR_LADY_TWO, DATA_LADY_INERVA_DARKVEIN, EncounterDoorBehavior::OpenWhenDone },
     //Unlock CoB after Inerva defeat
-    { GO_DOOR_COUNCIL_OF_BLOOD_LEFT, DATA_LADY_INERVA_DARKVEIN, DOOR_TYPE_PASSAGE },
-    { GO_DOOR_COUNCIL_OF_BLOOD_RIGHT, DATA_LADY_INERVA_DARKVEIN, DOOR_TYPE_PASSAGE },
+    { GO_DOOR_COUNCIL_OF_BLOOD_LEFT, DATA_LADY_INERVA_DARKVEIN, EncounterDoorBehavior::OpenWhenDone },
+    { GO_DOOR_COUNCIL_OF_BLOOD_RIGHT, DATA_LADY_INERVA_DARKVEIN, EncounterDoorBehavior::OpenWhenDone },
     //Concil of Blood, unlock door to Sludgefist
-    { GO_DOOR_SLUDGEFIST_LEFT, DATA_COUNCIL_OF_BLOOD, DOOR_TYPE_PASSAGE },
-    { GO_DOOR_SLUDGEFIST_RIGHT, DATA_COUNCIL_OF_BLOOD, DOOR_TYPE_PASSAGE },
+    { GO_DOOR_SLUDGEFIST_LEFT, DATA_COUNCIL_OF_BLOOD, EncounterDoorBehavior::OpenWhenDone },
+    { GO_DOOR_SLUDGEFIST_RIGHT, DATA_COUNCIL_OF_BLOOD, EncounterDoorBehavior::OpenWhenDone },
     //Stone Legion Generals, unlock door to Sire Denathrius
-    { GO_DOOR_SIRE_DENATHRIUS, DATA_COUNCIL_OF_BLOOD, DOOR_TYPE_PASSAGE },
+    { GO_DOOR_SIRE_DENATHRIUS, DATA_COUNCIL_OF_BLOOD, EncounterDoorBehavior::OpenWhenDone },
 };
 
 //2296
@@ -55,14 +55,12 @@ public:
 
     struct instance_castle_nathria_InstanceMapScript : public InstanceScript
     {
-            instance_castle_nathria_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
-
-            void Initialize() override
+            instance_castle_nathria_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
             {
-                LoadDoorData(doorData);
+                SetHeaders("CN");
                 SetBossNumber(EncounterCount);
-            }  
-
+                LoadDoorData(doorData);
+            }
             ObjectGuid shriekwingDoorLeft;
             ObjectGuid shriekwingDoorLeftSecond;
             ObjectGuid shriekwingDoorRight;

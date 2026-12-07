@@ -125,9 +125,9 @@ struct npc_meat_hook_target_stalker : public ScriptedAI
 	{
 		ScriptedAI::Reset();
 		me->SetReactState(REACT_PASSIVE);
-		me->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
-		me->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
-		me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+		me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+		me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+		me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
 		me->CastSpell(me, MEAT_HOOK_SPAWN_EFFECT);
 	}
 };

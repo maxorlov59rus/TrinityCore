@@ -480,7 +480,7 @@ struct boss_opera_encounters : public BossAI
         if (action == ACTION_2)
         {
             me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
-            me->setFaction(WEST_FACTION_AGGRESSIVE);
+            me->SetFaction(WEST_FACTION_AGGRESSIVE);
             me->SetReactState(REACT_AGGRESSIVE);
             DoZoneInCombat();
         }
@@ -514,8 +514,8 @@ public:
                 me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
                 DoCast(me, SPELL_MAGIC_MAGNIFICENT, true);
 
-                events.RescheduleEvent(EVENT_WIK_GALINDRE_1, 500);
-                events.RescheduleEvent(EVENT_WIK_GALINDRE_2, 12000);
+                events.RescheduleEvent(EVENT_WIK_GALINDRE_1, 500ms);
+                events.RescheduleEvent(EVENT_WIK_GALINDRE_2, 12000ms);
             }
         }
 
@@ -523,10 +523,10 @@ public:
         {
             boss_opera_encounters::EnterCombat(who);
 
-            events.RescheduleEvent(EVENT_WIK_GALINDRE_AGGRO_TALK, 3000);
-            events.RescheduleEvent(EVENT_WIK_GALINDRE_FLASHY_BOLT, 1000);
-            events.RescheduleEvent(EVENT_WIK_GALINDRE_WONDROUS_RADIANCE, 8000);
-            events.RescheduleEvent(EVENT_WIK_GALINDRE_MAGIC_MAGNIFICENT, 48000);
+            events.RescheduleEvent(EVENT_WIK_GALINDRE_AGGRO_TALK, 3000ms);
+            events.RescheduleEvent(EVENT_WIK_GALINDRE_FLASHY_BOLT, 1000ms);
+            events.RescheduleEvent(EVENT_WIK_GALINDRE_WONDROUS_RADIANCE, 8000ms);
+            events.RescheduleEvent(EVENT_WIK_GALINDRE_MAGIC_MAGNIFICENT, 48000ms);
         }
 
         void EnterEvadeMode() override
@@ -546,7 +546,7 @@ public:
                 if (id == 1)
                 {
                     me->SetFacingTo(4.61f);
-                    events.RescheduleEvent(EVENT_WIK_GALINDRE_3, 6000);
+                    events.RescheduleEvent(EVENT_WIK_GALINDRE_3, 6000ms);
                 }
             }
         }
@@ -557,7 +557,7 @@ public:
 
             me->AddDelayedEvent(100, [this]() -> void
             {
-                if (me && me->isAlive())
+                if (me && me->IsAlive())
                 {
                     Talk(SAY_MAGNIFICENT);
                     Talk(SAY_MAGNIFICENT_WARN);
@@ -569,7 +569,7 @@ public:
             // Remove Immune
             me->AddDelayedEvent(5000, [this]() -> void
             {
-                if (me && me->isAlive())
+                if (me && me->IsAlive())
                     me->RemoveAurasDueToSpell(SPELL_MAGIC_MAGNIFICENT_IMMUNE);
             });
         }
@@ -600,7 +600,7 @@ public:
                     case EVENT_WIK_GALINDRE_3:
                         SetFlyMode(false);
                         me->RemoveAurasDueToSpell(SPELL_MAGIC_MAGNIFICENT);
-                        events.RescheduleEvent(EVENT_WIK_GALINDRE_4, 10000);
+                        events.RescheduleEvent(EVENT_WIK_GALINDRE_4, 10000ms);
                         break;
                     case EVENT_WIK_GALINDRE_4:
                         intro = true;
@@ -611,20 +611,20 @@ public:
                         break;
                     case EVENT_WIK_GALINDRE_FLASHY_BOLT:
                         DoCast(SPELL_FLASHY_BOLT);
-                        events.RescheduleEvent(EVENT_WIK_GALINDRE_FLASHY_BOLT, 4000);
+                        events.RescheduleEvent(EVENT_WIK_GALINDRE_FLASHY_BOLT, 4000ms);
                         break;
                     case EVENT_WIK_GALINDRE_WONDROUS_RADIANCE:
                         DoCastVictim(SPELL_WONDROUS_RADIANCE);
-                        events.RescheduleEvent(EVENT_WIK_GALINDRE_WONDROUS_RADIANCE, 10000);
+                        events.RescheduleEvent(EVENT_WIK_GALINDRE_WONDROUS_RADIANCE, 10000ms);
                         break;
                     case EVENT_WIK_GALINDRE_MAGIC_MAGNIFICENT:
                         //DoCast(me, 227538, true); //Offlike
                         MagnificentEvent();
-                        events.RescheduleEvent(EVENT_WIK_GALINDRE_MAGIC_MAGNIFICENT, 48000);
+                        events.RescheduleEvent(EVENT_WIK_GALINDRE_MAGIC_MAGNIFICENT, 48000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -676,9 +676,9 @@ public:
             boss_opera_encounters::EnterCombat(who);
             Talk(SAY_ELFYRA_AGGRO);
 
-            events.RescheduleEvent(EVENT_WIK_ELFYRA_DREARY_BOLT, 4000);
-            events.RescheduleEvent(EVENT_WIK_ELFYRA_SUM_ASSISTANTS, 30000);
-            events.RescheduleEvent(EVENT_WIK_ELFYRA_DEFY_GRAVITY, 11000);
+            events.RescheduleEvent(EVENT_WIK_ELFYRA_DREARY_BOLT, 4000ms);
+            events.RescheduleEvent(EVENT_WIK_ELFYRA_SUM_ASSISTANTS, 30000ms);
+            events.RescheduleEvent(EVENT_WIK_ELFYRA_DEFY_GRAVITY, 11000ms);
         }
 
         void EnterEvadeMode() override
@@ -712,13 +712,13 @@ public:
                 {
                     case EVENT_WIK_ELFYRA_DREARY_BOLT:
                         DoCastVictim(SPELL_DREARY_BOLT);
-                        events.RescheduleEvent(EVENT_WIK_ELFYRA_DREARY_BOLT, 4000);
+                        events.RescheduleEvent(EVENT_WIK_ELFYRA_DREARY_BOLT, 4000ms);
                         break;
                     case EVENT_WIK_ELFYRA_SUM_ASSISTANTS:
                         DoCast(SPELL_SUMMON_ASSISTANTS);
                         Talk(SAY_ELFYRA_ASSISTANTS);
-                        events.RescheduleEvent(EVENT_WIK_ELFYRA_SUM_ASSISTANTS, 32000);
-                        events.RescheduleEvent(EVENT_WIK_ELFYRA_SUM_ASSISTANTS_2, 1000);
+                        events.RescheduleEvent(EVENT_WIK_ELFYRA_SUM_ASSISTANTS, 32000ms);
+                        events.RescheduleEvent(EVENT_WIK_ELFYRA_SUM_ASSISTANTS_2, 1000ms);
                         break;
                     case EVENT_WIK_ELFYRA_SUM_ASSISTANTS_2:
                     {
@@ -738,11 +738,11 @@ public:
                     case EVENT_WIK_ELFYRA_DEFY_GRAVITY:
                         Talk(SAY_ELFYRA_GRAVITY);
                         DoCast(SPELL_DEFY_GRAVITY);
-                        events.RescheduleEvent(EVENT_WIK_ELFYRA_DEFY_GRAVITY, 19000);
+                        events.RescheduleEvent(EVENT_WIK_ELFYRA_DEFY_GRAVITY, 19000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -784,8 +784,8 @@ public:
 
         void RunEvents()
         {
-            events.RescheduleEvent(EVENT_TOE_BURNING_LEG_SWEEP, 10000);
-            events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE, 22000);
+            events.RescheduleEvent(EVENT_TOE_BURNING_LEG_SWEEP, 10000ms);
+            events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE, 22000ms);
         }
 
         void EnterEvadeMode() override
@@ -807,7 +807,7 @@ public:
 
         void JustReachedHome() override
         {
-            if (me->isInCombat())
+            if (me->IsInCombat())
                 me->SetStandState(UNIT_STAND_STATE_KNEEL);
         }
 
@@ -820,7 +820,7 @@ public:
                     break;
                 case SPELL_DASHING_FLAME_GALE_CHARGE:
                     DoCast(target, SPELL_DASHING_FLAME_GALE_AT, true);
-                    events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE_CHARGE, 100);
+                    events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE_CHARGE, 100ms);
                     break;
             }
         }
@@ -881,20 +881,20 @@ public:
                 {
                     case EVENT_TOE_BURNING_LEG_SWEEP:
                         DoCast(SPELL_BURNING_LEG_SWEEP);
-                        events.RescheduleEvent(EVENT_TOE_BURNING_LEG_SWEEP, 20000);
+                        events.RescheduleEvent(EVENT_TOE_BURNING_LEG_SWEEP, 20000ms);
                         break;
                     case EVENT_TOE_DASHING_FLAME_GALE:
                         Talk(SAY_TOE_FLAME_GALE);
                         DoCast(SPELL_DASHING_FLAME_GALE);
-                        events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE, 30000);
-                        events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE_CHARGE, 100);
+                        events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE, 30000ms);
+                        events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE_CHARGE, 100ms);
                         break;
                     case EVENT_TOE_DASHING_FLAME_GALE_CHARGE:
                         DoCast(SPELL_DASHING_FLAME_GALE_FILTER);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -936,8 +936,8 @@ public:
             EntryCheckPredicate pred(NPC_SHORELINE_TIDESPEAKER);
             summons.DoAction(ACTION_2, pred); //Go Fight
 
-            events.RescheduleEvent(EVENT_MRRG_THUNDER_RITUAL, 8000);
-            events.RescheduleEvent(EVENT_MRRG_WASH_AWAY, 16000);
+            events.RescheduleEvent(EVENT_MRRG_THUNDER_RITUAL, 8000ms);
+            events.RescheduleEvent(EVENT_MRRG_WASH_AWAY, 16000ms);
         }
 
         void EnterEvadeMode() override
@@ -991,7 +991,7 @@ public:
 
                     if (Creature* Toe = instance->instance->GetCreature(instance->GetGuidData(NPC_TOE_KNEE)))
                     {
-                        if (Toe && !Toe->isAlive())
+                        if (Toe && !Toe->IsAlive())
                         {
                             Toe->AI()->DoAction(ACTION_3);
                             me->RemoveAurasDueToSpell(SPELL_STUN);
@@ -1032,15 +1032,15 @@ public:
                 {
                     case EVENT_MRRG_THUNDER_RITUAL:
                         DoCast(SPELL_THUNDER_RITUAL);
-                        events.RescheduleEvent(EVENT_MRRG_THUNDER_RITUAL, 18000);
+                        events.RescheduleEvent(EVENT_MRRG_THUNDER_RITUAL, 18000ms);
                         break;
                     case EVENT_MRRG_WASH_AWAY:
                         DoCast(SPELL_WASH_AWAY_FILTER);
-                        events.RescheduleEvent(EVENT_MRRG_WASH_AWAY, 23000);
+                        events.RescheduleEvent(EVENT_MRRG_WASH_AWAY, 23000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -1169,7 +1169,7 @@ public:
                 for (uint8 i = 0; i < 4; i++)
                 {
                     if (Creature* boss = instance->instance->GetCreature(instance->GetGuidData(bossId[i])))
-                        if (boss->isAlive())
+                        if (boss->IsAlive())
                             boss->CastSpell(boss, SPELL_EMINENCE, true);
                 }
 
@@ -1214,9 +1214,9 @@ public:
                     {
                         coggleston->RemoveAurasDueToSpell(SPELL_SPECTRAL_SERVICE);
 
-                        events.RescheduleEvent(EVENT_COGGLESTON_DENT_ARMOR, 9000);
-                        events.RescheduleEvent(EVENT_SUMMON_HELPERS, 2000);
-                        events.RescheduleEvent(EVENT_DINNER_BELL, 12000);
+                        events.RescheduleEvent(EVENT_COGGLESTON_DENT_ARMOR, 9000ms);
+                        events.RescheduleEvent(EVENT_SUMMON_HELPERS, 2000ms);
+                        events.RescheduleEvent(EVENT_DINNER_BELL, 12000ms);
                     }
                 }
                 diedCountBB++;
@@ -1245,19 +1245,19 @@ public:
                 {
                     case EVENT_COGGLESTON_DENT_ARMOR:
                         DoCastVictim(SPELL_DENT_ARMOR);
-                        events.RescheduleEvent(EVENT_COGGLESTON_DENT_ARMOR, 9000);
+                        events.RescheduleEvent(EVENT_COGGLESTON_DENT_ARMOR, 9000ms);
                         break;
                     case EVENT_SUMMON_HELPERS:
                         DoCast(SPELL_KARA_KAZHAM);
-                        events.RescheduleEvent(EVENT_SUMMON_HELPERS, 20000);
+                        events.RescheduleEvent(EVENT_SUMMON_HELPERS, 20000ms);
                         break;
                     case EVENT_DINNER_BELL:
                         DoCast(SPELL_DINNER_BELL);
-                        events.RescheduleEvent(EVENT_DINNER_BELL, 20000);
+                        events.RescheduleEvent(EVENT_DINNER_BELL, 20000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -1294,8 +1294,8 @@ public:
         {
             boss_opera_encounters::EnterCombat(who);
 
-            events.RescheduleEvent(EVENT_LUMINORE_BURNING_BLAZE, 2000);
-            events.RescheduleEvent(EVENT_LUMINORE_HEAT_WAVE, 30000);
+            events.RescheduleEvent(EVENT_LUMINORE_BURNING_BLAZE, 2000ms);
+            events.RescheduleEvent(EVENT_LUMINORE_HEAT_WAVE, 30000ms);
         }
 
         void EnterEvadeMode() override
@@ -1324,26 +1324,26 @@ public:
                 switch (eventId)
                 {
                     case EVENT_LUMINORE_BURNING_BLAZE:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(target, SPELL_BURNING_BLAZE, false);
                         castCount++;
                         if (castCount > 2)
                         {
                             castCount = 0;
-                            events.RescheduleEvent(EVENT_LUMINORE_BURNING_BLAZE, 9000);
+                            events.RescheduleEvent(EVENT_LUMINORE_BURNING_BLAZE, 9000ms);
                         }
                         else
-                            events.RescheduleEvent(EVENT_LUMINORE_BURNING_BLAZE, 3000);
+                            events.RescheduleEvent(EVENT_LUMINORE_BURNING_BLAZE, 3000ms);
                         break;
                     case EVENT_LUMINORE_HEAT_WAVE:
                         if (urand(0, 1))
                             Talk(SAY_LUMINORE_HEAT_WAVE);
                         DoCast(SPELL_HEAT_WAVE);
-                        events.RescheduleEvent(EVENT_LUMINORE_HEAT_WAVE, 30000);
+                        events.RescheduleEvent(EVENT_LUMINORE_HEAT_WAVE, 30000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -1382,7 +1382,7 @@ public:
 
             DoCast(me, SPELL_SEVERE_DUSTING, true);
 
-            events.RescheduleEvent(EVENT_BABBLET_FIXATE, 1000);
+            events.RescheduleEvent(EVENT_BABBLET_FIXATE, 1000ms);
         }
 
         void EnterEvadeMode() override
@@ -1410,32 +1410,32 @@ public:
                     case EVENT_BABBLET_FIXATE:
                         playerGUID.Clear();
                         me->StopMoving();
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true, -SPELL_FIXATE))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true, -SPELL_FIXATE))
                         {
                             playerGUID = target->GetGUID();
                             DoCast(target, SPELL_FIXATE, true);
                             if (urand(0, 1))
                                 Talk(SAY_BABBLET_FIXATE);
                         }
-                        events.RescheduleEvent(EVENT_BABBLET_FIXATE, 11000);
-                        events.RescheduleEvent(EVENT_BABBLET_FOLLOW_TARGET, 1000);
+                        events.RescheduleEvent(EVENT_BABBLET_FIXATE, 11000ms);
+                        events.RescheduleEvent(EVENT_BABBLET_FOLLOW_TARGET, 1000ms);
                         break;
                     case EVENT_BABBLET_FOLLOW_TARGET:
                         if (Unit* pTarget = ObjectAccessor::GetUnit(*me, playerGUID))
                         {
-                            if (!pTarget || !pTarget->isAlive())
+                            if (!pTarget || !pTarget->IsAlive())
                             {
-                                events.RescheduleEvent(EVENT_BABBLET_FIXATE, 1000);
+                                events.RescheduleEvent(EVENT_BABBLET_FIXATE, 1000ms);
                                 break;
                             }
                             else
                                 me->GetMotionMaster()->MovePoint(1, pTarget->GetPosition());
                         }
-                        events.RescheduleEvent(EVENT_BABBLET_FOLLOW_TARGET, 500);
+                        events.RescheduleEvent(EVENT_BABBLET_FOLLOW_TARGET, 500ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -1471,8 +1471,8 @@ public:
         {
             boss_opera_encounters::EnterCombat(who);
 
-            events.RescheduleEvent(EVENT_CAULDRON_SOUP_SPRAY, 1000);
-            events.RescheduleEvent(EVENT_CAULDRON_LEFTOVERS, 8000);
+            events.RescheduleEvent(EVENT_CAULDRON_SOUP_SPRAY, 1000ms);
+            events.RescheduleEvent(EVENT_CAULDRON_LEFTOVERS, 8000ms);
         }
 
         void EnterEvadeMode() override
@@ -1516,19 +1516,19 @@ public:
                 switch (eventId)
                 {
                     case EVENT_CAULDRON_SOUP_SPRAY:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(target, SPELL_SOUP_SPRAY, false);
-                        events.RescheduleEvent(EVENT_CAULDRON_SOUP_SPRAY, 3000);
+                        events.RescheduleEvent(EVENT_CAULDRON_SOUP_SPRAY, 3000ms);
                         break;
                     case EVENT_CAULDRON_LEFTOVERS:
                         if (urand(0, 1))
                             Talk(SAY_CAULDRONS_LEFTOVERS);
                         DoCast(SPELL_LEFTOVERS);
-                        events.RescheduleEvent(EVENT_CAULDRON_LEFTOVERS, 18000);
+                        events.RescheduleEvent(EVENT_CAULDRON_LEFTOVERS, 18000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -1590,7 +1590,7 @@ public:
                 if (me->GetEntry() == NPC_SHORELINE_TIDESPEAKER)
                 {
                     me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                    me->setFaction(WEST_FACTION_AGGRESSIVE);
+                    me->SetFaction(WEST_FACTION_AGGRESSIVE);
                     me->SetReactState(REACT_AGGRESSIVE);
                     DoZoneInCombat(me, 60.0f);
                 }
@@ -1620,9 +1620,9 @@ public:
         void JustReachedHome() override
         {
             if (me->GetEntry() == NPC_GANG_RUFFIAN)
-                me->setFaction(WEST_FACTION_NEUTRAL_GANGSTERS);
+                me->SetFaction(WEST_FACTION_NEUTRAL_GANGSTERS);
             else
-                me->setFaction(WEST_FACTION_NEUTRAL_MURLOCS);
+                me->SetFaction(WEST_FACTION_NEUTRAL_MURLOCS);
         }
 
         void UpdateAI(uint32 diff) override
@@ -1644,7 +1644,7 @@ public:
                         events.RescheduleEvent(EVENT_1, 10 * IN_MILLISECONDS);
                         break;
                     case EVENT_2:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 50.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                         {
                             DoResetThreat();
                             me->AddThreat(target, 10000.0f);
@@ -1655,7 +1655,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

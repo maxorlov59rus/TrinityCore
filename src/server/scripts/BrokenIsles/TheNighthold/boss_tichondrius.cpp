@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -16,7 +16,8 @@
 
 
 #include "AreaTriggerAI.h"
-#include "the_nighthold.h"
+#include "AreaTrigger.h"
+#include "thenighthold.h"
 
 enum Says
 {
@@ -109,6 +110,28 @@ enum eMisc
     NIGHTMARE_ANIM_1                = 11056,
 };
 
+enum TichondriusNpcIds
+{
+    NPC_TAINTED_BLOOD               = 108934,
+    NPC_COMBAT_STALKER              = 104271,
+    NPC_CARRION_NIGHTMARE           = 108739,
+    NPC_PHANTASMAL_BLOODFANG        = 104326,
+    NPC_FELSWORN_SPELLGUARD         = 108591,
+    NPC_SIGHTLESS_WATCHER           = 108593,
+};
+
+enum TichondriusEventIds
+{
+    EVENT_1                         = 1,
+    EVENT_2                         = 2,
+    EVENT_3                         = 3,
+};
+
+enum TichondriusDataIds
+{
+    DATA_TICHONDRIUS                = 50,
+};
+
 Position const centrPos = { 241.41f, 3399.45f, 171.80f };
 
 Position const nightmarePos[5] =
@@ -138,6 +161,8 @@ struct boss_tichonrius : BossAI
     uint32 argusDelay = 0;
     uint32 IllusionaryStartTimer = 0;
 
+    bool IsHeroicPlusRaid() const { return me->GetMap()->GetDifficultyID() >= DIFFICULTY_MYTHIC; }
+
     void Reset() override
     {
         _Reset();
@@ -146,23 +171,22 @@ struct boss_tichonrius : BossAI
         argusDelay = 0;
         killCDTimer = 0;
         IllusionaryStartTimer = 0;
-        me->KillAllDelayedEvents();
         me->SetReactState(REACT_DEFENSIVE);
         if (!me->IsVisible())
             me->SetVisible(true);
         DoCast(me, SPELL_TICH_LIGHT, true);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         Talk(SAY_AGGRO);
-        _EnterCombat();
+        _JustEngagedWith(who);
         DoCast(me, SPELL_VAMPIRIC_AURA_AT, true);
 
         if (IsHeroicPlusRaid())
-            me->CastSpellDuration(me, SPELL_BERSERK, true, 463 * IN_MILLISECONDS);
+            me->CastSpell(me, SPELL_BERSERK, true);
         else
-            me->CastSpellDuration(me, SPELL_BERSERK, true, 523 * IN_MILLISECONDS);
+            me->CastSpell(me, SPELL_BERSERK, true);
 
         DefaultEvents();
     }
@@ -189,22 +213,22 @@ struct boss_tichonrius : BossAI
     {
         uint8 delay = phase > 0 ? 3 : 0;
 
-        events.RescheduleEvent(EVENT_CARRION_PLAGUE, (5 - delay) * IN_MILLISECONDS);
-        events.RescheduleEvent(EVENT_SEEKER_SWARM, (25 - delay) * IN_MILLISECONDS);
-        events.RescheduleEvent(EVENT_FEAST_OF_BLOOD, (20 - delay) * IN_MILLISECONDS);
-        events.RescheduleEvent(EVENT_ECHOES_OF_THE_VOID, (55 - delay) * IN_MILLISECONDS);
+        events.RescheduleEvent(EVENT_CARRION_PLAGUE, Milliseconds((5 - delay) * IN_MILLISECONDS));
+        events.RescheduleEvent(EVENT_SEEKER_SWARM, Milliseconds((25 - delay) * IN_MILLISECONDS));
+        events.RescheduleEvent(EVENT_FEAST_OF_BLOOD, Milliseconds((20 - delay) * IN_MILLISECONDS));
+        events.RescheduleEvent(EVENT_ECHOES_OF_THE_VOID, Milliseconds((55 - delay) * IN_MILLISECONDS));
 
         if (IsHeroicPlusRaid())
-            events.RescheduleEvent(EVENT_BRAND_OF_ARGUS, (15 - delay) * IN_MILLISECONDS);
+            events.RescheduleEvent(EVENT_BRAND_OF_ARGUS, Milliseconds((15 - delay) * IN_MILLISECONDS));
 
         if (phase < 2)
             IllusionaryStartTimer = 125 * IN_MILLISECONDS;
 
         if (phase == 1 || phase == 2)
-            events.RescheduleEvent(EVENT_SUM_GUARDS, 24 * IN_MILLISECONDS);
+            events.RescheduleEvent(EVENT_SUM_GUARDS, Milliseconds(24 * IN_MILLISECONDS));
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -216,7 +240,7 @@ struct boss_tichonrius : BossAI
                 {
                     if (Creature* blood = me->SummonCreature(NPC_TAINTED_BLOOD, target->GetPosition()))
                     {
-                        blood->GetNearPosition(pos, 5.0f, angle);
+                        pos = blood->GetNearPosition(5.0f, angle);
                         blood->CastSpell(pos, SPELL_FEAST_OF_BLOOD_JUMP, true);
                         blood->CastSpell(target, SPELL_FEAST_OF_BLOOD_FIXATE, true);
                         angle += 2.0f;
@@ -226,59 +250,25 @@ struct boss_tichonrius : BossAI
             }
             case SPELL_SEEKER_SWARM_FILTER:
             {
-                float angle = me->GetAngle(target);
-                me->PlayOrphanSpellVisual(target->GetPosition(), {0.f, 0.f, angle}, me->GetPosition(), 56358, 1.0f, ObjectGuid::Empty, true);
+                me->SendPlayOrphanSpellVisual(target->GetPosition(), 56358, 1.0f);
                 me->CastSpell(target, SPELL_SEEKER_SWARM_DMG, true);
                 break;
             }
             case SPELL_CARRION_PLAGUE:
-                Talk(SAY_CARRION_PLAGUE_HIT_PLAYER, target->GetGUID());
+                Talk(SAY_CARRION_PLAGUE_HIT_PLAYER, target);
                 break;
         }
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
             case SPELL_ILLUSIONARY_NIGHT:
                 DoCast(me, SPELL_ILLUSIONARY_NIGHT_PHASE, true);
-                me->SummonCreature(NPC_COMBAT_STALKER, centrPos, TEMPSUMMON_TIMED_DESPAWN, 30000);
+                me->SummonCreature(NPC_COMBAT_STALKER, centrPos, TEMPSUMMON_TIMED_DESPAWN, Milliseconds(30000));
                 me->SetVisible(false);
                 break;
-        }
-    }
-
-    void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
-    {
-        if (!apply && spellId == SPELL_ECHOES_OF_THE_VOID)
-        {
-            voidEvent = false;
-            me->SetReactState(REACT_DEFENSIVE);
-        }
-
-        if (apply || mode != AURA_REMOVE_BY_EXPIRE)
-            return;
-
-        if (spellId == SPELL_ILLUSIONARY_NIGHT)
-        {
-            summons.DespawnEntry(NPC_PHANTASMAL_BLOODFANG);
-            me->RemoveAreaObject(SPELL_ESSENCE_OF_NIGHT_AT);
-            me->SetVisible(true);
-            me->SetReactState(REACT_AGGRESSIVE, 2000);
-            ++phase;
-            DefaultEvents();
-
-            std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
-            for (auto const& ref : threatList)
-            {
-                if (auto player = Player::GetPlayer(*me, ref->getUnitGuid()))
-                    if (auto aura = player->GetAura(SPELL_ESSENCE_OF_NIGHT))
-                    {
-                        aura->SetDuration(30 * IN_MILLISECONDS);
-                        aura->SetMaxDuration(30 * IN_MILLISECONDS);
-                    }
-            }
         }
     }
 
@@ -301,7 +291,7 @@ struct boss_tichonrius : BossAI
             {
                 IllusionaryStartTimer = 0;
                 events.Reset();
-                events.RescheduleEvent(EVENT_ILLUSIONARY_NIGHT_START, 1000);
+                events.RescheduleEvent(EVENT_ILLUSIONARY_NIGHT_START, 1000ms);
             }
             else
                 IllusionaryStartTimer -= diff;
@@ -312,9 +302,6 @@ struct boss_tichonrius : BossAI
         if (me->HasUnitState(UNIT_STATE_CASTING) || voidEvent)
             return;
 
-        if (CheckHomeDistToEvade(diff, 60.0f))
-            return;
-
         if (uint32 eventId = events.ExecuteEvent())
         {
             switch (eventId)
@@ -322,41 +309,42 @@ struct boss_tichonrius : BossAI
                 case EVENT_CARRION_PLAGUE:
                     Talk(SAY_CARRION_PLAGUE);
                     DoCast(SPELL_CARRION_PLAGUE_FILTER);
-                    events.RescheduleEvent(EVENT_CARRION_PLAGUE, 25000);
+                    events.RescheduleEvent(EVENT_CARRION_PLAGUE, 25000ms);
                     break;
                 case EVENT_SEEKER_SWARM:
                     DoCast(SPELL_SEEKER_SWARM_FILTER);
-                    events.RescheduleEvent(EVENT_SEEKER_SWARM, 25000);
+                    events.RescheduleEvent(EVENT_SEEKER_SWARM, 25000ms);
                     break;
                 case EVENT_FEAST_OF_BLOOD:
                     Talk(SAY_FEAST_OF_BLOOD);
-                    DoCastTopAggro(SPELL_FEAST_OF_BLOOD);
-                    events.RescheduleEvent(EVENT_FEAST_OF_BLOOD, 25000);
+                    DoCastVictim(SPELL_FEAST_OF_BLOOD);
+                    events.RescheduleEvent(EVENT_FEAST_OF_BLOOD, 25000ms);
                     break;
                 case EVENT_ECHOES_OF_THE_VOID:
                 {
                     voidEvent = true;
-                    me->StopAttack(true);
+                    me->AttackStop();
                     Talk(SAY_ECHOES_OF_THE_VOID);
                     DoCast(SPELL_ECHOES_OF_THE_VOID);
-                    float angle = centrPos.GetAngle(me) - 0.785f;
-                    Position pos;
+                    float angle = centrPos.GetAbsoluteAngle(me->GetPosition()) - 0.785f;
                     for (uint8 i = 0; i < 4; ++i)
                     {
-                        centrPos.SimplePosXYRelocationByAngle(pos, 20.0f, angle);
+                        float const x = centrPos.GetPositionX() + 20.0f * std::cos(angle);
+                        float const y = centrPos.GetPositionY() + 20.0f * std::sin(angle);
+                        Position pos = { x, y, centrPos.GetPositionZ() };
                         angle += M_PI / 2;
 
-                        AddDelayedEvent(500 * i, [this, pos]() -> void
+                        me->m_Events.AddEvent([this, pos]() -> void
                         {
                             me->CastSpell(pos, SPELL_SUM_FEL_SPIRE, true);
-                        });
+                        }, Milliseconds(500 * i));
                     }
-                    events.RescheduleEvent(EVENT_ECHOES_OF_THE_VOID, 65000);
+                    events.RescheduleEvent(EVENT_ECHOES_OF_THE_VOID, 65000ms);
                     break;
                 }
                 case EVENT_ILLUSIONARY_NIGHT_START:
                     Talk(SAY_CHANGE_PHASE);
-                    me->StopAttack();
+                    me->AttackStop();
                     DoCast(SPELL_ILLUSIONARY_NIGHT);
                     break;
                 case EVENT_SUM_GUARDS:
@@ -365,16 +353,16 @@ struct boss_tichonrius : BossAI
                         me->SummonCreature(NPC_FELSWORN_SPELLGUARD, guardPos[i]);
                     if (phase == 2)
                         me->SummonCreature(NPC_SIGHTLESS_WATCHER, guardPos[2]);
-                    events.RescheduleEvent(EVENT_SUM_GUARDS, 52000);
+                    events.RescheduleEvent(EVENT_SUM_GUARDS, 52000ms);
                     break;
                 case EVENT_BRAND_OF_ARGUS:
                     DoCast(SPELL_BRAND_OF_ARGUS);
-                    events.RescheduleEvent(EVENT_BRAND_OF_ARGUS, 25000 + argusDelay);
+                    events.RescheduleEvent(EVENT_BRAND_OF_ARGUS, Milliseconds(25000 + argusDelay));
                     argusDelay = argusDelay ? 0 : 10000;
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -401,13 +389,13 @@ struct npc_tichonrius_tainted_blood : ScriptedAI
     bool targetFound = false;
     uint32 AttackTimer = 0;
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        DoZoneInCombat(me, 80.0f);
+        DoZoneInCombat();
         AttackTimer = 2000;
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         if (spell->Id == SPELL_FEAST_OF_BLOOD_FIXATE)
             targetGuid = target->GetGUID();
@@ -421,28 +409,28 @@ struct npc_tichonrius_tainted_blood : ScriptedAI
             {
                 AttackTimer = 2000;
 
-                if (!me->getVictim())
+                if (!me->GetVictim())
                 {
                     targetFound = false;
 
-                    if (Player* target = Player::GetPlayer(*me, targetGuid))
+                    if (Player* target = ObjectAccessor::GetPlayer(*me, targetGuid))
                     {
-                        if (target->isAlive())
+                        if (target->IsAlive())
                         {
-                            DoResetThreat();
-                            me->AddThreat(target, 1000.0f);
+                            me->GetThreatManager().ResetAllThreat();
+                            me->GetThreatManager().AddThreat(target, 1000.0f);
                             me->AI()->AttackStart(target);
                             targetFound = true;
                         }
                     }
                     if (!targetFound)
                     {
-                        if (Unit* newTarget = SelectTarget(SELECT_TARGET_NEAREST, 0, 100.0f, true))
+                        if (Unit* newTarget = SelectTarget(SelectTargetMethod::MaxDistance, 0, 100.0f, true))
                             DoCast(newTarget, SPELL_FEAST_OF_BLOOD_FIXATE, true);
                         else
                         {
                             AttackTimer = 1000;
-                            DoZoneInCombat(me, 80.0f);
+                            DoZoneInCombat();
                         }
                     }
                 }
@@ -454,7 +442,7 @@ struct npc_tichonrius_tainted_blood : ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -470,7 +458,7 @@ struct npc_tichonrius_fel_spire : ScriptedAI
     uint8 playerCount = 0;
     uint16 _castTimer = 3000;
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SPELL_SUM_GO_FEL_SPIRE, true);
         DoCast(me, SPELL_FEL_SPIRE_KNOCK, true);
@@ -486,7 +474,7 @@ struct npc_tichonrius_fel_spire : ScriptedAI
             {
                 _castTimer = 500;
 
-                if (Unit* owner = me->GetAnyOwner())
+                if (Unit* owner = me->GetOwner())
                 {
                     if (owner->HasAura(SPELL_ECHOES_OF_THE_VOID))
                     {
@@ -497,19 +485,26 @@ struct npc_tichonrius_fel_spire : ScriptedAI
                     {
                         despawn = true;
                     }
-                    
-                    auto at = me->GetAreaObject(SPELL_FEL_SPIRE_AT);
-                    if (at && at->GetAffectedPlayers()->size() > ceil(playerCount / 4) || despawn)
+
+                    bool shelterOverloaded = false;
+                    for (AreaTrigger* at : me->GetAreaTriggers(SPELL_FEL_SPIRE_AT))
+                        if (at->GetInsideUnits().size() > playerCount / 4)
+                        {
+                            shelterOverloaded = true;
+                            break;
+                        }
+
+                    if (shelterOverloaded || despawn)
                     {
                         _castTimer = 0;
                         me->RemoveAurasDueToSpell(SPELL_FEL_SPIRE_TICK_AT);
                         me->RemoveAurasDueToSpell(SPELL_SUM_GO_FEL_SPIRE);
                         DoCast(me, SPELL_FEL_SPIRE_DESTROYED, true);
-                        me->AddDelayedEvent(3000, [this] () -> void
+                        me->m_Events.AddEvent([this]() -> void
                         {
                             if (me)
                                 me->DespawnOrUnsummon();
-                        });
+                        }, Milliseconds(3000));
                     }
                 }
             }
@@ -529,14 +524,13 @@ struct npc_tichonrius_carrion_nightmare : ScriptedAI
 
     EventMap events;
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SPELL_CARRION_NIGHTMARE_VISUAL, true);
-        me->SetAnimKitId(NIGHTMARE_ANIM_1);
 
-        events.RescheduleEvent(EVENT_1, 1000);
-        events.RescheduleEvent(EVENT_2, 5000);
-        events.RescheduleEvent(EVENT_3, 6000);
+        events.RescheduleEvent(EVENT_1, 1000ms);
+        events.RescheduleEvent(EVENT_2, 5000ms);
+        events.RescheduleEvent(EVENT_3, 6000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -550,9 +544,9 @@ struct npc_tichonrius_carrion_nightmare : ScriptedAI
                 case EVENT_1:
                 {
                     if (auto stalker = me->FindNearestCreature(NPC_COMBAT_STALKER, 90.0f, true))
-                        if (auto player = stalker->FindNearestPlayer(90.0f, true))
+                        if (auto player = stalker->SelectNearestPlayer(90.0f))
                         {
-                            me->SetFacingTo(player);
+                            me->SetFacingToObject(player);
                             me->CastSpell(player, SPELL_CARRION_NIGHTMARE_BEEM, false);
                         }
                     break;
@@ -581,7 +575,7 @@ struct npc_tichonrius_combat_stalker : ScriptedAI
     uint16 _summonNightmareTimer = 7000;
     uint16 _summonBloodfangTimer = 1000;
 
-    void IsSummonedBy(Unit* summoner) override {}
+    void IsSummonedBy(WorldObject* /*summoner*/) override {}
 
     void UpdateAI(uint32 diff) override
     {
@@ -591,7 +585,7 @@ struct npc_tichonrius_combat_stalker : ScriptedAI
             {
                 _summonNightmareTimer = 8000;
 
-                if (auto owner = me->GetAnyOwner())
+                if (auto owner = me->GetOwner())
                     owner->SummonCreature(NPC_CARRION_NIGHTMARE, nightmarePos[urand(0,4)]);
             }
             else
@@ -602,7 +596,7 @@ struct npc_tichonrius_combat_stalker : ScriptedAI
         {
             if (_summonBloodfangTimer <= diff)
             {
-                if (auto owner = me->GetAnyOwner())
+                if (auto owner = me->GetOwner())
                 {
                     Position pos;
                     ++stage;
@@ -634,7 +628,7 @@ struct npc_tichonrius_combat_stalker : ScriptedAI
 
                     for (uint8 i = 0; i < count; ++i)
                     {
-                        me->GetRandomNearPosition(pos, 40.0f);
+                        pos = me->GetRandomNearPosition(40.0f);
                         owner->SummonCreature(NPC_PHANTASMAL_BLOODFANG, pos);
                     }
                 }
@@ -656,11 +650,11 @@ struct npc_tichonrius_phantasmal_bloodfang : ScriptedAI
 
     InstanceScript* instance;
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SPELL_BAT_GHOST_VISUAL, true);
-        DoZoneInCombat(me, 80.0f);
-        AddDelayedEvent(1000, [this]() -> void { me->SetReactState(REACT_AGGRESSIVE); });
+        DoZoneInCombat();
+        me->m_Events.AddEvent([this]() -> void { me->SetReactState(REACT_AGGRESSIVE); }, Milliseconds(1000));
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -674,7 +668,7 @@ struct npc_tichonrius_phantasmal_bloodfang : ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -698,15 +692,15 @@ struct npc_tichonrius_felsworn_spellguard : ScriptedAI
 
     EventMap events;
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SPELL_MOD_SCALE, true);
         DoCast(me, SPELL_TELEPORT_OUT, true); //Visual
-        DoZoneInCombat(me, 80.0f);
-        AddDelayedEvent(2000, [this]() -> void { me->SetReactState(REACT_AGGRESSIVE); });
+        DoZoneInCombat();
+        me->m_Events.AddEvent([this]() -> void { me->SetReactState(REACT_AGGRESSIVE); }, Milliseconds(2000));
 
-        events.RescheduleEvent(EVENT_1, 4000);
-        events.RescheduleEvent(EVENT_2, 4500);
+        events.RescheduleEvent(EVENT_1, 4000ms);
+        events.RescheduleEvent(EVENT_2, 4500ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -724,17 +718,17 @@ struct npc_tichonrius_felsworn_spellguard : ScriptedAI
             switch (eventId)
             {
                 case EVENT_1:
-                    DoCastTopAggro(SPELL_VOLATILE_WOUND, true);
-                    events.RescheduleEvent(EVENT_1, 4000);
+                    DoCastVictim(SPELL_VOLATILE_WOUND, true);
+                    events.RescheduleEvent(EVENT_1, 4000ms);
                     break;
                 case EVENT_2:
                     DoCast(me, SPELL_RAPID_PURSUIT, true);
-                    events.RescheduleEvent(EVENT_2, 6000);
+                    events.RescheduleEvent(EVENT_2, 6000ms);
                     break;
             }
             
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -758,19 +752,21 @@ struct npc_tichonrius_sightless_watcher : ScriptedAI
 
     EventMap events;
 
-    void IsSummonedBy(Unit* summoner) override
-    {
-        DoZoneInCombat(me, 80.0f);
-        DoCast(me, SPELL_FEL_DISSOLVE_IN, true);
-        AddDelayedEvent(3000, [this]() -> void { me->SetReactState(REACT_AGGRESSIVE); });
+    bool IsHeroicPlusRaid() const { return me->GetMap()->GetDifficultyID() >= DIFFICULTY_MYTHIC; }
 
-        events.RescheduleEvent(EVENT_1, 9000);
+    void IsSummonedBy(WorldObject* /*summoner*/) override
+    {
+        DoZoneInCombat();
+        DoCast(me, SPELL_FEL_DISSOLVE_IN, true);
+        me->m_Events.AddEvent([this]() -> void { me->SetReactState(REACT_AGGRESSIVE); }, Milliseconds(3000));
+
+        events.RescheduleEvent(EVENT_1, 9000ms);
 
         if (IsHeroicPlusRaid())
-            events.RescheduleEvent(EVENT_2, 11000);
+            events.RescheduleEvent(EVENT_2, 11000ms);
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         if (spell->Id == SPELL_RING_OF_SHADOWS_AT)
             DoCast(me, SPELL_RING_OF_SHADOWS_VISUAL, true);
@@ -792,16 +788,16 @@ struct npc_tichonrius_sightless_watcher : ScriptedAI
             {
                 case EVENT_1:
                     DoCast(SPELL_BURNING_SOUL);
-                    events.RescheduleEvent(EVENT_1, 14000);
+                    events.RescheduleEvent(EVENT_1, 14000ms);
                     break;
                 case EVENT_2:
                     DoCast(SPELL_RING_OF_SHADOWS_AT);
-                    events.RescheduleEvent(EVENT_2, 24000);
+                    events.RescheduleEvent(EVENT_2, 24000ms);
                     break;
             }
             
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -816,7 +812,7 @@ class spell_tichonrius_carrion_plague_filter : public SpellScript
         for (auto const& target : targets)
         {
             if (auto player = target->ToPlayer())
-                if (!player->isInTankSpec() && !(player->GetAuraCount(SPELL_CARRION_PLAGUE) > 1))
+                if (!(player->GetPrimarySpecializationEntry() && player->GetPrimarySpecializationEntry()->GetRole() == ChrSpecializationRole::Tank) && !(player->GetAuraCount(SPELL_CARRION_PLAGUE) > 1))
                     tempList.push_back(target);
         }
 
@@ -832,7 +828,7 @@ class spell_tichonrius_carrion_plague_filter : public SpellScript
         targets = tempList;
 
         if (targets.size() > playerCount)
-            Trinity::Containers::RandomResizeList(targets, playerCount);
+            Trinity::Containers::RandomResize(targets, playerCount);
     }
 
     void Register()
@@ -850,21 +846,21 @@ class spell_tichonrius_seeker_swarm : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        if (!GetCaster() || !GetOriginalTarget())
+        if (!GetCaster() || !GetExplTargetUnit())
             return;
 
-        bool IsMythic = GetCaster()->GetMap()->IsMythicRaid();
+        bool IsMythic = GetCaster()->GetMap()->IsMythic();
 
         std::list<WorldObject*> tempTargets;
         for (auto const& target : targets)
         {
-            if (target->GetGUID() == GetOriginalTarget()->GetGUID())
+            if (target->GetGUID() == GetExplTargetUnit()->GetGUID())
             {
                 tempTargets.push_back(target);
                 continue;
             }
 
-            if (target->IsInBetween(GetCaster(), GetOriginalTarget(), IsMythic ? 5.0f : 3.0f))
+            if (target->IsInBetween(GetCaster(), GetExplTargetUnit(), IsMythic ? 5.0f : 3.0f))
             {
                 tempTargets.push_back(target);
 
@@ -877,7 +873,11 @@ class spell_tichonrius_seeker_swarm : public SpellScript
 
         if (IsMythic)
         {
-            targets.sort(Trinity::UnitSortDistance(true, GetCaster()));
+            Unit* caster = GetCaster();
+            targets.sort([caster](WorldObject* a, WorldObject* b)
+            {
+                return caster->GetDistance(a) > caster->GetDistance(b);
+            });
 
             if (targets.size() > 1)
                 targets.resize(1);
@@ -888,12 +888,12 @@ class spell_tichonrius_seeker_swarm : public SpellScript
     {
         if (GetCaster() && GetHitUnit())
         {
-            if (GetCaster()->GetMap()->IsMythicRaid())
+            if (GetCaster()->GetMap()->IsMythic())
             {
                 if (GetHitUnit()->HasAura(SPELL_CARRION_PLAGUE))
                     SetHitDamage(CalculatePct(GetHitDamage(), 1000));
 
-                GetCaster()->CastSpellDuration(GetHitUnit(), SPELL_CARRION_PLAGUE, true, 0, corruptedPlayersCount + GetHitUnit()->GetAuraCount(SPELL_CARRION_PLAGUE));
+                GetCaster()->CastSpell(GetHitUnit(), SPELL_CARRION_PLAGUE, CastSpellExtraArgs(true).AddSpellMod(SPELLVALUE_DURATION, corruptedPlayersCount + GetHitUnit()->GetAuraCount(SPELL_CARRION_PLAGUE)));
             }
             else
                 GetCaster()->CastSpell(GetHitUnit(), SPELL_CARRION_PLAGUE, true);
@@ -902,7 +902,7 @@ class spell_tichonrius_seeker_swarm : public SpellScript
 
     void Register()
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_tichonrius_seeker_swarm::FilterTargets, EFFECT_0, TARGET_UNIT_BETWEEN_ENEMY);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_tichonrius_seeker_swarm::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
         OnEffectHitTarget += SpellEffectFn(spell_tichonrius_seeker_swarm::HandleDummy, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
@@ -923,7 +923,7 @@ class spell_tichonrius_brand_of_argus_filter : public SpellScript
                 GetCaster()->RemoveAurasDueToSpell(SPELL_BRAND_OF_ARGUS);
                 tichondrius->CastSpell(GetCaster(), SPELL_BRAND_OF_ARGUS_EXPLOSION, true);
 
-                if (GetCaster()->GetMap()->IsMythicRaid())
+                if (GetCaster()->GetMap()->IsMythic())
                     tichondrius->CastSpell(GetCaster(), SPELL_FLAMES_OF_ARGUS_AT, true);
             }
     }
@@ -944,7 +944,7 @@ class spell_tichonrius_brand_of_argus_dmg : public SpellScript
         if (!GetCaster() || !GetHitUnit())
             return;
 
-        auto distance = GetCaster()->GetExactDist2d(GetHitUnit()) * 2.0f;
+        auto distance = GetCaster()->GetDistance2d(GetHitUnit()) * 2.0f;
         auto pctModifier = 1u;
         if (distance < 100.0f)
             pctModifier = 100 - distance;
@@ -991,12 +991,11 @@ class spell_tichonrius_echoes_void : public AuraScript
     {
         if (Unit* caster = GetCaster())
         {
-            std::list<HostileReference*> threatList = caster->getThreatManager().getThreatList();
+            std::vector<ThreatReference*> threatList = caster->GetThreatManager().GetModifiableThreatList();
             for (auto const& ref : threatList)
-            {
-                if (auto player = Player::GetPlayer(*caster, ref->getUnitGuid()))
-                    caster->CastSpell(player, SPELL_ECHOES_OF_THE_VOID_DMG, true);
-            }
+                if (Unit* victim = ref->GetVictim())
+                    if (auto player = victim->ToPlayer())
+                        caster->CastSpell(player, SPELL_ECHOES_OF_THE_VOID_DMG, true);
         }
     }
 
@@ -1020,7 +1019,7 @@ class spell_tichonrius_vampiric : public AuraScript
                 bonus += eff->GetAmount();
 
             float damage = CalculatePct(eventInfo.GetDamageInfo()->GetDamage(), aurEff->GetAmount() + bonus);
-            GetCaster()->CastCustomSpell(GetCaster(), SPELL_VAMPIRIC_HEAL, &damage, nullptr, nullptr, true);
+            GetCaster()->CastSpell(GetCaster(), SPELL_VAMPIRIC_HEAL, CastSpellExtraArgs(true).AddSpellBP0(damage));
         }
     }
 
@@ -1044,7 +1043,7 @@ class spell_tichonrius_nether_zone : public AuraScript
         {
             if (InstanceScript* instance = target->GetInstanceScript())
                 if (Creature* tichondrius = instance->instance->GetCreature(instance->GetGuidData(DATA_TICHONDRIUS)))
-                    target->CastSpell(target, SPELL_NETHER_ZONE_AT, true, nullptr, nullptr, tichondrius->GetGUID());
+                    target->CastSpell(target, SPELL_NETHER_ZONE_AT, CastSpellExtraArgs(true).SetOriginalCaster(tichondrius->GetGUID()));
         }
     }
 
@@ -1068,7 +1067,7 @@ class spell_tichonrius_burning_soul : public AuraScript
         {
             if (InstanceScript* instance = target->GetInstanceScript())
                 if (Creature* tichondrius = instance->instance->GetCreature(instance->GetGuidData(DATA_TICHONDRIUS)))
-                    target->CastSpell(target, SPELL_BURNING_SOUL_DMG, true, nullptr, nullptr, tichondrius->GetGUID());
+                    target->CastSpell(target, SPELL_BURNING_SOUL_DMG, CastSpellExtraArgs(true).SetOriginalCaster(tichondrius->GetGUID()));
         }
     }
 
@@ -1088,7 +1087,7 @@ class spell_tichonrius_illusionary_night : public AuraScript
         if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE)
             return;
 
-        if (GetTarget() && GetTarget()->IsPlayer() && GetTarget()->GetMap()->IsMythicRaid() && !GetTarget()->HasAura(SPELL_ESSENCE_OF_NIGHT))
+        if (GetTarget() && GetTarget()->IsPlayer() && GetTarget()->GetMap()->IsMythic() && !GetTarget()->HasAura(SPELL_ESSENCE_OF_NIGHT))
             GetTarget()->CastSpell(GetTarget(), 27965, true);
     }
 
@@ -1102,44 +1101,12 @@ class spell_tichonrius_illusionary_night : public AuraScript
 struct at_tichonrius_vampiric_aura : AreaTriggerAI
 {
     at_tichonrius_vampiric_aura(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) {}
-
-    bool IsValidTarget(Unit* caster, Unit* target, AreaTriggerActionMoment actionM) override
-    {
-        if (target && target->IsCreature())
-        {
-            switch (target->GetEntry())
-            {
-                case NPC_TAINTED_BLOOD:
-                case NPC_FELSWORN_SPELLGUARD:
-                case NPC_SIGHTLESS_WATCHER:
-                    return true;
-            }
-        }
-
-        return false;
-    }
 };
 
 //713900 customID
 struct at_tichonrius_echoes_void : AreaTriggerAI
 {
     at_tichonrius_echoes_void(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) {}
-
-    bool IsValidTarget(Unit* caster, Unit* target, AreaTriggerActionMoment actionM) override
-    {
-        if (target && target->IsPlayer())
-        {
-            if (InstanceScript* instance = target->GetInstanceScript())
-                if (Creature* tichondrius = Creature::GetCreature(*target, instance->GetGuidData(DATA_TICHONDRIUS)))
-                    if (GameObject* go = target->FindNearestGameObject(251259, 10.0f))
-                        if (go->IsInBetween(target, tichondrius, 2.5f))
-                            return true;
-
-            if (Aura* aura = target->GetAura(SPELL_FEL_SPIRE_SHELTER))
-                aura->Remove();
-        }
-        return false;
-    }
 };
 
 void AddSC_boss_tichondrius()
@@ -1156,12 +1123,12 @@ void AddSC_boss_tichondrius()
     RegisterSpellScript(spell_tichonrius_seeker_swarm);
     RegisterSpellScript(spell_tichonrius_brand_of_argus_filter);
     RegisterSpellScript(spell_tichonrius_brand_of_argus_dmg);
-    RegisterAuraScript(spell_tichonrius_brand_of_argus);
-    RegisterAuraScript(spell_tichonrius_echoes_void);
-    RegisterAuraScript(spell_tichonrius_vampiric);
-    RegisterAuraScript(spell_tichonrius_nether_zone);
-    RegisterAuraScript(spell_tichonrius_burning_soul);
-    RegisterAuraScript(spell_tichonrius_illusionary_night);
+    RegisterSpellScript(spell_tichonrius_brand_of_argus);
+    RegisterSpellScript(spell_tichonrius_echoes_void);
+    RegisterSpellScript(spell_tichonrius_vampiric);
+    RegisterSpellScript(spell_tichonrius_nether_zone);
+    RegisterSpellScript(spell_tichonrius_burning_soul);
+    RegisterSpellScript(spell_tichonrius_illusionary_night);
     RegisterAreaTriggerAI(at_tichonrius_vampiric_aura);
     RegisterAreaTriggerAI(at_tichonrius_echoes_void);
 }

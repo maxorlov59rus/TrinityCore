@@ -203,7 +203,7 @@ public:
             if (!UpdateVictim())
                 return;
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
     CreatureAI* GetAI(Creature* creature) const override
@@ -266,7 +266,7 @@ public:
                         if (uiSpawnTimer <= diff)
                         {
                             if (Creature* announcer = me->FindNearestCreature(102278, 500.0f))
-                                announcer->AI()->ZoneTalk(SAY_ELITE);
+                                announcer->AI()->Talk(SAY_ELITE);
                             bPortalGuardianOrKeeperOrEliteSpawn = true;
                             uint8 k = uiWaveCount < 12 ? 2 : 3;
                             for (uint8 i = 0; i < k; ++i)
@@ -311,9 +311,9 @@ public:
                                 if(Creature* announcer = me->FindNearestCreature(102278, 500.0f))
                                 {
                                     if (entry == NPC_PORTAL_GUARDIAN_1 || entry == NPC_PORTAL_GUARDIAN_2)
-                                        announcer->AI()->ZoneTalk(SAY_GUARDIAN);
+                                        announcer->AI()->Talk(SAY_GUARDIAN);
                                     else
-                                        announcer->AI()->ZoneTalk(SAY_KEEPER);
+                                        announcer->AI()->Talk(SAY_KEEPER);
                                 }
                             }
                         }
@@ -386,9 +386,9 @@ public:
         void EnterCombat(Unit* who) override
         {
             events.RescheduleEvent(EVENT_6, urand(12000, 17000)); //205046
-            events.RescheduleEvent(EVENT_7, 30000); //204962
-            events.RescheduleEvent(EVENT_8, 18000); //204963 
-            events.RescheduleEvent(EVENT_9, 19000); //204966
+            events.RescheduleEvent(EVENT_7, 30000ms); //204962
+            events.RescheduleEvent(EVENT_8, 18000ms); //204963 
+            events.RescheduleEvent(EVENT_9, 19000ms); //204966
         }
         
         void IsSummonedBy(Unit* summoner) override
@@ -400,9 +400,9 @@ public:
             }
 
             if (waveCount == 6 || waveCount == 12)
-                events.RescheduleEvent(EVENT_1, 2000);
+                events.RescheduleEvent(EVENT_1, 2000ms);
             else
-                events.RescheduleEvent(EVENT_4, 2000);
+                events.RescheduleEvent(EVENT_4, 2000ms);
         }
         
         void JustDied(Unit* /*killer*/) override
@@ -419,9 +419,9 @@ public:
                 return;
 
             if (waveCount == 6 || waveCount == 12)
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
             else
-                events.RescheduleEvent(EVENT_5, 1000);
+                events.RescheduleEvent(EVENT_5, 1000ms);
         }
         
         void JustReachedHome() override
@@ -452,7 +452,7 @@ public:
                         break;
                     case EVENT_2:
                         DoCast(me, SPELL_SHIELD_DESTRUCTION, true);
-                        events.RescheduleEvent(EVENT_3, 7000);
+                        events.RescheduleEvent(EVENT_3, 7000ms);
                         break;
                     case EVENT_3:
                         if (instance->GetData(DATA_MAIN_EVENT_PHASE) == IN_PROGRESS)
@@ -478,21 +478,21 @@ public:
                         break;
                     case EVENT_7:
                         DoCast(204962);
-                        events.RescheduleEvent(EVENT_7, 30000); //204962
+                        events.RescheduleEvent(EVENT_7, 30000ms); //204962
                         break;
                     case EVENT_8:
                         DoCast(204963);
-                        events.RescheduleEvent(EVENT_8, 18000); //204963 
+                        events.RescheduleEvent(EVENT_8, 18000ms); //204963 
                         break;
                     case EVENT_9:
                         DoCast(204966);
-                        events.RescheduleEvent(EVENT_9, 19000); //204966
+                        events.RescheduleEvent(EVENT_9, 19000ms); //204966
                         break;
                     default:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -533,46 +533,46 @@ public:
             me->SetReactState(REACT_AGGRESSIVE);
             if (me->GetEntry() == 102337)
             {
-                events.RescheduleEvent(EVENT_1, 4000); // 204028
-                events.RescheduleEvent(EVENT_2, 25000); // 204032
-                events.RescheduleEvent(EVENT_3, 20000);// while under 204140 and get damage - cast 204208
+                events.RescheduleEvent(EVENT_1, 4000ms); // 204028
+                events.RescheduleEvent(EVENT_2, 25000ms); // 204032
+                events.RescheduleEvent(EVENT_3, 20000ms);// while under 204140 and get damage - cast 204208
             }
             if (me->GetEntry() == 102335)
             {
                 Talk(1);
-                events.RescheduleEvent(EVENT_4, 16000); // 204517
-                events.RescheduleEvent(EVENT_5, 18000); // 204493   
+                events.RescheduleEvent(EVENT_4, 16000ms); // 204517
+                events.RescheduleEvent(EVENT_5, 18000ms); // 204493   
             }
             if (me->GetEntry() == 102302)
             {
-                events.RescheduleEvent(EVENT_6, 31000); // 204722  33
-                events.RescheduleEvent(EVENT_7, 33000); // 204876
-                events.RescheduleEvent(EVENT_8, 23000); // 204895
+                events.RescheduleEvent(EVENT_6, 31000ms); // 204722  33
+                events.RescheduleEvent(EVENT_7, 33000ms); // 204876
+                events.RescheduleEvent(EVENT_8, 23000ms); // 204895
             }
             if (me->GetEntry() == 102336)
             {
-                events.RescheduleEvent(EVENT_9, 9000); // 204951
-                events.RescheduleEvent(EVENT_10, 27000); // 204901
-                events.RescheduleEvent(EVENT_11, 14000); // 204948
+                events.RescheduleEvent(EVENT_9, 9000ms); // 204951
+                events.RescheduleEvent(EVENT_10, 27000ms); // 204901
+                events.RescheduleEvent(EVENT_11, 14000ms); // 204948
             }
             if (me->GetEntry() == 102368 || me->GetEntry() == 102380 || me->GetEntry() == 102272 || me->GetEntry() == 102370 || me->GetEntry() == 102270)
-                events.RescheduleEvent(EVENT_12, 15000); // 205115 205123
+                events.RescheduleEvent(EVENT_12, 15000ms); // 205115 205123
             if (me->GetEntry() == 102395)
-                events.RescheduleEvent(EVENT_13, 27000); // 205097 and cast 205093
+                events.RescheduleEvent(EVENT_13, 27000ms); // 205097 and cast 205093
             if (me->GetEntry() == 102400)
             {
                 DoCast(205099);
-                events.RescheduleEvent(EVENT_14, 20000); //205103
-                events.RescheduleEvent(EVENT_15, 13000); //205102
+                events.RescheduleEvent(EVENT_14, 20000ms); //205103
+                events.RescheduleEvent(EVENT_15, 13000ms); //205102
             }
             if (me->GetEntry() == 102397)
             {
                 DoCast(182405);
-                events.RescheduleEvent(EVENT_16, 20000); // 205082
-                events.RescheduleEvent(EVENT_17, 21000); // 205080
+                events.RescheduleEvent(EVENT_16, 20000ms); // 205082
+                events.RescheduleEvent(EVENT_17, 21000ms); // 205080
             }
             if (me->GetEntry() == 102369 || me->GetEntry() == 102269)
-                events.RescheduleEvent(EVENT_18, 22000); // 205108
+                events.RescheduleEvent(EVENT_18, 22000ms); // 205108
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -645,47 +645,47 @@ public:
                 {
                 case EVENT_1:
                     DoCast(204028);
-                    events.RescheduleEvent(EVENT_1, 4000); //204028
+                    events.RescheduleEvent(EVENT_1, 4000ms); //204028
                     break;
                 case EVENT_2:
                     DoCast(204032);
-                    events.RescheduleEvent(EVENT_2, 25000); // 204032
+                    events.RescheduleEvent(EVENT_2, 25000ms); // 204032
                     break;
                 case EVENT_3:
                     DoCast(204140);
-                    events.RescheduleEvent(EVENT_3, 20000);// while under 204140 and get damage - cast 204208
+                    events.RescheduleEvent(EVENT_3, 20000ms);// while under 204140 and get damage - cast 204208
                     break;
                case EVENT_4:
                     DoCast(204517);
-                    events.RescheduleEvent(EVENT_4, 16000); // 204517
+                    events.RescheduleEvent(EVENT_4, 16000ms); // 204517
                     break;
                 case EVENT_5:
                     DoCast(204493);
-                    events.RescheduleEvent(EVENT_5, 18000); // 204493         
+                    events.RescheduleEvent(EVENT_5, 18000ms); // 204493         
                     break;
                 case EVENT_6:
                     DoCast(204722);
-                    events.RescheduleEvent(EVENT_6, 33000); // 204722  33
+                    events.RescheduleEvent(EVENT_6, 33000ms); // 204722  33
                     break;
                 case EVENT_7:
                     DoCast(204876);
-                    events.RescheduleEvent(EVENT_7, 33000); // 204876
+                    events.RescheduleEvent(EVENT_7, 33000ms); // 204876
                     break;
                 case EVENT_8:
                     DoCast(204895);
-                    events.RescheduleEvent(EVENT_8, 23000); // 204895    
+                    events.RescheduleEvent(EVENT_8, 23000ms); // 204895    
                     break;
                 case EVENT_9:
                     DoCast(204951);
-                    events.RescheduleEvent(EVENT_9, 9000); // 204951
+                    events.RescheduleEvent(EVENT_9, 9000ms); // 204951
                     break;
                 case EVENT_10:
                     DoCast(204901);
-                    events.RescheduleEvent(EVENT_10, 27000); // 204901
+                    events.RescheduleEvent(EVENT_10, 27000ms); // 204901
                     break;
                 case EVENT_11:
                     DoCast(204948);
-                    events.RescheduleEvent(EVENT_11, 14000); // 204948 
+                    events.RescheduleEvent(EVENT_11, 14000ms); // 204948 
                     break;
                 case EVENT_12:
                     if (me->GetEntry() == 102368 || me->GetEntry() == 102272)
@@ -694,37 +694,37 @@ public:
                         DoCast(205123);
                     if (me->GetEntry() == 102370 || me->GetEntry() == 102270)
                         DoCast(205513);
-                    events.RescheduleEvent(EVENT_12, 15000); // 205115 205123
+                    events.RescheduleEvent(EVENT_12, 15000ms); // 205115 205123
                     break;
                 case EVENT_13:
                     DoCast(205097);
                     DoCast(205093);
-                    events.RescheduleEvent(EVENT_13, 27000); // 205097 and cast 205093
+                    events.RescheduleEvent(EVENT_13, 27000ms); // 205097 and cast 205093
                     break;
                 case EVENT_14:
                     DoCast(205103);
-                    events.RescheduleEvent(EVENT_14, 20000); //205103
+                    events.RescheduleEvent(EVENT_14, 20000ms); //205103
                     break;
                 case EVENT_15:
                     DoCast(205102);
-                    events.RescheduleEvent(EVENT_15, 13000); //205102    
+                    events.RescheduleEvent(EVENT_15, 13000ms); //205102    
                     break;
                 case EVENT_16:
                     DoCast(205082);
-                    events.RescheduleEvent(EVENT_16, 20000); // 205082
+                    events.RescheduleEvent(EVENT_16, 20000ms); // 205082
                     break;
                 case EVENT_17:
                     DoCast(205080);
-                    events.RescheduleEvent(EVENT_17, 21000); // 205080        
+                    events.RescheduleEvent(EVENT_17, 21000ms); // 205080        
                     break;
                 case EVENT_18:
                     DoCast(205108);
-                    events.RescheduleEvent(EVENT_18, 22000); // 205108
+                    events.RescheduleEvent(EVENT_18, 22000ms); // 205108
                     break;
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

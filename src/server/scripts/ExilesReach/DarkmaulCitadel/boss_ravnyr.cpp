@@ -35,8 +35,8 @@ struct boss_ravnyr : public BossAI
     void Reset() override
     {
         BossAI::Reset();
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
-        me->AddUnitFlag2(UnitFlags2(UNIT_FLAG2_FEIGN_DEATH | UNIT_FLAG_NOT_SELECTABLE));
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
+        me->AddUnitFlag2(UnitFlags2(UNIT_FLAG2_FEIGN_DEATH | UNIT_FLAG_UNINTERACTIBLE));
         me->SetPowerType(POWER_ENERGY);
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 100);
@@ -58,7 +58,7 @@ struct boss_ravnyr : public BossAI
          //   AddTimedDelayedOperation(6000, [this]() -> void
             {
                 me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
-                me->RemoveUnitFlag2(UnitFlags2(UNIT_FLAG2_FEIGN_DEATH | UNIT_FLAG_NOT_SELECTABLE));
+                me->RemoveUnitFlag2(UnitFlags2(UNIT_FLAG2_FEIGN_DEATH | UNIT_FLAG_UNINTERACTIBLE));
                 me->HandleEmoteCommand(EMOTE_ONESHOT_ROAR);
             }//);
             break;

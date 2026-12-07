@@ -76,12 +76,10 @@ struct boss_oakheart : public BossAI
     void Reset() override
     {
         _Reset();
-        events.ScheduleEvent(EVENT_STRANGLING_ROOTS, urand(16000, 18000));
-        events.ScheduleEvent(EVENT_SHATTERED_EARTH, urand(4000, 6000));
-        events.ScheduleEvent(EVENT_NIGHTMARE_BREATH, urand(10000, 12000));
-        events.ScheduleEvent(EVENT_CRUSHING_GRIP, 20000);
-
-        SetCanSeeEvenInPassiveMode(true);
+        events.ScheduleEvent(EVENT_STRANGLING_ROOTS, Milliseconds(urand(16000, 18000)));
+        events.ScheduleEvent(EVENT_SHATTERED_EARTH, Milliseconds(urand(4000, 6000)));
+        events.ScheduleEvent(EVENT_NIGHTMARE_BREATH, Milliseconds(urand(10000, 12000)));
+        events.ScheduleEvent(EVENT_CRUSHING_GRIP, 20000ms);
     }
 
     void JustReachedHome() override
@@ -94,21 +92,21 @@ struct boss_oakheart : public BossAI
     {
         if (me->GetDistance(who) < 20.0f)
         {
-            me->RemoveUnitFlag(UNIT_FLAG_UNK_6 | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_UNK_15 | UNIT_FLAG_STUNNED);
+            me->RemoveUnitFlag(UNIT_FLAG_UNK_6 | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_STUNNED);
             me->RemoveAurasDueToSpell(SPELL_DEEP_ROOTS);
         }
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         me->setActive(true);
         DoZoneInCombat();
 
         events.Reset();
-        events.ScheduleEvent(EVENT_STRANGLING_ROOTS, urand(16000, 18000));
-        events.ScheduleEvent(EVENT_SHATTERED_EARTH, urand(4000, 6000));
-        events.ScheduleEvent(EVENT_NIGHTMARE_BREATH, urand(10000, 12000));
-        events.ScheduleEvent(EVENT_CRUSHING_GRIP, 20000);
+        events.ScheduleEvent(EVENT_STRANGLING_ROOTS, Milliseconds(urand(16000, 18000)));
+        events.ScheduleEvent(EVENT_SHATTERED_EARTH, Milliseconds(urand(4000, 6000)));
+        events.ScheduleEvent(EVENT_NIGHTMARE_BREATH, Milliseconds(urand(10000, 12000)));
+        events.ScheduleEvent(EVENT_CRUSHING_GRIP, 20000ms);
 
         Talk(SAY_PULL);
         instance->SetBossState(DATA_OAKHEART, IN_PROGRESS);
@@ -138,37 +136,37 @@ struct boss_oakheart : public BossAI
                 case EVENT_SHATTERED_EARTH:
                 {
                     me->CastSpell(me, SPELL_SHATTERED_EARTH_DAMAGE, false);
-                    events.Repeat(35000, 40000);
+                    events.Repeat(35000ms, 40000ms);
                     break;
                 }
                 case EVENT_CRUSHING_GRIP:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat))
                         me->CastSpell(target, SPELL_CRUSHING_GRIP_CAST, false);
-                    events.Repeat(29000, 32000);
+                    events.Repeat(29000ms, 32000ms);
                     break;
                 }
                 case EVENT_STRANGLING_ROOTS:
                 {
                     me->CastSpell(me, SPELL_STRANGLING_ROOTS_TARGET, false);
                     Talk(SAY_ROOT);
-                    events.Repeat(23000, 31000);
+                    events.Repeat(23000ms, 31000ms);
                     break;
                 }
                 case EVENT_NIGHTMARE_BREATH:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat))
                     {
                         me->CastSpell(target, SPELL_NIGHTMARE_BREATH_DAMAGE, false);
                         Talk(SAY_BREATH);
                     }
-                    events.Repeat(26000, 35000);
+                    events.Repeat(26000ms, 35000ms);
                     break;
                 }
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 };
@@ -199,30 +197,13 @@ class spell_oakheart_strangling_roots_target : public SpellScript
     }
 };
 
-//199060
-class spell_oakheart_strangling_roots_summon : public SpellScript
-{
-    PrepareSpellScript(spell_oakheart_strangling_roots_summon);
-
-    void HandleSummon(Creature* creature)
-    {
-        creature->setFaction(GetCaster()->getFaction());
-        //creature->CastSpell(creature, SPELL_STRANGLING_ROOTS_AT, false);
-    }
-
-    void Register() override
-    {
-        OnEffectSummon += SpellOnEffectSummonFn(spell_oakheart_strangling_roots_summon::HandleSummon);
-    }
-};
-
 //AT ID : 6037
 //Spell ID : 199067 - Effect 0
 struct at_oakheart_strangling_roots : AreaTriggerAI
 {
     at_oakheart_strangling_roots(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         if (Unit* caster = at->GetCaster())
             for (auto guid : at->GetInsideUnits())
@@ -242,6 +223,12 @@ public:
     {
         me->CastSpell(me, SPELL_STRANGLING_ROOTS_AT, false);
     }
+
+    void IsSummonedBy(WorldObject* summoner) override
+    {
+        if (Unit* unit = summoner->ToUnit())
+            me->SetFaction(unit->GetFaction());
+    }
 };
 
 /*
@@ -256,5 +243,4 @@ void AddSC_boss_oakheart()
     RegisterAreaTriggerAI(at_oakheart_strangling_roots);
 
     RegisterSpellScript(spell_oakheart_strangling_roots_target);
-    RegisterSpellScript(spell_oakheart_strangling_roots_summon);
 }

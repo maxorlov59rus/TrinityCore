@@ -572,7 +572,7 @@ struct npc_lions_roar : public ScriptedAI
     void IsSummonedBy(Unit* summoner) override
     {
         me->SetFaction(84);
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE));
         me->SetWalk(false);
         me->GetMotionMaster()->MovePoint(1, -2022.489f, 774.871f, 5.931f, true);
         me->m_Events.AddEventAtOffset([this]()

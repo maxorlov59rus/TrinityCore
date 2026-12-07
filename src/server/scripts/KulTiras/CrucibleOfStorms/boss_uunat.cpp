@@ -235,12 +235,12 @@ struct tankSpecs : public std::unary_function<Unit*, bool>
 	{
 		Player* player = const_cast<Player*>(pTarget->ToPlayer());
 		uint32 specialization = player->GetSpecializationId();
-		return ((player->getClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BEAR)
-			|| (player->getClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_PROTECTION)
-			|| (player->getClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_PROTECTION)
-			|| (player->getClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_BLOOD)
-			|| (player->getClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_VENGEANCE)
-			|| (player->getClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BREWMASTER));
+		return ((player->GetClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BEAR)
+			|| (player->GetClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_PROTECTION)
+			|| (player->GetClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_PROTECTION)
+			|| (player->GetClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_BLOOD)
+			|| (player->GetClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_VENGEANCE)
+			|| (player->GetClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BREWMASTER));
 	}
 };
 
@@ -253,12 +253,12 @@ struct healSpecs : public std::unary_function<Unit*, bool>
 	{
 		Player* player = const_cast<Player*>(pTarget->ToPlayer());
 		uint32 specialization = player->GetSpecializationId();
-		return ((player->getClass() == CLASS_PRIEST && specialization == TALENT_SPEC_PRIEST_DISCIPLINE)
-			|| (player->getClass() == CLASS_PRIEST && specialization == TALENT_SPEC_PRIEST_HOLY)
-			|| (player->getClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_RESTORATION)
-			|| (player->getClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_MISTWEAVER)
-			|| (player->getClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_HOLY)
-			|| (player->getClass() == CLASS_SHAMAN && specialization == TALENT_SPEC_SHAMAN_RESTORATION));
+		return ((player->GetClass() == CLASS_PRIEST && specialization == TALENT_SPEC_PRIEST_DISCIPLINE)
+			|| (player->GetClass() == CLASS_PRIEST && specialization == TALENT_SPEC_PRIEST_HOLY)
+			|| (player->GetClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_RESTORATION)
+			|| (player->GetClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_MISTWEAVER)
+			|| (player->GetClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_HOLY)
+			|| (player->GetClass() == CLASS_SHAMAN && specialization == TALENT_SPEC_SHAMAN_RESTORATION));
 	}
 };
 
@@ -271,30 +271,30 @@ struct dpsSpecs : public std::unary_function<Unit*, bool>
 	{
 		Player* player = const_cast<Player*>(pTarget->ToPlayer());
 		uint32 specialization = player->GetSpecializationId();
-		return ((player->getClass() == CLASS_PRIEST && specialization == TALENT_SPEC_PRIEST_SHADOW)
-			|| (player->getClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_FROST)
-			|| (player->getClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_UNHOLY)
-			|| (player->getClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BALANCE)
-			|| (player->getClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_CAT)
-			|| (player->getClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BATTLEDANCER)
-			|| (player->getClass() == CLASS_SHAMAN && specialization == TALENT_SPEC_SHAMAN_ELEMENTAL)
-			|| (player->getClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_HAVOC)
-			|| (player->getClass() == CLASS_HUNTER && specialization == TALENT_SPEC_HUNTER_BEASTMASTER)
-			|| (player->getClass() == CLASS_HUNTER && specialization == TALENT_SPEC_HUNTER_SURVIVAL)
-			|| (player->getClass() == CLASS_HUNTER && specialization == TALENT_SPEC_HUNTER_MARKSMAN)
-			|| (player->getClass() == CLASS_MAGE && specialization == TALENT_SPEC_MAGE_FIRE)
-			|| (player->getClass() == CLASS_MAGE && specialization == TALENT_SPEC_MAGE_ARCANE)
-			|| (player->getClass() == CLASS_MAGE && specialization == TALENT_SPEC_MAGE_FROST)
-			|| (player->getClass() == CLASS_ROGUE && specialization == TALENT_SPEC_ROGUE_COMBAT)
-			|| (player->getClass() == CLASS_ROGUE && specialization == TALENT_SPEC_ROGUE_ASSASSINATION)
-			|| (player->getClass() == CLASS_ROGUE && specialization == TALENT_SPEC_ROGUE_SUBTLETY)
-			|| (player->getClass() == CLASS_WARLOCK && specialization == TALENT_SPEC_WARLOCK_AFFLICTION)
-			|| (player->getClass() == CLASS_WARLOCK && specialization == TALENT_SPEC_WARLOCK_DEMONOLOGY)
-			|| (player->getClass() == CLASS_WARLOCK && specialization == TALENT_SPEC_WARLOCK_DESTRUCTION)
-			|| (player->getClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_ARMS)
-			|| (player->getClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_FURY)
-			|| (player->getClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_RETRIBUTION)
-			|| (player->getClass() == CLASS_SHAMAN && specialization == TALENT_SPEC_SHAMAN_ENHANCEMENT));
+		return ((player->GetClass() == CLASS_PRIEST && specialization == TALENT_SPEC_PRIEST_SHADOW)
+			|| (player->GetClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_FROST)
+			|| (player->GetClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_UNHOLY)
+			|| (player->GetClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BALANCE)
+			|| (player->GetClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_CAT)
+			|| (player->GetClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BATTLEDANCER)
+			|| (player->GetClass() == CLASS_SHAMAN && specialization == TALENT_SPEC_SHAMAN_ELEMENTAL)
+			|| (player->GetClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_HAVOC)
+			|| (player->GetClass() == CLASS_HUNTER && specialization == TALENT_SPEC_HUNTER_BEASTMASTER)
+			|| (player->GetClass() == CLASS_HUNTER && specialization == TALENT_SPEC_HUNTER_SURVIVAL)
+			|| (player->GetClass() == CLASS_HUNTER && specialization == TALENT_SPEC_HUNTER_MARKSMAN)
+			|| (player->GetClass() == CLASS_MAGE && specialization == TALENT_SPEC_MAGE_FIRE)
+			|| (player->GetClass() == CLASS_MAGE && specialization == TALENT_SPEC_MAGE_ARCANE)
+			|| (player->GetClass() == CLASS_MAGE && specialization == TALENT_SPEC_MAGE_FROST)
+			|| (player->GetClass() == CLASS_ROGUE && specialization == TALENT_SPEC_ROGUE_COMBAT)
+			|| (player->GetClass() == CLASS_ROGUE && specialization == TALENT_SPEC_ROGUE_ASSASSINATION)
+			|| (player->GetClass() == CLASS_ROGUE && specialization == TALENT_SPEC_ROGUE_SUBTLETY)
+			|| (player->GetClass() == CLASS_WARLOCK && specialization == TALENT_SPEC_WARLOCK_AFFLICTION)
+			|| (player->GetClass() == CLASS_WARLOCK && specialization == TALENT_SPEC_WARLOCK_DEMONOLOGY)
+			|| (player->GetClass() == CLASS_WARLOCK && specialization == TALENT_SPEC_WARLOCK_DESTRUCTION)
+			|| (player->GetClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_ARMS)
+			|| (player->GetClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_FURY)
+			|| (player->GetClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_RETRIBUTION)
+			|| (player->GetClass() == CLASS_SHAMAN && specialization == TALENT_SPEC_SHAMAN_ENHANCEMENT));
 	}
 };
 
@@ -1064,7 +1064,7 @@ public:
 					break;
 				}
 			}
-			DoMeleeAttackIfReady();
+			me->DoMeleeAttackIfReady();
 		}
 	};
 	
@@ -1249,7 +1249,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -1403,7 +1403,7 @@ public:
 				}
 				}
 			}
-			DoMeleeAttackIfReady();
+			me->DoMeleeAttackIfReady();
 		}
 	};
 

@@ -98,7 +98,7 @@ struct boss_council_of_blood : public BossAI
     boss_council_of_blood(Creature* creature) : BossAI(creature, DATA_COUNCIL_OF_BLOOD) { }
 
 private:
-    uint8 deathCount;
+    uint8 deathCount = 0;
 
     void Reset() override
     {
@@ -106,7 +106,6 @@ private:
         me->SetPowerType(POWER_ENERGY);
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 100);
-        me->AddAura(AURA_OVERRIDE_POWER_COLOR_DEMONIC);
         me->SetReactState(REACT_AGGRESSIVE);
     }
 
@@ -125,12 +124,12 @@ private:
         return me->FindNearestCreature(NPC_BARONESS_FRIEDA, 150.0f, true);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         switch (me->GetEntry())
         {
         case NPC_BARONESS_FRIEDA:
-            _EnterCombat();
+            _JustEngagedWith(who);
             events.ScheduleEvent(SPELL_OPRESSIVE_ATMOSPHERE, 1s);
             events.ScheduleEvent(SPELL_DREADBOLT_VOLLEY, 5s);
             events.ScheduleEvent(SPELL_DRAIN_ESSENCE_CHANNEL, 12s);
@@ -141,13 +140,13 @@ private:
             break;
 
         case NPC_CASTELLAN_NIKLAUS:
-            _EnterCombat();
+            _JustEngagedWith(who);
             events.ScheduleEvent(SPELL_DUELIST_RISPOSE, 5s);
             events.ScheduleEvent(SPELL_UNDYING_SHIELD, 6s);
             break;
 
         case NPC_LORD_STAVROS:
-            _EnterCombat();
+            _JustEngagedWith(who);
             events.ScheduleEvent(SPELL_EVASIVE_LUNGE_TELEPORT, 5s);
             events.ScheduleEvent(SPELL_DARK_RECITAL, 22s);
             break;
@@ -181,7 +180,7 @@ private:
         }
 
         case SPELL_DREADBOLT_VOLLEY:
-            DoCastRandom(SPELL_DREADBOLT_VOLLEY, 100.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_DREADBOLT_VOLLEY, false);
             events.Repeat(20s);
             break;
 
@@ -196,7 +195,7 @@ private:
             break;
 
         case SPELL_DUELIST_RISPOSE:
-            DoCastVictim(SPELL_DUELIST_RISPOSE, false);
+            DoCastVictim(SPELL_DUELIST_RISPOSE);
             events.Repeat(20s);
             break;
 
@@ -226,8 +225,8 @@ private:
 
         case EVENT_DANCING_FEVER:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 5, SelectTargetMethod::Random, 150.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 5, SelectTargetMethod::Random, 0, 150.0f, true);
             for (Unit* targets : targetList)
             {
                 me->AddAura(SPELL_DANCING_FEVER_AURA, targets);
@@ -255,7 +254,7 @@ private:
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -283,9 +282,9 @@ private:
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     {
-        if (!IsHeroic() || !IsMythic())
+        if (!IsHeroic() && !IsMythic())
             return;
 
         switch (spellInfo->Id)
@@ -399,16 +398,20 @@ struct npc_afterimage : public ScriptedAI
 {
     npc_afterimage(Creature* c) : ScriptedAI(c) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
-        if (summoner->IsInCombat())
-            me->AI()->EnterCombat(summoner->GetVictim());
+        if (Unit* summonerUnit = summoner ? summoner->ToUnit() : nullptr)
+        {
+            if (summonerUnit->IsInCombat())
+            {
+                me->EngageWithTarget(summonerUnit->GetVictim());
+                events.ScheduleEvent(SPELL_DREADBOLT_VOLLEY, 20s);
+            }
+        }
 
         switch (me->GetEntry())
         {
         case NPC_AFTERIMAGE_OF_BARONESS_FRIEDA:
-            DoCastRandom(SPELL_DREADBOLT_VOLLEY, 100.0f, false);
-            events.Repeat(20s);
             break;
 
         case NPC_AFTERIMAGE_OF_CASTELLAN_NIKLAUS:
@@ -417,15 +420,37 @@ struct npc_afterimage : public ScriptedAI
             me->SummonCreature(NPC_DUTIFUL_ATTENDANT, summonPos, TEMPSUMMON_MANUAL_DESPAWN);
             if (Creature* dutiful = me->FindNearestCreature(NPC_DUTIFUL_ATTENDANT, 100.0f, true))
                 me->CastSpell(dutiful, SPELL_UNDYING_SHIELD, false);
-            events.Repeat(30s);
             break;
         }
         case NPC_AFTERIMAGE_OF_LORD_STAVROS:
             me->CastSpell(nullptr, SPELL_DARK_RECITAL, false);
-            events.Repeat(30s);
             break;
         }
     }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+        {
+            switch (eventId)
+            {
+            case SPELL_DREADBOLT_VOLLEY:
+                me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_DREADBOLT_VOLLEY, false);
+                events.Repeat(20s);
+                break;
+            }
+        }
+
+        me->DoMeleeAttackIfReady();
+    }
+
+private:
+    EventMap events;
 };
 
 //346944
@@ -442,7 +467,7 @@ struct at_manifest_pain : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_MANIFEST_PAIN_AT_DAMAGE, target);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;

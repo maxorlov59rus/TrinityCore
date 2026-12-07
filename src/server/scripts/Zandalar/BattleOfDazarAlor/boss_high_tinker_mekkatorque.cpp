@@ -97,7 +97,7 @@ private:
         if (auto* highTinker = me->FindNearestCreature(NPC_HIGH_TINKER_MEKKATORQUE_GNOME, 30.0f, true))
         {
             highTinker->SetReactState(REACT_PASSIVE);      
-            highTinker->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE));
+            highTinker->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE));
             highTinker->EnterVehicle(me);            
         }
         me->RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
@@ -478,7 +478,7 @@ void AddSC_boss_high_tinker_mekkatorque()
     RegisterCreatureAI(boss_high_tinker_mekkatorque);
     RegisterCreatureAI(npc_gnomish_support_claw);
     RegisterCreatureAI(npc_spark_bot);
-    RegisterAuraScript(aura_gigavolt_charge);
+    RegisterSpellScript(aura_gigavolt_charge);
     RegisterAreaTriggerAI(at_buster_cannon);
     RegisterCreatureAI(npc_explosive_sheep);
     RegisterAreaTriggerAI(at_sheep_shrapnel);

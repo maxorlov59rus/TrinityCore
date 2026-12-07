@@ -101,7 +101,7 @@ class boss_shivermaw : public CreatureScript
                 {
                     if (id == POINT_AIR)
                     {
-                        me->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE));
+                        me->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE));
                         DoCast(SPELL_ICE_BOMB);
                         events.ScheduleEvent(EVENT_GO_GROUND, Seconds(10));
                     }

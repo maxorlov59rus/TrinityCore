@@ -97,7 +97,7 @@ enum Phases
 
 struct boss_ursoc : public ScriptedAI
 {
-    boss_ursoc(Creature* creature) : ScriptedAI(creature), Summons(me) { }
+    boss_ursoc(Creature* creature) : ScriptedAI(creature), _instance(creature->GetInstanceScript()), Summons(me) { }
 
     void Initialize() { };
 
@@ -107,10 +107,10 @@ struct boss_ursoc : public ScriptedAI
         me->CombatStop(true);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         Talk(SAY_AGGRO);
-        instance->SetBossState(DATA_URSOC, IN_PROGRESS);
+        _instance->SetBossState(DATA_URSOC, IN_PROGRESS);
 
         _events.SetPhase(PHASE_ONE);
         _events.ScheduleEvent(EVENT_BERSERK, 300s);
@@ -123,7 +123,7 @@ struct boss_ursoc : public ScriptedAI
         _events.ScheduleEvent(EVENT_ROARING_CACOPHONY, 45s);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType, SpellInfo const*) override
     {
         if (me->HealthBelowPctDamaged(31, damage) && _events.IsInPhase(PHASE_ONE))
         {
@@ -134,7 +134,7 @@ struct boss_ursoc : public ScriptedAI
     void JustReachedHome() override
     {
         Talk(SAY_WIPE);
-        instance->SetBossState(DATA_URSOC, FAIL);
+        _instance->SetBossState(DATA_URSOC, FAIL);
     }
 
     void KilledUnit(Unit* victim) override
@@ -146,15 +146,18 @@ struct boss_ursoc : public ScriptedAI
     void JustDied(Unit* /*killer*/) override
     {
         Talk(SAY_DEATH);
-        instance->SetBossState(DATA_URSOC, DONE);
+        _instance->SetBossState(DATA_URSOC, DONE);
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         if (spell->Id == REND_FLESH)
         {
-            target->RemoveAurasDueToSpell(REND_FLESH);
-            target->RemoveAurasDueToSpell(REND_FLESH_2);
+            if (Unit* unit = target->ToUnit())
+            {
+                unit->RemoveAurasDueToSpell(REND_FLESH);
+                unit->RemoveAurasDueToSpell(REND_FLESH_2);
+            }
         }
     }
 
@@ -172,7 +175,7 @@ struct boss_ursoc : public ScriptedAI
                 case EVENT_FOCUSED_GAZE:
                     Talk (SAY_FOCUSED_GAZE);
 
-                    if (Unit* target = SelectTarget(SELECT_TARGET_FARTHEST))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance))
                         me->CastSpell(target, FOCUSED_GAZE, true);
                     _events.ScheduleEvent(EVENT_FOCUSED_GAZE, 40s);
                     break;
@@ -182,25 +185,25 @@ struct boss_ursoc : public ScriptedAI
                     break;
 
                 case EVENT_MOMENTUM:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_FARTHEST, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 1000.0f, true))
                         me->CastSpell(target, MOMENTUM, true);
                     _events.ScheduleEvent(EVENT_MOMENTUM, 40s);
                     break;
 
                 case EVENT_OVERWHELM:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 1000.0f, true))
                         me->CastSpell(target, OVERWHELM, true);
                     _events.ScheduleEvent(EVENT_OVERWHELM, 40s);
                     break;
 
                 case EVENT_REND_FLESH:                
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 1000.0f, true))
                         me->CastSpell(target, REND_FLESH, true);
                     _events.ScheduleEvent(EVENT_REND_FLESH, 50s);
                     break;
 
                 case EVENT_REND_FLESH_2:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 1000.0f, true))
                         me->CastSpell(target, REND_FLESH_2, true);
                     _events.ScheduleEvent(EVENT_REND_FLESH_2, 50s);
                     break;
@@ -223,10 +226,11 @@ struct boss_ursoc : public ScriptedAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
+    InstanceScript* _instance;
     EventMap _events;
     SummonList Summons;
 };

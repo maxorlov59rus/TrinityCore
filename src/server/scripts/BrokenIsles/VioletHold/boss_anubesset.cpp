@@ -138,7 +138,7 @@ class boss_anubesset : public CreatureScript
                     switch (eventId)
                     {
                         case EVENT_IMPALE:
-                            if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                             {
                                 Talk(SAY_IMPALE);
                                 DoCast(target, SPELL_IMPALE);
@@ -165,7 +165,7 @@ class boss_anubesset : public CreatureScript
                     }
                 }
 
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
             }
         };
 
@@ -220,7 +220,7 @@ class npc_vha_spitting_scarab : public CreatureScript
 
             if (_poisonTimer >= 3 * IN_MILLISECONDS && _anubesset)
             {
-                if (Unit* target = _anubesset->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                if (Unit* target = _anubesset->GetAI()->SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                     DoCast(target, SPELL_POISON_SPIT);
 
                 _poisonTimer = 0;
@@ -277,7 +277,7 @@ class npc_vha_blistering_bettle : public CreatureScript
 
                 while (!_target)
                 {
-                    _target = _anubesset->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true);
+                    _target = _anubesset->GetAI()->SelectTarget(SelectTargetMethod::Random, 0, 0, true);
                 }
 
                 _fixateTimer = 0;

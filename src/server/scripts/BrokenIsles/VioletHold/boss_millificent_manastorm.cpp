@@ -130,12 +130,12 @@ public:
         void EnterCombat(Unit* /*who*/) override
         //47:47
         {
-            ZoneTalk(SAY_AGGRO);
+            Talk(SAY_AGGRO);
             _EnterCombat();
 
-            events.RescheduleEvent(EVENT_FINGER_LASER, 6000); //47:53, 48:00, 48:09, 48:19, 48:27
-            events.RescheduleEvent(EVENT_ELEMENTIUM_BOMB, 7000); //47:54, 48:15, 48:33, 48:51
-            events.RescheduleEvent(EVENT_ROCKET_CHICKEN, 24000); //48:11, 48:30, 48:48
+            events.RescheduleEvent(EVENT_FINGER_LASER, 6000ms); //47:53, 48:00, 48:09, 48:19, 48:27
+            events.RescheduleEvent(EVENT_ELEMENTIUM_BOMB, 7000ms); //47:54, 48:15, 48:33, 48:51
+            events.RescheduleEvent(EVENT_ROCKET_CHICKEN, 24000ms); //48:11, 48:30, 48:48
             phase = 4;
             timer = 5000;
             event = true;
@@ -143,7 +143,7 @@ public:
 
         void JustDied(Unit* /*killer*/) override
         {
-            //ZoneTalk(SAY_DEATH);
+            //Talk(SAY_DEATH);
             _JustDied();
 
             if (removeloot)
@@ -170,7 +170,7 @@ public:
                     end = true;
                     me->StopAttack();
                     // me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE);
-                    image->AI()->ZoneTalk(7);
+                    image->AI()->Talk(7);
                     DoCast(202310); // stun
                     phase = 13;
                     timer = 5000;
@@ -197,7 +197,7 @@ public:
                     image->CastSpell(image, 201239);
                     imageGUID = image->GetGUID();
                 }
-                ZoneTalk(0);
+                Talk(0);
                 event = true;
             }
         }
@@ -212,7 +212,7 @@ public:
                 check = true;
                 DoCast(201581);
                 if(Creature* image = ObjectAccessor::GetCreature(*me, imageGUID))
-                    image->AI()->ZoneTalk(8);
+                    image->AI()->Talk(8);
                 if (!removeloot)
                     me->SummonGameObject(246430, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), me->GetOrientation(), 0, 0, 0, 0, DAY);
             }
@@ -253,7 +253,7 @@ public:
                     {
                         case 1:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(0);
+                            image->AI()->Talk(0);
                             phase++;
                             timer = 8000;
                             }
@@ -261,7 +261,7 @@ public:
                             break;
                         case 2:
                         if (timer < diff) {
-                            ZoneTalk(1);
+                            Talk(1);
                             phase++;
                             timer = 7000;
                             }
@@ -269,7 +269,7 @@ public:
                             break;
                         case 3:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(1);
+                            image->AI()->Talk(1);
                             phase = 0;
                             timer = 8000;
                             event = false;
@@ -280,7 +280,7 @@ public:
                             break;
                         case 4:
                         if (timer < diff) {
-                            ZoneTalk(3);
+                            Talk(3);
                             phase++;
                             timer = 5000;
                             }
@@ -288,7 +288,7 @@ public:
                             break;
                         case 5:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(2);
+                            image->AI()->Talk(2);
                             phase++;
                             timer = 13000;
                             }
@@ -296,7 +296,7 @@ public:
                             break;
                         case 6:
                         if (timer < diff) {
-                            ZoneTalk(4);  // Here comes the heat!
+                            Talk(4);  // Here comes the heat!
                             phase++;
                             timer = 5000;
                             }
@@ -304,7 +304,7 @@ public:
                             break;
                         case 7:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(3);
+                            image->AI()->Talk(3);
                             phase = 0;
                             timer = 6000;
                             event = false;
@@ -313,7 +313,7 @@ public:
                             break;
                         case 8:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(4);
+                            image->AI()->Talk(4);
                             phase++;
                             timer = 6000;
                             }
@@ -321,7 +321,7 @@ public:
                             break;   
                         case 9:
                         if (timer < diff) {
-                            ZoneTalk(5);
+                            Talk(5);
                             DoCast(me, SPELL_MILLIFICENTS_RAGE, true);
                             phase++;
                             timer = 5000;
@@ -330,7 +330,7 @@ public:
                             break;
                         case 10:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(5);
+                            image->AI()->Talk(5);
                             phase++;
                             timer = 6000;
                             }
@@ -338,7 +338,7 @@ public:
                             break;
                         case 11:
                         if (timer < diff) {
-                            ZoneTalk(6);
+                            Talk(6);
                             phase++;
                             timer = 4000;
                             }
@@ -346,7 +346,7 @@ public:
                             break;
                         case 12:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(6);
+                            image->AI()->Talk(6);
                             phase = 0;
                             timer = 6000;
                             event = false;
@@ -355,7 +355,7 @@ public:
                             break;
                         case 13:
                         if (timer < diff) {
-                            ZoneTalk(7);
+                            Talk(7);
                             me->RemoveAurasDueToSpell(SPELL_MILLIFICENTS_RAGE);
                             phase++;
                             timer = 500;
@@ -373,7 +373,7 @@ public:
                             break;
                         case 15:
                         if (timer < diff) {
-                            image->AI()->ZoneTalk(9);
+                            image->AI()->Talk(9);
                             image->GetMotionMaster()->MovePoint(0, 4596.92f, 4015.52f, 83.31f);
                             phase++;
                             timer = 12000;
@@ -383,7 +383,7 @@ public:
                         case 16:
                         if (timer < diff) {
                             image->SetOrientation(0.07f);
-                            image->AI()->ZoneTalk(10);
+                            image->AI()->Talk(10);
                             image->DespawnOrUnsummon(6000);
                             instance->SetBossState(DATA_MILLIFICENT, DONE);
                             me->SetVisible(false);
@@ -410,7 +410,7 @@ public:
 
             if (CheckTimer <= diff)
             {
-                if (me->isInCombat() && GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON && !angrycomplete)
+                if (me->IsInCombat() && GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON && !angrycomplete)
                 {
                     Map::PlayerList const& players = me->GetMap()->GetPlayers();
                     for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
@@ -431,27 +431,27 @@ public:
                 switch (eventId)
                 {
                     case EVENT_FINGER_LASER:
-                        if (Unit* pTarget = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(pTarget, SPELL_FINGER_LASER);
-                        events.RescheduleEvent(EVENT_FINGER_LASER, 7000);
+                        events.RescheduleEvent(EVENT_FINGER_LASER, 7000ms);
                         break;
                     case EVENT_ELEMENTIUM_BOMB:
                         if (!me->HasAura(SPELL_MILLIFICENTS_RAGE))
                             DoCast(SPELL_ELEMENTIUM_BOMB);
                         else
                             DoCast(SPELL_OVERLOADED_E_BOMB);
-                        events.RescheduleEvent(EVENT_ELEMENTIUM_BOMB, 18000);
+                        events.RescheduleEvent(EVENT_ELEMENTIUM_BOMB, 18000ms);
                         break;
                     case EVENT_ROCKET_CHICKEN:
                         if (!me->HasAura(SPELL_MILLIFICENTS_RAGE))
                             DoCast(SPELL_ROCKET_CHICKEN);
                         else
                             DoCast(SPELL_REINFORCED_ROCKET_CHICKEN);
-                        events.RescheduleEvent(EVENT_ROCKET_CHICKEN, 18000);
+                        events.RescheduleEvent(EVENT_ROCKET_CHICKEN, 18000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -576,7 +576,7 @@ public:
 
             if (rocketCastTimer <= diff)
             {
-                if (Unit* pTarget = SelectTarget(SELECT_TARGET_RANDOM, 0, 80.0f, true))
+                if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 80.0f, true))
                 {
                     me->SetFacingToObject(pTarget);
                     DoCast(pTarget, SPELL_ROCKET_CHICKEN_ROCKET);
@@ -613,7 +613,7 @@ public:
 
         void IsSummonedBy(Unit* summoner) override
         {
-            events.RescheduleEvent(EVENT_1, 100);
+            events.RescheduleEvent(EVENT_1, 100ms);
         }
 
         void SpellHitTarget(Unit* target, const SpellInfo* spell) override
@@ -628,7 +628,7 @@ public:
                 return;
 
             if (id == 1003)
-                events.RescheduleEvent(EVENT_2, 100);
+                events.RescheduleEvent(EVENT_2, 100ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -641,7 +641,7 @@ public:
                 {
                     case EVENT_1:
                         DoCast(me, SPELL_SQUIRREL_SEARCH, true);
-                        events.RescheduleEvent(EVENT_2, 3000);
+                        events.RescheduleEvent(EVENT_2, 3000ms);
                         break;
                     case EVENT_2:
                         me->Kill(me);

@@ -36,15 +36,15 @@ static BossBoundaryData const boundaries =
     { BOSS_CHRONOMATIC_ANOMALY,     new CircleBoundary(Position(276.3507f, 3136.081f, -236.9497f), 120.0f) }
 };
 
-static DoorData const doorData[] =
+static constexpr DoorData doorData[] =
 {
-    { GO_SKORPYRON_DOOR_01,                    BOSS_SKORPYRON,                    DOOR_TYPE_ROOM    },
-    { GO_SKORPYRON_DOOR_02,                    BOSS_SKORPYRON,                    DOOR_TYPE_PASSAGE },
-    { GO_CHRONOMATIC_ANOMALY_01,               BOSS_CHRONOMATIC_ANOMALY,          DOOR_TYPE_ROOM    },
-    { GO_CHRONOMATIC_ANOMALY_02,               BOSS_CHRONOMATIC_ANOMALY,          DOOR_TYPE_PASSAGE },
-    { GO_TRILLIAX_DOOR_01,                     BOSS_TRILLIAX,                     DOOR_TYPE_ROOM },
-    { GO_TRILLIAX_DOOR_02,                     BOSS_TRILLIAX,                     DOOR_TYPE_PASSAGE },
-    { 0,                                       0,                                 DOOR_TYPE_ROOM    }
+    { GO_SKORPYRON_DOOR_01,                    BOSS_SKORPYRON,                    EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_SKORPYRON_DOOR_02,                    BOSS_SKORPYRON,                    EncounterDoorBehavior::OpenWhenDone },
+    { GO_CHRONOMATIC_ANOMALY_01,               BOSS_CHRONOMATIC_ANOMALY,          EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_CHRONOMATIC_ANOMALY_02,               BOSS_CHRONOMATIC_ANOMALY,          EncounterDoorBehavior::OpenWhenDone },
+    { GO_TRILLIAX_DOOR_01,                     BOSS_TRILLIAX,                     EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_TRILLIAX_DOOR_02,                     BOSS_TRILLIAX,                     EncounterDoorBehavior::OpenWhenDone },
+    { 0,                                       0,                                 EncounterDoorBehavior::OpenWhenNotInProgress }
 };
 
 class instance_the_nighthold : public InstanceMapScript
@@ -54,14 +54,14 @@ public:
 
     struct instance_the_nighthold_InstanceMapScript : public InstanceScript
     {
-        instance_the_nighthold_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+        instance_the_nighthold_InstanceMapScript(InstanceMap* map)
+            : InstanceScript(map), TormTheBrute(*this, "TormTheBrute", NOT_STARTED)
         {
             SetHeaders(DataHeader);
             SetBossNumber(MAX_ENCOUNTER);
             LoadBossBoundaries(boundaries);
             LoadDoorData(doorData);
             CageRematch = DONE;
-            TormTheBrute = NOT_STARTED;
             slimepool = 0;
         }
 
@@ -109,10 +109,9 @@ public:
                 CageRematch |= data;
                 break;
             case DATA_TORM_THE_BRUTE:
-                TormTheBrute |= data;
+                TormTheBrute = static_cast<uint32>(TormTheBrute) | data;
                 if (GetData(DATA_TORM_THE_BRUTE) == DONE)
                     HandleGameObject(TormTheBruteDoorGUID, true);
-                SaveToDB();
                 break;
             case DATA_SLIME_POOL:
                 slimepool = data;
@@ -150,19 +149,7 @@ public:
             }
         }
 
-        void WriteSaveDataMore(std::ostringstream& data) override
-        {
-            data << TormTheBrute;
-        }
-
-        void ReadSaveDataMore(std::istringstream& data) override
-        {
-            uint32 temp = 0;
-            data >> temp;
-            SetData(DATA_TORM_THE_BRUTE, temp);
-        }
-
-    protected:
+protected:
         // Creatures
         ObjectGuid TheNightwellGUID;
         ObjectGuid Trillax;
@@ -170,8 +157,8 @@ public:
         ObjectGuid TormTheBruteDoorGUID;
         // Miscellaneous
         uint32 CageRematch;
-        uint32 TormTheBrute;
         uint32 slimepool;
+        PersistentInstanceScriptValue<uint32> TormTheBrute;
     };
 
     InstanceScript* GetInstanceScript(InstanceMap* map) const override

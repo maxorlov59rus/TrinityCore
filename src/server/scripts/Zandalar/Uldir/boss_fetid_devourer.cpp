@@ -262,7 +262,7 @@ struct boss_fetid_devourer : public BossAI
             if (Unit* corruption = instance->GetCreature(NPC_CORRUPTION_CORPUSCLE))
             {               
                 me->SetReactState(REACT_PASSIVE);
-                me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);                
+                me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);                
                 me->SetFacingToObject(corruption, true);
                 me->GetMotionMaster()->MovePoint(1, corruption_corpuscle_spawn_pos, true);
             }

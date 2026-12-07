@@ -15,6 +15,24 @@
  */
 
 
+#include "AreaTrigger.h"
+#include "Containers.h"
+#include "CreatureAI.h"
+#include "CreatureAIImpl.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellScript.h"
+#include "SpellMgr.h"
+#include "TemporarySummon.h"
+#include "Unit.h"
 #include "neltharions_lair.h"
 
 enum Says
@@ -25,7 +43,7 @@ enum Says
 
 enum Spells
 {
-    SPELL_INTRO_MYSTIC          = 209625, //Boss 03 Intro Mystic Cast - РІРёР·СѓР°Р»СЊРЅРѕ РїСЂСЏС‡РµС‚СЃСЏ?
+    SPELL_INTRO_MYSTIC          = 209625, //Boss 03 Intro Mystic Cast - визуально прячется?
     SPELL_INTRO_EMERGE          = 209641, //Boss 03 Intro Emerge - hit npc 105766
     SPELL_GAIN_ENERGY           = 200086,
     SPELL_PUTRID_SKIES          = 198963,
@@ -65,6 +83,19 @@ enum eEvents
     EVENT_CALL_ANGRY_CROWD      = 4,
 };
 
+// Local enums for entries not present in neltharions_lair.h
+enum NLLocalCreatureIds
+{
+    NPC_ANGRY_CROWD             = 101061,   // TODO verify entry
+    NPC_WORMSPEAKER_DEVOUT      = 101075,
+};
+
+enum NLTrashEvents
+{
+    EVENT_1 = 1,
+    EVENT_2,
+};
+
 enum Misc
 {
     DATA_ACHIEVEMENT,  
@@ -83,14 +114,13 @@ Position const speakerPos[6] =
 //91005
 struct boss_naraxas : public BossAI
 {
-    boss_naraxas(Creature* creature) : BossAI(creature, DATA_NARAXAS), summons(me)
+    boss_naraxas(Creature* creature) : BossAI(creature, DATA_NARAXAS)
     {
         SetCombatMovement(false);
         me->SetMaxPower(POWER_MANA, 100);
         DoCast(me, SPELL_INTRO_MYSTIC, true);
     }
 
-    SummonList summons;
     bool introDone = false;
     bool introDone1 = false;
     bool stacksdone = false;
@@ -113,22 +143,22 @@ struct boss_naraxas : public BossAI
             sum->SetReactState(REACT_PASSIVE);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         DoCast(me, SPELL_GAIN_ENERGY, true);
 
-        events.RescheduleEvent(EVENT_RANCID_MAW, 8000);
-        events.RescheduleEvent(EVENT_TOXIC_WRETCH, 12000);
-        events.RescheduleEvent(EVENT_SUM_WORMSPEAKER, 7000);
+        events.RescheduleEvent(EVENT_RANCID_MAW, 8000ms);
+        events.RescheduleEvent(EVENT_TOXIC_WRETCH, 12000ms);
+        events.RescheduleEvent(EVENT_SUM_WORMSPEAKER, 7000ms);
 
         //Heroic
-        events.RescheduleEvent(EVENT_CALL_ANGRY_CROWD, 4000); //РќРµ РїРѕРІС‚РѕСЂСЏРµС‚СЃСЏ
+        events.RescheduleEvent(EVENT_CALL_ANGRY_CROWD, 4000ms); //Не повторяется
     }
 
-    void EnterEvadeMode()
+    void EnterEvadeMode(EvadeReason why) override
     {
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
 
         if (me->GetVehicleKit())
             me->GetVehicleKit()->RemoveAllPassengers();
@@ -182,7 +212,7 @@ struct boss_naraxas : public BossAI
         summons.Summon(summon);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spell*/ = nullptr) override
     {
         if (me->HealthBelowPct(berserkPct))
         {
@@ -200,24 +230,23 @@ struct boss_naraxas : public BossAI
         }
     }
 
-    void SpellHit(Unit* caster, const SpellInfo* spell) override
+    void SpellHit(WorldObject* caster, const SpellInfo* spell) override
     {
         switch (spell->Id)
         {
             case SPELL_TOXIC_WRETCH:
             {
-                Position pos;
                 float dist;
                 for (uint8 i = 0; i < 12; ++i)
                 {
                     dist = frand(10, 20);
-                    me->GetNearPosition(pos, dist, frand(-2.0f, 2.0f));
-                    me->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SPELL_TOXIC_WRETCH_AT, true);
+                    Position pos = me->GetNearPosition(dist, frand(-2.0f, 2.0f));
+                    me->CastSpell(pos, SPELL_TOXIC_WRETCH_AT, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
                 }
                 break;
             }
             case SPELL_FANATIC_SACRIFICE: //Trash Serach Boss
-                DoCast(caster, SPELL_DEVOUR_FANATIC);
+                DoCast(caster->ToUnit(), SPELL_DEVOUR_FANATIC);
                 break;
             case SPELL_SPIKED_TONGUE:
                 DoCastVictim(SPELL_SPIKED_TONGUE_CHANNEL, true);
@@ -226,40 +255,44 @@ struct boss_naraxas : public BossAI
         }
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
     {
         if (spell->Id == SPELL_CALL_ANGRY_CROWD)
             target->CastSpell(target, SPELL_HURLING_ROCKS, true);
 
         if (spell->Id == SPELL_SPIKED_TONGUE_CHECK_R) //Check Radius
         {
-            if (me->isInCombat() && me->GetDistance(target) <= 10.0f)
+            if (me->IsInCombat() && me->GetDistance(target->ToUnit()) <= 10.0f)
             {
-                target->RemoveAurasDueToSpell(SPELL_SPIKED_TONGUE_CHANNEL);
-                me->RemoveAreaObject(SPELL_SPIKED_TONGUE_AT);
-                DoCast(target, SPELL_SPIKED_TONGUE_RIDE, true);
+                target->ToUnit()->RemoveAurasDueToSpell(SPELL_SPIKED_TONGUE_CHANNEL);
+                for (AreaTrigger* at : me->GetAreaTriggers(SPELL_SPIKED_TONGUE_AT))
+                    at->Remove();
+                DoCast(target->ToUnit(), SPELL_SPIKED_TONGUE_RIDE, true);
             }
         }
     }
 
     void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
     {
-        if (!who || !me->isInCombat() || !who->isAlive())
+        if (!who || !me->IsInCombat() || !who->IsAlive())
             return;
 
         if (apply)
         {
             DoCast(who, SPELL_SPIKED_TONGUE_DMG, true);
-            me->CastSpellDelay(me, SPELL_RAVENOUS, true, 5000);
+            scheduler.Schedule(5000ms, [this](TaskContext const& /*task*/)
+            {
+                DoCast(me, SPELL_RAVENOUS, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
+            });
         }
         else
         {
             if (!who->IsPlayer())
-                who->Kill(who);
+                who->KillSelf();
             else
             {
                 Position pos = {3013.55f + frand(-1.5f, 1.5f), 1807.02f + frand(-1.5f, 1.5f), -60.5f};
-                who->CastSpellDelay(pos, SPELL_SPIKED_TONGUE_JUMP, true, 200);
+                who->CastSpell(pos, SPELL_SPIKED_TONGUE_JUMP, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
             }
         }
     }
@@ -276,8 +309,8 @@ struct boss_naraxas : public BossAI
 
         if (checkMeleeTimer <= diff)
         {
-            if (me->getVictim())
-                if (!me->IsWithinMeleeRange(me->getVictim()))
+            if (me->GetVictim())
+                if (!me->IsWithinMeleeRange(me->GetVictim()))
                     DoCast(SPELL_PUTRID_SKIES);
 
             checkMeleeTimer = 2000;
@@ -291,11 +324,11 @@ struct boss_naraxas : public BossAI
             {
                 case EVENT_RANCID_MAW:
                     DoCast(SPELL_RANCID_MAW);
-                    events.RescheduleEvent(EVENT_RANCID_MAW, 18000);
+                    events.RescheduleEvent(EVENT_RANCID_MAW, 18000ms);
                     break;
                 case EVENT_TOXIC_WRETCH:
                     DoCast(SPELL_TOXIC_WRETCH);
-                    events.RescheduleEvent(EVENT_TOXIC_WRETCH, 14000);
+                    events.RescheduleEvent(EVENT_TOXIC_WRETCH, 14000ms);
                     break;
                 case EVENT_SUM_WORMSPEAKER:
                     Talk(SAY_SUM);
@@ -304,14 +337,14 @@ struct boss_naraxas : public BossAI
                         if (auto sum = me->SummonCreature(NPC_WORMSPEAKER_DEVOUT, speakerPos[i]))
                             sum->AI()->DoAction(i);
                     }
-                    events.RescheduleEvent(EVENT_SUM_WORMSPEAKER, 64000);
+                    events.RescheduleEvent(EVENT_SUM_WORMSPEAKER, 64000ms);
                     break;
                 case EVENT_CALL_ANGRY_CROWD:
                     DoCast(SPELL_CALL_ANGRY_CROWD);
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -331,13 +364,13 @@ struct npc_naraxas_wormspeaker_devout : public ScriptedAI
         events.Reset();
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        DoZoneInCombat(me, 120.0f);
-        events.RescheduleEvent(EVENT_1, 1000);
+        DoZoneInCombat();
+        events.RescheduleEvent(EVENT_1, 1000ms);
     }
 
-    void DoAction(int32 const actionId)
+    void DoAction(int32 const actionId) override
     {
         jumpIdx = actionId;
         me->SetHomePosition(speakerPos[jumpIdx+4]);
@@ -350,7 +383,7 @@ struct npc_naraxas_wormspeaker_devout : public ScriptedAI
             if (id == 0)
             {
                 me->RemoveAurasDueToSpell(SPELL_JUMP_VISUAL);
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
             }
         }
         if (type == POINT_MOTION_TYPE && id == 1)
@@ -358,7 +391,7 @@ struct npc_naraxas_wormspeaker_devout : public ScriptedAI
             me->GetMotionMaster()->Clear();
 
             if (me->GetDistance(speakerPos[jumpIdx+4]) > 3.0f)
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
             else
                 DoCast(me, SPELL_FANATICS_SACRIFICE, true);
         }
@@ -368,16 +401,13 @@ struct npc_naraxas_wormspeaker_devout : public ScriptedAI
     {
         events.Update(diff);
 
-        if (IsInControl())
-            return;
-
         if (uint32 eventId = events.ExecuteEvent())
         {
             switch (eventId)
             {
                 case EVENT_1:
                     DoCast(me, SPELL_JUMP_VISUAL, true);
-                    me->GetMotionMaster()->MoveJump(speakerPos[jumpIdx+2], 15.0f, 15.0f, 0);
+                    me->GetMotionMaster()->MoveJump(0, speakerPos[jumpIdx+2], 15.0f, 15.0f);
                     break;
                 case EVENT_2:
                     me->GetMotionMaster()->MovePoint(1, speakerPos[jumpIdx+4]);
@@ -405,7 +435,7 @@ class spell_naraxas_gain_energy : public AuraScript
         {
             caster->CastSpell(caster, SPELL_SPIKED_TONGUE);
 
-            if (Creature* target = caster->FindNearestCreature(91005, 50, true))
+            if (Creature* target = caster->FindNearestCreature(BOSS_NARAXAS, 50, true))
                 target->AI()->Talk(SAY_EMOTE);
         }
     }
@@ -428,7 +458,7 @@ public:
             return false;
 
         if (Creature* boss = target->ToCreature())
-            if (boss->IsAIEnabled && (boss->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || boss->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE))
+            if (boss->IsAIEnabled() && (boss->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC || boss->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE))
                 if (boss->AI()->GetData(DATA_ACHIEVEMENT))
                     return true;
 
@@ -440,6 +470,6 @@ void AddSC_boss_naraxas()
 {
     RegisterCreatureAI(boss_naraxas);
     RegisterCreatureAI(npc_naraxas_wormspeaker_devout);
-    RegisterAuraScript(spell_naraxas_gain_energy);
+    RegisterSpellScript(spell_naraxas_gain_energy);
     new achievement_cant_eat_just_one();
 }

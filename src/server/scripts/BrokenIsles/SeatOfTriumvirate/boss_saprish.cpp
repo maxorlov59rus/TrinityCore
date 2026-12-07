@@ -189,7 +189,7 @@ public:
             {
                 me->AddDelayedEvent(10 * i, [this]() -> void
                 {
-                    Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 50.0f, true);
+                    Unit* target = SelectTarget(SelectTargetMethod::TopAggro, 0, 50.0f, true);
                     if (!target)
                         return;
 
@@ -220,9 +220,9 @@ public:
             _EnterCombat();
             Talk(SAY_AGGRO);
             PetsCombat();
-            events.RescheduleEvent(EVENT_TRAPS, 8000);
-            events.RescheduleEvent(EVENT_DETONATE_TRAPS, 15000);
-            events.RescheduleEvent(EVENT_GHOSTSTRIKE_PRECAST, 20000);
+            events.RescheduleEvent(EVENT_TRAPS, 8000ms);
+            events.RescheduleEvent(EVENT_DETONATE_TRAPS, 15000ms);
+            events.RescheduleEvent(EVENT_GHOSTSTRIKE_PRECAST, 20000ms);
         }
 
         void KilledUnit(Unit* unit)
@@ -272,7 +272,7 @@ public:
         void SpellFinishCast(SpellInfo const* spellInfo) override
         {
             if (spellInfo->Id == SPELL_GHOSTSTRIKE_MARKED)
-                events.RescheduleEvent(EVENT_GHOSTSTRIKE_CHARGE, 6000);
+                events.RescheduleEvent(EVENT_GHOSTSTRIKE_CHARGE, 6000ms);
         }
 
         void GhostStrikeAnnounce()
@@ -295,7 +295,7 @@ public:
             if (CheckHomeDistToEvade(diff, 70.0f))
                 return;
             
-            if (me->isInCombat())
+            if (me->IsInCombat())
             {
                 if (CheckPets <= diff)
                 {
@@ -313,24 +313,24 @@ public:
                 {
                 case EVENT_TRAPS:
                     Traps();
-                    events.RescheduleEvent(EVENT_TRAPS, 16000);
+                    events.RescheduleEvent(EVENT_TRAPS, 16000ms);
                     break;
                 case EVENT_DETONATE_TRAPS:
                     DoCast(me, SPELL_DETONATE_TRAPS, true);
-                    events.RescheduleEvent(EVENT_DETONATE_TRAPS, 20000);
+                    events.RescheduleEvent(EVENT_DETONATE_TRAPS, 20000ms);
                     break;
                 case EVENT_GHOSTSTRIKE_PRECAST:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 1, 100.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 100.0f, true))
                     {
                         me->CastSpell(target, SPELL_GHOSTSTRIKE_MARKED);
                         GhostStrikeAnnounce();
                     }
 
-                    events.RescheduleEvent(EVENT_GHOSTSTRIKE_PRECAST, 35000);
+                    events.RescheduleEvent(EVENT_GHOSTSTRIKE_PRECAST, 35000ms);
                     break;
                 case EVENT_GHOSTSTRIKE_CHARGE:
                         me->AddDelayedEvent(500, [this] {
-                            if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
+                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
                             {
                                 DoCast(target, SPELL_CHARGE);
                                 target->RemoveAura(SPELL_GHOSTSTRIKE_MARKED);
@@ -342,7 +342,7 @@ public:
                             }
                         });
                         me->AddDelayedEvent(1500, [this] {
-                            if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
+                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
                             {
                                 DoCast(target, SPELL_CHARGE);
                                 target->RemoveAura(SPELL_GHOSTSTRIKE_MARKED);
@@ -353,7 +353,7 @@ public:
                             }
                         });
                         me->AddDelayedEvent(1500, [this] {
-                            if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
+                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, SPELL_GHOSTSTRIKE_MARKED))
                             {
                                 DoCast(target, SPELL_CHARGE);
                                 target->RemoveAura(SPELL_GHOSTSTRIKE_MARKED);
@@ -367,7 +367,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -393,7 +393,7 @@ public:
             portsummoned = 0;
             me->SetDisableGravity(true);
             eventact = false;
-            if (!me->isAlive())
+            if (!me->IsAlive())
                 if (Creature* saprish = instance->instance->GetCreature(instance->GetGuidData(NPC_SAPRISH)))
                     saprish->SetVisible(true);
             if (instance->GetBossState(DATA_SAPRISH) == DONE || instance->GetData(SAPRISH_PORTALS) == DONE)
@@ -419,7 +419,7 @@ public:
                         eventact = true;
                         instance->SetData(SAPRISH_PORTALS, IN_PROGRESS);
                         instance->DoCastSpellOnPlayers(246876);
-                        events.RescheduleEvent(EVENT_PORT1, 1000);
+                        events.RescheduleEvent(EVENT_PORT1, 1000ms);
                     }
                 }
             }
@@ -481,7 +481,7 @@ public:
                     {
                         portsummoned++;
                         me->SummonCreature(NPC_SAPRISH_EVENTPORTAL, portalPos[0]);
-                        ZoneTalk(SAY_0);
+                        Talk(SAY_0);
                     }
                     break;
                 case EVENT_PORT2:
@@ -489,7 +489,7 @@ public:
                     {
                         portsummoned++;
                         me->SummonCreature(NPC_SAPRISH_EVENTPORTAL, portalPos[1]);
-                        ZoneTalk(SAY_0);
+                        Talk(SAY_0);
                         SaprishCallsConv();
                     }
                     break;
@@ -498,7 +498,7 @@ public:
                     {
                         portsummoned++;
                         me->SummonCreature(NPC_SAPRISH_EVENTPORTAL, portalPos[2]);
-                        ZoneTalk(SAY_2);
+                        Talk(SAY_2);
                         SaprishCallsConv();
                     }
                     break;
@@ -507,7 +507,7 @@ public:
                     {
                         portsummoned++;
                         me->SummonCreature(NPC_SAPRISH_EVENTPORTAL, portalPos[3]);
-                        ZoneTalk(SAY_1);
+                        Talk(SAY_1);
                         SaprishCallsConv();
                     }
                     break;
@@ -588,7 +588,7 @@ public:
 
         void UpdateAI(uint32 diff) override 
         {
-            if (!me->isInCombat())
+            if (!me->IsInCombat())
                 return;
 
             events.Update(diff);
@@ -599,7 +599,7 @@ public:
                 {
                 case EVENT_1:
                     DoCast(me, SPELL_RIFT_VOID_FRAGMENT, true);
-                    events.RescheduleEvent(EVENT_1, 12000);
+                    events.RescheduleEvent(EVENT_1, 12000ms);
                     break;
                 }
             }
@@ -655,13 +655,13 @@ public:
                     events.RescheduleEvent(EVENT_1, urand(25000, 30000));
                     break;
                 case EVENT_2:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 1, 30.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 30.0f, true))
                         DoCast(target, SPELL_STYGIAN_BLAST);
                     events.RescheduleEvent(EVENT_2, urand(20000, 25000));
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -789,8 +789,8 @@ public:
 
         void EnterCombat(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_POUNCE, 1500);
-            events.RescheduleEvent(EVENT_JUMPTO, 3000);
+            events.RescheduleEvent(EVENT_POUNCE, 1500ms);
+            events.RescheduleEvent(EVENT_JUMPTO, 3000ms);
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
@@ -839,17 +839,17 @@ public:
                 switch (eventId)
                 {
                 case EVENT_POUNCE:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 50.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                         DoCast(target, SPELL_SHADOW_POUNCE);
-                    events.RescheduleEvent(EVENT_POUNCE, 11000);
+                    events.RescheduleEvent(EVENT_POUNCE, 11000ms);
                     break;
                 case EVENT_JUMPTO:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 50.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                     {
                         me->SetControlled(1, UNIT_STATE_NOT_MOVE);
                         DoCast(SPELL_SHADOWSTEP_SELECT);
                     }
-                    events.RescheduleEvent(EVENT_JUMPTO, 11000);
+                    events.RescheduleEvent(EVENT_JUMPTO, 11000ms);
                     break;
                 }
             }
@@ -905,7 +905,7 @@ public:
 
         void EnterCombat(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_SWOOP, 3000);
+            events.RescheduleEvent(EVENT_SWOOP, 3000ms);
             if (instance)
             {
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
@@ -972,14 +972,14 @@ public:
                 switch (eventId)
                 {
                 case EVENT_SWOOP:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                         DoCast(target, SPELL_SWOOP);
 
                     events.RescheduleEvent(EVENT_SWOOP, urand(13000,15000));
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

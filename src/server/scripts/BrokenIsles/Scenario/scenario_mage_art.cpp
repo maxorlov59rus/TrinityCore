@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,22 +15,18 @@
  */
 
 
-#include "Log.h"
-#include "Scenario.h"
-#include "InstanceScenario.h"
+#include "Creature.h"
+#include "EventMap.h"
 #include "GameObject.h"
-#include "ScriptedGossip.h"
+#include "InstanceScenario.h"
+#include "InstanceScript.h"
+#include "Log.h"
+#include "Map.h"
 #include "PhasingHandler.h"
+#include "Player.h"
 #include "SceneMgr.h"
 #include "ScriptMgr.h"
-
-#include "Log.h"
-#include "Scenario.h"
-#include "InstanceScenario.h"
-#include "GameObject.h"
-#include "PhasingHandler.h"
-#include "SceneMgr.h"
-#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
 
 enum
 {
@@ -46,12 +42,18 @@ enum
     NORMAL_PHASE = 169,
 };
 
-struct scenario_mage_art : public InstanceScript
+struct scenario_mage_art : public InstanceMapScript
 {
-    scenario_mage_art(InstanceMap* map) : InstanceScript(map) {  }
+    scenario_mage_art() : InstanceMapScript("scenario_mage_art", 1583) { }
 
-    void Initialize() override
+    struct scenario_mage_art_InstanceMapScript : public InstanceScript
     {
+    scenario_mage_art_InstanceMapScript(InstanceMap* map) : InstanceScript(map) {  }
+
+    void Create() override
+    {
+        InstanceScript::Create();
+
         SetBossNumber(DATA_MAX_ENCOUNTERS);
         SetData(DATA_Nexus, NOT_STARTED);
         for (uint8 i = 1; i < 7; ++i)
@@ -69,18 +71,8 @@ struct scenario_mage_art : public InstanceScript
         if (player->GetMapId() == 1583)
         {
             m_playerGUID = player->GetGUID();
-            PhasingHandler::AddPhase(player, NORMAL_PHASE, true);
+            PhasingHandler::AddPhase(player, NORMAL_PHASE, false);
         }
-    }
-
-    void OnCreatureCreate(Creature* creature) override
-    {
-
-    }
-
-    void OnGameObjectCreate(GameObject* go) override
-    {
-
     }
 
     void NextStep()
@@ -89,26 +81,30 @@ struct scenario_mage_art : public InstanceScript
         if (StepID < DATA_STAGE_7)
         {
             ++StepID;
-            if (Scenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteCurrStep();
+            if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                scenario->CompleteStep(scenario->GetStep());
         }
         else if (StepID == DATA_STAGE_7)
         {
             if (!isComplete)
-                if (Scenario* scenario = instance->GetInstanceScenario())
-                    scenario->CompleteCurrStep();
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteStep(scenario->GetStep());
 
             // COMPLETE SCENARIO
-            if (Scenario* scenario = instance->GetInstanceScenario())
+            if (InstanceScenario* scenario = instance->GetInstanceScenario())
                 scenario->CompleteScenario();
         }
     }
 
     void SetData(uint32 type, uint32 data) override
     {
-        InstanceScript::SetData(type, data);
         if (data == NOT_STARTED)
+        {
+            InstanceScript::SetData(type, data);
             return;
+        }
+
+        InstanceScript::SetData(type, data);
 
         if (type == DATA_STAGE_1 && data == DONE)
         {
@@ -138,23 +134,24 @@ struct scenario_mage_art : public InstanceScript
         else if (type == DATA_STAGE_6 && data == DONE)
         {
             NextStep();
-            void SummonAluneth();
+            SummonAluneth();
         }
         else if (type == DATA_STAGE_7 && data == DONE)
         {
             NextStep();
-            DoPlayScenePackageIdOnPlayers(1259);
+            DoCastSpellOnPlayers(1259);
         }
     }
 
     void SummonAluneth()
     {
-        GameObject* Aluneth = instance->SummonGameObject(249814, Position(1117.78f, 1048.028f, 314.6193f, 2.096361f), QuaternionData(), 300);
+        if (TempSummon* summoner = instance->SummonCreature(106706, Position(1117.78f, 1048.028f, 314.6193f, 2.096361f)))
+            summoner->SummonGameObject(249814, summoner->GetPosition(), QuaternionData(), Seconds(300));
     }
 
     void SummonEcho_of_Aluneth()
     {
-        TempSummon* Aluneth = instance->SummonCreature(106706, Position(4067.734f, 7453.73f, 267.3939f, 3.032354f));
+        instance->SummonCreature(106706, Position(4067.734f, 7453.73f, 267.3939f, 3.032354f));
     }
 
  private:
@@ -164,6 +161,12 @@ struct scenario_mage_art : public InstanceScript
     ObjectGuid m_playerGUID;
     uint8 FirstCount;
     uint8 exorcistsKilled;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_mage_art_InstanceMapScript(map);
+    }
 };
 
 
@@ -204,11 +207,11 @@ public:
             instance->SetData(DATA_STAGE_1, DONE);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            _events.ScheduleEvent(EVENT_Arcane_Orb, 1500);
-            _events.ScheduleEvent(EVENT_Dark_Empowerment, 8000);
-            _events.ScheduleEvent(EVENT_Void_Consumption, 9000);
+            _events.ScheduleEvent(EVENT_Arcane_Orb, 1500ms);
+            _events.ScheduleEvent(EVENT_Dark_Empowerment, 8000ms);
+            _events.ScheduleEvent(EVENT_Void_Consumption, 9000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -221,15 +224,15 @@ public:
                 {
                 case EVENT_Arcane_Orb:
                     DoCastVictim(SPELL_Arcane_Orb);
-                    _events.ScheduleEvent(EVENT_Arcane_Orb, urand(6000, 8000));
+                    _events.ScheduleEvent(EVENT_Arcane_Orb, Milliseconds(urand(6000, 8000)));
                     break;
                 case EVENT_Dark_Empowerment:
                     DoCastVictim(SPELL_Dark_Empowerment);
-                    _events.ScheduleEvent(EVENT_Dark_Empowerment, 5000);
+                    _events.ScheduleEvent(EVENT_Dark_Empowerment, 5000ms);
                     break;
                 case EVENT_Void_Consumption:
                     DoCastVictim(SPELL_Void_Consumption);
-                    _events.ScheduleEvent(EVENT_Void_Consumption, 3000);
+                    _events.ScheduleEvent(EVENT_Void_Consumption, 3000ms);
                     break;
                 default:
                     break;
@@ -238,7 +241,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -289,11 +292,11 @@ public:
             instance->SetData(DATA_STAGE_1, DONE);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            _events.ScheduleEvent(EVENT_Frostbolt, 1500);
-            _events.ScheduleEvent(EVENT_Dark_Empowerment, 8000);
-            _events.ScheduleEvent(EVENT_Icicle_Barrage, 9000);
+            _events.ScheduleEvent(EVENT_Frostbolt, 1500ms);
+            _events.ScheduleEvent(EVENT_Dark_Empowerment, 8000ms);
+            _events.ScheduleEvent(EVENT_Icicle_Barrage, 9000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -306,15 +309,15 @@ public:
                 {
                 case EVENT_Frostbolt:
                     DoCastVictim(SPELL_Frostbolt);
-                    _events.ScheduleEvent(EVENT_Frostbolt, urand(6000, 8000));
+                    _events.ScheduleEvent(EVENT_Frostbolt, Milliseconds(urand(6000, 8000)));
                     break;
                 case EVENT_Dark_Empowerment:
                     DoCastVictim(SPELL_Dark_Empowerment);
-                    _events.ScheduleEvent(EVENT_Dark_Empowerment, 5000);
+                    _events.ScheduleEvent(EVENT_Dark_Empowerment, 5000ms);
                     break;
                 case EVENT_Icicle_Barrage:
                     DoCastVictim(SPELL_Icicle_Barrage);
-                    _events.ScheduleEvent(EVENT_Icicle_Barrage, 3000);
+                    _events.ScheduleEvent(EVENT_Icicle_Barrage, 3000ms);
                     break;
                 default:
                     break;
@@ -323,7 +326,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -375,11 +378,11 @@ public:
             instance->SetData(DATA_STAGE_1, DONE);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            _events.ScheduleEvent(EVENT_Frostbolt, 1500);
-            _events.ScheduleEvent(EVENT_Dark_Empowerment, 8000);
-            _events.ScheduleEvent(EVENT_Blaze, 9000);
+            _events.ScheduleEvent(EVENT_Frostbolt, 1500ms);
+            _events.ScheduleEvent(EVENT_Dark_Empowerment, 8000ms);
+            _events.ScheduleEvent(EVENT_Blaze, 9000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -392,15 +395,15 @@ public:
                 {
                 case EVENT_Frostbolt:
                     DoCastVictim(SPELL_Fireball);
-                    _events.ScheduleEvent(EVENT_Frostbolt, urand(6000, 8000));
+                    _events.ScheduleEvent(EVENT_Frostbolt, Milliseconds(urand(6000, 8000)));
                     break;
                 case EVENT_Dark_Empowerment:
                     DoCastVictim(SPELL_Dark_Empowerment);
-                    _events.ScheduleEvent(EVENT_Dark_Empowerment, 5000);
+                    _events.ScheduleEvent(EVENT_Dark_Empowerment, 5000ms);
                     break;
                 case EVENT_Blaze:
                     DoCastVictim(SPELL_Blaze);
-                    _events.ScheduleEvent(EVENT_Blaze, 3000);
+                    _events.ScheduleEvent(EVENT_Blaze, 3000ms);
                     break;
                 default:
                     break;
@@ -409,7 +412,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -425,7 +428,7 @@ public:
 
 void AddSC_scenario_mage_art()
 {
-    RegisterInstanceScript(scenario_mage_art, 1583);
+    new scenario_mage_art();
     new npc_Scion_of_Magic_106702();
     new npc_Scion_of_fire_106700();
     new npc_Scion_of_Ice_106701();

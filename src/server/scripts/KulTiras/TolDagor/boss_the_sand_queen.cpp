@@ -84,7 +84,7 @@ struct boss_sand_queen : public BossAI
                 events.ScheduleEvent(EVENT_SANDSTORM, 34000ms);
                 break;
             case EVENT_UPHEAVAL_TARGET_SELECTION:
-                me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 me->CastSpell(me, SPELL_UPHEAVAL_TARGET_SELECTOR);
                 break;
             case EVENT_UPHEAVAL_DAMAGE:
@@ -98,7 +98,7 @@ struct boss_sand_queen : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 private:
     Unit* upheaval_target;
@@ -157,7 +157,7 @@ class spell_upheaval_target_selector : public SpellScript
             return;
 
         caster->CastSpell(target, SPELL_UPHEAVAL_JUMP_TO_TARGET);
-        caster->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        caster->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     void Register() override
@@ -177,7 +177,7 @@ class spell_upheaval : public AuraScript
         caster->CastSpell(caster, SPELL_UPHEAVAL_DAMAGE);
 
         if (Creature* sandqueen = caster->ToCreature())
-            sandqueen->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+            sandqueen->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     void Register() override
@@ -192,5 +192,5 @@ void AddSC_boss_the_sand_queen()
     RegisterAreaTriggerAI(areatrigger_sand_trap);
     RegisterSpellScript(spell_sand_trap);
     RegisterSpellScript(spell_upheaval_target_selector);
-    RegisterAuraScript(spell_upheaval);
+    RegisterSpellScript(spell_upheaval);
 }

@@ -47,6 +47,79 @@ enum TOVGameObjectIds
     GO_GUARM_BOSS_DOOR_EXIT         = 266533,
 };
 
+enum TOVDataMiscIds
+{
+    ODYN_ODYN_INTRO_EVENT       = 1,
+    ODYN_ODYN_EVENT_COMPLETE_1,
+    ODYN_ODYN_EVENT_COMPLETE_2,
+    ODYN_ODYN_EVADE_COMPLETE,
+    ODYN_ODYN_RUNES_ACTIVATED,
+    ODYN_ODYN_RUNES_DEACTIVATED,
+    ODYN_ODYN_TEST_OF_AGES,
+    ODYN_ODYN_DEACTIVATED_BLUE_RUNE,
+    ODYN_ODYN_DEACTIVATED_PURPLE_RUNE,
+    ODYN_ODYN_DEACTIVATED_YELLOW_RUNE,
+    ODYN_ODYN_DEACTIVATED_ORANGE_RUNE,
+    ODYN_ODYN_DEACTIVATED_GREEN_RUNE,
+};
+
+namespace Data
+{
+    namespace BossIDs
+    {
+        constexpr uint32 OdynID  = DATA_ODYN;
+        constexpr uint32 GarmID  = DATA_GUARM;
+        constexpr uint32 HelyaID = DATA_HELYA;
+    }
+
+    namespace Creatures
+    {
+        constexpr uint32 Guarm                       = 114323;
+        constexpr uint32 Helya                       = 114537;
+        constexpr uint32 Odyn                        = 114263;
+        constexpr uint32 Hymdall                     = 114361;
+        constexpr uint32 Hyrja                       = 114360;
+        constexpr uint32 ValarjarRunebearer          = 114996;
+        constexpr uint32 DancingBlade                = 114560;
+        constexpr uint32 AncientBonethrall           = 114547;
+        constexpr uint32 DarkSeraph                  = 114922;
+        constexpr uint32 KvaldirTideWitch            = 114813;
+        constexpr uint32 KvaldirReefcaller           = 114539;
+        constexpr uint32 DeepbrineMonstrosity        = 114932;
+        constexpr uint32 RotsoulGiant                = 114548;
+        constexpr uint32 KvaldirCoralMaiden          = 114811;
+        constexpr uint32 GrippingTentacle            = 114900;
+        constexpr uint32 OrbOfCorruption             = 114523;
+        constexpr uint32 OrbOfCorrosion              = 114566;
+        constexpr uint32 NightWatchMariner           = 114812;
+        constexpr uint32 StrikingTentacle            = 114881;
+        constexpr uint32 DecayingMinion              = 114568;
+        constexpr uint32 KvaldirLongboat             = 92673;
+        constexpr uint32 Grimelord                   = 114709;
+        constexpr uint32 HelarjarMistwatcher         = 116335;
+        constexpr uint32 GuarmPassenger1             = 114341;
+        constexpr uint32 GuarmPassenger2             = 114343;
+        constexpr uint32 GuarmPassenger3             = 114344;
+        constexpr uint32 RagingTempest               = 114562;
+    }
+
+    namespace DataMisc
+    {
+        constexpr uint32 OdynIntroEvent             = ODYN_ODYN_INTRO_EVENT;
+        constexpr uint32 OdynEventComplete1         = ODYN_ODYN_EVENT_COMPLETE_1;
+        constexpr uint32 OdynEventComplete2         = ODYN_ODYN_EVENT_COMPLETE_2;
+        constexpr uint32 OdynEvadeComplete          = ODYN_ODYN_EVADE_COMPLETE;
+        constexpr uint32 OdynRunesActivated         = ODYN_ODYN_RUNES_ACTIVATED;
+        constexpr uint32 OdynRunesDeactivated       = ODYN_ODYN_RUNES_DEACTIVATED;
+        constexpr uint32 OdynTestOfAges             = ODYN_ODYN_TEST_OF_AGES;
+        constexpr uint32 OdynDeactivatedBlueRune    = ODYN_ODYN_DEACTIVATED_BLUE_RUNE;
+        constexpr uint32 OdynDeactivatedPurpleRune  = ODYN_ODYN_DEACTIVATED_PURPLE_RUNE;
+        constexpr uint32 OdynDeactivatedYellowRune  = ODYN_ODYN_DEACTIVATED_YELLOW_RUNE;
+        constexpr uint32 OdynDeactivatedOrangeRune  = ODYN_ODYN_DEACTIVATED_ORANGE_RUNE;
+        constexpr uint32 OdynDeactivatedGreenRune   = ODYN_ODYN_DEACTIVATED_GREEN_RUNE;
+    }
+}
+
 template <class AI, class T>
 inline AI* GetTrialOfValorAI(T* obj)
 {

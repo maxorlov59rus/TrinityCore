@@ -79,9 +79,9 @@ struct boss_lady_inerva_darkvein : public BossAI
     boss_lady_inerva_darkvein(Creature* creature) : BossAI(creature, DATA_LADY_INERVA_DARKVEIN) { }
 
 private:
-    float randAngle;
-    float angleOne;
-    float angleTwo;
+    float randAngle = 0.0f;
+    float angleOne = 0.0f;
+    float angleTwo = 0.0f;
 
     void Reset() override
     {
@@ -90,12 +90,11 @@ private:
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 0);
         me->SetReactState(REACT_AGGRESSIVE);
-        me->AddAura(AURA_OVERRIDE_POWER_COLOR_RAGE);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         events.ScheduleEvent(EVENT_GAIN_ENERGY, 1s);
         events.ScheduleEvent(SPELL_EXPOSE_DESIRES, 5s);
         events.ScheduleEvent(EVENT_EXPOSED_COGNITION, 14s);
@@ -192,11 +191,11 @@ private:
 
         case SPELL_LESSER_SINS_AND_SUFFERING:
         {
-            me->SummonCreature(NPC_SINS_OF_THE_PAST, -1612.527f, 6983.473f, 4291.221f, TEMPSUMMON_MANUAL_DESPAWN);
-            me->SummonCreature(NPC_SINS_OF_THE_PAST, -1601.090f, 6972.282f, 4291.222f, TEMPSUMMON_MANUAL_DESPAWN);
-            me->SummonCreature(NPC_SINS_OF_THE_PAST, -1601.068f, 6995.120f, 4291.221f, TEMPSUMMON_MANUAL_DESPAWN);
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            me->SummonCreature(NPC_SINS_OF_THE_PAST, -1612.527f, 6983.473f, 4291.221f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
+            me->SummonCreature(NPC_SINS_OF_THE_PAST, -1601.090f, 6972.282f, 4291.222f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
+            me->SummonCreature(NPC_SINS_OF_THE_PAST, -1601.068f, 6995.120f, 4291.221f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(targets, SPELL_SHARED_SUFFERING, true);
@@ -212,7 +211,7 @@ private:
                 me->CastSpell(target, SPELL_CONCETRATED_ANIMA_PERIODIC_DAMAGE, true);
                 me->AddAura(SPELL_ROOTED_IN_ANIMA, target);
                 if (IsHeroic() || IsMythic())
-                    DoCastRandom(SPELL_CONCETRATED_ANIMA_PERIODIC_DAMAGE, 100.0f, true);
+                    me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_CONCETRATED_ANIMA_PERIODIC_DAMAGE, true);
             }
             break;
 
@@ -227,11 +226,11 @@ private:
                     this->randAngle = (float(rand()) / float((RAND_MAX)) * 6.28);
                     for (uint8 i = 0; i < 15; i++)
                     {
-                        Position castPosOne = me->GetPositionWithDistInOrientation(8.0f, ((((180 / 14.0f) * i) * M_PI / 180) + this->randAngle));
+                        Position castPosOne = me->GetNearPosition(8.0f, ((((180 / 14.0f) * i) * M_PI / 180) + this->randAngle));
                         me->CastSpell(castPosOne, SPELL_FRAGHMENTS_OF_SHADOW_CREATE_AT, true);
                         this->angleOne = ((((180 / 14.0f) * i) * M_PI / 180) + this->randAngle);
                         //atOne->SetFacingTo(this->angleOne, true);
-                        Position castPosTwo = me->GetPositionWithDistInOrientation(8.0f, (((((180 / 14.0f) * i) * M_PI / 180) * -1) + this->randAngle));  
+                        Position castPosTwo = me->GetNearPosition(8.0f, (((((180 / 14.0f) * i) * M_PI / 180) * -1) + this->randAngle));  
                         me->CastSpell(castPosTwo, SPELL_FRAGHMENTS_OF_SHADOW_CREATE_AT, true);
                         this->angleTwo = (((((180 / 14.0f) * i) * M_PI / 180) * -1) + this->randAngle);
                         //atTwo->SetFacingTo(this->angleTwo, true);
@@ -247,9 +246,8 @@ private:
         switch (summon->GetEntry())
         {
         case NPC_SINS_OF_THE_PAST:
-            summon->AddAura(SPELL_ANIMA_WEB);
-            summon->m_Events.AddEventAtOffset([this]()
-            {
+            summon->AddAura(SPELL_ANIMA_WEB, summon);
+            me->m_Events.AddEventAtOffset([this]()
             {
                 if (me)
                 {
@@ -262,9 +260,9 @@ private:
                             if (!targets->HasAura(SPELL_INDEMNIFICATION_PERIODIC_DAMAGE))
                                 darkvein->AddAura(SPELL_INDEMNIFICATION_PERIODIC_DAMAGE, targets);
                         }
-                    }                    
+                    }
                 }
-            }, Milliseconds(45000));
+            }, 45000ms);
             break;
         }
     }
@@ -290,7 +288,7 @@ class aura_change_of_heart : public AuraScript
 
     void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        if (GetCaster() || GetTarget())
+        if (!GetCaster() || !GetTarget())
             return;
 
         GetCaster()->CastSpell(GetTarget()->GetPosition(), SPELL_CHANGE_OF_HEART_DAMAGE, true);
@@ -307,7 +305,7 @@ struct at_bottled_anima : public AreaTriggerAI
 {
     at_bottled_anima(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         if (at->GetCaster())
             at->GetCaster()->CastSpell(at->GetPosition(), SPELL_BOTTLED_ANIMA_MISSILE, true);
@@ -328,7 +326,7 @@ struct at_lingering_anima : public AreaTriggerAI
             at->GetCaster()->CastSpell(target, SPELL_LINGERING_ANIMA_AT_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;
@@ -347,7 +345,7 @@ class aura_concentrated_anima : public AuraScript
 
     void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        if (GetTarget())
+        if (!GetTarget())
             return;
 
         GetTarget()->SummonCreature(NPC_HARNESSED_SPECTER, GetTarget()->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN);
@@ -371,7 +369,10 @@ struct at_fragments_of_shadow : public AreaTriggerAI
 
         Position casterPos = at->GetCaster()->GetPosition();
         at->MovePosition(casterPos, 30.0f, 0.0f);
-        at->SetDestination(casterPos, 3000);
+        std::vector<G3D::Vector3> points;
+        points.emplace_back(at->GetPositionX(), at->GetPositionY(), at->GetPositionZ());
+        points.emplace_back(casterPos.GetPositionX(), casterPos.GetPositionY(), casterPos.GetPositionZ());
+        at->InitSplines(points, 3000);
     }
 
     void OnUnitEnter(Unit* target) override
@@ -386,9 +387,9 @@ struct at_fragments_of_shadow : public AreaTriggerAI
 void AddSC_boss_lady_inerva_darkvein()
 {
     RegisterCreatureAI(boss_lady_inerva_darkvein);
-    RegisterAuraScript(aura_change_of_heart);
+    RegisterSpellScript(aura_change_of_heart);
     RegisterAreaTriggerAI(at_bottled_anima);
     RegisterAreaTriggerAI(at_lingering_anima);
-    RegisterAuraScript(aura_concentrated_anima);
+    RegisterSpellScript(aura_concentrated_anima);
     RegisterAreaTriggerAI(at_fragments_of_shadow);
 }

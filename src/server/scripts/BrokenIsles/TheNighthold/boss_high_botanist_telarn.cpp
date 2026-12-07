@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,7 +15,47 @@
  */
 
 
-#include "the_nighthold.h"
+#include "thenighthold.h"
+
+enum NpcIds
+{
+    NPC_TELARN_GENERIC_TRIGGER      = 109077,
+    NPC_DUSKWATCH_WEAVER            = 112973,
+    NPC_SOLARIST_TELARN             = 109038,
+    NPC_ARCANIST_TELARN             = 109040,
+    NPC_NATURALIST_TELARN           = 109041,
+    NPC_IMAGE_ARCANIST_TELARN       = 109312,
+    NPC_BOTANIST_HEALTH_CONTROLLER  = 109116,
+    NPC_SOLAR_COLLAPSE_STALKER      = 109583,
+    NPC_PLASMA_SPHERE               = 109804,
+    NPC_CHAOS_SPHERE                = 111993,
+    NPC_PARASITIC_LASHER            = 109075,
+};
+
+enum DataTypes
+{
+    DATA_TELARN                     = 10,
+    DATA_TELARN_CALL_OF_NIGHT       = 11,
+};
+
+enum Actions
+{
+    ACTION_1                        = 1,
+    ACTION_2                        = 2,
+    ACTION_3                        = 3,
+};
+
+enum LocalEvents
+{
+    EVENT_1                         = 1,
+    EVENT_2                         = 2,
+    EVENT_3                         = 3,
+};
+
+inline bool CheckHomeDistToEvade(WorldObject* obj, uint32 /*diff*/, float dist, float x, float y, float z)
+{
+    return obj->GetExactDistSq(x, y, z) > dist * dist;
+}
 
 enum Says
 {
@@ -196,16 +236,16 @@ struct boss_high_botanist_telarn : BossAI
 {
     explicit boss_high_botanist_telarn(Creature* creature) : BossAI(creature, DATA_TELARN)
     {
-        if (me->isAlive())
+        if (me->IsAlive())
         {
-            if (IsMythicRaid())
+            if (me->GetMap()->IsMythic())
             {
                 me->SetReactState(REACT_PASSIVE);
-                me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+                me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
                 me->SetVisible(false);
             }
             if (instance)
-                instance->AddDelayedEvent(500, [=] () -> void { Init(); });
+                me->m_Events.AddEventAtOffset([this]{ Init(); }, Milliseconds(500));
         }
     }
 
@@ -224,17 +264,17 @@ struct boss_high_botanist_telarn : BossAI
                 trigger->SummonCreature(NPC_DUSKWATCH_WEAVER, trashPos[i]);
         }
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             DoAction(ACTION_1);
     }
 
     void Reset() override
     {
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             return;
 
         for (auto const& guid : summons)
-            if (auto summon = Unit::GetCreature(*me, guid))
+            if (auto summon = ObjectAccessor::GetCreature(*me, guid))
                 if (summon->GetEntry() == NPC_SOLARIST_TELARN || summon->GetEntry() == NPC_NATURALIST_TELARN)
                     summon->AI()->DoAction(true);
 
@@ -244,13 +284,13 @@ struct boss_high_botanist_telarn : BossAI
         me->SetReactState(REACT_AGGRESSIVE);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             return;
 
         Talk(SAY_AGGRO);
-        _EnterCombat();
+        _JustEngagedWith(who);
         DoCast(me, SPELL_BERSERK, true);
         //DoCast(me, SPELL_SHARE_HEALTH, true);
         DoCast(me, SPELL_RECURSIVE_STRIKES, true);
@@ -265,28 +305,28 @@ struct boss_high_botanist_telarn : BossAI
         switch (phase)
         {
             case 1:
-                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 35000);
-                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 20000);
-                events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 10000);
+                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 35000ms);
+                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 20000ms);
+                events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 10000ms);
                 break;
             case 2:
                 Talk(SAY_PHASE_2);
-                events.RescheduleEvent(EVENT_PHASE_2, 100);
-                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 42000);
-                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 22000);
+                events.RescheduleEvent(EVENT_PHASE_2, 100ms);
+                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 42000ms);
+                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 22000ms);
                 break;
             case 3:
                 Talk(SAY_PHASE_3);
-                events.RescheduleEvent(EVENT_PHASE_3, 100);
-                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 52000);
-                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 20000);
+                events.RescheduleEvent(EVENT_PHASE_3, 100ms);
+                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 52000ms);
+                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 20000ms);
                 break;
         }
     }
 
-    void EnterEvadeMode()
+    void EnterEvadeMode(EvadeReason why) override
     {
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
         RemoveAurasPlayers();
     }
 
@@ -305,7 +345,7 @@ struct boss_high_botanist_telarn : BossAI
 
     void DoAction(int32 const action) override
     {
-        if (!IsMythicRaid() || instance->GetBossState(DATA_TELARN) == DONE)
+        if (!me->GetMap()->IsMythic() || instance->GetBossState(DATA_TELARN) == DONE)
             return;
 
         switch (action)
@@ -324,20 +364,19 @@ struct boss_high_botanist_telarn : BossAI
                 if (instance->GetBossState(DATA_TELARN) != NOT_STARTED)
                 {
                     instance->SetBossState(DATA_TELARN, NOT_STARTED);
-                    instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_END, me);
 
                     for (auto const& guid : botanistList)
                     {
-                        if (auto botanist = Unit::GetCreature(*me, guid))
+                        if (auto botanist = ObjectAccessor::GetCreature(*me, guid))
                         {
                             botanist->SetReactState(REACT_PASSIVE);
-                            botanist->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+                            botanist->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
                             botanist->AI()->DoAction(true);
-                            botanist->DespawnOrUnsummon(200);
+                            botanist->DespawnOrUnsummon(200ms);
                         }
                     }
                     RemoveAurasPlayers();
-                    AddDelayedEvent(5000, [=] () -> void { DoAction(ACTION_1); });
+                    me->m_Events.AddEventAtOffset([this]{ DoAction(ACTION_1); }, Milliseconds(5000));
                 }
                 break;
             }
@@ -346,13 +385,12 @@ struct boss_high_botanist_telarn : BossAI
                 if (instance->GetBossState(DATA_TELARN) != IN_PROGRESS)
                 {
                     instance->SetBossState(DATA_TELARN, IN_PROGRESS);
-                    instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_START, me);
 
                     for (auto const& guid : botanistList)
                     {
-                        if (auto botanist = Unit::GetCreature(*me, guid))
-                            if (botanist->isAlive() && !botanist->isInCombat())
-                                botanist->AI()->DoZoneInCombat(botanist, 100.0f);
+                        if (auto botanist = ObjectAccessor::GetCreature(*me, guid))
+                            if (botanist->IsAlive() && !botanist->IsInCombat())
+                                botanist->AI()->DoZoneInCombat();
                     }
                 }
                 break;
@@ -360,7 +398,7 @@ struct boss_high_botanist_telarn : BossAI
         }
     }
 
-    void SummonedCreatureDies(Creature* summon, Unit* killer) override
+    void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
     {
         switch (summon->GetEntry())
         {
@@ -368,21 +406,15 @@ struct boss_high_botanist_telarn : BossAI
             case NPC_ARCANIST_TELARN:
             case NPC_NATURALIST_TELARN:
             {
-                if (IsMythicRaid())
+                if (me->GetMap()->IsMythic())
                 {
                     ++botanistDiedCount;
                     if (botanistDiedCount == 3)
                     {
-                        instance->SendEncounterUnit(ENCOUNTER_FRAME_INSTANCE_END, me, true, true);
-                        instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, 1886);
-                        instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_KILL_CREATURE, me->GetEntry(), 1, 0, me);
+                        instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
                         if (instance->GetBossState(DATA_TELARN) != DONE)
                         {
-                            if (auto player = killer->GetCharmerOrOwnerPlayerOrPlayerItself())
-                                me->GetMap()->UpdateEncounterState(ENCOUNTER_CREDIT_KILL_CREATURE, me->GetEntry(), me, player);
-
                             instance->SetBossState(DATA_TELARN, DONE);
-                            instance->SaveToDB();
                         }
                         me->DespawnOrUnsummon();
                     }
@@ -394,19 +426,19 @@ struct boss_high_botanist_telarn : BossAI
         }
     }
 
-    void SpellHit(Unit* target, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*target*/, SpellInfo const* spell) override
     {
         if (spell->Id == SPELL_NIGHTOSIS_INIT_IMAGES)
             DoCast(me, SPELL_TRANSFORM_ARCANIST, true);
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         if (spell->Id == SPELL_SOLAR_COLLAPSE_FILTER)
             me->SummonCreature(NPC_SOLAR_COLLAPSE_STALKER, target->GetPosition());
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -425,11 +457,11 @@ struct boss_high_botanist_telarn : BossAI
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
     {
         if (me->HealthBelowPct(healthPct))
         {
-            me->StopAttack();
+            me->AttackStop();
             events.Reset();
 
             switch (healthPct)
@@ -466,7 +498,7 @@ struct boss_high_botanist_telarn : BossAI
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
-        if (CheckHomeDistToEvade(diff, 65.0f, 635.94f, 2793.02f, 125.3f))
+        if (CheckHomeDistToEvade(me, diff, 65.0f, 635.94f, 2793.02f, 125.3f))
             return;
 
         if (uint32 eventId = events.ExecuteEvent())
@@ -477,24 +509,24 @@ struct boss_high_botanist_telarn : BossAI
                     Talk(SAY_CONTROLLED_CHAOS);
                     DoCast(SPELL_CONTROLLED_CHAOS_FILTER);
                     if (healthPct == 0)          //Phase 3
-                        events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 50000);
+                        events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 50000ms);
                     else if (healthPct == 51)    //Phase 2
-                        events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 40000);
+                        events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 40000ms);
                     else                         //Phase 1
-                        events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 35000);
+                        events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 35000ms);
                     break;
                 case EVENT_PARASITIC_FETTER:
                     Talk(SAY_PARASITIC_FETTER);
                     DoCast(SPELL_PARASITIC_FETTER_FILTER);
                     if (healthPct == 51)         //Phase 2
-                        events.RescheduleEvent(EVENT_PARASITIC_FETTER, 40000);
+                        events.RescheduleEvent(EVENT_PARASITIC_FETTER, 40000ms);
                     else                         //Phase 1
-                        events.RescheduleEvent(EVENT_PARASITIC_FETTER, 35000);
+                        events.RescheduleEvent(EVENT_PARASITIC_FETTER, 35000ms);
                     break;
                 case EVENT_SOLAR_COLLAPSE:
                     Talk(SAY_SOLAR_COLLAPSE);
                     DoCast(SPELL_SOLAR_COLLAPSE_FILTER);
-                    events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 35000);
+                    events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 35000ms);
                     break;
                 case EVENT_PHASE_2:
                     DoCast(SPELL_NIGHTOSIS_SUM_SOLARIST);
@@ -506,11 +538,11 @@ struct boss_high_botanist_telarn : BossAI
                     Talk(SAY_CALL_OF_NIGHT_WARN);
                     Talk(SAY_CALL_OF_NIGHT);
                     DoCast(SPELL_CALL_OF_NIGHT_FILTER);
-                    events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 50000);
+                    events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 50000ms);
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -529,25 +561,26 @@ struct npc_nh_solarist_telarn : ScriptedAI
     uint8 CallOfNightCount{};
     uint32 globalTimer{};
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             return;
 
-        me->StopAttack();
-        me->setRegeneratingHealth(false);
-        me->SetHealth(summoner->GetHealth());
-        DoZoneInCombat(me, 100.0f);
+        me->AttackStop();
+        me->SetRegenerateHealth(false);
+        if (Unit* summonerUnit = summoner->ToUnit())
+            me->SetHealth(summonerUnit->GetHealth());
+        DoZoneInCombat(me);
         DoCast(me, SPELL_ARCANE_DISSOLVE_IN, true);
         //DoCast(me, SPELL_SHARE_HEALTH, true);
 
         DefaultEvents(0);
 
-        AddDelayedEvent(3000, [=] () -> void
+        me->m_Events.AddEventAtOffset([this]
         {
             if (me)
                 me->SetReactState(REACT_AGGRESSIVE);
-        });
+        }, Milliseconds(3000));
     }
 
     void Reset()
@@ -555,19 +588,19 @@ struct npc_nh_solarist_telarn : ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* who) override
+    void JustEngagedWith(Unit* who) override
     {
         //Talk(SAY_AGGRO);
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
-        if (IsMythicRaid())
-            me->CastSpellDuration(me, SPELL_BERSERK, true, 9 * MINUTE * IN_MILLISECONDS);
+        if (me->GetMap()->IsMythic())
+            DoCast(me, SPELL_BERSERK, CastSpellExtraArgs(true).AddSpellMod(SPELLVALUE_DURATION, Milliseconds(9min).count()));
         else
             DoCast(me, SPELL_BERSERK, true);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            if (auto summoner = me->GetAnyOwner())
+            if (auto summoner = me->GetOwner())
                 summoner->GetAI()->DoAction(ACTION_3);
 
             DefaultEvents(++_phase);
@@ -581,57 +614,57 @@ struct npc_nh_solarist_telarn : ScriptedAI
         switch (phase)
         {
             case 0: // LFR/NORMAL/HEROIC
-                globalTimer = 40 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_FLARE, 7000);
-                events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 32000);
-                events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 10000);
+                globalTimer = 40 * 1000;
+                events.RescheduleEvent(EVENT_FLARE, 7000ms);
+                events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 32000ms);
+                events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 10000ms);
                 break;
             case 1:
-                globalTimer = 64 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 5000);
-                events.RescheduleEvent(EVENT_FLARE, 7000);
-                events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 45000);
+                globalTimer = 64 * 1000;
+                events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 5000ms);
+                events.RescheduleEvent(EVENT_FLARE, 7000ms);
+                events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 45000ms);
                 break;
             case 2:
-                globalTimer = 55 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_FLARE, 2000);
+                globalTimer = 55 * 1000;
+                events.RescheduleEvent(EVENT_FLARE, 2000ms);
                 if (me->HasAura(SPELL_NATURE_INFUSION))
                 {
-                    events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 15000);
-                    events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 25000);
+                    events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, 15000ms);
+                    events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 25000ms);
                 }
                 else
                 {
-                    events.RescheduleEvent(EVENT_COLLAPSE_OF_NIGHT, 28000);
-                    events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 40000);
+                    events.RescheduleEvent(EVENT_COLLAPSE_OF_NIGHT, 28000ms);
+                    events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 40000ms);
                 }
                 break;
             case 3:
-                globalTimer = 35 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_FLARE, 8000);
-                events.RescheduleEvent(EVENT_COLLAPSE_OF_NIGHT, 20000);
-                events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 35000);
+                globalTimer = 35 * 1000;
+                events.RescheduleEvent(EVENT_FLARE, 8000ms);
+                events.RescheduleEvent(EVENT_COLLAPSE_OF_NIGHT, 20000ms);
+                events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, 35000ms);
                 break;
         }
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        ScriptedAI::EnterEvadeMode();
+        ScriptedAI::EnterEvadeMode(why);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            if (auto summoner = me->GetAnyOwner())
+            if (auto summoner = me->GetOwner())
                 summoner->GetAI()->DoAction(ACTION_2);
         }
     }
 
-    void JustDied(Unit* killer) override
+    void JustDied(Unit* /*killer*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
         summons.DespawnAll();
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             DoCast(me, SPELL_SOLAR_INFUSION, true);
     }
 
@@ -640,7 +673,7 @@ struct npc_nh_solarist_telarn : ScriptedAI
         summons.Summon(summon);
     }
 
-    bool IsDisableGenerateLoot() override
+    bool IsDisableGenerateLoot()
     {
         if (_phase == 3)
             return false;
@@ -664,7 +697,7 @@ struct npc_nh_solarist_telarn : ScriptedAI
         summons.DespawnAll();
     }
 
-    void SpellHit(Unit* target, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*target*/, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -675,7 +708,7 @@ struct npc_nh_solarist_telarn : ScriptedAI
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -683,13 +716,13 @@ struct npc_nh_solarist_telarn : ScriptedAI
                 me->SummonCreature(NPC_SOLAR_COLLAPSE_STALKER, target->GetPosition());
                 break;
             case SPELL_FLARE:
-                if (IsMythicRaid() && _phase == 3)
+                if (me->GetMap()->IsMythic() && _phase == 3)
                     DoCast(target, SPELL_PARASITIC_FETTER_MARK, true);
                 break;
         }
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -697,9 +730,9 @@ struct npc_nh_solarist_telarn : ScriptedAI
             {
                 for (uint8 i = 0; i < 3; ++i)
                 {
-                    if (!IsMythicRaid())
+                    if (!me->GetMap()->IsMythic())
                     {
-                        if (auto owner = me->GetAnyOwner())
+                        if (auto owner = me->GetOwner())
                             owner->SummonCreature(NPC_PLASMA_SPHERE, spherePos[i]);
                     }
                     else
@@ -723,7 +756,7 @@ struct npc_nh_solarist_telarn : ScriptedAI
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
-        if (CheckHomeDistToEvade(diff, 65.0f, 635.94f, 2793.02f, 125.3f))
+        if (CheckHomeDistToEvade(me, diff, 65.0f, 635.94f, 2793.02f, 125.3f))
             return;
 
         if (uint32 eventId = events.ExecuteEvent())
@@ -732,25 +765,25 @@ struct npc_nh_solarist_telarn : ScriptedAI
             {
                 case EVENT_FLARE:
                     DoCastVictim(SPELL_FLARE);
-                    events.RescheduleEvent(EVENT_FLARE, 9 * IN_MILLISECONDS);
+                    events.RescheduleEvent(EVENT_FLARE, Milliseconds(9 * 1000));
                     break;
                 case EVENT_SOLAR_COLLAPSE:
                     Talk(SAY_S_SOLAR_COLLAPSE);
                     DoCast(SPELL_SOLAR_COLLAPSE_FILTER);
-                    events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, globalTimer);
+                    events.RescheduleEvent(EVENT_SOLAR_COLLAPSE, Milliseconds(globalTimer));
                     break;
                 case EVENT_COLLAPSE_OF_NIGHT:
                     DoCast(SPELL_COLLAPSE_OF_NIGHT);
-                    events.RescheduleEvent(EVENT_COLLAPSE_OF_NIGHT, globalTimer);
+                    events.RescheduleEvent(EVENT_COLLAPSE_OF_NIGHT, Milliseconds(globalTimer));
                     break;
                 case EVENT_SUM_PLASMA_SPHERES:
                     Talk(SAY_S_PLASMA_SPHERES);
                     DoCast(SPELL_SUM_PLASMA_SPHERES);
-                    events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, globalTimer);
+                    events.RescheduleEvent(EVENT_SUM_PLASMA_SPHERES, Milliseconds(globalTimer));
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -769,23 +802,24 @@ struct npc_nh_arcanist_telarn : ScriptedAI
     uint8 CallOfNightCount{};
     uint32 globalTimer{};
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             return;
 
-        me->StopAttack();
-        me->setRegeneratingHealth(false);
-        me->SetHealth(summoner->GetHealth());
-        DoZoneInCombat(me, 100.0f);
+        me->AttackStop();
+        me->SetRegenerateHealth(false);
+        if (Unit* summonerUnit = summoner->ToUnit())
+            me->SetHealth(summonerUnit->GetHealth());
+        DoZoneInCombat(me);
         DoCast(me, SPELL_ARCANE_DISSOLVE_IN, true);
         //DoCast(me, SPELL_SHARE_HEALTH, true);
 
-        AddDelayedEvent(3000, [=] () -> void
+        me->m_Events.AddEventAtOffset([this]
         {
             if (me)
                 me->SetReactState(REACT_AGGRESSIVE);
-        });
+        }, Milliseconds(3000));
     }
 
     void Reset()
@@ -793,21 +827,21 @@ struct npc_nh_arcanist_telarn : ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* who) override
+    void JustEngagedWith(Unit* who) override
     {
         //Talk(SAY_AGGRO);
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
-        if (IsMythicRaid())
-            me->CastSpellDuration(me, SPELL_BERSERK, true, 9 * MINUTE * IN_MILLISECONDS);
+        if (me->GetMap()->IsMythic())
+            DoCast(me, SPELL_BERSERK, CastSpellExtraArgs(true).AddSpellMod(SPELLVALUE_DURATION, Milliseconds(9min).count()));
         else
             DoCast(me, SPELL_BERSERK, true);
 
         DoCast(me, SPELL_RECURSIVE_STRIKES, true);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            if (auto summoner = me->GetAnyOwner())
+            if (auto summoner = me->GetOwner())
                 summoner->GetAI()->DoAction(ACTION_3);
 
             DefaultEvents(++_phase);
@@ -821,44 +855,44 @@ struct npc_nh_arcanist_telarn : ScriptedAI
         switch (phase)
         {
             case 1:
-                globalTimer = 64 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 30000);
-                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 57000);
+                globalTimer = 64 * 1000;
+                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 30000ms);
+                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 57000ms);
                 break;
             case 2:
-                globalTimer = 55 * IN_MILLISECONDS;
+                globalTimer = 55 * 1000;
                 if (me->HasAura(SPELL_SOLAR_INFUSION))
-                    events.RescheduleEvent(EVENT_SUMMON_CHAOS_SPHERES, 25000); // FIXME. Need Timing!
+                    events.RescheduleEvent(EVENT_SUMMON_CHAOS_SPHERES, 25000ms); // FIXME. Need Timing!
                 else
-                    events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 55000);
-                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 42000);
+                    events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 55000ms);
+                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 42000ms);
                 break;
             case 3:
-                globalTimer = 35 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 55000);
-                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 42000);
+                globalTimer = 35 * 1000;
+                events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, 55000ms);
+                events.RescheduleEvent(EVENT_CALL_OF_NIGHT, 42000ms);
                 break;
         }
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        ScriptedAI::EnterEvadeMode();
+        ScriptedAI::EnterEvadeMode(why);
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            if (auto summoner = me->GetAnyOwner())
+            if (auto summoner = me->GetOwner())
                 summoner->GetAI()->DoAction(ACTION_2);
         }
     }
 
-    void JustDied(Unit* killer) override
+    void JustDied(Unit* /*killer*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
         summons.DespawnAll();
         
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             DoCast(me, SPELL_ARCANE_INFUSION, true);
     }
 
@@ -877,7 +911,7 @@ struct npc_nh_arcanist_telarn : ScriptedAI
         return 0;
     }
 
-    bool IsDisableGenerateLoot() override
+    bool IsDisableGenerateLoot()
     {
         if (_phase == 3)
             return false;
@@ -891,7 +925,7 @@ struct npc_nh_arcanist_telarn : ScriptedAI
         summons.DespawnAll();
     }
 
-    void SpellHit(Unit* target, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*target*/, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -902,7 +936,7 @@ struct npc_nh_arcanist_telarn : ScriptedAI
         }
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -928,7 +962,7 @@ struct npc_nh_arcanist_telarn : ScriptedAI
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
-        if (CheckHomeDistToEvade(diff, 65.0f, 635.94f, 2793.02f, 125.3f))
+        if (CheckHomeDistToEvade(me, diff, 65.0f, 635.94f, 2793.02f, 125.3f))
             return;
 
         if (uint32 eventId = events.ExecuteEvent())
@@ -938,21 +972,21 @@ struct npc_nh_arcanist_telarn : ScriptedAI
                 case EVENT_CONTROLLED_CHAOS:
                     Talk(SAY_A_CONTROLLED_CHAOS);
                     DoCast(SPELL_CONTROLLED_CHAOS_FILTER);
-                    events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, globalTimer);
+                    events.RescheduleEvent(EVENT_CONTROLLED_CHAOS, Milliseconds(globalTimer));
                     break;
                 case EVENT_CALL_OF_NIGHT:
                     Talk(SAY_A_CALL_OF_NIGHT_WARN);
                     Talk(SAY_A_CALL_OF_NIGHT);
                     DoCast(SPELL_CALL_OF_NIGHT_FILTER);
-                    events.RescheduleEvent(EVENT_CALL_OF_NIGHT, globalTimer);
+                    events.RescheduleEvent(EVENT_CALL_OF_NIGHT, Milliseconds(globalTimer));
                     break;
                 case EVENT_SUMMON_CHAOS_SPHERES:
                     DoCast(SPELL_SUMMON_CHAOS_SPHERES);
-                    events.RescheduleEvent(EVENT_SUMMON_CHAOS_SPHERES, globalTimer);
+                    events.RescheduleEvent(EVENT_SUMMON_CHAOS_SPHERES, Milliseconds(globalTimer));
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -970,25 +1004,26 @@ struct npc_nh_naturalist_telarn : ScriptedAI
     uint8 _phase{};
     uint32 globalTimer{};
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             return;
 
-        me->StopAttack();
-        me->setRegeneratingHealth(false);
-        me->SetHealth(summoner->GetHealth());
-        DoZoneInCombat(me, 100.0f);
+        me->AttackStop();
+        me->SetRegenerateHealth(false);
+        if (Unit* summonerUnit = summoner->ToUnit())
+            me->SetHealth(summonerUnit->GetHealth());
+        DoZoneInCombat(me);
         DoCast(me, SPELL_ARCANE_DISSOLVE_IN, true);
         //DoCast(me, SPELL_SHARE_HEALTH, true);
 
         DefaultEvents(0);
 
-        AddDelayedEvent(3000, [=] () -> void
+        me->m_Events.AddEventAtOffset([this]
         {
             if (me)
                 me->SetReactState(REACT_AGGRESSIVE);
-        });
+        }, Milliseconds(3000));
     }
 
     void Reset()
@@ -996,19 +1031,19 @@ struct npc_nh_naturalist_telarn : ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* who) override
+    void JustEngagedWith(Unit* who) override
     {
         //Talk(SAY_AGGRO);
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
-        if (IsMythicRaid())
-            me->CastSpellDuration(me, SPELL_BERSERK, true, 9 * MINUTE * IN_MILLISECONDS);
+        if (me->GetMap()->IsMythic())
+            DoCast(me, SPELL_BERSERK, CastSpellExtraArgs(true).AddSpellMod(SPELLVALUE_DURATION, Milliseconds(9min).count()));
         else
             DoCast(me, SPELL_BERSERK, true);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            if (auto summoner = me->GetAnyOwner())
+            if (auto summoner = me->GetOwner())
                 summoner->GetAI()->DoAction(ACTION_3);
 
             DefaultEvents(++_phase);
@@ -1022,50 +1057,50 @@ struct npc_nh_naturalist_telarn : ScriptedAI
         switch (phase)
         {
             case 0:
-                globalTimer = 64 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_TOXIC_SPORES, 8000);
-                events.RescheduleEvent(EVENT_GRACE_OF_NATURE, 9000);
-                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 35000);
+                globalTimer = 64 * 1000;
+                events.RescheduleEvent(EVENT_TOXIC_SPORES, 8000ms);
+                events.RescheduleEvent(EVENT_GRACE_OF_NATURE, 9000ms);
+                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 35000ms);
                 break;
             case 1:
-                globalTimer = 64 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_TOXIC_SPORES, 6 * IN_MILLISECONDS);
-                events.RescheduleEvent(EVENT_GRACE_OF_NATURE, 64 * IN_MILLISECONDS);
-                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 16 * IN_MILLISECONDS);
+                globalTimer = 64 * 1000;
+                events.RescheduleEvent(EVENT_TOXIC_SPORES, Milliseconds(6 * 1000));
+                events.RescheduleEvent(EVENT_GRACE_OF_NATURE, Milliseconds(64 * 1000));
+                events.RescheduleEvent(EVENT_PARASITIC_FETTER, Milliseconds(16 * 1000));
                 break;
             case 2:
-                globalTimer = 55 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_TOXIC_SPORES, 6 * IN_MILLISECONDS);
-                events.RescheduleEvent(EVENT_GRACE_OF_NATURE, 64 * IN_MILLISECONDS);
-                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 16 * IN_MILLISECONDS);
+                globalTimer = 55 * 1000;
+                events.RescheduleEvent(EVENT_TOXIC_SPORES, Milliseconds(6 * 1000));
+                events.RescheduleEvent(EVENT_GRACE_OF_NATURE, Milliseconds(64 * 1000));
+                events.RescheduleEvent(EVENT_PARASITIC_FETTER, Milliseconds(16 * 1000));
                 break;
             case 3: //FIXME. Need Valid Timing
-                globalTimer = 35 * IN_MILLISECONDS;
-                events.RescheduleEvent(EVENT_TOXIC_SPORES, 6 * IN_MILLISECONDS);
-                events.RescheduleEvent(EVENT_CHAOTIC_SPHERE_NATURE, 35 * IN_MILLISECONDS);
-                events.RescheduleEvent(EVENT_PARASITIC_FETTER, 16 * IN_MILLISECONDS);
+                globalTimer = 35 * 1000;
+                events.RescheduleEvent(EVENT_TOXIC_SPORES, Milliseconds(6 * 1000));
+                events.RescheduleEvent(EVENT_CHAOTIC_SPHERE_NATURE, Milliseconds(35 * 1000));
+                events.RescheduleEvent(EVENT_PARASITIC_FETTER, Milliseconds(16 * 1000));
                 break;
         }
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        ScriptedAI::EnterEvadeMode();
+        ScriptedAI::EnterEvadeMode(why);
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            if (auto summoner = me->GetAnyOwner())
+            if (auto summoner = me->GetOwner())
                 summoner->GetAI()->DoAction(ACTION_2);
         }
     }
 
-    void JustDied(Unit* killer) override
+    void JustDied(Unit* /*killer*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
         summons.DespawnAll();
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
             DoCast(me, SPELL_NATURE_INFUSION, true);
     }
 
@@ -1079,7 +1114,7 @@ struct npc_nh_naturalist_telarn : ScriptedAI
         }
     }
 
-    bool IsDisableGenerateLoot() override
+    bool IsDisableGenerateLoot()
     {
         if (_phase == 3)
             return false;
@@ -1093,7 +1128,7 @@ struct npc_nh_naturalist_telarn : ScriptedAI
         summons.DespawnAll();
     }
 
-    void SpellHit(Unit* target, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*target*/, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -1104,7 +1139,7 @@ struct npc_nh_naturalist_telarn : ScriptedAI
         }
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -1127,7 +1162,7 @@ struct npc_nh_naturalist_telarn : ScriptedAI
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
-        if (CheckHomeDistToEvade(diff, 65.0f, 635.94f, 2793.02f, 125.3f))
+        if (CheckHomeDistToEvade(me, diff, 65.0f, 635.94f, 2793.02f, 125.3f))
             return;
 
         if (uint32 eventId = events.ExecuteEvent())
@@ -1136,25 +1171,25 @@ struct npc_nh_naturalist_telarn : ScriptedAI
             {
                 case EVENT_TOXIC_SPORES:
                     DoCast(SPELL_TOXIC_SPORES_FILTER);
-                    events.RescheduleEvent(EVENT_TOXIC_SPORES, 8 * IN_MILLISECONDS);
+                    events.RescheduleEvent(EVENT_TOXIC_SPORES, Milliseconds(8 * 1000));
                     break;
                 case EVENT_GRACE_OF_NATURE:
                     Talk(SAY_N_GRACE_OF_NATURE);
                     DoCast(SPELL_GRACE_OF_NATURE_AT);
-                    events.RescheduleEvent(EVENT_GRACE_OF_NATURE, globalTimer);
+                    events.RescheduleEvent(EVENT_GRACE_OF_NATURE, Milliseconds(globalTimer));
                     break;
                 case EVENT_PARASITIC_FETTER:
                     Talk(SAY_N_PARASITIC_FETTER);
                     DoCast(SPELL_PARASITIC_FETTER_FILTER);
-                    events.RescheduleEvent(EVENT_PARASITIC_FETTER, globalTimer);
+                    events.RescheduleEvent(EVENT_PARASITIC_FETTER, Milliseconds(globalTimer));
                     break;
                 case EVENT_CHAOTIC_SPHERE_NATURE:
                     DoCast(SPELL_SUM_CHAOTIC_SPHERE_NATURE);
-                    events.RescheduleEvent(EVENT_CHAOTIC_SPHERE_NATURE, globalTimer);
+                    events.RescheduleEvent(EVENT_CHAOTIC_SPHERE_NATURE, Milliseconds(globalTimer));
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1173,7 +1208,7 @@ struct npc_telarn_duskwatch_weaver : public ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         if (me->HasAura(SPELL_ARCANE_CHANNEL))
             me->RemoveAurasDueToSpell(SPELL_ARCANE_CHANNEL);
@@ -1202,7 +1237,7 @@ struct npc_telarn_duskwatch_weaver : public ScriptedAI
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1221,31 +1256,34 @@ struct npc_telarn_controlled_chaos_stalker : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* owner) override
+    void IsSummonedBy(WorldObject* owner) override
     {
-        events.RescheduleEvent(EVENT_1, 100);
+        events.RescheduleEvent(EVENT_1, 100ms);
 
-        naturSolar = owner->HasAura(SPELL_NATURE_INFUSION) && owner->HasAura(SPELL_SOLAR_INFUSION);
-        arkanSolar = owner->HasAura(SPELL_ARCANE_INFUSION) && owner->HasAura(SPELL_SOLAR_INFUSION);
+        Unit* ownerUnit = owner->ToUnit();
+        if (!ownerUnit)
+            return;
+
+        naturSolar = ownerUnit->HasAura(SPELL_NATURE_INFUSION) && ownerUnit->HasAura(SPELL_SOLAR_INFUSION);
+        arkanSolar = ownerUnit->HasAura(SPELL_ARCANE_INFUSION) && ownerUnit->HasAura(SPELL_SOLAR_INFUSION);
     }
 
     void CollapseRand(float minRange, float maxRange)
     {
-        if (!IsMythicRaid())
+        if (!me->GetMap()->IsMythic())
             return;
 
-        if (auto owner = me->GetAnyOwner())
+        if (auto owner = me->GetOwner())
         {
             if (naturSolar)
             {
-                Position collapsePos;
-                me->GetNearPosition(collapsePos, frand(minRange, maxRange), frand(0.0f, 6.28f));
+                Position collapsePos = me->GetNearPosition(frand(minRange, maxRange), frand(0.0f, 6.28f));
                 owner->SummonCreature(NPC_SOLAR_COLLAPSE_STALKER, collapsePos);
             }
         }
     }
 
-    void SpellFinishCast(const SpellInfo* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -1254,14 +1292,14 @@ struct npc_telarn_controlled_chaos_stalker : public ScriptedAI
                 DoCast(me, SPELL_CONTROLLED_CHAOS_DMG_MASS, true);
                 if (arkanSolar)
                     DoCast(me, SPELL_CHAOTIC_NATURE_10, true);
-                events.RescheduleEvent(EVENT_2, 100);
+                events.RescheduleEvent(EVENT_2, 100ms);
                 break;
             case SPELL_CONTROLLED_CHAOS_DMG_20:
                 CollapseRand(11.0f, 20.0f);
                 DoCast(me, SPELL_CONTROLLED_CHAOS_DMG_MASS, true);
                 if (arkanSolar)
                     DoCast(me, SPELL_CHAOTIC_NATURE_20, true);
-                events.RescheduleEvent(EVENT_3, 100);
+                events.RescheduleEvent(EVENT_3, 100ms);
                 break;
             case SPELL_CONTROLLED_CHAOS_DMG_30:
                 CollapseRand(21.0f, 30.0f);
@@ -1302,7 +1340,7 @@ struct npc_telarn_parasitic_lasher : public ScriptedAI
     explicit npc_telarn_parasitic_lasher(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
-        me->setRegeneratingHealth(false);
+        me->SetRegenerateHealth(false);
         me->ApplySpellImmune(0, IMMUNITY_MECHANIC, MECHANIC_FEAR, true);
         me->ApplySpellImmune(0, IMMUNITY_MECHANIC, MECHANIC_POLYMORPH, true);
         me->ApplySpellImmune(0, IMMUNITY_MECHANIC, MECHANIC_HORROR, true);
@@ -1319,29 +1357,35 @@ struct npc_telarn_parasitic_lasher : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* owner) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
-        events.RescheduleEvent(EVENT_1, 2000);
-        events.RescheduleEvent(EVENT_3, 3000);
+        events.RescheduleEvent(EVENT_1, 2000ms);
+        events.RescheduleEvent(EVENT_3, 3000ms);
     }
 
-    void OnAreaTriggerCast(Unit* caster, Unit* target, uint32 spellId, uint32 createATSpellId) override
+    bool IsInDisable() const { return false; }
+
+    void OnSpellCast(SpellInfo const* spell) override
     {
         // 219259
-        if (target && !targetGUID.IsEmpty() && (target->GetGUID() == targetGUID) && !followEnd)
+        if (spell->Id != SPELL_PARASITIC_FETTER_AT)
+            return;
+
+        Unit* target = ObjectAccessor::GetUnit(*me, targetGUID);
+        if (!target || target->GetGUID() != targetGUID || followEnd)
+            return;
+
+        followEnd = true;
+        events.Reset();
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
+        me->RemoveAurasDueToSpell(SPELL_PARASITIC_FETTER_DOT);
+        me->RemoveAurasDueToSpell(SPELL_PARASITIC_FETTER_AT);
+        me->RemoveAurasDueToSpell(SPELL_CALL_OF_NIGHT_AURA);
+        me->SetDisplayId(11686); //InvisibleDisplay
+        if (auto owner = me->GetOwner())
         {
-            followEnd = true;
-            events.Reset();
-            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
-            me->RemoveAurasAllDots();
-            me->RemoveAurasDueToSpell(SPELL_PARASITIC_FETTER_AT);
-            me->RemoveAurasDueToSpell(SPELL_CALL_OF_NIGHT_AURA);
-            me->SetDisplayId(11686); //InvisibleDisplay
-            if (auto owner = me->GetAnyOwner())
-            {
-                owner->CastSpell(target, SPELL_PARASITIC_FETTER_MARK, true);
-                DoCast(target, 46598, true); //Ride Player
-            }
+            owner->CastSpell(target, SPELL_PARASITIC_FETTER_MARK, true);
+            DoCast(target, 46598, true); //Ride Player
         }
     }
 
@@ -1358,9 +1402,9 @@ struct npc_telarn_parasitic_lasher : public ScriptedAI
             {
                 case EVENT_1:
                     targetGUID.Clear();
-                    if (auto owner = me->GetAnyOwner())
+                    if (auto owner = me->GetOwner())
                     {
-                        if (auto target = owner->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, 1, 100.0f, true, -SPELL_PARASITIC_FIXATE))
+                        if (auto target = owner->GetAI()->SelectTarget(SelectTargetMethod::Random, 1, 100.0f, true, -SPELL_PARASITIC_FIXATE))
                         {
                             targetGUID = target->GetGUID();
                             DoCast(target, SPELL_PARASITIC_FIXATE, true);
@@ -1368,17 +1412,17 @@ struct npc_telarn_parasitic_lasher : public ScriptedAI
                             if (!me->HasAura(SPELL_PARASITIC_FETTER_AT))
                                 DoCast(me, SPELL_PARASITIC_FETTER_AT, true);
                         }
-                        else if (Unit* target = owner->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true))
+                        else if (Unit* target = owner->GetAI()->SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                             me->GetMotionMaster()->MovePoint(1, target->GetPosition());
                     }
-                    events.RescheduleEvent(EVENT_2, 1000);
+                    events.RescheduleEvent(EVENT_2, 1000ms);
                     break;
                 case EVENT_2:
                     if (auto target = ObjectAccessor::GetUnit(*me, targetGUID))
                     {
-                        if (!target->isAlive())
+                        if (!target->IsAlive())
                         {
-                            events.RescheduleEvent(EVENT_1, 1000);
+                            events.RescheduleEvent(EVENT_1, 1000ms);
                             break;
                         }
                         else
@@ -1386,10 +1430,10 @@ struct npc_telarn_parasitic_lasher : public ScriptedAI
                     }
                     else
                     {
-                        events.RescheduleEvent(EVENT_1, 1000);
+                        events.RescheduleEvent(EVENT_1, 1000ms);
                         break;
                     }
-                    events.RescheduleEvent(EVENT_2, 1000);
+                    events.RescheduleEvent(EVENT_2, 1000ms);
                     break;
                 case EVENT_3:
                     DoCast(me, SPELL_RAMPANT_GROWTH, true);
@@ -1413,23 +1457,22 @@ struct npc_telarn_solar_collapse_stalker : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* owner) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
-        events.RescheduleEvent(EVENT_1, 1500); //12c-25y, 12c-20y, 6c-15y, 6c-10y, 6c-5y, 1c-0y
-        events.RescheduleEvent(EVENT_2, 15000); //Despawn Event
+        events.RescheduleEvent(EVENT_1, 1500ms); //12c-25y, 12c-20y, 6c-15y, 6c-10y, 6c-5y, 1c-0y
+        events.RescheduleEvent(EVENT_2, 15000ms); //Despawn Event
 
-        me->AddDelayedEvent(100, [this] () -> void
+        me->m_Events.AddEventAtOffset([this]
         {
-            if (me)
+            if (!me)
+                return;
+
+            for (uint8 i = 1; i <= 12; ++i)
             {
-                Position pos;
-                for (uint8 i = 1; i <= 12; ++i)
-                {
-                    me->GetNearPosition(pos, 25.0f, 0.523f * i);
-                    me->PlayOrphanSpellVisual(pos, 0.0f, { pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ() + 0.1f }, 58128, 1.5f, ObjectGuid::Empty, true);
-                }
+                Position pos = me->GetNearPosition(25.0f, 0.523f * i);
+                me->SendPlayOrphanSpellVisual(pos, { pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ() + 0.1f }, 58128, 1.5f, true);
             }
-        });
+        }, Milliseconds(100));
     }
 
     void SolarCollapse(uint8 idx)
@@ -1451,20 +1494,19 @@ struct npc_telarn_solar_collapse_stalker : public ScriptedAI
                 break;
         }
 
-        Position pos;
         float angle = 6.28 / count;
         range -= 5.0f;
 
         for (uint8 i = 1; i <= count; ++i)
         {
-            me->GetNearPosition(pos, range, angle * i);
+            Position pos = me->GetNearPosition(range, angle * i);
             me->CastSpell(pos, SPELL_SOLAR_COLLAPSE_MISSLE_1, true);
 
-            me->AddDelayedEvent(500, [this, idx, pos] () -> void
+            me->m_Events.AddEventAtOffset([this, idx, pos]
             {
                 if (me && idx == 6) // The last tick has a personal visual
-                    me->PlayOrphanSpellVisual(pos, 0.0f, { pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ() - 0.1f }, 58170, 1.0f, ObjectGuid::Empty, true);
-            });
+                    me->SendPlayOrphanSpellVisual(pos, { pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ() - 0.1f }, 58170, 1.0f, true);
+            }, Milliseconds(500));
         }
     }
 
@@ -1479,7 +1521,7 @@ struct npc_telarn_solar_collapse_stalker : public ScriptedAI
                 case EVENT_1:
                     SolarCollapse(++SolarCount);
                     if (SolarCount < 6)
-                        events.RescheduleEvent(EVENT_1, 1000);
+                        events.RescheduleEvent(EVENT_1, 1000ms);
                     break;
                 case EVENT_2:
                     me->DespawnOrUnsummon();
@@ -1495,24 +1537,24 @@ struct npc_telarn_plasma_sphere : ScriptedAI
     explicit npc_telarn_plasma_sphere(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
-        me->setRegeneratingHealth(false);
+        me->SetRegenerateHealth(false);
     }
 
     bool explosion = false;
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SPELL_PLASMA_SPHERE, true);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (damage >= me->GetHealth())
         {
             if (!explosion)
             {
                 explosion = true;
-                if (auto owner = me->GetAnyOwner())
+                if (auto owner = me->GetOwner())
                 {
                     if (me->GetEntry() == NPC_CHAOS_SPHERE)
                         DoCast(me, SPELL_SUM_CONTROLLED_CHAOS, true);
@@ -1523,9 +1565,9 @@ struct npc_telarn_plasma_sphere : ScriptedAI
                         owner->SummonCreature(NPC_PARASITIC_LASHER, me->GetPosition());
                 }
                 DoCast(me, SPELL_PLASMA_EXPLOSION, true);
-                me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_NOT_SELECTABLE);
+                me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_UNINTERACTIBLE);
                 me->RemoveAurasDueToSpell(SPELL_PLASMA_SPHERE);
-                me->DespawnOrUnsummon(100);
+                me->DespawnOrUnsummon(100ms);
             }
             damage = 0;
         }
@@ -1544,24 +1586,25 @@ struct npc_telarn_toxic_spore : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SPELL_TOXIC_SPORE_AT, true);
     }
 
-    void OnAreaTriggerCast(Unit* caster, Unit* target, uint32 spellId, uint32 createATSpellId) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
-        if (spellId == SPELL_TOXIC_SPORE_DMG)
+        if (spell->Id != SPELL_TOXIC_SPORE_AT)
+            return;
+
+        if (me->GetMap()->IsMythic())
         {
-            if (IsMythicRaid())
-            {
-                if (auto owner = me->GetAnyOwner())
-                    if (owner->HasAura(SPELL_SOLAR_INFUSION))
-                        owner->SummonCreature(NPC_SOLAR_COLLAPSE_STALKER, me->GetPosition());
-            }
-            me->SetDisplayId(11686);
-            me->DespawnOrUnsummon(100);
+            if (auto owner = me->GetOwner())
+                if (owner->HasAura(SPELL_SOLAR_INFUSION))
+                    owner->SummonCreature(NPC_SOLAR_COLLAPSE_STALKER, me->GetPosition());
         }
+
+        me->SetDisplayId(11686);
+        me->DespawnOrUnsummon(100ms);
     }
 
     void UpdateAI(uint32 diff) override {}
@@ -1608,7 +1651,7 @@ class spell_telarn_parasitic_fetter : public AuraScript
         if (auto aurEff = GetAura()->GetEffect(EFFECT_1))
         {
             mod += 0.1f;
-            aurEff->SetAmount(GetSpellInfo()->GetEffect(EFFECT_1)->BasePoints * mod);
+            aurEff->SetAmount(GetSpellInfo()->GetEffect(EFFECT_1).BasePoints * mod);
         }
     }
 
@@ -1625,7 +1668,7 @@ class spell_telarn_parasitic_fixate : public AuraScript
 
     void OnTick(AuraEffect const* aurEff)
     {
-        if (!GetCaster() || !GetCaster()->isAlive())
+        if (!GetCaster() || !GetCaster()->IsAlive())
             aurEff->GetBase()->Remove();
     }
 
@@ -1640,20 +1683,10 @@ class spell_telarn_parasitic_fetter_mark : public AuraScript
 {
     PrepareAuraScript(spell_telarn_parasitic_fetter_mark);
 
-    uint16 m_checkTimer = 500;
-
-    void OnUpdate(uint32 diff, AuraEffect* aurEff)
+    void OnUpdate(AuraEffect* aurEff)
     {
         if (!GetUnitOwner())
             return;
-
-        if (m_checkTimer <= diff)
-            m_checkTimer = 500;
-        else
-        {
-            m_checkTimer -= diff;
-            return;
-        }
 
         if (!GetUnitOwner()->HasAura(SPELL_PARASITIC_FETTER_DOT) || !GetUnitOwner()->HasAura(SPELL_PARASITIC_FETTER_ROOT))
         {
@@ -1683,7 +1716,7 @@ class spell_telarn_parasitic_fetter_mark : public AuraScript
             if (!GetCaster() || instance->GetBossState(DATA_TELARN) != IN_PROGRESS)
                 return;
 
-            if (instance->instance->IsMythicRaid() && GetCaster()->HasAura(SPELL_ARCANE_INFUSION))
+            if (instance->instance->IsMythic() && GetCaster()->HasAura(SPELL_ARCANE_INFUSION))
                 GetCaster()->CastSpell(GetTarget(), SPELL_SUM_CONTROLLED_CHAOS, true);
 
             uint64 saveHealth = 0;
@@ -1699,11 +1732,10 @@ class spell_telarn_parasitic_fetter_mark : public AuraScript
                 aura->Remove();
             }
 
-            Position pos;
             float angle = frand(0.0f, 6.28f);
             for (uint8 i = 0; i < 2; ++i)
             {
-                GetTarget()->GetNearPosition(pos, 5.0f, angle);
+                Position pos = GetTarget()->GetNearPosition(5.0f, angle);
                 angle *= 2.0f;
 
                 if (auto lasher = GetCaster()->SummonCreature(NPC_PARASITIC_LASHER, pos))
@@ -1715,7 +1747,7 @@ class spell_telarn_parasitic_fetter_mark : public AuraScript
 
     void Register() override
     {
-        OnEffectUpdate += AuraEffectUpdateFn(spell_telarn_parasitic_fetter_mark::OnUpdate, EFFECT_0, SPELL_AURA_DUMMY);
+        OnEffectUpdatePeriodic += AuraEffectUpdatePeriodicFn(spell_telarn_parasitic_fetter_mark::OnUpdate, EFFECT_0, SPELL_AURA_DUMMY);
         OnEffectApply += AuraEffectRemoveFn(spell_telarn_parasitic_fetter_mark::OnApply, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
         OnEffectRemove += AuraEffectRemoveFn(spell_telarn_parasitic_fetter_mark::OnRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
     }
@@ -1783,9 +1815,6 @@ class spell_telarn_call_of_night_aura : public AuraScript
 {
     PrepareAuraScript(spell_telarn_call_of_night_aura);
 
-    //FIXME! Need Timing
-    uint32 m_checkTimer = urand(10, 30) * IN_MILLISECONDS;
-
     void HandlePeriodicTick(AuraEffect const* aurEff)
     {
         if (GetUnitOwner())
@@ -1795,20 +1824,12 @@ class spell_telarn_call_of_night_aura : public AuraScript
         }
     }
 
-    void OnUpdate(uint32 diff, AuraEffect* aurEff)
+    void OnUpdate(AuraEffect* /*aurEff*/)
     {
         if (!GetCaster() || !GetUnitOwner() || GetUnitOwner()->GetEntry() == NPC_PARASITIC_LASHER)
             return;
 
-        if (m_checkTimer <= diff)
-            m_checkTimer = urand(10, 40) * IN_MILLISECONDS;
-        else
-        {
-            m_checkTimer -= diff;
-            return;
-        }
-
-        if (GetCaster()->GetMap()->IsMythicRaid())
+        if (GetCaster()->GetMap()->IsMythic())
         {
             if (GetCaster()->HasAura(SPELL_ARCANE_INFUSION) && GetCaster()->GetEntry() == NPC_SOLARIST_TELARN)
             {
@@ -1836,7 +1857,7 @@ class spell_telarn_call_of_night_aura : public AuraScript
     void Register()
     {
         OnEffectPeriodic += AuraEffectPeriodicFn(spell_telarn_call_of_night_aura::HandlePeriodicTick, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-        OnEffectUpdate += AuraEffectUpdateFn(spell_telarn_call_of_night_aura::OnUpdate, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+        OnEffectUpdatePeriodic += AuraEffectUpdatePeriodicFn(spell_telarn_call_of_night_aura::OnUpdate, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
         OnEffectApply += AuraEffectRemoveFn(spell_telarn_call_of_night_aura::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
         OnEffectRemove += AuraEffectRemoveFn(spell_telarn_call_of_night_aura::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
     }
@@ -1860,11 +1881,8 @@ class spell_telarn_call_of_night_filter : public SpellScript
 
         for (auto const& target : targets)
         {
-            if (Player* player = target->ToPlayer())
-            {
-                if (player->IsRangedDamageDealer(true))
-                    rangeList.push_back(target);
-            }
+            if (target->IsPlayer())
+                rangeList.push_back(target);
         }
 
         if (rangeList.empty())
@@ -1872,27 +1890,27 @@ class spell_telarn_call_of_night_filter : public SpellScript
 
         if (rangeList.size() > 1 && targets.size() <= 10)
         {
-            Trinity::Containers::RandomResizeList(rangeList, 1);
+            Trinity::Containers::RandomResize(rangeList, 1);
         }
         else if (targets.size() <= 20)
         {
-            if (castCount || GetCaster()->GetMap()->IsMythicRaid())
+            if (castCount || GetCaster()->GetMap()->IsMythic())
             {
                 if (rangeList.size() > 2)
-                    Trinity::Containers::RandomResizeList(rangeList, 2);
+                    Trinity::Containers::RandomResize(rangeList, 2);
             }
             else if (rangeList.size() > 1)
-                Trinity::Containers::RandomResizeList(rangeList, 1);
+                Trinity::Containers::RandomResize(rangeList, 1);
         }
         else if (targets.size() <= 30)
         {
             if (castCount)
             {
                 if (rangeList.size() > 3)
-                    Trinity::Containers::RandomResizeList(rangeList, 3);
+                    Trinity::Containers::RandomResize(rangeList, 3);
             }
             else if (rangeList.size() > 2)
-                Trinity::Containers::RandomResizeList(rangeList, 2);
+                Trinity::Containers::RandomResize(rangeList, 2);
         }
         
         targets.clear();
@@ -1956,7 +1974,7 @@ class spell_telarn_recursive_strikes_dummy : public AuraScript
 
     void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
-        if (!GetCaster() || !GetTarget() || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE || !GetCaster()->GetMap()->IsMythicRaid())
+        if (!GetCaster() || !GetTarget() || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE || !GetCaster()->GetMap()->IsMythic())
             return;
 
         if (GetCaster()->HasAura(SPELL_SOLAR_INFUSION) && GetCaster()->HasAura(SPELL_NATURE_INFUSION))
@@ -1995,8 +2013,8 @@ class spell_telarn_share_health : public SpellScript
     {
         if (GetHitUnit() && GetHitUnit()->GetHealth() > health)
         {
-            uint32 damage = GetHitUnit()->GetHealth() - health;
-            GetHitUnit()->DealDamage(GetHitUnit(), damage);
+            uint32 damage = static_cast<uint32>(GetHitUnit()->GetHealth() - health);
+            Unit::DealDamage(GetHitUnit(), GetHitUnit(), damage);
         }
     }
 
@@ -2020,12 +2038,12 @@ void AddSC_boss_high_botanist_telarn()
     RegisterCreatureAI(npc_telarn_plasma_sphere);
     RegisterCreatureAI(npc_telarn_toxic_spore);
     RegisterSpellScript(spell_telarn_recursive_strikes);
-    RegisterAuraScript(spell_telarn_parasitic_fetter);
-    RegisterAuraScript(spell_telarn_parasitic_fixate);
-    RegisterAuraScript(spell_telarn_parasitic_fetter_mark);
-    RegisterAuraScript(spell_telarn_rampant_growth);
+    RegisterSpellScript(spell_telarn_parasitic_fetter);
+    RegisterSpellScript(spell_telarn_parasitic_fixate);
+    RegisterSpellScript(spell_telarn_parasitic_fetter_mark);
+    RegisterSpellScript(spell_telarn_rampant_growth);
     RegisterSpellScript(spell_telarn_plasma_explosion);
-    RegisterAuraScript(spell_telarn_call_of_night_aura);
+    RegisterSpellScript(spell_telarn_call_of_night_aura);
     RegisterSpellScript(spell_telarn_call_of_night_filter);
     RegisterSpellScript(spell_telarn_arcane_eclipse_filter);
     RegisterSpellScript(spell_telarn_share_health);

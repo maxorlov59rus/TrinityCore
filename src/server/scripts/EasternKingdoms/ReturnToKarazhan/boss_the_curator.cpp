@@ -75,13 +75,13 @@ public:
             DoCast(me, SPELL_COSMETIC_MANA_DRAIN, true);
             DefaultEvent();
 
-            events.RescheduleEvent(EVENT_MANA_CHECK, 500);
+            events.RescheduleEvent(EVENT_MANA_CHECK, 500ms);
         }
 
         void DefaultEvent()
         {
-            events.RescheduleEvent(EVENT_SUM_VOLATILE_ENERGY, 6000);
-            events.RescheduleEvent(EVENT_POWER_DISCHARGE, 13000);
+            events.RescheduleEvent(EVENT_SUM_VOLATILE_ENERGY, 6000ms);
+            events.RescheduleEvent(EVENT_POWER_DISCHARGE, 13000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -103,13 +103,13 @@ public:
             {
                 mediv->AddDelayedEvent(5000, [mediv] () -> void
                 {
-                    mediv->AI()->ZoneTalk(0);
+                    mediv->AI()->Talk(0);
                     mediv->RemoveAura(229485);
                 });
                 
                 mediv->AddDelayedEvent(15000, [mediv] () -> void
                 {
-                    mediv->AI()->ZoneTalk(1);
+                    mediv->AI()->Talk(1);
                     mediv->DespawnOrUnsummon(9000);
                 });
             }
@@ -122,7 +122,7 @@ public:
                 
                 golem->AddDelayedEvent(11000, [golem] () -> void
                 {
-                    golem->AI()->ZoneTalk(0);
+                    golem->AI()->Talk(0);
                     golem->DespawnOrUnsummon(11000);
                 });
             }
@@ -150,11 +150,11 @@ public:
                 {
                     case EVENT_SUM_VOLATILE_ENERGY:
                         DoCast(me, SPELL_VOLATILE_ENERGY_FILTER, true);
-                        events.RescheduleEvent(EVENT_SUM_VOLATILE_ENERGY, 10000);
+                        events.RescheduleEvent(EVENT_SUM_VOLATILE_ENERGY, 10000ms);
                         break;
                     case EVENT_POWER_DISCHARGE:
                         DoCast(me, SPELL_POWER_DISCHARGE_FILTER, true);
-                        events.RescheduleEvent(EVENT_POWER_DISCHARGE, 14000);
+                        events.RescheduleEvent(EVENT_POWER_DISCHARGE, 14000ms);
                         break;
                     case EVENT_MANA_CHECK:
                         if (me->GetPowerPct(POWER_MANA) < 1.0f && !phaseRegenMana)
@@ -175,11 +175,11 @@ public:
                             DoCast(me, SPELL_COSMETIC_MANA_DRAIN, true);
                             me->SetReactState(REACT_AGGRESSIVE);
                         }
-                        events.RescheduleEvent(EVENT_MANA_CHECK, 500);
+                        events.RescheduleEvent(EVENT_MANA_CHECK, 500ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -213,7 +213,7 @@ public:
         //47:50
         {
             DoCast(me, SPELL_VOLATILE_ENERGY_PASSIVE, true);
-            events.RescheduleEvent(EVENT_1, 7000); //47:57
+            events.RescheduleEvent(EVENT_1, 7000ms); //47:57
         }
 
         void UpdateAI(uint32 diff) override
@@ -226,7 +226,7 @@ public:
                 {
                     case EVENT_1:
                         DoCast(me, SPELL_STATIC_CHARGE, true);
-                        events.RescheduleEvent(EVENT_1, 12000);
+                        events.RescheduleEvent(EVENT_1, 12000ms);
                         break;
                 }
             }

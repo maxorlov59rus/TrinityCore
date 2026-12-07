@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright (C) 2021 ShadowCore
 *
 * This program is free software; you can redistribute it and/or modify it
@@ -65,10 +65,10 @@ struct boss_stone_legion_generals : public BossAI
     boss_stone_legion_generals(Creature* creature) : BossAI(creature, DATA_STONE_LEGION_GENERALS) { }
 
 private:
-    bool isFlyingGeneral;
-    bool hardenedStoneFormKaal;
-    bool hardenedStoneForGrashaal;
-    uint8 seismicUpheaval;
+    bool isFlyingGeneral = false;
+    bool hardenedStoneFormKaal = false;
+    bool hardenedStoneForGrashaal = false;
+    uint8 seismicUpheaval = 0;
 
     void Reset() override
     {
@@ -78,7 +78,7 @@ private:
         {
         case NPC_GENERAL_GRASHAAL:
             me->CanFly();
-            me->SetFlying(true);
+            me->SetCanFly(true);
             break;
 
         case NPC_GENERAL_KAAL:
@@ -91,19 +91,19 @@ private:
         }
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         switch (me->GetEntry())
         {
         case NPC_GENERAL_GRASHAAL:
-            _EnterCombat();
+            _JustEngagedWith(who);
             events.ScheduleEvent(SPELL_STONE_SPIKE_MISSILE, 5s);
             events.ScheduleEvent(SPELL_STONE_BREAKERS_COMBO, 30s);
             hardenedStoneForGrashaal = false;
             break;
 
         case NPC_GENERAL_KAAL:
-            _EnterCombat();
+            _JustEngagedWith(who);
             events.ScheduleEvent(SPELL_SERRATED_SWIPE, 5s);
             events.ScheduleEvent(SPELL_HEART_REND, 10s);
             events.ScheduleEvent(SPELL_WICKED_BLADE, 15s);
@@ -119,8 +119,8 @@ private:
         {
         case SPELL_STONE_SPIKE_MISSILE:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 5, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 5, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(targets, SPELL_STONE_SPIKE_MISSILE, true);
@@ -132,36 +132,35 @@ private:
             if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
             {
                 me->CastSpell(target, SPELL_CRYSTALIZE_CHANNEL, false);
-                target->m_Events.AddEventAtOffset([this, target]()
+                me->m_Events.AddEventAtOffset([this, target]()
                 {
+                    if (!target)
+                        return;
+
+                    me->CastSpell(target, SPELL_CRYSTALLINE_BURST_DAMAGE, true);
+                    std::list<Player*> playerList;
+                    target->GetPlayerListInGrid(playerList, 8.0f, true);
+                    for (Player* targets : playerList)
                     {
-                        if (!target)
-                            return;
+                        me->CastSpell(targets, SPELL_CRYSTALLINE_BURST_DAMAGE, true);
+                    }
 
-                        me->CastSpell(target, SPELL_CRYSTALLINE_BURST_DAMAGE, true);
-                        std::list<Player*> playerList;
-                        target->GetPlayerListInGrid(playerList, 8.0f);
-                        for (Player* targets : playerList)
-                        {
-                            me->CastSpell(targets, SPELL_CRYSTALLINE_BURST_DAMAGE, true);
-                        }
-
-                        me->CastSpell(target, SPELL_PULVERIZING_METEOR_MISSILE, false);
-                }, Milliseconds(5100));
+                    me->CastSpell(target, SPELL_PULVERIZING_METEOR_MISSILE, false);
+                }, 5100ms);
             }
             events.Repeat(60s);
             break;
 
         case SPELL_SERRATED_SWIPE:
-            DoCastVictim(SPELL_SERRATED_SWIPE, false);
+            DoCastVictim(SPELL_SERRATED_SWIPE);
             events.Repeat(20s);
             break;
 
         case SPELL_HEART_REND:
         {
             me->CastSpell(nullptr, SPELL_HEART_REND, false);
-            UnitList targetList;
-            SelectTargetList(targetList, 4, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 4, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->AddAura(SPELL_HEART_REND, targets);
@@ -190,32 +189,12 @@ private:
             break;
 
         case SPELL_STONE_FIST:
-            DoCastVictim(SPELL_STONE_FIST, false);
+            DoCastVictim(SPELL_STONE_FIST);
             events.Repeat(20s);
             break;
 
         case SPELL_SEISMIC_UPHEAVAL_MISSILE:
-            me->m_Events.AddEventAtOffset([this, me]()
-            {
-                auto context = std::make_shared<EventContext>();
-            {
-                if (!me)
-                    return;
-
-                std::list<Player*> playerList;
-                me->GetPlayerListInGrid(playerList, 100.0f);
-                for (Player* targets : playerList)
-                {
-                    seismicUpheaval++;
-                    me->CastSpell(targets, SPELL_SEISMIC_UPHEAVAL_MISSILE, true);
-                }
-
-                if (this->seismicUpheaval != 5)
-                    Reschedule();
-
-                if (this->seismicUpheaval == 5)
-                    this->seismicUpheaval = 0;
-            }, Milliseconds(1000));
+            CastSeismicUpheaval();
             events.Repeat(30s);
             break;
 
@@ -224,7 +203,6 @@ private:
             {
                 me->CastSpell(target->GetPosition(), SPELL_REVERBERATING_ERUPTION_MARK, false);
                 me->m_Events.AddEventAtOffset([this, target]()
-                {
                 {
                     if (!target)
                         return;
@@ -235,14 +213,37 @@ private:
                         reverberationStalker->RemoveAllAuras();
                         me->CastSpell(reverberationStalker->GetPosition(), SPELL_ECHOING_ANNIHILATION, true);
                     }
-                }, Milliseconds(5100));
+                }, 5100ms);
             }
             events.Repeat(35s);
             break;
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override
+    void CastSeismicUpheaval()
+    {
+        me->m_Events.AddEventAtOffset([this]()
+        {
+            if (!me)
+                return;
+
+            std::list<Player*> playerList;
+            me->GetPlayerListInGrid(playerList, 100.0f, true);
+            for (Player* targets : playerList)
+            {
+                seismicUpheaval++;
+                me->CastSpell(targets, SPELL_SEISMIC_UPHEAVAL_MISSILE, true);
+            }
+
+            if (this->seismicUpheaval != 5)
+                CastSeismicUpheaval();
+
+            if (this->seismicUpheaval == 5)
+                this->seismicUpheaval = 0;
+        }, 1000ms);
+    }
+
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     {
         if (me->GetEntry() != NPC_GENERAL_GRASHAAL)
             return;
@@ -251,12 +252,13 @@ private:
         {
         case SPELL_ECHOING_ANNIHILATION:
         case SPELL_REVERBERATING_ERUPTION_DAMAGE_SUMMON:
-            me->AddAura(SPELL_REVERBERATING_VULNERABILITY, target);
+            if (Unit* unit = target->ToUnit())
+                me->AddAura(SPELL_REVERBERATING_VULNERABILITY, unit);
             break;
         }
     }
 
-    void SummonedCreatureDies(Creature* summon, Unit* /*killer*/)
+    void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
     {
         switch (summon->GetEntry())
         {
@@ -266,7 +268,7 @@ private:
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo = nullptr*/) override
     {
         if (me->HealthBelowPct(50) && !hardenedStoneFormKaal && me->GetEntry() == NPC_GENERAL_KAAL)
         {
@@ -351,10 +353,10 @@ private:
         }
 
         if (Creature* generalGrashaal = me->FindNearestCreature(NPC_GENERAL_GRASHAAL, 150.0f, true))
-            generalGrashaal->AddAura(SPELL_SOLDIERS_OATH);
+            generalGrashaal->AddAura(SPELL_SOLDIERS_OATH, generalGrashaal);
 
         if (Creature* generalKaal = me->FindNearestCreature(NPC_GENERAL_KAAL, 150.0f, true))
-            generalKaal->AddAura(SPELL_SOLDIERS_OATH);
+            generalKaal->AddAura(SPELL_SOLDIERS_OATH, generalKaal);
     }
 };
 
@@ -364,9 +366,9 @@ struct at_anima_orb : public AreaTriggerAI
     at_anima_orb(AreaTrigger* at) : AreaTriggerAI(at) { }
 
 private:
-    bool giveEnergy;
+    bool giveEnergy = false;
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         giveEnergy = false;
     }
@@ -390,8 +392,8 @@ struct npc_prince_renathal_stone_legion : public ScriptedAI
     npc_prince_renathal_stone_legion(Creature* c) : ScriptedAI(c) { }
 
 private:
-    bool shatteringBlastKaal;
-    bool shatteringBlastGrashaal;
+    bool shatteringBlastKaal = false;
+    bool shatteringBlastGrashaal = false;
 
     void Reset() override
     {
@@ -400,6 +402,7 @@ private:
         me->SetMaxPower(POWER_MANA, 100);
         me->SetPower(POWER_MANA, 0);
         shatteringBlastKaal = false;
+        shatteringBlastGrashaal = false;
     }
 
     void DoAction(int32 action) override
@@ -410,15 +413,14 @@ private:
             if (Creature* generalKall = me->FindNearestCreature(NPC_GENERAL_KAAL, 180.0f, true))
             {
                 me->CastSpell(generalKall, SPELL_SHATTERING_BLAST, false);
-                generalKall->m_Events.AddEventAtOffset([this, generalKall]()
-                {
+                me->m_Events.AddEventAtOffset([this, generalKall]()
                 {
                     if (!generalKall)
                         return;
 
                     generalKall->RemoveAura(SPELL_HARDENED_STONEFORM);
                     generalKall->AI()->DoAction(ACTION_PHASE_TWO);
-                }, Milliseconds(5100));
+                }, 5100ms);
             }
             break;
 
@@ -426,15 +428,14 @@ private:
             if (Creature* generalGrashaal = me->FindNearestCreature(NPC_GENERAL_GRASHAAL, 180.0f, true))
             {
                 me->CastSpell(generalGrashaal, SPELL_SHATTERING_BLAST, false);
-                generalGrashaal->m_Events.AddEventAtOffset([this, generalGrashaal]()
-                {
+                me->m_Events.AddEventAtOffset([this, generalGrashaal]()
                 {
                     if (!generalGrashaal)
                         return;
 
                    generalGrashaal->RemoveAura(SPELL_HARDENED_STONEFORM);
                    generalGrashaal->AI()->DoAction(ACTION_PHASE_THREE);
-                }, Milliseconds(5100));
+                }, 5100ms);
             }
             break;
         }
@@ -442,7 +443,7 @@ private:
 
     void UpdateAI(uint32 diff) override
     {
-        if (instance->GetBossState(DATA_STONE_LEGION_GENERALS) != IN_PROGRESS)
+        if (me->GetInstanceScript()->GetBossState(DATA_STONE_LEGION_GENERALS) != IN_PROGRESS)
             return;
 
         if (Creature* generalKaal = me->FindNearestCreature(NPC_GENERAL_KAAL, 180.0f, true))
@@ -479,7 +480,7 @@ struct npc_reverberation_stalker : public ScriptedAI
     void Reset() override
     {
         ScriptedAI::Reset();
-        me->AddAura(SPELL_UNSTABLE_GROUND_APPLY_AT);
+        me->AddAura(SPELL_UNSTABLE_GROUND_APPLY_AT, me);
     }
 };
 

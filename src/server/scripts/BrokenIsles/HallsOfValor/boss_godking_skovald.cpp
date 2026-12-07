@@ -17,6 +17,8 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "GameObject.h"
+#include "Player.h"
+#include "Random.h"
 #include "ScriptMgr.h"
 #include "SpellAuras.h"
 #include "halls_of_valor.h"
@@ -73,7 +75,7 @@ struct boss_god_king_kovald : public BossAI
     boss_god_king_kovald(Creature* creature) : BossAI(creature, DATA_GODKING_SKOVALD)
     {
         me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->SetVisible(false);
     }
 
@@ -86,19 +88,19 @@ struct boss_god_king_kovald : public BossAI
         me->SetReactState(REACT_DEFENSIVE);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
         if (Unit* target = me->GetVictim())
             me->CastSpell(target, SPELL_AEGIS_SHIELD_PLAYER, true);
 
         me->SetWalk(true);
 
-        events.ScheduleEvent(EVENT_CHECK_FOR_AEGIS, 10000);
-        events.ScheduleEvent(EVENT_FELBLAZE_RUSH, 10000);
-        events.ScheduleEvent(EVENT_RAGNAROK, 14000);
-        events.ScheduleEvent(EVENT_SAVAGE_BLADE, 22000);
+        events.ScheduleEvent(EVENT_CHECK_FOR_AEGIS, 10000ms);
+        events.ScheduleEvent(EVENT_FELBLAZE_RUSH, 10000ms);
+        events.ScheduleEvent(EVENT_RAGNAROK, 14000ms);
+        events.ScheduleEvent(EVENT_SAVAGE_BLADE, 22000ms);
     }
 
     bool PlayerHasAegisAura()
@@ -123,7 +125,7 @@ struct boss_god_king_kovald : public BossAI
             Talk(SAY_EVENT_1);
             me->SetWalk(false);
             me->GetMotionMaster()->MovePoint(0, 2402.76f, 528.64f, 748.99f, true);
-            events.ScheduleEvent(EVENT_START_TALK, 25 * IN_MILLISECONDS);
+            events.ScheduleEvent(EVENT_START_TALK, 25s);
         }
     }
 
@@ -145,9 +147,9 @@ struct boss_god_king_kovald : public BossAI
                 case EVENT_AEGIS_OF_AGGRAMAR:
                     me->CastSpell(me, SPELL_AEGIS_OF_AGGRAMAR, true);
                     me->CastSpell(me, SPELL_AEGIS_OF_AGGRAMAR_ABS, true);
-                    me->SummonGameObject(251991, me->GetPosition(), QuaternionData(), 0);
+                    me->SummonGameObject(251991, me->GetPosition(), QuaternionData(), 0s);
 
-                    events.ScheduleEvent(EVENT_SUMMON_AEGIS, 9000);
+                    events.ScheduleEvent(EVENT_SUMMON_AEGIS, 9000ms);
                     break;
 
                 case EVENT_SUMMON_AEGIS:
@@ -159,7 +161,7 @@ struct boss_god_king_kovald : public BossAI
                     break;
 
                 case EVENT_RAGNAROK:
-                    if (roll_chance_i(50))
+                    if (roll_chance(50))
                         Talk(SAY_ETERNAL);
                     else
                         Talk(SAY_POWER);
@@ -169,22 +171,22 @@ struct boss_god_king_kovald : public BossAI
                     break;
 
                 case EVENT_FELBLAZE_RUSH:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 5.0f, true, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 5.0f, true, 0))
                         me->CastSpell(target, SPELL_FELBLAZE_RUSH, true);
                     break;
 
                 case EVENT_CHECK_FOR_AEGIS:
                     if (!PlayerHasAegisAura())
-                        events.ScheduleEvent(EVENT_CLAIM_THE_AEGIS, 1000);
+                        events.ScheduleEvent(EVENT_CLAIM_THE_AEGIS, 1000ms);
                     else
-                        events.ScheduleEvent(EVENT_CHECK_FOR_AEGIS, 1000);
+                        events.ScheduleEvent(EVENT_CHECK_FOR_AEGIS, 1000ms);
                     break;
 
                 case EVENT_CLAIM_THE_AEGIS:
                     me->CastSpell(me, SPELL_CLAIM_THE_AEGIS, true);
                     me->CastSpell(me, SPELL_AEGIS_SHIELD_VISUAL, true);
 
-                    events.ScheduleEvent(EVENT_AEGIS_OF_AGGRAMAR, 1000);
+                    events.ScheduleEvent(EVENT_AEGIS_OF_AGGRAMAR, 1000ms);
                     break;
 
                 case EVENT_SAVAGE_BLADE:
@@ -194,18 +196,18 @@ struct boss_god_king_kovald : public BossAI
                         me->CastSpell(target, SPELL_RAGGED_SLASH, true);
                     }
 
-                    events.ScheduleEvent(EVENT_SAVAGE_BLADE, 12000);
+                    events.ScheduleEvent(EVENT_SAVAGE_BLADE, 12000ms);
                     break;
 
                 case EVENT_START_TALK:
                     Talk(SAY_EVENT_2);
                     me->SetHomePosition(me->GetPosition());
-                    events.ScheduleEvent(EVENT_START_COMBAT, 5 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_START_COMBAT, 5s);
                     break;
 
                 case EVENT_START_COMBAT:
                     me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                    me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                     break;
 
                 default:
@@ -213,7 +215,7 @@ struct boss_god_king_kovald : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -222,13 +224,14 @@ struct npc_aegis_of_aggramar : public ScriptedAI
 {
     npc_aegis_of_aggramar(Creature* creature) : ScriptedAI(creature) { }
 
-    void sGossipHello(Player* player) override
+    bool OnGossipHello(Player* player) override
     {
         player->CastSpell(player, SPELL_AEGIS_SHIELD_PLAYER, true);
         if (player->HasAura(193720))
             player->RemoveAurasDueToSpell(193720);
 
-        me->DespawnOrUnsummon(0);
+        me->DespawnOrUnsummon(0ms);
+        return false;
     }
 
     void Reset() override
@@ -247,7 +250,7 @@ class spell_kovald_ragnarok : public SpellScript
     {
         if (Unit* caster = GetCaster())
             if (WorldLocation* dest = GetHitDest())
-                caster->CastSpell(dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ(), SPELL_RAGNAROK_DAMAGE, true);
+                caster->CastSpell(Position(dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ()), SPELL_RAGNAROK_DAMAGE, true);
     }
 
     void Register() override
@@ -261,7 +264,7 @@ struct areatrigger_aegis_of_aggramar : AreaTriggerAI
 {
     areatrigger_aegis_of_aggramar(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(12000);
     }
@@ -272,7 +275,7 @@ struct areatrigger_aegis_of_aggramar : AreaTriggerAI
             target->CastSpell(target, SPELL_AEGIS_OF_AGGRAMAR_ABS, true);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         target->RemoveAurasDueToSpell(SPELL_AEGIS_OF_AGGRAMAR_ABS);
     }
@@ -289,12 +292,12 @@ class spell_kovald_infernal_flames : public SpellScript
         {
             Position dest;
             caster->GetRandomPoint(dest, 100.0f);
-            caster->CastSpell(dest.GetPositionX(), dest.GetPositionY(), dest.GetPositionZ(), SPELL_INFERNAL_FLAMES_AT, true);
+            caster->CastSpell(dest, SPELL_INFERNAL_FLAMES_AT, true);
 
             if (caster->GetMap()->IsHeroic())
             {
                 caster->CastSpell(caster, 207509, true);
-                caster->CastSpell(dest.GetPositionX(), dest.GetPositionY(), dest.GetPositionZ(), SPELL_FLAME_OF_WOE, true);
+                caster->CastSpell(dest, SPELL_FLAME_OF_WOE, true);
             }
         }
     }
@@ -319,7 +322,7 @@ struct areatrigger_infernal_flames : AreaTriggerAI
             aura->SetDuration(12000);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         target->RemoveAurasDueToSpell(SPELL_INFERNAL_FLAMES_DAMAGE);
     }
@@ -330,6 +333,7 @@ struct npc_flame_of_woe : public ScriptedAI
 {
     npc_flame_of_woe(Creature* creature) : ScriptedAI(creature) { }
 
+    EventMap events;
     ObjectGuid targetGuid;
 
     void Reset() override
@@ -345,7 +349,7 @@ struct npc_flame_of_woe : public ScriptedAI
             me->Attack(target, true);
         }
 
-        events.ScheduleEvent(EVENT_FLAME_OF_WOE, 1000);
+        events.ScheduleEvent(EVENT_FLAME_OF_WOE, 1000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -371,12 +375,12 @@ struct npc_flame_of_woe : public ScriptedAI
             case EVENT_FLAME_OF_WOE:
                 me->CastSpell(me, 193661, true);
 
-                events.ScheduleEvent(EVENT_SUMMON_AEGIS, 1000);
+                events.ScheduleEvent(EVENT_SUMMON_AEGIS, 1000ms);
                 break;
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 

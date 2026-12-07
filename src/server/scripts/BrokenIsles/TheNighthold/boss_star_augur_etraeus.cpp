@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -16,8 +16,28 @@
 
 
 #include "AreaTriggerAI.h"
-#include "the_nighthold.h"
+#include "thenighthold.h"
 #include "Packets/MiscPackets.h"
+
+enum NpcIds
+{
+    NPC_CORONAL_EJECTION    = 103790,
+    NPC_ICE_CRYSTAL         = 114841, // unknown (not present in this build's data), value used only for spawn/despawn
+    NPC_EYE_OF_THE_VOID     = 109088,
+};
+
+enum DataIds
+{
+    DATA_ETRAEUS                               = 10, // > thenighthold.h 1..3
+    DATA_STAR_AUGUR_ETRAEUS_PHASE              = 11,
+    DATA_STAR_AUGUR_ETRAEUS_GRAVITY_PULL_COUNTER = 12,
+};
+
+enum EventIds
+{
+    EVENT_1 = 1,
+    EVENT_2 = 2,
+};
 
 enum Spells
 {
@@ -119,14 +139,10 @@ inline void SetZoneOverrideLight(Creature* creature, uint32 areaLightID, uint32 
     overrideLight.TransitionMilliseconds = fadeInTime;
     overrideLight.Write();
 
-    auto const& playerList = creature->GetMap()->GetPlayers();
-    if (playerList.isEmpty())
-        return;
-
-    std::list<Player*> temp;
-    for (auto& itr : playerList)
-        if (auto player = itr.getSource())
-            player->SendDirectMessage(overrideLight.GetRawPacket());
+    creature->GetMap()->DoOnPlayers([&](Player* player)
+{
+    player->SendDirectMessage(overrideLight.GetRawPacket());
+});
 }
 
 //103758
@@ -136,8 +152,7 @@ struct boss_star_augur_etraeus : BossAI
     {
         PhaseID = Phase0;
         me->SetUnitMovementFlags(MOVEMENTFLAG_DISABLE_GRAVITY | MOVEMENTFLAG_ROOT);
-        me->SetAnimKitId(1626);
-        me->SetUnitFlag2(UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_UNK5);
+        me->SetUnitFlag2(UNIT_FLAG2_REGENERATE_POWER);
         me->SetUnitFlag(UNIT_FLAG_REMOVE_CLIENT_CONTROL); // hack btw
         me->SetReactState(REACT_DEFENSIVE);
 
@@ -153,6 +168,9 @@ struct boss_star_augur_etraeus : BossAI
     uint8 HealthPct = 0;
     uint8 conjunctionCount = 0;
     uint8 ejectionCount = 0;
+
+    bool IsMythicRaid() const { return me->GetMap()->IsMythic(); }
+    bool IsHeroicPlusRaid() const { return me->GetMap()->GetDifficultyID() >= DIFFICULTY_MYTHIC; }
 
     void ScheduleTasks() override
     {
@@ -195,12 +213,12 @@ struct boss_star_augur_etraeus : BossAI
             .Schedule(Seconds(2), Phase1, [this](TaskContext context)
         {
             context.Repeat();
-            DoCastTopAggro(SpellIceBurst);
+            DoCastVictim(SpellIceBurst);
         })
             .Schedule(Seconds(21), Phase1, [this](TaskContext context)
         {
             context.Repeat(Seconds(28));
-            DoCastTopAggro(SpellGravitationalPull);
+            DoCastVictim(SpellGravitationalPull);
         })
             .Schedule(Seconds(12), Phase1, [this](TaskContext context)
         {
@@ -253,7 +271,7 @@ struct boss_star_augur_etraeus : BossAI
             .Schedule(Seconds(30), Phase2, [this](TaskContext context)
         {
             context.Repeat();
-            DoCastTopAggro(SpellGravitationalPull);
+            DoCastVictim(SpellGravitationalPull);
         })
             .Schedule(Seconds(7), Phase2, [this](TaskContext context)
         {
@@ -293,7 +311,7 @@ struct boss_star_augur_etraeus : BossAI
             .Schedule(Seconds(2), Phase3, [this](TaskContext context)
         {
             context.Repeat(Milliseconds(2500));
-            if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 150.f, true))
+            if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 150.f, true))
                 DoCast(target, SpellVoidBurst);
         })
             .Schedule(Milliseconds(10), Phase3, [this](TaskContext /*context*/)
@@ -311,7 +329,7 @@ struct boss_star_augur_etraeus : BossAI
             .Schedule(Seconds(30), Phase3, [this](TaskContext context)
         {
             context.Repeat(Seconds(65));
-            DoCastTopAggro(SpellGravitationalPull);
+            DoCastVictim(SpellGravitationalPull);
         })
             .Schedule(Seconds(6), Phase3, [this](TaskContext context)
         {
@@ -352,8 +370,8 @@ struct boss_star_augur_etraeus : BossAI
                 context.Repeat(Seconds(!conjunctionCount ? 42 : 58));
                 Position pos;
                 float orientation = urand(0,1) ? frand(0.0f, 3.13f) : frand(4.58f, 6.28f);
-                centrPos.SimplePosXYRelocationByAngle(pos, 32.0f, orientation);
-                float angle = pos.GetAngle(me);
+                pos.Relocate(centrPos.GetPositionX() + std::cos(orientation) * 32.0f, centrPos.GetPositionY() + std::sin(orientation) * 32.0f, centrPos.GetPositionZ());
+                float angle = std::atan2(me->GetPositionY() - pos.GetPositionY(), me->GetPositionX() - pos.GetPositionX());
                 me->SummonCreature(NPC_EYE_OF_THE_VOID, pos.GetPositionX(), pos.GetPositionY(), 196.74f, angle);
             });
         }
@@ -377,7 +395,7 @@ struct boss_star_augur_etraeus : BossAI
     void ModerateGoVisuals(bool close = false)
     {
         if (auto go = me->FindNearestGameObject(251401, 100.0f))
-            go->EnableOrDisableGo(!close);
+            go->SetGoState(close ? GO_STATE_ACTIVE : GO_STATE_READY);
     }
 
     void ChangePhase()
@@ -391,7 +409,7 @@ struct boss_star_augur_etraeus : BossAI
         instance->SetData(DATA_STAR_AUGUR_ETRAEUS_PHASE, PhaseID);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& /*damage*/, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& /*damage*/, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
     {
         if (!me->HealthBelowPct(HealthPct))
             return;
@@ -411,7 +429,7 @@ struct boss_star_augur_etraeus : BossAI
         }
     }
 
-    void SpellFinishCast(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -440,7 +458,8 @@ struct boss_star_augur_etraeus : BossAI
                         CallPhase3Tasks();
                         ModerateGoVisuals();
                         DoCast(me, SpellVoidShiftAT_2, true);
-                        me->RemoveAreaObject(SpellFelFlameAtSpawn);
+                        for (AreaTrigger* at : me->GetAreaTriggers(SpellFelFlameAtSpawn))
+                            at->Remove();
                         me->RemoveAurasDueToSpell(SPELL_FEL_EMBER_AURA);
                         break;
                     default:
@@ -453,10 +472,11 @@ struct boss_star_augur_etraeus : BossAI
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         if (spell->Id == SpellVoidNova)
-            DoCast(target, SpellVoidBurstDot, true);
+            if (Unit* unitTarget = target->ToUnit())
+                DoCast(unitTarget, SpellVoidBurstDot, true);
     }
 
     uint32 GetData(uint32 type) const override
@@ -474,7 +494,7 @@ struct boss_star_augur_etraeus : BossAI
         if (!who->IsPlayer())
             return;
 
-        Talk({ 3, 4, 5 });
+        Talk(urand(3, 5));
     }
 
     void Reset() override
@@ -486,12 +506,11 @@ struct boss_star_augur_etraeus : BossAI
         conjunctionCount = 0;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
-        _EnterCombat();
-        me->SetAnimKitId(10447);
+        _JustEngagedWith(me->GetVictim());
         me->RemoveAura(SpellPreCombatVisual);
-        me->SetUnitFlag2(UNIT_FLAG2_NONE);
+        me->RemoveUnitFlag2(UNIT_FLAG2_REGENERATE_POWER);
         SetZoneOverrideLight(me, 7008, 0, 5000);
         Talk(0);
     }
@@ -505,14 +524,14 @@ struct boss_star_augur_etraeus : BossAI
         RemoveDebuffs();
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
         SetZoneOverrideLight(me, 7008, 0, 3000);
         ModerateGoVisuals(true);
         RemoveDebuffs();
 
         _DespawnAtEvade(Seconds(15));
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
     }
 
     void UpdateAI(uint32 diff) override
@@ -531,11 +550,11 @@ struct npc_coronal_ejection : ScriptedAI
         me->SetReactState(REACT_PASSIVE);
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         if (!instance || instance->GetBossState(DATA_ETRAEUS) != IN_PROGRESS)
         {
-            me->DespawnOrUnsummon(100);
+            me->DespawnOrUnsummon(100ms);
             return;
         }
 
@@ -551,16 +570,16 @@ struct npc_coronal_ejection : ScriptedAI
                 switch (phaseId)
                 {
                     case Phase0:
-                        me->CastSpell(me, SpellCoronalEjectionDmg, true, nullptr, nullptr, summoner->GetGUID());
+                        me->CastSpell(me, SpellCoronalEjectionDmg, CastSpellExtraArgs(true).SetOriginalCaster(summoner->GetGUID()));
                         break;
                     case Phase1:
-                        me->CastSpell(me, SpellIcyEjection, true, nullptr, nullptr, summoner->GetGUID());
+                        me->CastSpell(me, SpellIcyEjection, CastSpellExtraArgs(true).SetOriginalCaster(summoner->GetGUID()));
                         break;
                     case Phase2:
-                        me->CastSpell(me, SpellFelEjection, true, nullptr, nullptr, summoner->GetGUID());
+                        me->CastSpell(me, SpellFelEjection, CastSpellExtraArgs(true).SetOriginalCaster(summoner->GetGUID()));
                         break;
                     case Phase3:
-                        me->CastSpell(me, SpellVoidEruption, true, nullptr, nullptr, summoner->GetGUID());
+                        me->CastSpell(me, SpellVoidEruption, CastSpellExtraArgs(true).SetOriginalCaster(summoner->GetGUID()));
                         context.Repeat(Seconds(11));
                         break;
                 }
@@ -601,7 +620,7 @@ struct npc_star_augur_thing_that_should_not_be : ScriptedAI
         scheduler.CancelAll();
     }
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SpellVoidShiftAT, true);
     }
@@ -611,10 +630,10 @@ struct npc_star_augur_thing_that_should_not_be : ScriptedAI
         if (!UpdateVictim())
             return;
 
-        scheduler.Update(diff, std::bind(&ScriptedAI::DoMeleeAttackIfReady, this, SPELL_SCHOOL_MASK_NORMAL));
+        me->DoMeleeAttackIfReady();
     }
 
-    void EnterCombat(Unit* /*attacker*/) override
+    void JustEngagedWith(Unit* /*attacker*/) override
     {
         if (instance)
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me, 2);
@@ -632,14 +651,14 @@ struct npc_star_augur_thing_that_should_not_be : ScriptedAI
         if (instance)
             instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
 
-        me->DespawnOrUnsummon(100);
+        me->DespawnOrUnsummon(100ms);
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
         if (instance)
             instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-        me->DespawnOrUnsummon(100);
+        me->DespawnOrUnsummon(100ms);
     }
 
 private:
@@ -652,12 +671,12 @@ struct npc_augur_voidling : ScriptedAI
 {
     explicit npc_augur_voidling(Creature* creature) : ScriptedAI(creature) {}
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         if (summoner)
-            me->CastSpell(me, SpellBurstingVoid, true, nullptr, nullptr, summoner->GetGUID());
+            me->CastSpell(me, SpellBurstingVoid, CastSpellExtraArgs(true).SetOriginalCaster(summoner->GetGUID()));
 
-        DoZoneInCombat(me, 100.0f);
+        DoZoneInCombat(me);
     }
 
     void UpdateAI(uint32 diff) override
@@ -665,7 +684,7 @@ struct npc_augur_voidling : ScriptedAI
         if (!UpdateVictim())
             return;
 
-        scheduler.Update(diff, std::bind(&ScriptedAI::DoMeleeAttackIfReady, this, SPELL_SCHOOL_MASK_NORMAL));
+        me->DoMeleeAttackIfReady();
     }
 
 private:
@@ -680,10 +699,9 @@ struct npc_augur_eye_of_the_void : ScriptedAI
         me->SetReactState(REACT_PASSIVE);
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         me->CastSpell(me, SPELL_VOID_DISSOLVE_IN, TriggerCastFlags(TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE));
-        me->SetAnimKitId(11133);
 
         ObjectGuid summonerGUID = summoner->GetGUID();
         scheduler
@@ -693,7 +711,7 @@ struct npc_augur_eye_of_the_void : ScriptedAI
             {
                 if (InstanceScript* instance = me->GetInstanceScript())
                     if (Creature* augur = instance->instance->GetCreature(instance->GetGuidData(DATA_ETRAEUS)))
-                        summoner->CastSpell(summoner, SPELL_WORLD_DEVOURING_FORCE, false, nullptr, nullptr, augur->GetGUID());
+                        summoner->CastSpell(summoner, SPELL_WORLD_DEVOURING_FORCE, CastSpellExtraArgs(false).SetOriginalCaster(augur->GetGUID()));
             }
         })
             .Schedule(Seconds(9), [this, summoner](TaskContext context)
@@ -723,21 +741,22 @@ struct npc_augur_remnant_of_the_void : ScriptedAI
     explicit npc_augur_remnant_of_the_void(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetSpeed(MOVE_RUN, 0.6f, true);
+        me->SetSpeed(MOVE_RUN, 0.6f);
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        events.RescheduleEvent(EVENT_1, 1000);
-        events.RescheduleEvent(EVENT_2, 5000);
+        events.RescheduleEvent(EVENT_1, 1000ms);
+        events.RescheduleEvent(EVENT_2, 5000ms);
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         if (spell->Id == SPELL_DEVOURING_REMNANT_FILTER)
         {
-            me->SetFacingTo(target);
-            DoCast(target, SPELL_DEVOURING_REMNANT_CHANELL, true);
+            me->SetFacingToObject(target);
+            if (Unit* unitTarget = target->ToUnit())
+                DoCast(unitTarget, SPELL_DEVOURING_REMNANT_CHANELL, true);
         }
     }
 
@@ -751,8 +770,9 @@ struct npc_augur_remnant_of_the_void : ScriptedAI
             {
                 case EVENT_1:
                 {
+                    float angle = frand(0.0f, 6.28f);
                     Position pos;
-                    centrPos.SimplePosXYRelocationByAngle(pos, 25.0f, frand(0.0f, 6.28f));
+                    pos.Relocate(centrPos.GetPositionX() + std::cos(angle) * 25.0f, centrPos.GetPositionY() + std::sin(angle) * 25.0f, centrPos.GetPositionZ());
                     me->GetMotionMaster()->MovePoint(1, pos);
                     break;
                 }
@@ -760,8 +780,8 @@ struct npc_augur_remnant_of_the_void : ScriptedAI
                     me->StopMoving();
                     events.CancelEvent(EVENT_1);
                     DoCast(SPELL_DEVOURING_REMNANT_FILTER);
-                    events.RescheduleEvent(EVENT_1, 8000);
-                    events.RescheduleEvent(EVENT_2, 16000);
+                    events.RescheduleEvent(EVENT_1, 8000ms);
+                    events.RescheduleEvent(EVENT_2, 16000ms);
                     break;
             }
         }
@@ -868,11 +888,11 @@ class spell_star_augur_icy_ejection : public AuraScript
             if (instance->GetBossState(DATA_ETRAEUS) != IN_PROGRESS)
                 return;
 
-            if (Creature* etraeus = Creature::GetCreature(*GetTarget(), instance->GetGuidData(DATA_ETRAEUS)))
+            if (Creature* etraeus = ObjectAccessor::GetCreature(*GetTarget(), instance->GetGuidData(DATA_ETRAEUS)))
             {
                 GetTarget()->CastSpell(GetTarget(), SpellShatter, true);
 
-                if (GetTarget()->GetMap()->IsMythicRaid())
+                if (GetTarget()->GetMap()->IsMythic())
                     if (auto crystal = etraeus->SummonCreature(NPC_ICE_CRYSTAL, GetTarget()->GetPosition()))
                         crystal->CastSpell(crystal, SPELL_ICE_CRYSTAL_AURA, true);
             }
@@ -901,7 +921,7 @@ class spell_star_augur_fel_ejection_filter : public SpellScript
 
         for (auto const& target : targets)
             if (Player* player = target->ToPlayer())
-                if (!player->isInTankSpec() && !player->HasAura(GetSpellInfo()->Id))
+                if (player->GetPrimarySpecializationEntry() && player->GetPrimarySpecializationEntry()->GetRole() != ChrSpecializationRole::Tank && !player->HasAura(GetSpellInfo()->Id))
                     tempList.push_back(target);
 
         targets.clear();
@@ -909,7 +929,7 @@ class spell_star_augur_fel_ejection_filter : public SpellScript
 
         if (!targets.empty())
         {
-            targets.sort(Trinity::UnitSortDistance(true, GetCaster()));
+            targets.sort(Trinity::ObjectDistanceOrderPred(GetCaster()));
 
             if (targets.size() > 3)
                 targets.resize(3);
@@ -936,7 +956,7 @@ class spell_star_augur_fel_ejection : public AuraScript
                 return;
 
             if (auto target = GetTarget())
-                if (Creature* etraeus = Creature::GetCreature(*target, instance->GetGuidData(DATA_ETRAEUS)))
+                if (Creature* etraeus = ObjectAccessor::GetCreature(*target, instance->GetGuidData(DATA_ETRAEUS)))
                     etraeus->CastSpell(target, SpellFelFlameAtSpawn, true);
         }
     }
@@ -954,13 +974,19 @@ class spell_star_augur_etraeus_fel_impact : public SpellScript
 
     void HandleScript(SpellEffIndex /*effIndex*/)
     {
-        std::list<AreaTrigger*> list;
-        GetHitUnit()->GetAreaTriggerListWithEntryInGrid(list, AreaTiggerFelFlameID, 5.0f);
+        if (!GetCaster() || !GetHitUnit())
+            return;
+
+        std::vector<AreaTrigger*> list = GetCaster()->GetAreaTriggers([=](AreaTrigger const* at)
+        {
+            return at->GetCreateProperties() && at->GetCreateProperties()->Id.Id == AreaTiggerFelFlameID;
+        });
+
         if (list.empty())
             return;
 
         for (auto itr : list)
-            itr->Despawn();
+            itr->Remove();
     }
 
     void Register() override
@@ -985,8 +1011,8 @@ class spell_star_augur_void_ejection_aura : public AuraScript
                 return;
 
             if (auto target = GetTarget())
-                if (Creature* etraeus = Creature::GetCreature(*target, instance->GetGuidData(DATA_ETRAEUS)))
-                    target->CastSpell(target, SpellVoidEruption, true, nullptr, nullptr, etraeus->GetGUID());
+                if (Creature* etraeus = ObjectAccessor::GetCreature(*target, instance->GetGuidData(DATA_ETRAEUS)))
+                    target->CastSpell(target, SpellVoidEruption, CastSpellExtraArgs(true).SetOriginalCaster(etraeus->GetGUID()));
         }
     }
 
@@ -1038,7 +1064,7 @@ class spell_star_augur_void_burst_dot : public AuraScript
         if (instance->GetBossState(DATA_ETRAEUS) != IN_PROGRESS)
             return;
 
-        Creature* etraeus = Creature::GetCreature(*owner, instance->GetGuidData(DATA_ETRAEUS));
+        Creature* etraeus = ObjectAccessor::GetCreature(*owner, instance->GetGuidData(DATA_ETRAEUS));
         if (!etraeus)
             return;
 
@@ -1051,24 +1077,25 @@ class spell_star_augur_void_burst_dot : public AuraScript
             stackCount = stackCount / 2;
 
         std::list<ObjectGuid> GUIDList;
-        std::list<HostileReference*> threatList = etraeus->getThreatManager().getThreatList();
-        for (auto const& ref : threatList)
-            if (Player::GetPlayer(*owner, ref->getUnitGuid()))
-                if (ref->getUnitGuid() != owner->GetGUID())
-                    GUIDList.push_back(ref->getUnitGuid());
+        for (auto const& ref : etraeus->GetThreatManager().GetModifiableThreatList())
+        {
+            Unit* victim = ref->GetVictim();
+            if (victim && victim->IsPlayer() && victim != owner)
+                GUIDList.push_back(victim->GetGUID());
+        }
 
         if (GUIDList.size() > 2)
-            Trinity::Containers::RandomResizeList(GUIDList, 2);
+            Trinity::Containers::RandomResize(GUIDList, 2);
 
         if (GUIDList.empty())
             return;
 
         for (auto const& guid : GUIDList)
         {
-            if (auto target = Unit::GetUnit(*owner, guid))
+            if (auto target = ObjectAccessor::GetUnit(*owner, guid))
             {
                 if (!target->HasAura(SpellVoidBurstDot))
-                    etraeus->CastCustomSpell(SpellVoidBurstDot, SPELLVALUE_AURA_STACK, stackCount, target, true);
+                    etraeus->CastSpell(target, SpellVoidBurstDot, CastSpellExtraArgs(true).AddSpellMod(SPELLVALUE_AURA_STACK, stackCount));
                 else if (Aura* _aura = target->GetAura(SpellVoidBurstDot))
                     _aura->ModStackAmount(stackCount);
 
@@ -1104,9 +1131,9 @@ class spell_star_augur_frigid_nova_dmg_trigger : public SpellScript
         if (InstanceScript* instance = GetCaster()->GetInstanceScript())
             if (Creature* augur = instance->instance->GetCreature(instance->GetGuidData(DATA_ETRAEUS)))
             {
-                auto baseDamage = GetSpellInfo()->GetEffect(EFFECT_0, GetCaster()->GetMap()->GetDifficultyID())->CalcValue();
-                auto damage = count ? baseDamage / count : baseDamage;
-                augur->CastCustomSpell(GetCaster(), SpellFrigidNoveDamage, &damage, NULL, NULL, true);
+int32 baseDamage = GetSpellInfo()->GetEffect(EFFECT_0).CalcValueAsInt();
+                int32 damage = count ? baseDamage / count : baseDamage;
+                augur->CastSpell(GetCaster(), SpellFrigidNoveDamage, CastSpellExtraArgs(true).AddSpellBP0(damage));
             }
     }
 
@@ -1196,7 +1223,7 @@ class spell_augur_grand_conjunction : public SpellScript
             case 1:
             {
                 if (playerList.size() > 8)
-                    Trinity::Containers::RandomResizeList(playerList, 8);
+                    Trinity::Containers::RandomResize(playerList, 8);
 
                 while (playerList.size() > 1)
                 {
@@ -1213,7 +1240,7 @@ class spell_augur_grand_conjunction : public SpellScript
             case 2:
             {
                 if (playerList.size() > 12)
-                    Trinity::Containers::RandomResizeList(playerList, 12);
+                    Trinity::Containers::RandomResize(playerList, 12);
 
                 while (playerList.size() > 1)
                 {
@@ -1237,7 +1264,7 @@ class spell_augur_grand_conjunction : public SpellScript
             case 3:
             {
                 if (playerList.size() > 16)
-                    Trinity::Containers::RandomResizeList(playerList, 16);
+                    Trinity::Containers::RandomResize(playerList, 16);
 
                 while (playerList.size() > 1)
                 {
@@ -1287,53 +1314,9 @@ class spell_star_augur_star_sign : public AuraScript
         GetTarget()->CastSpell(GetTarget(), SPELL_GRAND_TRINE, true);
     }
 
-    //Hack
-    void OnUpdate(uint32 diff, AuraEffect* aurEff)
-    {
-        if (tickTimer)
-        {
-            if (tickTimer <= diff)
-            {
-                tickTimer = 500;
-
-                auto player = GetUnitOwner();
-                if (!player)
-                    return;
-
-                std::list<Player*> playerList;
-                player->GetPlayerListInGrid(playerList, 2.0f);
-
-                for (auto const& affectedTarget : playerList)
-                {
-                    if (player->GetGUID() == affectedTarget->GetGUID())
-                        continue;
-
-                    for (auto id : StarSignSpell)
-                    {
-                        if (GetId() == id && affectedTarget->HasAura(id))
-                        {
-                            affectedTarget->RemoveAurasDueToSpell(id);
-                            aurEff->GetBase()->Remove(AURA_REMOVE_BY_DEFAULT);
-                            return;
-                        }
-                        else if (GetId() != id && affectedTarget->HasAura(id))
-                        {
-                            affectedTarget->RemoveAurasDueToSpell(id, ObjectGuid::Empty, 0, AURA_REMOVE_BY_EXPIRE);
-                            aurEff->GetBase()->Remove(AURA_REMOVE_BY_EXPIRE);
-                            return;
-                        }
-                    }
-                }
-            }
-            else
-                tickTimer -= diff;
-        }
-    }
-    
     void Register() override
     {
-        OnEffectRemove += AuraEffectRemoveFn(spell_star_augur_star_sign::OnRemove, EFFECT_0, SPELL_AURA_CREATE_AREATRIGGER, AURA_EFFECT_HANDLE_REAL);
-        OnEffectUpdate += AuraEffectUpdateFn(spell_star_augur_star_sign::OnUpdate, EFFECT_0, SPELL_AURA_CREATE_AREATRIGGER);
+        OnEffectRemove += AuraEffectRemoveFn(spell_star_augur_star_sign::OnRemove, EFFECT_0, SPELL_AURA_AREA_TRIGGER, AURA_EFFECT_HANDLE_REAL);
     }
 };
 
@@ -1351,14 +1334,14 @@ class spell_augur_devouring_remnant_filter : public SpellScript
 
     void HandleDamage(SpellEffIndex /*effIndex*/)
     {
-        auto baseDamage = GetSpellInfo()->GetEffect(EFFECT_0, GetCaster()->GetMap()->GetDifficultyID())->CalcValue();
-        auto damage = count ? baseDamage / count : baseDamage;
+        int32 baseDamage = GetSpellInfo()->GetEffect(EFFECT_0).CalcValueAsInt();
+        int32 damage = count ? baseDamage / count : baseDamage;
         SetHitDamage(damage);
     }
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_augur_devouring_remnant_filter::FilterTargets, EFFECT_0, TARGET_UNIT_ENEMY_BETWEEN_DEST);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_augur_devouring_remnant_filter::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
         OnEffectHitTarget += SpellEffectFn(spell_augur_devouring_remnant_filter::HandleDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
@@ -1373,7 +1356,7 @@ class spell_augur_devouring_remnant : public AuraScript
         if (!GetCaster() || !GetTarget() || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE)
             return;
 
-        GetCaster()->SetFacingTo(GetTarget());
+        GetCaster()->SetFacingToObject(GetTarget());
         GetCaster()->CastSpell(GetTarget(), SPELL_DEVOURING_REMNANT_DMG, true);
     }
 
@@ -1390,7 +1373,7 @@ class spell_augur_fel_ember : public SpellScript
     
     void HandleScript(SpellEffIndex effIndex)
     {
-        if (!GetCaster() || !GetCaster()->isInCombat())
+        if (!GetCaster() || !GetCaster()->IsInCombat())
             return;
 
         if (InstanceScript* instance = GetCaster()->GetInstanceScript())
@@ -1412,33 +1395,25 @@ struct at_augur_absolute_zero : AreaTriggerAI
 {
     at_augur_absolute_zero(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) {}
 
-    void ActionOnUpdate(GuidList& affectedPlayers) override
+    void OnUnitEnter(Unit* unit) override
     {
         Unit* caster = at->GetCaster();
         if (!caster || caster->IsPlayer())
             return;
 
         Unit* target = at->GetTarget();
-        if (!target)
+        if (!target || !unit || !unit->IsPlayer())
             return;
 
-        if (affectedPlayers.size() > 1)
-        {
-            for (GuidList::iterator itr = affectedPlayers.begin(); itr != affectedPlayers.end(); ++itr)
-            {
-                if (Unit* affectedTarget = ObjectAccessor::GetUnit(*at, *itr))
-                {
-                    if (target->GetGUID() == affectedTarget->GetGUID())
-                        continue;
+        if (target->GetGUID() == unit->GetGUID())
+            return;
 
-                    if (affectedTarget->HasAura(SpellChilled))
-                        caster->CastSpell(affectedTarget, SpellFrozenSolid, true);
-                    else
-                        caster->CastSpell(affectedTarget, SpellChilled, true);
-                }
-            }
-            target->RemoveAurasDueToSpell(SpellAbsoluteZero);
-        }
+        if (unit->HasAura(SpellChilled))
+            caster->CastSpell(unit, SpellFrozenSolid, true);
+        else
+            caster->CastSpell(unit, SpellChilled, true);
+
+        target->RemoveAurasDueToSpell(SpellAbsoluteZero);
     }
 };
 
@@ -1473,37 +1448,29 @@ struct at_augur_star_sign : AreaTriggerAI
         return false;
     } */
 
-    void ActionOnUpdate(GuidList& affectedPlayers) override
+    void OnUnitEnter(Unit* unit) override
     {
         auto player = at->GetTarget();
-        if (!player)
+        if (!player || !unit)
             return;
 
-        if (affectedPlayers.empty())
+        auto affectedTarget = unit->ToPlayer();
+        if (!affectedTarget || player->GetGUID() == affectedTarget->GetGUID())
             return;
 
-        for (auto guid : affectedPlayers)
+        for (auto id : StarSignSpell)
         {
-            if (auto affectedTarget = ObjectAccessor::GetUnit(*at, guid))
+            if (at->GetSpellId() == id && affectedTarget->HasAura(id))
             {
-                if (player->GetGUID() == affectedTarget->GetGUID())
-                    continue;
-
-                for (auto id : StarSignSpell)
-                {
-                    if (at->GetSpellId() == id && affectedTarget->HasAura(id))
-                    {
-                        affectedTarget->RemoveAurasDueToSpell(id);
-                        player->RemoveAurasDueToSpell(id);
-                        return;
-                    }
-                    else if (at->GetSpellId() != id && affectedTarget->HasAura(id))
-                    {
-                        affectedTarget->RemoveAurasDueToSpell(id, ObjectGuid::Empty, 0, AURA_REMOVE_BY_EXPIRE);
-                        player->RemoveAurasDueToSpell(at->GetSpellId(), ObjectGuid::Empty, 0, AURA_REMOVE_BY_EXPIRE);
-                        return;
-                    }
-                }
+                affectedTarget->RemoveAurasDueToSpell(id);
+                player->RemoveAurasDueToSpell(id);
+                return;
+            }
+            else if (at->GetSpellId() != id && affectedTarget->HasAura(id))
+            {
+                affectedTarget->RemoveAurasDueToSpell(id, ObjectGuid::Empty, 0, AURA_REMOVE_BY_EXPIRE);
+                player->RemoveAurasDueToSpell(at->GetSpellId(), ObjectGuid::Empty, 0, AURA_REMOVE_BY_EXPIRE);
+                return;
             }
         }
     }
@@ -1518,20 +1485,20 @@ void AddSC_boss_star_augur_etraeus()
     RegisterCreatureAI(npc_augur_eye_of_the_void);
     RegisterCreatureAI(npc_augur_remnant_of_the_void);
     RegisterSpellScript(spell_star_augur_etraeus_coronal_ejection_trigger);
-    RegisterAuraScript(spell_star_augur_gravity_pull);
-    RegisterAuraScript(spell_star_augur_icy_ejection);
+    RegisterSpellScript(spell_star_augur_gravity_pull);
+    RegisterSpellScript(spell_star_augur_icy_ejection);
     RegisterSpellAndAuraScriptPair(spell_star_augur_fel_ejection_filter, spell_star_augur_fel_ejection);
     RegisterSpellScript(spell_star_augur_etraeus_fel_impact);
-    RegisterAuraScript(spell_star_augur_void_ejection_aura);
+    RegisterSpellScript(spell_star_augur_void_ejection_aura);
     RegisterSpellScript(spell_star_augur_void_burst);
-    RegisterAuraScript(spell_star_augur_void_burst_dot);
+    RegisterSpellScript(spell_star_augur_void_burst_dot);
     RegisterSpellScript(spell_star_augur_frigid_nova_dmg_trigger);
     RegisterSpellScript(spell_star_augur_fel_nova_dmg);
     RegisterSpellScript(spell_augur_witness_the_void);
     RegisterSpellScript(spell_augur_grand_conjunction);
-    RegisterAuraScript(spell_star_augur_star_sign);
+    RegisterSpellScript(spell_star_augur_star_sign);
     RegisterSpellScript(spell_augur_devouring_remnant_filter);
-    RegisterAuraScript(spell_augur_devouring_remnant);
+    RegisterSpellScript(spell_augur_devouring_remnant);
     RegisterSpellScript(spell_augur_fel_ember);
     RegisterAreaTriggerAI(at_augur_absolute_zero);
     //RegisterAreaTriggerAI(at_augur_star_sign);

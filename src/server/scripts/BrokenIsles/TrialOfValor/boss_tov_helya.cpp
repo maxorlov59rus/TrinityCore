@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -116,7 +116,12 @@ enum Events
     EVENT_FURY_OF_THE_MAW_CLEAN_AT  = 9,
     EVENT_REANIMATION               = 10,
     EVENT_SUMMON_SKELETION          = 11,
-    EVENT_BOAT                      = 12
+    EVENT_BOAT                      = 12,
+    EVENT_1                         = 13,
+    EVENT_2                         = 14,
+    EVENT_3                         = 15,
+    EVENT_4                         = 16,
+    EVENT_5                         = 17
 };
 
 enum Phase
@@ -124,6 +129,12 @@ enum Phase
     PHASE_1 = 1,
     PHASE_2,
     PHASE_3
+};
+
+enum Actions
+{
+    ACTION_1 = 1,
+    ACTION_2
 };
 
 Position const Pos_AncientBonethrall[3] =
@@ -225,7 +236,7 @@ struct boss_helya_tov : BossAI
         me->RemoveAllAuras();
         me->AddUnitState(UNIT_STATE_ROOT);
         me->SetReactState(REACT_AGGRESSIVE);
-        me->RemoveAllAreaObjects();
+        me->RemoveAllAreaTriggers();
         DoCast(SpellHelyaBluePower);
         RemoveAllDebaffsOnPlayer();
         playerGuid.Clear();
@@ -244,7 +255,7 @@ struct boss_helya_tov : BossAI
         FuryOfTheMawTrash   = false;
         FuryOfTheMaw        = false;
 
-        events.RescheduleEvent(EVENT_REANIMATION, 1000);
+        events.RescheduleEvent(EVENT_REANIMATION, 1000ms);
     }
 
     void RemoveAllDebaffsOnPlayer()
@@ -270,7 +281,7 @@ struct boss_helya_tov : BossAI
 
     void Intro()
     {
-        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
 
         if (instance->GetBossState(Data::BossIDs::HelyaID) != DONE)
         {
@@ -290,9 +301,9 @@ struct boss_helya_tov : BossAI
         }
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         StartEvents(PHASE_1);
         _checkEvadeTimer = 1500;
     }
@@ -300,19 +311,19 @@ struct boss_helya_tov : BossAI
     void JustDied(Unit* /*killer*/) override
     {
         Talk(SAY_DEATH);
-        instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, 2008);
-        me->RemoveAllAreaObjects();
+        instance->DoUpdateCriteria(CriteriaType::DefeatDungeonEncounter, 2008);
+        me->RemoveAllAreaTriggers();
         RemoveAllDebaffsOnPlayer();
         DespawnAllSummons();
         _JustDied();
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
         Talk(SAY_INTRO_1);
         me->NearTeleportTo(524.031f, 699.055f, 5.17631f, 4.29875f);
 
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(EvadeReason::Other);
     }
 
     void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
@@ -342,72 +353,69 @@ struct boss_helya_tov : BossAI
         if (trashDiedCount == 26 && eventPhase == 0)
         {
             Talk(SAY_INTRO_3);
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
         }
 
         if (trashPhase2Count == 9 && eventPhase == PHASE_2)
             StartEvents(PHASE_3);
     }
 
-    void SetPower(Powers power, int32 value) override
+    void HandlePowerCap()
     {
-        if (power == POWER_ENERGY)
+        if (me->GetPower(POWER_ENERGY) >= 100)
         {
-            if (value == 100 && eventPhase == PHASE_1)
+            if (eventPhase == PHASE_1)
             {
                 if (!me->HasUnitState(UNIT_STATE_CASTING))
                 {
                     DoCast(SpellBilewaterBreath);
                     Talk(SAY_BILEWATER_BREATH);
-                    me->AddDelayedEvent(500, [=]() -> void { me->SetPower(POWER_ENERGY, 0); });
+                    me->SetPower(POWER_ENERGY, 0);
                 }
             }
 
-            if (value == 100 && eventPhase == PHASE_3)
+            if (eventPhase == PHASE_3)
             {
                 if (!me->HasUnitState(UNIT_STATE_CASTING))
                 {
                     DoCast(SpellCorruptedBreath);
                     Talk(SAY_CORRUPTED_BREATH);
-                    me->AddDelayedEvent(500, [=]() -> void { me->SetPower(POWER_ENERGY, 0); });
+                    me->SetPower(POWER_ENERGY, 0);
                 }
             }
         }
 
-        if (power == POWER_ALTERNATE)
+        if (me->GetPower(POWER_ALTERNATE_ENCOUNTER) >= 100)
         {
-            if (value == 100)
+            if (!me->HasUnitState(UNIT_STATE_CASTING))
             {
-                if (!me->HasUnitState(UNIT_STATE_CASTING))
+                if (IsHeroicOrHigher() && eventPhase == PHASE_2 && !FuryOfTheMaw)
                 {
-                    if (IsHeroicPlusRaid() && eventPhase == PHASE_2 && !FuryOfTheMaw)
-                    {
-                        FuryOfTheMaw = true;
-                        me->AddDelayedEvent(5000, [=]() -> void
-                        {
-                            FuryOfTheMawTrash = false;
-                            DoCast(SpellFureOfTheMawLong);
-                            FuryOfTheMaw = false;
-                            me->SetPower(POWER_ALTERNATE, 0);
-                        });
-                    }
-                    else if (IsLfrRaid() || IsNormalRaid())
-                    {
-                        if (eventPhase == PHASE_2)
-                        {
-                            DoCast(SpellFuryoftheMaw);
-                            events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 4000);
-                            me->AddDelayedEvent(500, [=]() -> void { me->SetPower(POWER_ALTERNATE, 0); });
-                        }
-                    }
-
-                    if (eventPhase == PHASE_3)
+                    FuryOfTheMaw = true;
+                    scheduler.Schedule(5000ms, [this](TaskContext)
                     {
                         FuryOfTheMawTrash = false;
+                        DoCast(SpellFureOfTheMawLong);
+                        FuryOfTheMaw = false;
+                        me->SetPower(POWER_ALTERNATE_ENCOUNTER, 0);
+                    });
+                }
+                else if (IsLFR() || IsNormal())
+                {
+                    if (eventPhase == PHASE_2)
+                    {
                         DoCast(SpellFuryoftheMaw);
-                        events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 4000);
-                        me->AddDelayedEvent(500, [=]() -> void { me->SetPower(POWER_ALTERNATE, 0); });
+                        events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 4000ms);
+                        me->SetPower(POWER_ALTERNATE_ENCOUNTER, 0);
                     }
+                }
+
+                if (eventPhase == PHASE_3)
+                {
+                    FuryOfTheMawTrash = false;
+                    DoCast(SpellFuryoftheMaw);
+                    events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 4000ms);
+                    me->SetPower(POWER_ALTERNATE_ENCOUNTER, 0);
                 }
             }
         }
@@ -425,30 +433,30 @@ struct boss_helya_tov : BossAI
             AOEdmg = 1000;
             me->SetPower(POWER_ENERGY, 79);
 
-            if (IsMythicRaid())
+            if (IsMythic())
             {
-                events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 15000);
-                events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 35000);
-                events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 14000);
+                events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 15000ms);
+                events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 35000ms);
+                events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 14000ms);
             }
-            else if (IsHeroicRaid())
+            else if (IsHeroic())
             {
-                events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 19000);
-                events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 36000);
-                events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 29000);
+                events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 19000ms);
+                events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 36000ms);
+                events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 29000ms);
             }
-            else if (IsNormalRaid() || IsLfrRaid())
+            else if (IsNormal() || IsLFR())
             {
-                events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 12000);
-                events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 53000);
-                events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 18000);
+                events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 12000ms);
+                events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 53000ms);
+                events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 18000ms);
             }
 
-            if (IsHeroicPlusRaid())
+            if (IsHeroicOrHigher())
                 berserk = 660000; // 11 min
             break;
         case PHASE_2:
-            events.RescheduleEvent(EVENT_TELEPORT_OUTSIDE, 1000);
+            events.RescheduleEvent(EVENT_TELEPORT_OUTSIDE, 1000ms);
             checkrephase = true;
             DoCast(SpellRemoveDebuffs);
             DoCast(SpellHelyaImmunityDamage);
@@ -462,57 +470,57 @@ struct boss_helya_tov : BossAI
             me->RemoveAura(SpellHelyaBluePower);
             me->RemoveAura(SpellCorrosiveNova);
             me->SummonCreatureGroup(3);
-            me->AddDelayedEvent(5000, [=]() -> void
+            scheduler.Schedule(5000ms, [this](TaskContext)
             {
                 DoCast(SpellHelyaReuse);
                 Talk(SAY_PHASE_2);
-                events.RescheduleEvent(EVENT_TORRENT, 9000);
-                events.RescheduleEvent(EVENT_REANIMATION, 30000);
-                if (IsLfrRaid() || IsNormalRaid())
+                events.RescheduleEvent(EVENT_TORRENT, 9000ms);
+                events.RescheduleEvent(EVENT_REANIMATION, 30000ms);
+                if (IsLFR() || IsNormal())
                 {
                     DoCast(SpellHelyaAltPowerRegen);
-                    events.RescheduleEvent(EVENT_FURY_OF_THE_MAW, 2000);
+                    events.RescheduleEvent(EVENT_FURY_OF_THE_MAW, 2000ms);
                 }
-                else if (IsHeroicPlusRaid())
-                    me->SetPower(POWER_ALTERNATE, 100);
+                else if (IsHeroicOrHigher())
+                    me->SetPower(POWER_ALTERNATE_ENCOUNTER, 100);
             });
             break;
         case PHASE_3:
-            events.RescheduleEvent(EVENT_TELEPORT_HOME, 2000);
+            events.RescheduleEvent(EVENT_TELEPORT_HOME, 2000ms);
             DoCast(SpellHelyaReuse);
             me->CastStop();
             me->RemoveAura(SpellFureOfTheMawLong);
             me->RemoveAura(SpellHelyaImmunityDamage);
             me->RemoveAura(SpellHelyaAltPowerRegen);
             me->RemoveAura(SpellTorrent);
-            me->AddDelayedCombat(5000, [=]() -> void
+            scheduler.Schedule(5000ms, [this](TaskContext)
             {
                 Talk(SAY_PHASE_3);
                 me->SetPower(POWER_ENERGY, 61);
-                me->SetPower(POWER_ALTERNATE, 42);
+                me->SetPower(POWER_ALTERNATE_ENCOUNTER, 42);
                 me->SetReactState(REACT_AGGRESSIVE);
                 me->RemoveAura(SpellBuildingStorm);
                 me->RemoveAura(SpellCorrosiveNova);
-                me->AddDelayedEvent(1500, [=]() -> void
-                {
-                    DoCast(SpellHelyaAltPowerRegen);
-                    checkrephase = false;
-                });
                 DoCast(SpellHelyaReuse);
                 DoCast(SpellHelyaPurplePower);
-                events.RescheduleEvent(EVENT_REANIMATION, 52000);
-                if (IsMythicRaid())
-                    events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 6000);
-                else if (IsHeroicRaid())
-                    events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 14000);
-                else if (IsNormalRaid() || IsLfrRaid())
-                    events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 18000);
+                events.RescheduleEvent(EVENT_REANIMATION, 52000ms);
+                if (IsMythic())
+                    events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 6000ms);
+                else if (IsHeroic())
+                    events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 14000ms);
+                else if (IsNormal() || IsLFR())
+                    events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 18000ms);
+            });
+            scheduler.Schedule(6500ms, [this](TaskContext)
+            {
+                DoCast(SpellHelyaAltPowerRegen);
+                checkrephase = false;
             });
             break;
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (!phase2 && me->HealthBelowPct(65))
         {
@@ -521,73 +529,88 @@ struct boss_helya_tov : BossAI
         }
     }
 
-    void SpellHit(Unit* owner, SpellInfo const* spell) override
+    void SpellHit(WorldObject* owner, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
         case SpellBilewaterLiquefactionKill:
-            if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(227992))
+            if (Unit* target = owner->ToUnit())
             {
-                float damage = spellInfo->GetEffect(EFFECT_0, owner->GetSpawnMode())->CalcValue();
-                float healthPct = owner->GetHealthPct() > 5.0f ? owner->GetHealthPct() : 5.0f;
+                SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(227992, target->GetMap()->GetDifficultyID());
+                if (!spellInfo)
+                    break;
+                float damage = spellInfo->GetEffect(EFFECT_0).CalcValue();
+                float healthPct = target->GetHealthPct() > 5.0f ? target->GetHealthPct() : 5.0f;
                 damage = CalculatePct(damage, healthPct);
-                me->CastCustomSpell(owner, SpellBilewaterLiquefactionDmg, &damage, &healthPct, nullptr, true);
+                me->CastSpell(target, SpellBilewaterLiquefactionDmg, CastSpellExtraArgs().AddSpellMod(SPELLVALUE_BASE_POINT0, damage).AddSpellMod(SPELLVALUE_BASE_POINT1, healthPct));
             }
             break;
         case SpellOrbOfCorruption:
         {
-            if (me->GetMap() && (me->GetMap()->GetSpawnMode() == DIFFICULTY_NORMAL_RAID) || (me->GetMap()->GetSpawnMode() == DIFFICULTY_LFR_RAID))
+            if (me->GetMap() && (me->GetMap()->GetDifficultyID() == DIFFICULTY_NORMAL_RAID) || (me->GetMap()->GetDifficultyID() == DIFFICULTY_LFR))
                 count = 2;
-            else if (me->GetMap() && (me->GetMap()->GetSpawnMode() == DIFFICULTY_MYTHIC_RAID) || (me->GetMap()->GetSpawnMode() == DIFFICULTY_HEROIC_RAID))
+            else if (me->GetMap() && (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_RAID) || (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC_RAID))
                 count = 3;
 
             std::list<Player*> playerList;
+            std::vector<Player*> shuffleList;
             GetPlayerListInGrid(playerList, me, 300.0f);
-            Trinity::Containers::RandomResizeList(playerList, count);
+            shuffleList.assign(playerList.begin(), playerList.end());
+            Trinity::Containers::RandomShuffle(shuffleList);
+            shuffleList.resize(count);
 
-            if (playerList.empty())
+            if (shuffleList.empty())
                 return;
 
-            for (auto& player : playerList)
+            for (auto& player : shuffleList)
             {
                 DoCast(player, SpellOrbOfCorruptionVisual, true);
 
                 playerGuid.Clear();
                 playerGuid = player->GetGUID();
-                Position pos;
-                player->GetPosition(&pos);
+                Position pos = player->GetPosition();
                 pos.m_positionX -= 6.0f;
                 pos.m_positionY -= 6.0f;
-                me->AddDelayedEvent(2000, [=]() -> void { me->SummonCreature(Data::Creatures::OrbOfCorruption, pos, playerGuid, TEMPSUMMON_TIMED_DESPAWN, 9000); });
+                ObjectGuid schGuid = playerGuid;
+                scheduler.Schedule(2000ms, [this, pos, schGuid](TaskContext)
+                {
+                    me->SummonCreature(Data::Creatures::OrbOfCorruption, pos, TEMPSUMMON_TIMED_DESPAWN, 9000ms, 0, 0, schGuid);
+                });
             }
             break;
         }
         case SpellOrbOfCorrosion:
         {
-            if (me->GetMap() && (me->GetMap()->GetSpawnMode() == DIFFICULTY_NORMAL_RAID) || (me->GetMap()->GetSpawnMode() == DIFFICULTY_LFR_RAID))
+            if (me->GetMap() && (me->GetMap()->GetDifficultyID() == DIFFICULTY_NORMAL_RAID) || (me->GetMap()->GetDifficultyID() == DIFFICULTY_LFR))
                 count = 2;
-            else if (me->GetMap() && (me->GetMap()->GetSpawnMode() == DIFFICULTY_MYTHIC_RAID) || (me->GetMap()->GetSpawnMode() == DIFFICULTY_HEROIC_RAID))
+            else if (me->GetMap() && (me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_RAID) || (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC_RAID))
                 count = 3;
 
             std::list<Player*> playerList;
+            std::vector<Player*> shuffleList;
             GetPlayerListInGrid(playerList, me, 300.0f);
-            Trinity::Containers::RandomResizeList(playerList, count);
+            shuffleList.assign(playerList.begin(), playerList.end());
+            Trinity::Containers::RandomShuffle(shuffleList);
+            shuffleList.resize(count);
 
-            if (playerList.empty())
+            if (shuffleList.empty())
                 return;
 
-            for (auto& player : playerList)
+            for (auto& player : shuffleList)
             {
                 playerGuid.Clear();
                 playerGuid = player->GetGUID();
 
                 DoCast(player, SpellOrbOfCorrosionVisual, true);
 
-                Position pos;
-                player->GetPosition(&pos);
+                Position pos = player->GetPosition();
                 pos.m_positionX -= 6.0f;
                 pos.m_positionY -= 6.0f;
-                me->AddDelayedEvent(2000, [=]() -> void { me->SummonCreature(Data::Creatures::OrbOfCorrosion, pos, playerGuid, TEMPSUMMON_TIMED_DESPAWN, 9000); });
+                ObjectGuid schGuid = playerGuid;
+                scheduler.Schedule(2000ms, [this, pos, schGuid](TaskContext)
+                {
+                    me->SummonCreature(Data::Creatures::OrbOfCorrosion, pos, TEMPSUMMON_TIMED_DESPAWN, 9000ms, 0, 0, schGuid);
+                });
             }
             break;
         }
@@ -612,76 +635,79 @@ struct boss_helya_tov : BossAI
             for (uint8 i = 0; i < count; ++i)
             {
                 dist += 11.0f;
-                me->GetFirstCollisionPosition(pos, dist, angle);
-                me->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SpellBilewaterBreathNpc, true);
+                pos = me->GetFirstCollisionPosition(dist, angle);
+                me->CastSpell(Position(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ()), SpellBilewaterBreathNpc, true);
             }
             break;
         }
         case SpellCorruptedBreath:
         {
-            if (!IsHeroicPlusRaid())
+            if (!IsHeroicOrHigher())
                 return;
 
             uint32 countTarget = 0;
 
-            if (IsMythicRaid())
+            if (IsMythic())
                 countTarget = 5;
             else
                 countTarget = 3;
 
             Position pos;
-            float angle = me->GetAngle(me);
+            float angle = me->GetOrientation();
             float dist = 30.0f;
             for (uint8 i = 0; i < countTarget; ++i)
             {
                 dist += 13.0f;
-                me->GetNearPosition(pos, dist, angle);
-                me->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SpellCorruptedAxion, true);
+                pos = me->GetNearPosition(dist, angle);
+                me->CastSpell(Position(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ()), SpellCorruptedAxion, true);
             }
             break;
         }
         case SpellOrbOfCorrosionShare:
-            DoCast(owner, SpellOrbOfCorrosionDmg, true);
+            if (Unit* shareTarget = owner->ToUnit())
+                DoCast(shareTarget, SpellOrbOfCorrosionDmg, true);
             break;
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
         case SpellBilewaterBreathDmg:
-            DoCast(target, SpellBilewaterRedox, true);
+            if (Unit* t = target->ToUnit())
+                DoCast(t, SpellBilewaterRedox, true);
             break;
         case SpellCorruptedBreathDmg:
-            DoCast(target, SpellDarkHatred, false);
+            if (Unit* t = target->ToUnit())
+                DoCast(t, SpellDarkHatred, false);
             break;
         }
     }
 
-    void SpellFinishCast(SpellInfo const* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
         case SpellFuryOfTheMawAT:
-            if (IsHeroicPlusRaid())
+            if (IsHeroicOrHigher())
             {
                 if (!FuryOfTheMawTrash)
                 {
-                    events.RescheduleEvent(EVENT_BOAT, 500);
-                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 31000);
-                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 41000);
+                    events.RescheduleEvent(EVENT_BOAT, 500ms);
+                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 31000ms);
+                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 41000ms);
                     FuryOfTheMawTrash = true;
                 }
-                events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 3000);
+                events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 3000ms);
             }
-            else if (IsLfrRaid() || IsNormalRaid())
+            else if (IsLFR() || IsNormal())
             {
                 if (eventPhase == PHASE_3 || eventPhase == PHASE_2)
                 {
-                    events.RescheduleEvent(EVENT_BOAT, 500);
-                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 31000);
-                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 41000);
+                    events.RescheduleEvent(EVENT_BOAT, 500ms);
+                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 31000ms);
+                    events.RescheduleEvent(EVENT_SUMMON_SKELETION, 41000ms);
                 }
             }
             break;
@@ -694,13 +720,13 @@ struct boss_helya_tov : BossAI
         {
         case ACTION_1:
             DoCast(SpellHelyaAltPowerRegen);
-            events.RescheduleEvent(EVENT_TORRENT, 2000);
+            events.RescheduleEvent(EVENT_TORRENT, 2000ms);
             break;
         case ACTION_2:
             if (instance->GetBossState(Data::BossIDs::GarmID) == DONE)
             {
                 Talk(SAY_INTRO_1);
-                me->AddDelayedEvent(13000, [=]() -> void { Talk(SAY_INTRO_2); });
+                scheduler.Schedule(13000ms, [this](TaskContext) { Talk(SAY_INTRO_2); });
             }
             break;
         default:
@@ -715,11 +741,11 @@ struct boss_helya_tov : BossAI
         switch (sum->GetEntry())
         {
         case Data::Creatures::OrbOfCorruption:
-            if (auto target = ObjectAccessor::GetUnit(*sum, sum->GetTargetGUID()))
+            if (auto target = ObjectAccessor::GetUnit(*sum, sum->GetTarget()))
                 sum->CastSpell(target, SpellOrbofCorruptionOnPlayer, true);
             break;
         case Data::Creatures::OrbOfCorrosion:
-            if (auto target = ObjectAccessor::GetUnit(*sum, sum->GetTargetGUID()))
+            if (auto target = ObjectAccessor::GetUnit(*sum, sum->GetTarget()))
                 sum->CastSpell(target, SpellOrbofCorrosionOnPlayer, true);
             break;
         case Data::Creatures::NightWatchMariner:
@@ -740,8 +766,10 @@ struct boss_helya_tov : BossAI
 
     void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim() && me->isInCombat())
+        if (!UpdateVictim() && me->IsInCombat())
             return;
+
+        scheduler.Update(diff);
 
         if (_checkEvadeTimer)
         {
@@ -749,12 +777,12 @@ struct boss_helya_tov : BossAI
             {
                 _checkEvadeTimer = 1500;
 
-                if (auto victim = me->getVictim())
+                if (auto victim = me->GetVictim())
                 {
                     if (me->GetDistance(victim) > 90.0f && eventPhase != PHASE_2)
-                        EnterEvadeMode();
+                        EnterEvadeMode(EvadeReason::Other);
                     else if (me->GetDistance(victim) > 140.0f && eventPhase == PHASE_2)
-                        EnterEvadeMode();
+                        EnterEvadeMode(EvadeReason::Other);
                 }
             }
             else
@@ -762,6 +790,8 @@ struct boss_helya_tov : BossAI
         }
 
         events.Update(diff);
+
+        HandlePowerCap();
 
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
@@ -774,38 +804,38 @@ struct boss_helya_tov : BossAI
             {
                 if (eventPhase == PHASE_1 || eventPhase == PHASE_3)
                 {
-                    auto threatlist = me->getThreatManager().getThreatList();
-                    for (uint8 i = 0; i < (IsMythicRaid() ? 5 : 3); ++i)
+                    auto threatlist = me->GetThreatManager().GetModifiableThreatList();
+                    for (uint8 i = 0; i < (IsMythic() ? 5 : 3); ++i)
                     {
                         if (threatlist.empty())
                             break;
 
                         if (auto itr = Trinity::Containers::SelectRandomContainerElement(threatlist))
                         {
-                            if (Unit* target = itr->getTarget())
+                            if (Unit* target = itr->GetVictim())
                                 me->AddAura(SpellTaintOfTheSea, target);
 
-                            threatlist.remove(itr);
+                            std::erase(threatlist, itr);
                         }
                     }
-                    if (IsMythicRaid())
-                        events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 12000);
-                    else if (IsHeroicRaid())
-                        events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 14000);
-                    else if (IsNormalRaid() || IsLfrRaid())
-                        events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 12000);
+                    if (IsMythic())
+                        events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 12000ms);
+                    else if (IsHeroic())
+                        events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 14000ms);
+                    else if (IsNormal() || IsLFR())
+                        events.RescheduleEvent(EVENT_TAINT_OF_THE_SEA, 12000ms);
                 }
                 break;
             }
             case EVENT_TENTECLE_STRIKE:
                 if (eventPhase == PHASE_1)
                 {
-                    me->SummonCreature(Data::Creatures::StrikingTentacle, StrikingTentacle[urand(0, 2)], TEMPSUMMON_TIMED_DESPAWN, 9000);
+                    me->SummonCreature(Data::Creatures::StrikingTentacle, StrikingTentacle[urand(0, 2)], TEMPSUMMON_TIMED_DESPAWN, 9000ms);
 
-                    if (IsMythicRaid())
-                        events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 35000);
+                    if (IsMythic())
+                        events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 35000ms);
                     else
-                        events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 30000);
+                        events.RescheduleEvent(EVENT_TENTECLE_STRIKE, 30000ms);
                 }
                 break;
             case EVENT_ORB_OF_CURRUPTION:
@@ -813,10 +843,10 @@ struct boss_helya_tov : BossAI
                 {
                     DoCast(SpellOrbOfCorruption);
 
-                    if (IsMythicRaid())
-                        events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 23000);
+                    if (IsMythic())
+                        events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 23000ms);
                     else
-                        events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 26000);
+                        events.RescheduleEvent(EVENT_ORB_OF_CURRUPTION, 26000ms);
                 }
                 break;
             case EVENT_ORB_OF_CORROSION:
@@ -825,10 +855,10 @@ struct boss_helya_tov : BossAI
                     Talk(SAY_ORB_OF_CORROSION);
                     DoCast(SpellOrbOfCorrosion);
 
-                    if (IsMythicRaid())
-                        events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 13000);
+                    if (IsMythic())
+                        events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 13000ms);
                     else
-                        events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 17000);
+                        events.RescheduleEvent(EVENT_ORB_OF_CORROSION, 17000ms);
                 }
                 break;
             case EVENT_TORRENT:
@@ -838,12 +868,12 @@ struct boss_helya_tov : BossAI
                     {
                         if (!me->HasAura(SpellFureOfTheMawLong))
                         {
-                            power = me->GetPower(POWER_ALTERNATE);
+                            power = me->GetPower(POWER_ALTERNATE_ENCOUNTER);
 
                             if (power <= 95)
                             {
                                 DoCast(SpellTorrent);
-                                events.RescheduleEvent(EVENT_TORRENT, 10000);
+                                events.RescheduleEvent(EVENT_TORRENT, 10000ms);
                             }
                         }
                     }
@@ -857,47 +887,47 @@ struct boss_helya_tov : BossAI
                 break;
             case EVENT_FURY_OF_THE_MAW:
                 DoCast(SpellFuryOfTheMawAT);
-                events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 3000);
+                events.RescheduleEvent(EVENT_FURY_OF_THE_MAW_CLEAN_AT, 3000ms);
                 break;
             case EVENT_FURY_OF_THE_MAW_CLEAN_AT:
-                me->RemoveAreaObject(SpellBilewaterLiquefactionDmg);
-                me->RemoveAreaObject(SpellDecay);
+                me->RemoveAreaTrigger(SpellBilewaterLiquefactionDmg);
+                me->RemoveAreaTrigger(SpellDecay);
                 break;
             case EVENT_REANIMATION:
                 if (eventPhase == 0)
                 {
                     DoCast(SpellReanimation1);
                     DoCast(SpellReanimation2);
-                    events.RescheduleEvent(EVENT_REANIMATION, 15000);
+                    events.RescheduleEvent(EVENT_REANIMATION, 15000ms);
                 }
                 break;
             case EVENT_SUMMON_SKELETION:
                 for (uint8 i = 0; i < 10; ++i)
-                    me->SummonCreature(Data::Creatures::DecayingMinion, skeletionPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                    me->SummonCreature(Data::Creatures::DecayingMinion, skeletionPos[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                 break;
             case EVENT_BOAT:
                 if (eventPhase == PHASE_2)
                 {
-                    me->SummonCreature(Data::Creatures::KvaldirLongboat, 569.39f, 857.6201f, 0.00213f, 4.433769f, TEMPSUMMON_TIMED_DESPAWN, 5000);
-                    me->SummonCreature(Data::Creatures::KvaldirLongboat, 638.672f, 817.6201f, 0.00213f, 3.943812f, TEMPSUMMON_TIMED_DESPAWN, 5000);
-                    me->AddDelayedCombat(4000, [=]() -> void
+                    me->SummonCreature(Data::Creatures::KvaldirLongboat, 569.39f, 857.6201f, 0.00213f, 4.433769f, TEMPSUMMON_TIMED_DESPAWN, 5000ms);
+                    me->SummonCreature(Data::Creatures::KvaldirLongboat, 638.672f, 817.6201f, 0.00213f, 3.943812f, TEMPSUMMON_TIMED_DESPAWN, 5000ms);
+                    scheduler.Schedule(4000ms, [this](TaskContext)
                     {
-                        me->SummonCreature(Data::Creatures::Grimelord, 458.674f, 639.483f, 7.53757f, 4.433769f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
-                        me->SummonCreature(Data::Creatures::NightWatchMariner, 516.007f, 614.179f, 5.5823f, 3.943812f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                        me->SummonCreature(Data::Creatures::Grimelord, 458.674f, 639.483f, 7.53757f, 4.433769f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
+                        me->SummonCreature(Data::Creatures::NightWatchMariner, 516.007f, 614.179f, 5.5823f, 3.943812f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                     });
-                    if (IsMythicRaid())
+                    if (IsMythic())
                     {
-                        me->SummonCreature(Data::Creatures::HelarjarMistwatcher, 564.366f, 653.4237f, 17.9559f, 2.401197f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
-                        me->SummonCreature(Data::Creatures::HelarjarMistwatcher, 469.7802f, 703.5213f, 17.96658f, 6.12398f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                        me->SummonCreature(Data::Creatures::HelarjarMistwatcher, 564.366f, 653.4237f, 17.9559f, 2.401197f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
+                        me->SummonCreature(Data::Creatures::HelarjarMistwatcher, 469.7802f, 703.5213f, 17.96658f, 6.12398f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                     }
                 }
                 else if (eventPhase == PHASE_3)
                 {
-                    me->AddDelayedCombat(4000, [=]() -> void
+                    scheduler.Schedule(4000ms, [this](TaskContext)
                     {
-                        me->SummonCreature(Data::Creatures::NightWatchMariner, 516.007f, 614.179f, 5.5823f, 3.943812f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000);
+                        me->SummonCreature(Data::Creatures::NightWatchMariner, 516.007f, 614.179f, 5.5823f, 3.943812f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms);
                     });
-                    me->SummonCreature(Data::Creatures::KvaldirLongboat, 638.672f, 817.6201f, 0.00213f, 3.943812f, TEMPSUMMON_TIMED_DESPAWN, 5000);
+                    me->SummonCreature(Data::Creatures::KvaldirLongboat, 638.672f, 817.6201f, 0.00213f, 3.943812f, TEMPSUMMON_TIMED_DESPAWN, 5000ms);
                 }
                 break;
             }
@@ -923,7 +953,7 @@ struct boss_helya_tov : BossAI
                     if (checkrephase)
                         return;
 
-                    if (auto victim = me->getVictim())
+                    if (auto victim = me->GetVictim())
                         if (!me->IsWithinMeleeRange(victim))
                             DoCast(SpellCorrosiveNova);
                 }
@@ -931,7 +961,7 @@ struct boss_helya_tov : BossAI
             else
                 AOEdmg -= diff;
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -952,7 +982,7 @@ class spell_helya_blue_power_regen : public AuraScript
             return;
 
         if (auto helya = GetCaster()->ToCreature())
-            if (helya->isInCombat() && !initial_energy)
+            if (helya->IsInCombat() && !initial_energy)
                 initial_energy = true;
     }
 
@@ -962,7 +992,7 @@ class spell_helya_blue_power_regen : public AuraScript
         {
             power = helya->GetPower(POWER_ENERGY);
 
-            if (!helya->isInCombat())
+            if (!helya->IsInCombat())
                 return;
 
             if (power == 0 && helya->HasAura(SpellHelyaBluePower))
@@ -996,7 +1026,7 @@ class spell_helya_purple_power_regen : public AuraScript
     {
         if (auto helya = GetCaster()->ToCreature())
         {
-            if (!helya->isInCombat())
+            if (!helya->IsInCombat())
                 return;
 
             power = helya->GetPower(POWER_ENERGY);
@@ -1024,11 +1054,11 @@ class spell_tov_darkness : public AuraScript
     {
         if (auto npc = GetCaster()->ToCreature())
         {
-            if (!npc->isInCombat())
+            if (!npc->IsInCombat())
                 return;
 
             power = npc->GetPower(POWER_ENERGY);
-            if (npc->GetMap() && (npc->GetMap()->GetSpawnMode() == DIFFICULTY_LFR_RAID))
+            if (npc->GetMap() && (npc->GetMap()->GetDifficultyID() == DIFFICULTY_LFR))
                 npc->SetPower(POWER_ENERGY, power + energyLfr[i]);
             else
                 npc->SetPower(POWER_ENERGY, power + energy[i]);
@@ -1054,11 +1084,11 @@ class spell_helya_alt_power_regen : public AuraScript
     {
         if (auto helya = GetCaster()->ToCreature())
         {
-            if (!helya->isInCombat())
+            if (!helya->IsInCombat())
                 return;
 
-            power = helya->GetPower(POWER_ALTERNATE);
-            helya->SetPower(POWER_ALTERNATE, power + alt_energy[urand(0, 3)]);
+            power = helya->GetPower(POWER_ALTERNATE_ENCOUNTER);
+            helya->SetPower(POWER_ALTERNATE_ENCOUNTER, power + alt_energy[urand(0, 3)]);
         }
     }
 
@@ -1076,7 +1106,7 @@ class spell_taint_of_the_sea : public AuraScript
     void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
         Unit* target = GetTarget();
-        if (!target && !target->isInCombat())
+        if (!target && !target->IsInCombat())
             return;
 
         if (GetTargetApplication()->GetRemoveMode() == AURA_REMOVE_BY_ENEMY_SPELL)
@@ -1103,11 +1133,11 @@ struct npc_orb_of_corruption : ScriptedAI
     EventMap events;
     InstanceScript* instance;
 
-    void IsSummonedBy(Unit* /*owner*/) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
         DoCast(SpellOrbOfCorruptionSpawnAura);
         DoCast(SpellOrbOfCorruptionAuraProc);
-        events.RescheduleEvent(EVENT_1, 500);
+        events.RescheduleEvent(EVENT_1, 500ms);
     }
 
     void Reset() override {}
@@ -1121,21 +1151,21 @@ struct npc_orb_of_corruption : ScriptedAI
             switch (eventId)
             {
             case EVENT_1:
-                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTargetGUID()))
+                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTarget()))
                     me->GetMotionMaster()->MovePoint(1, target->GetPosition());
 
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
                 break;
             case EVENT_2:
-                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTargetGUID()))
+                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTarget()))
                     me->GetMotionMaster()->MovePoint(1, target->GetPosition());
                 else
-                    events.RescheduleEvent(EVENT_1, 1000);
+                    events.RescheduleEvent(EVENT_1, 1000ms);
 
                 if (instance->GetBossState(Data::BossIDs::HelyaID) == DONE)
                     me->DespawnOrUnsummon();
 
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
                 break;
             }
         }
@@ -1154,11 +1184,11 @@ struct npc_orb_of_corrosion : ScriptedAI
     EventMap events;
     InstanceScript* instance;
 
-    void IsSummonedBy(Unit* /*owner*/) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
         DoCast(SpellOrbOfCorrosionSpawnAura);
         DoCast(SpellOrbOfCorrosionAuraProc);
-        events.RescheduleEvent(EVENT_1, 500);
+        events.RescheduleEvent(EVENT_1, 500ms);
     }
 
     void Reset() override {}
@@ -1172,21 +1202,21 @@ struct npc_orb_of_corrosion : ScriptedAI
             switch (eventId)
             {
             case EVENT_1:
-                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTargetGUID()))
+                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTarget()))
                     me->GetMotionMaster()->MovePoint(1, target->GetPosition());
 
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
                 break;
             case EVENT_2:
-                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTargetGUID()))
+                if (auto target = ObjectAccessor::GetUnit(*me, me->GetTarget()))
                     me->GetMotionMaster()->MovePoint(1, target->GetPosition());
                 else
-                    events.RescheduleEvent(EVENT_1, 1000);
+                    events.RescheduleEvent(EVENT_1, 1000ms);
 
                 if (instance->GetBossState(Data::BossIDs::HelyaID) == DONE)
                     me->DespawnOrUnsummon();
 
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
                 break;
             }
         }
@@ -1207,13 +1237,13 @@ struct npc_bilewater_slime : ScriptedAI
     InstanceScript* instance;
     bool spellhit;
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SpellBilewaterLiquefactionScale, true);
         DoCast(SpellBilewaterLiquefaction);
     }
 
-    void SpellHit(Unit* /*owner*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*owner*/, SpellInfo const* spell) override
     {
         if (spell->Id == SpellBilewaterLiquefaction)
         {
@@ -1249,18 +1279,18 @@ struct npc_grimelord : ScriptedAI
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
-        events.RescheduleEvent(EVENT_1, 14000);
-        events.RescheduleEvent(EVENT_2, 16000);
-        events.RescheduleEvent(EVENT_3, 9000);
+        events.RescheduleEvent(EVENT_1, 14000ms);
+        events.RescheduleEvent(EVENT_2, 16000ms);
+        events.RescheduleEvent(EVENT_3, 9000ms);
     }
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        if (auto player = me->FindNearestPlayer(100.0f, true))
+        if (auto player = me->SelectNearestPlayer(100.0f))
             AttackStart(player);
     }
 
@@ -1271,7 +1301,7 @@ struct npc_grimelord : ScriptedAI
 
     void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim() && me->isInCombat())
+        if (!UpdateVictim() && me->IsInCombat())
             return;
 
         events.Update(diff);
@@ -1285,15 +1315,15 @@ struct npc_grimelord : ScriptedAI
             {
             case EVENT_1:
                 DoCast(SpellAnchorSlam);
-                events.RescheduleEvent(EVENT_1, 12000);
+                events.RescheduleEvent(EVENT_1, 12000ms);
                 break;
             case EVENT_2:
                 DoCast(SpellSludgeNova);
-                events.RescheduleEvent(EVENT_2, 25000);
+                events.RescheduleEvent(EVENT_2, 25000ms);
                 break;
             case EVENT_3:
             {
-                auto threatlist = me->getThreatManager().getThreatList();
+                auto threatlist = me->GetThreatManager().GetModifiableThreatList();
                 for (uint8 i = 0; i < 2; ++i)
                 {
                     if (threatlist.empty())
@@ -1301,18 +1331,18 @@ struct npc_grimelord : ScriptedAI
 
                     if (auto itr = Trinity::Containers::SelectRandomContainerElement(threatlist))
                     {
-                        if (Unit* target = itr->getTarget())
+                        if (Unit* target = itr->GetVictim())
                             me->AddAura(SpellFetidRot, target);
 
-                        threatlist.remove(itr);
+                        std::erase(threatlist, itr);
                     }
                 }
-                events.RescheduleEvent(EVENT_3, 17000);
+                events.RescheduleEvent(EVENT_3, 17000ms);
                 break;
             }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1335,19 +1365,19 @@ struct npc_night_watch_mariner : ScriptedAI
         me->SetMaxPower(POWER_ENERGY, 100);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
         DoCast(SpellDarkness);
 
-        events.RescheduleEvent(EVENT_1, 8000);
-        events.RescheduleEvent(EVENT_2, 10000);
+        events.RescheduleEvent(EVENT_1, 8000ms);
+        events.RescheduleEvent(EVENT_2, 10000ms);
     }
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        if (auto player = me->FindNearestPlayer(100.0f, true))
+        if (auto player = me->SelectNearestPlayer(100.0f))
             AttackStart(player);
     }
 
@@ -1356,22 +1386,21 @@ struct npc_night_watch_mariner : ScriptedAI
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
     }
 
-    void SetPower(Powers power, int32 value) override
+    void HandlePowerCap()
     {
-        if (power == POWER_ENERGY)
+        if (me->GetPower(POWER_ENERGY) >= 100)
         {
-            if (value == 100)
-            {
-                DoCast(me, SpellLanternOfDarkness, false);
-                me->AddDelayedEvent(1000, [=]() -> void { me->SetPower(POWER_ENERGY, 0); });
-            }
+            DoCast(me, SpellLanternOfDarkness, false);
+            me->SetPower(POWER_ENERGY, 0);
         }
     }
 
     void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim() && me->isInCombat())
+        if (!UpdateVictim() && me->IsInCombat())
             return;
+
+        HandlePowerCap();
 
         events.Update(diff);
 
@@ -1384,30 +1413,30 @@ struct npc_night_watch_mariner : ScriptedAI
             {
             case EVENT_1:
             {
-                auto threatlist = me->getThreatManager().getThreatList();
-                for (uint8 i = 0; i < (IsMythicRaid() ? 2 : 1); ++i)
+                auto threatlist = me->GetThreatManager().GetModifiableThreatList();
+                for (uint8 i = 0; i < (IsMythic() ? 2 : 1); ++i)
                 {
                     if (threatlist.empty())
                         break;
 
                     if (auto itr = Trinity::Containers::SelectRandomContainerElement(threatlist))
                     {
-                        if (Unit* target = itr->getTarget())
+                        if (Unit* target = itr->GetVictim())
                             DoCast(target, SpellGiveNoQuarter, false);
 
-                        threatlist.remove(itr);
+                        std::erase(threatlist, itr);
                     }
                 }
-                events.RescheduleEvent(EVENT_1, 9000);
+                events.RescheduleEvent(EVENT_1, 9000ms);
                 break;
             }
             case EVENT_2:
                 DoCast(SpellGhostlyRage);
-                events.RescheduleEvent(EVENT_2, 16000);
+                events.RescheduleEvent(EVENT_2, 16000ms);
                 break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1428,9 +1457,9 @@ struct npc_decaying_minion : ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
-        events.RescheduleEvent(EVENT_1, 8000);
+        events.RescheduleEvent(EVENT_1, 8000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -1439,14 +1468,14 @@ struct npc_decaying_minion : ScriptedAI
             helya->CastSpell(me, SpellDecay, true);
     }
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        events.RescheduleEvent(EVENT_3, urand(500, 2000));
+        events.RescheduleEvent(EVENT_3, Milliseconds(urand(500, 2000)));
     }
 
     void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim() && me->isInCombat())
+        if (!UpdateVictim() && me->IsInCombat())
             return;
 
         events.Update(diff);
@@ -1460,40 +1489,40 @@ struct npc_decaying_minion : ScriptedAI
             {
             case EVENT_1:
                 DoCast(SpellVigor);
-                events.RescheduleEvent(EVENT_1, 9000);
+                events.RescheduleEvent(EVENT_1, 9000ms);
                 break;
             case EVENT_2:
-                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+                me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
 
-                if (auto player = me->FindNearestPlayer(200.0f, true))
+                if (auto player = me->SelectNearestPlayer(200.0f))
                     AttackStart(player);
                 break;
             case EVENT_3:
                 if (me->GetPositionX() >= 548.3593f && me->GetPositionX() <= 550.3593f)
-                    me->GetMotionMaster()->MoveJump(532.17f, 665.08f, 2.1955f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(532.17f, 665.08f, 2.1955f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 538.4478f && me->GetPositionX() <= 544.3593f)
-                    me->GetMotionMaster()->MoveJump(525.428f, 666.552f, 2.19553f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(525.428f, 666.552f, 2.19553f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 529.1761f && me->GetPositionX() <= 535.3593f)
-                    me->GetMotionMaster()->MoveJump(519.117f, 665.5169f, 2.0715f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(519.117f, 665.5169f, 2.0715f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 521.0399f && me->GetPositionX() <= 526.3593f)
-                    me->GetMotionMaster()->MoveJump(506.52f, 671.52f, 2.04149f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(506.52f, 671.52f, 2.04149f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 517.1808f && me->GetPositionX() <= 520.3593f)
-                    me->GetMotionMaster()->MoveJump(501.103f, 675.1241f, 2.17084f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(501.103f, 675.1241f, 2.17084f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 481.0416f && me->GetPositionX() <= 489.3593f)
-                    me->GetMotionMaster()->MoveJump(488.698f, 612.844f, 2.19552f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(488.698f, 612.844f, 2.19552f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 490.2551f && me->GetPositionX() <= 495.3593f)
-                    me->GetMotionMaster()->MoveJump(494.009f, 611.8982f, 2.19546f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(494.009f, 611.8982f, 2.19546f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 501.1823f && me->GetPositionX() <= 510.3593f)
-                    me->GetMotionMaster()->MoveJump(505.3662f, 607.2649f, 2.80966f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(505.3662f, 607.2649f, 2.80966f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 514.1875f && me->GetPositionX() <= 516.3593f)
-                    me->GetMotionMaster()->MoveJump(510.0153f, 606.5961f, 4.22821f, 20, 20);
+                    me->GetMotionMaster()->MoveJump(0, Position(510.0153f, 606.5961f, 4.22821f), 20.0f, 20.0f);
                 if (me->GetPositionX() >= 528.01902f && me->GetPositionX() <= 528.9593f)
-                    me->GetMotionMaster()->MoveJump(517.567f, 609.2846f, 4.71457f, 20, 20);
-                events.RescheduleEvent(EVENT_2, 3000);
+                    me->GetMotionMaster()->MoveJump(0, Position(517.567f, 609.2846f, 4.71457f), 20.0f, 20.0f);
+                events.RescheduleEvent(EVENT_2, 3000ms);
                 break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1516,10 +1545,10 @@ struct npc_helarjar_mistwatcher : ScriptedAI
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
     }
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-        events.RescheduleEvent(EVENT_1, 3000);
+        events.RescheduleEvent(EVENT_1, 3000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -1536,10 +1565,10 @@ struct npc_helarjar_mistwatcher : ScriptedAI
             switch (eventId)
             {
             case EVENT_1:
-                if (auto owner = me->GetAnyOwner())
+                if (auto owner = me->GetOwner())
                     DoCast(owner, SpellMistInfusion, false);
 
-                events.RescheduleEvent(EVENT_1, 7000);
+                events.RescheduleEvent(EVENT_1, 7000ms);
                 break;
             }
         }
@@ -1563,7 +1592,7 @@ struct npc_gripping_tentacle : ScriptedAI
         instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
     }
@@ -1582,23 +1611,20 @@ struct npc_striking_tentacle : ScriptedAI
         me->SetControlled(1, UNIT_STATE_ROOT);
     }
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoZoneInCombat();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
-        me->AddDelayedEvent(1000, [=]() -> void
-        {
-            if (auto target = me->FindNearestPlayer(40.0f, true))
-                me->CastSpell(target, SpellTentacleStrike, false);
-        });
+        if (auto target = me->SelectNearestPlayer(40.0f))
+            me->CastSpell(target, SpellTentacleStrike, false);
 
         if (auto helya = me->FindNearestCreature(Data::Creatures::Helya, 30.0f))
-            ZoneTalk(6);
+            Talk(6);
         else
-            ZoneTalk(5);
+            Talk(5);
     }
 };
 
@@ -1655,19 +1681,19 @@ struct npc_kvaldir_longboat : ScriptedAI
             switch (data)
             {
             case 1:
-                events.RescheduleEvent(EVENT_1, 100);
+                events.RescheduleEvent(EVENT_1, 100ms);
                 break;
             case 2:
-                events.RescheduleEvent(EVENT_2, 100);
+                events.RescheduleEvent(EVENT_2, 100ms);
                 break;
             case 3:
-                events.RescheduleEvent(EVENT_3, 100);
+                events.RescheduleEvent(EVENT_3, 100ms);
                 break;
             case 4:
-                events.RescheduleEvent(EVENT_4, 100);
+                events.RescheduleEvent(EVENT_4, 100ms);
                 break;
             case 5:
-                events.RescheduleEvent(EVENT_5, 100);
+                events.RescheduleEvent(EVENT_5, 100ms);
                 break;
             }
         }
@@ -1763,7 +1789,7 @@ class spell_tentacle_strike : public SpellScript
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_tentacle_strike::FilterTargets, EFFECT_0, TARGET_UNIT_BETWEEN_ENEMY);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_tentacle_strike::FilterTargets, EFFECT_0, TARGET_UNIT_NEARBY_ENEMY);
         OnEffectHitTarget += SpellEffectFn(spell_tentacle_strike::HandleDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
@@ -1804,7 +1830,7 @@ class spell_corrupted_axion_aura : public AuraScript
         if (!caster || !caster->GetMap())
             return;
 
-        if (caster->GetMap()->GetSpawnMode() == DIFFICULTY_MYTHIC_RAID)
+        if (caster->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_RAID)
             if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_ENEMY_SPELL)
                 caster->CastSpell(target, SpellCorrupted, false);
     }
@@ -1884,17 +1910,6 @@ class spell_tov_torrent : public SpellScript
 struct at_fury_of_the_maw : AreaTriggerAI
 {
     explicit at_fury_of_the_maw(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) {}
-
-    bool IsValidTarget(Unit* caster, Unit* target, AreaTriggerActionMoment /*actionM*/)
-    {
-        if (!target || !target->IsPlayer())
-            return false;
-
-        if (target->GetPositionZ() > 17.80f)
-            return false;
-
-        return true;
-    }
 };
 
 void AddSC_boss_tov_helya()
@@ -1910,14 +1925,14 @@ void AddSC_boss_tov_helya()
     RegisterCreatureAI(npc_helarjar_mistwatcher);
     RegisterCreatureAI(npc_striking_tentacle);
     RegisterCreatureAI(npc_kvaldir_longboat);
-    RegisterAuraScript(spell_helya_blue_power_regen);
-    RegisterAuraScript(spell_helya_purple_power_regen);
-    RegisterAuraScript(spell_helya_alt_power_regen);
-    RegisterAuraScript(spell_tov_darkness);
-    RegisterAuraScript(spell_taint_of_the_sea);
-    RegisterAuraScript(spell_corrupted_axion_aura);
-    RegisterAuraScript(spell_corrupted_mc);
-    RegisterAuraScript(spell_fury_of_the_maw);
+    RegisterSpellScript(spell_helya_blue_power_regen);
+    RegisterSpellScript(spell_helya_purple_power_regen);
+    RegisterSpellScript(spell_helya_alt_power_regen);
+    RegisterSpellScript(spell_tov_darkness);
+    RegisterSpellScript(spell_taint_of_the_sea);
+    RegisterSpellScript(spell_corrupted_axion_aura);
+    RegisterSpellScript(spell_corrupted_mc);
+    RegisterSpellScript(spell_fury_of_the_maw);
     RegisterSpellScript(spell_fetid_rot);
     RegisterSpellScript(spell_tentacle_strike);
     RegisterSpellScript(spell_corrupted_axion);

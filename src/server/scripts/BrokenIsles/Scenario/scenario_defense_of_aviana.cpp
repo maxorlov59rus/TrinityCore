@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,6 +15,14 @@
  */
 
  /*scenario_defense_of_aviana*/
+#include "Creature.h"
+#include "EventMap.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+
 enum DataTypes
 {
     DATA_SKYLORD_SHADEGROVE = 0,
@@ -55,12 +63,18 @@ enum DataTypes
 
 
 };
-struct scenario_defense_of_aviana : public InstanceScript
+struct scenario_defense_of_aviana : public InstanceMapScript
 {
-    scenario_defense_of_aviana(InstanceMap* map) : InstanceScript(map) { }
+    scenario_defense_of_aviana() : InstanceMapScript("scenario_defense_of_aviana", 1730) { }
 
-    void Initialize() override
+    struct scenario_defense_of_aviana_InstanceMapScript : public InstanceScript
     {
+    scenario_defense_of_aviana_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+
+    void Create() override
+    {
+        InstanceScript::Create();
+
         SetBossNumber(DATA_MAX_ENCOUNTERS);
         talkednpc = false;
         backtopos = false;
@@ -88,7 +102,7 @@ struct scenario_defense_of_aviana : public InstanceScript
             case NPC_JANDUNEL_REEDWIND:
             case NPC_DINORAE_SWIFTFEATHER:
             {
-                //creature->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
+                //creature->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
                 m_guardMobs.push_back(creature->GetGUID());
                 break;
             }
@@ -108,7 +122,7 @@ struct scenario_defense_of_aviana : public InstanceScript
             case NPC_DARK_TRAPPER:
             case NPC_FROZENSOUL_INTERROGATOR:
             {
-                //creature->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
+                //creature->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
                 m_targetMobs.push_back(creature->GetGUID());
                 break;
             }
@@ -132,7 +146,7 @@ struct scenario_defense_of_aviana : public InstanceScript
         case NPC_JANDUNEL_REEDWIND:
         case NPC_DINORAE_SWIFTFEATHER:
         {
-            //creature->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
+            //creature->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
             m_guardMobs.remove(unit->GetGUID());
             break;
         }
@@ -152,7 +166,7 @@ struct scenario_defense_of_aviana : public InstanceScript
         case NPC_DARK_TRAPPER:
         case NPC_FROZENSOUL_INTERROGATOR:
         {
-            //creature->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
+            //creature->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
             m_targetMobs.remove(unit->GetGUID());
             break;
         }
@@ -177,7 +191,7 @@ struct scenario_defense_of_aviana : public InstanceScript
                 {
                     Player* player = creaturenpc->GetCharmerOrOwnerPlayerOrPlayerItself();
 
-                    if (creaturenpc->IsWithinDist(player, 15.0f, false))
+                    if (player && creaturenpc->IsWithinDist(player, 15.0f, false))
                     {
                         SetStepStatus(DATA_STEP_2);
                     }
@@ -221,7 +235,7 @@ struct scenario_defense_of_aviana : public InstanceScript
                 {
                     Player* player = creaturenpc->GetCharmerOrOwnerPlayerOrPlayerItself();
 
-                    if (creaturenpc->IsWithinDist(player, 15.0f, false))
+                    if (player && creaturenpc->IsWithinDist(player, 15.0f, false))
                     {
                         SetStepStatus(DATA_STEP_4);
                     }
@@ -242,14 +256,14 @@ struct scenario_defense_of_aviana : public InstanceScript
             {
                 if (Creature* creaturenpc = instance->GetCreature(GUID_SKYLORD_SHADEGROVE))
                 {
-                    creaturenpc->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
+                    creaturenpc->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE));
                     creaturenpc->GetMotionMaster()->MovePoint(0, 4917.127441f, -2745.260742f, 1437.6278f);
                     creaturenpc->SetFacingTo(2.855686f);
 
                     creaturenpc->GetMotionMaster()->MovePoint(1, 4902.825195f, -2754.8247f, 1437.6128f);
                     creaturenpc->SetFacingTo(0.737466f);
                     //creaturenpc->SetFaction(0);
-                    //creaturenpc->RemoveUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE| UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
+                    //creaturenpc->RemoveUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE| UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC));
                 }
 
                     events.CancelEvent(DATA_STEP_4);
@@ -296,9 +310,15 @@ private:
     std::list<ObjectGuid> m_guardMobs;
     std::list<ObjectGuid> m_targetMobs;
 
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_defense_of_aviana_InstanceMapScript(map);
+    }
 };
 
 void AddSC_scenario_defense_of_aviana()
 {
-    RegisterInstanceScript(scenario_defense_of_aviana, 1730);
+    new scenario_defense_of_aviana();
 }

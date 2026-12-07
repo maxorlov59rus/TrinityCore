@@ -15,17 +15,20 @@
  */
 
 
-#include "PhasingHandler.h"
-#include "ScriptedGossip.h"
-#include "InstanceScenario.h"
-#include "GameObject.h"
-#include "InstanceScript.h"
-#include "Scenario.h"
-#include "SceneMgr.h"
-#include "Log.h"
-#include "Player.h"
 #include "Creature.h"
-#include "Spell.h"
+#include "GameObject.h"
+#include "GameObjectAI.h"
+#include "InstanceScenario.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "PhasingHandler.h"
+#include "Player.h"
+#include "SceneMgr.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "TaskScheduler.h"
+#include "TemporarySummon.h"
 
 enum
 {
@@ -38,6 +41,9 @@ enum
     DATA_STAGE_6 = 6,
     DATA_MAX_ENCOUNTERS = 7,
     NORMAL_PHASE = 169,
+    NPC_ORIK_TRUEHEART = 105910,
+    QUEST_TRUTHGUARD = 42017,
+    SPELL_TRUTHGUARD_LOOTED_SCENE = 1259,
 };
 
 enum CriteriaTrees
@@ -70,101 +76,111 @@ enum
     ScenarioID = 1108,
 };
 
-struct scenario_paladin_truthguard : public InstanceScript
+class scenario_artifact_truthguard : public InstanceMapScript
 {
-    scenario_paladin_truthguard(InstanceMap* map) : InstanceScript(map) {  }
+public:
+    scenario_artifact_truthguard() : InstanceMapScript("scenario_artifact_truthguard", 1495) { }
 
-    void Initialize() override
+    struct scenario_paladin_truthguard : public InstanceScript
     {
-        SetBossNumber(DATA_MAX_ENCOUNTERS);
-        SetData(DATA_Stormheim, NOT_STARTED);
-        for (uint8 i = 1; i < 6; ++i)
-            SetData(i, NOT_STARTED);
-        StepID = DATA_STAGE_1;
-        isComplete = false;
-        FirstCount = 0;
-        m_playerGUID = ObjectGuid::Empty;
-    }
+        scenario_paladin_truthguard(InstanceMap* map) : InstanceScript(map) { }
 
-    void OnPlayerEnter(Player* player) override
+        void Create() override
+        {
+            InstanceScript::Create();
+
+            SetBossNumber(DATA_MAX_ENCOUNTERS);
+            SetData(DATA_Stormheim, NOT_STARTED);
+            for (uint8 i = 1; i < 6; ++i)
+                SetData(i, NOT_STARTED);
+            StepID = DATA_STAGE_1;
+            isComplete = false;
+            FirstCount = 0;
+            m_playerGUID = ObjectGuid::Empty;
+        }
+
+        void OnPlayerEnter(Player* player) override
+        {
+            InstanceScript::OnPlayerEnter(player);
+            if (player->GetMapId() == 1495)
+            {
+                m_playerGUID = player->GetGUID();
+                PhasingHandler::AddPhase(player, NORMAL_PHASE, false);
+            }
+        }
+
+        void NextStep()
+        {
+            TC_LOG_ERROR("server.worldserver", " === scenario_paladin_truthguard  NextStep  %u === ", StepID);
+            if (StepID < DATA_STAGE_6)
+            {
+                ++StepID;
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteStep(scenario->GetStep());
+            }
+            else if (StepID == DATA_STAGE_6)
+            {
+                if (!isComplete)
+                    if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                        scenario->CompleteStep(scenario->GetStep());
+
+                // COMPLETE SCENARIO
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteScenario();
+            }
+        }
+
+        void SetData(uint32 type, uint32 data) override
+        {
+            if (data == NOT_STARTED)
+            {
+                InstanceScript::SetData(type, data);
+                return;
+            }
+
+            InstanceScript::SetData(type, data);
+
+            if (type == DATA_STAGE_1 && data == DONE)
+            {
+                NextStep();
+            }
+            else if (type == DATA_STAGE_2 && data == DONE)
+            {
+                NextStep();
+            }
+            else if (type == DATA_STAGE_3 && data == DONE)
+            {
+                NextStep();
+            }
+            else if (type == DATA_STAGE_4 && data == DONE)
+            {
+                NextStep();
+            }
+            else if (type == DATA_STAGE_5 && data == DONE)
+            {
+                NextStep();
+            }
+            else if (type == DATA_STAGE_6 && data == DONE)
+            {
+                NextStep();
+                instance->DoOnPlayers([this](Player* player)
+                {
+                    player->GetSceneMgr().PlayScene(SPELL_TRUTHGUARD_LOOTED_SCENE);
+                });
+            }
+        }
+
+    private:
+        uint8 StepID;
+        bool isComplete;
+        ObjectGuid m_playerGUID;
+        uint8 FirstCount;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        InstanceScript::OnPlayerEnter(player);
-        if (player->GetMapId() == 1495)
-        {
-            m_playerGUID = player->GetGUID();
-            PhasingHandler::AddPhase(player, NORMAL_PHASE, true);
-        }
+        return new scenario_paladin_truthguard(map);
     }
-
-    void OnCreatureCreate(Creature* creature) override
-    {
-
-    }
-
-    void OnGameObjectCreate(GameObject* go) override
-    {
-
-    }
-
-    void NextStep()
-    {
-        TC_LOG_ERROR("server.worldserver", " === scenario_paladin_truthguard  NextStep  %u === ", StepID);
-        if (StepID < DATA_STAGE_6)
-        {
-            ++StepID;
-            if (Scenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteCurrStep();
-        }
-        else if (StepID == DATA_STAGE_6)
-        {
-            if (!isComplete)
-                if (Scenario* scenario = instance->GetInstanceScenario())
-                    scenario->CompleteCurrStep();
-
-            // COMPLETE SCENARIO
-            if (Scenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteScenario();
-        }
-    }
-
-    void SetData(uint32 type, uint32 data) override
-    {
-        InstanceScript::SetData(type, data);
-        if (data == NOT_STARTED)
-            return;
-
-        if (type == DATA_STAGE_1 && data == DONE)
-        {
-            NextStep();
-        }
-        else if (type == DATA_STAGE_2 && data == DONE)
-        {
-            NextStep();
-        }
-        else if (type == DATA_STAGE_3 && data == DONE)
-        {
-            NextStep();
-        }
-        else if (type == DATA_STAGE_4 && data == DONE)
-        {
-            NextStep();
-        }
-        else if (type == DATA_STAGE_5 && data == DONE)
-        {
-            NextStep();
-        }
-        else if (type == DATA_STAGE_6 && data == DONE)
-        {
-            NextStep();
-            DoPlayScenePackageIdOnPlayers(1259);
-        }
-    }
-
-private:
-    uint8 StepID;
-    bool isComplete;
-    ObjectGuid m_playerGUID;
-    uint8 FirstCount;
 };
 
 struct npc_orik_trueheart_105910 : public ScriptedAI
@@ -181,16 +197,16 @@ struct npc_orik_trueheart_105910 : public ScriptedAI
                 {
                     IsLock = true;
                     Talk(0);
-                    me->GetScheduler().Schedule(Milliseconds(6000), [player, this](TaskContext context)
+                    me->m_Events.AddEventAtOffset([this]()
                     {
                         if (Creature* kato = me->FindNearestCreature(105694, 25.0f, true))
                             kato->AI()->Talk(0);
-                    });
-                    me->GetScheduler().Schedule(Milliseconds(12000), [this](TaskContext context)
+                    }, Milliseconds(6000));
+                    me->m_Events.AddEventAtOffset([this]()
                     {
                         Talk(1);
-                    });
-                    me->GetScheduler().Schedule(Milliseconds(18000), [player, this](TaskContext context)
+                    }, Milliseconds(12000));
+                    me->m_Events.AddEventAtOffset([this, player]()
                     {
                         Talk(2, player);
                         if (instance->GetData(DATA_STAGE_1) == NOT_STARTED)
@@ -198,34 +214,48 @@ struct npc_orik_trueheart_105910 : public ScriptedAI
                         me->GetMotionMaster()->MoveFollow(player, PET_FOLLOW_DIST, me->GetFollowAngle());
                         if (Creature* kato = me->FindNearestCreature(105694, 25.0f, true))
                             kato->GetMotionMaster()->MoveFollow(player, PET_FOLLOW_DIST, kato->GetFollowAngle());
-                    });
+                    }, Milliseconds(18000));
                 }
             }
         }
     }
 private:
     InstanceScript* instance;
+    bool IsLock = false;
 };
 
 class go_truthguard_249420 : public GameObjectScript
 {
 public:
-    go_truthguard_249420() : GameObjectScript("go_truthguard") { isloot = false; }
+    go_truthguard_249420() : GameObjectScript("go_truthguard") { }
 
-    void OnLootStateChanged(GameObject* go, uint32 state, Unit* unit)
+    class go_truthguard_249420_AI : public GameObjectAI
     {
-        if (state == GO_ACTIVATED && unit && !isloot)
-        {
-            isloot = true;
-            if(Player* player= unit->ToPlayer())
-                if(!player->GetQuestObjectiveData(42017,1))
-                    player->KilledMonsterCredit(105891);
+    public:
+        go_truthguard_249420_AI(GameObject* go) : GameObjectAI(go), isloot(false) { }
 
-            if (InstanceScript * instance = go->GetInstanceScript())
-                instance->SetData(DATA_STAGE_6, DONE);
+        void OnLootStateChanged(uint32 state, Unit* unit) override
+        {
+            if (state == GO_ACTIVATED && unit && !isloot)
+            {
+                isloot = true;
+                if (Player* player = unit->ToPlayer())
+                    if (!player->GetQuestObjectiveData(QUEST_TRUTHGUARD, 1))
+                        player->KilledMonsterCredit(105891);
+
+                if (InstanceScript* instance = me->GetInstanceScript())
+                    instance->SetData(DATA_STAGE_6, DONE);
+            }
         }
+
+    private:
+        bool isloot;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_truthguard_249420_AI(go);
     }
-    bool isloot;
 };
 
 //spell summon 209953
@@ -233,7 +263,7 @@ public:
 //spell 204224
 void AddSC_scenario_artifact_truthguard()
 {
-    RegisterInstanceScript(scenario_paladin_truthguard, 1495);
+    new scenario_artifact_truthguard();
     RegisterCreatureAI(npc_orik_trueheart_105910);
     new go_truthguard_249420();
 }

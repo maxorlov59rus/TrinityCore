@@ -70,7 +70,7 @@ struct boss_opulence : public BossAI
         me->SetReactState(REACT_AGGRESSIVE);
         /*if (!engaged)
         {
-            me->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
+            me->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE));
             me->SetReactState(REACT_PASSIVE);
         }*/
     }

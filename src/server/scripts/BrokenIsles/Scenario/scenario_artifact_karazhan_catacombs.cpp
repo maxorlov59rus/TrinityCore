@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,14 +15,14 @@
  */
 
 
-#include "PhasingHandler.h"
-#include "ScriptedGossip.h"
+#include "Creature.h"
+#include "GameObjectAI.h"
 #include "InstanceScenario.h"
-#include "GameObject.h"
-#include "ObjectMgr.h"
-#include "SceneMgr.h"
-#include "Log.h"
-#include "Spell.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "PhasingHandler.h"
+#include "Player.h"
+#include "ScriptMgr.h"
 
 enum
 {
@@ -63,13 +63,18 @@ enum
 
 };
 
-
-struct scenario_artifact_karazhan_catacombs : public InstanceScript
+struct scenario_artifact_karazhan_catacombs : public InstanceMapScript
 {
-    scenario_artifact_karazhan_catacombs(InstanceMap* map) : InstanceScript(map) {  }
+    scenario_artifact_karazhan_catacombs() : InstanceMapScript("scenario_artifact_karazhan_catacombs", 1533) { }
 
-    void Initialize() override
+    struct scenario_artifact_karazhan_catacombs_InstanceMapScript : public InstanceScript
     {
+    scenario_artifact_karazhan_catacombs_InstanceMapScript(InstanceMap* map) : InstanceScript(map) {  }
+
+    void Create() override
+    {
+        InstanceScript::Create();
+
         SetBossNumber(DATA_MAX_ENCOUNTERS);
         SetData(DATA_AKC, NOT_STARTED);
         for (uint8 i = 1; i < 7; ++i)
@@ -90,7 +95,7 @@ struct scenario_artifact_karazhan_catacombs : public InstanceScript
         if (player->GetMapId() == 1533)
         {
             m_playerGUID = player->GetGUID();
-            PhasingHandler::AddPhase(player, NORMAL_PHASE, true);
+            PhasingHandler::AddPhase(player, NORMAL_PHASE, false);
             DoCloseDoorOrButton(firstdoorGUID);
         }
     }
@@ -143,17 +148,17 @@ struct scenario_artifact_karazhan_catacombs : public InstanceScript
         if (StepID < DATA_STAGE_7)
         {
             ++StepID;
-            if (Scenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteCurrStep();
+            if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                scenario->CompleteStep(scenario->GetStep());
         }
         else if (StepID == DATA_STAGE_7)
         {
             if (!isComplete)
-                if (Scenario* scenario = instance->GetInstanceScenario())
-                    scenario->CompleteCurrStep();
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteStep(scenario->GetStep());
 
             ///COMPLETE SCENARIO
-            if (Scenario* scenario = instance->GetInstanceScenario())
+            if (InstanceScenario* scenario = instance->GetInstanceScenario())
                 scenario->CompleteScenario();
         }
 
@@ -161,9 +166,13 @@ struct scenario_artifact_karazhan_catacombs : public InstanceScript
 
     void SetData(uint32 type, uint32 data) override
     {
-        InstanceScript::SetData(type, data);
         if (data == NOT_STARTED)
+        {
+            InstanceScript::SetData(type, data);
             return;
+        }
+
+        InstanceScript::SetData(type, data);
 
         if (type == DATA_STAGE_1 && data == DONE)
         {
@@ -191,17 +200,19 @@ struct scenario_artifact_karazhan_catacombs : public InstanceScript
         else if (type == DATA_STAGE_6 && data == DONE)
         {
             NextStep();
-            DoKilledMonsterCredit(QUEST_DRUID,100813);
             if (Creature* rabit = instance->GetCreature(targetGUID))
-                rabit->SummonGameObject(246437, Position(-10865.06f, - 1961.418f, - 39.69912f, 0.1293521f), QuaternionData(), WEEK);
-            TempSummon* revil = instance->SummonCreature(101282, Position(-10855.7666f, -1962.79126f, -41.23f, 3.21543f));
-            revil->AI()->DoAction(4);
+                rabit->SummonGameObject(246437, Position(-10865.06f, - 1961.418f, - 39.69912f, 0.1293521f), QuaternionData(), Seconds(WEEK));
+            if (TempSummon* revil = instance->SummonCreature(101282, Position(-10855.7666f, -1962.79126f, -41.23f, 3.21543f)))
+                revil->AI()->DoAction(4);
         }
         else if (type == DATA_STAGE_7 && data == DONE)
         {
             NextStep();
-            DoPlayScenePackageIdOnPlayers(DRUID_BALANCE_ACQUISTION_ARTIFACT_LOOTED_SCENE);
-            DoKilledMonsterCredit(QUEST_DRUID, 103748);
+            instance->DoOnPlayers([this](Player* player)
+            {
+                player->GetSceneMgr().PlaySceneByPackageId(DRUID_BALANCE_ACQUISTION_ARTIFACT_LOOTED_SCENE, SceneFlag::None);
+                player->KilledMonsterCredit(103748);
+            });
         }
 
     }
@@ -217,6 +228,12 @@ private:
 
     uint8 StepID;
     uint8 FirstCount;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_artifact_karazhan_catacombs_InstanceMapScript(map);
+    }
 };
 
 struct npc_revil_kost_101282 : public ScriptedAI
@@ -230,7 +247,7 @@ struct npc_revil_kost_101282 : public ScriptedAI
         ACTION_STAGE_3_kill_conservator = 3,
         ACTION_STAGE_7 = 4,
     };
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
@@ -244,29 +261,29 @@ struct npc_revil_kost_101282 : public ScriptedAI
                     me->GetMotionMaster()->Clear();
                     me->GetMotionMaster()->MoveCloserAndStop(1, revil2, 0.0f);
                     revil2->DespawnOrUnsummon();
-                    me->GetScheduler().Schedule(Milliseconds(1000), [](TaskContext context)
+                    me->m_Events.AddEventAtOffset([this]()
                     {
-                        GetContextCreature()->Say(103596);
-                    });
+                        me->Say(103596);
+                    }, Milliseconds(1000));
 
-                    me->GetScheduler().Schedule(Milliseconds(3000), [](TaskContext context)
+                    me->m_Events.AddEventAtOffset([this]()
                     {
-                        if (Creature* ariden = GetContextCreature()->FindNearestCreature(100850, 35.0f, true))
+                        if (Creature* ariden = me->FindNearestCreature(100850, 35.0f, true))
                         {
                             ariden->CastSpell(ariden, 199576, true);
                             ariden->Say(103598);
                         }
-                    });
+                    }, Milliseconds(3000));
 
-                    me->GetScheduler().Schedule(Milliseconds(5000), [](TaskContext context)
+                    me->m_Events.AddEventAtOffset([this]()
                     {
-                        GetContextCreature()->Say(103599);
-                    });
+                        me->Say(103599);
+                    }, Milliseconds(5000));
 
-                    me->GetScheduler().Schedule(Milliseconds(7000), [](TaskContext context)
+                    me->m_Events.AddEventAtOffset([this]()
                     {
-                        GetContextCreature()->Say(103600);
-                    });
+                        me->Say(103600);
+                    }, Milliseconds(7000));
                 }
             }
             break;
@@ -276,44 +293,44 @@ struct npc_revil_kost_101282 : public ScriptedAI
             break;
         case ACTION_STAGE_3_kill_conservator:
         {
-            me->GetScheduler().Schedule(Milliseconds(1000), [](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->Say(103606);
-            });
+                me->Say(103606);
+            }, Milliseconds(1000));
 
-            me->GetScheduler().Schedule(Milliseconds(3000), [](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->Say(103607);
-            });
+                me->Say(103607);
+            }, Milliseconds(3000));
 
-            me->GetScheduler().Schedule(Milliseconds(5000), [](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->Say(103684);
-                GetContextCreature()->GetMotionMaster()->Clear();
-                GetContextCreature()->GetMotionMaster()->MovePoint(2, Position(-10960.8f, -1892.344f, -48.30285f, 1.796813f), true);
-            });
+                me->Say(103684);
+                me->GetMotionMaster()->Clear();
+                me->GetMotionMaster()->MovePoint(2, Position(-10960.8f, -1892.344f, -48.30285f, 1.796813f), true);
+            }, Milliseconds(5000));
             break;
         }
         case ACTION_STAGE_7:
         {
             //change npcflag
-            me->AddNpcFlag(UNIT_NPC_FLAG_QUESTGIVER);
-            me->GetScheduler().Schedule(Milliseconds(1000), [](TaskContext context)
+            me->SetNpcFlag(UNIT_NPC_FLAG_QUESTGIVER);
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->AI()->Talk(0);
-            });
-            me->GetScheduler().Schedule(Milliseconds(3000), [](TaskContext context)
+                Talk(0);
+            }, Milliseconds(1000));
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->AI()->Talk(1);
-            });
-            me->GetScheduler().Schedule(Milliseconds(5000), [](TaskContext context)
+                Talk(1);
+            }, Milliseconds(3000));
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->AI()->Talk(2);
-            });
-            me->GetScheduler().Schedule(Milliseconds(7000), [](TaskContext context)
+                Talk(2);
+            }, Milliseconds(5000));
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->AI()->Talk(3);
-            });
+                Talk(3);
+            }, Milliseconds(7000));
             break;
         }
         }
@@ -340,23 +357,28 @@ struct npc_revil_kost_101282 : public ScriptedAI
             me->SetOwnerGUID(player->GetGUID());
             me->GetMotionMaster()->MoveFollow(player, PET_FOLLOW_DIST, me->GetFollowAngle());
 
-            me->GetScheduler().Schedule(Milliseconds(2000), [player](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
-                if (GetContextCreature()->FindNearestCreature(101286, 15.0f, true))
-                    GetContextCreature()->AI()->DoAction(ACTION_STAGE_2);
+                if (me->FindNearestCreature(101286, 15.0f, true))
+                    DoAction(ACTION_STAGE_2);
                 else
-                    context.Repeat(2s);
-            });
+                    me->m_Events.AddEventAtOffset([this]()
+                    {
+                        if (me->FindNearestCreature(101286, 15.0f, true))
+                            DoAction(ACTION_STAGE_2);
+                    }, Seconds(2));
+            }, Seconds(2));
 
-            me->GetScheduler().Schedule(Milliseconds(10000), [player](TaskContext context)
+            me->m_Events.AddEventAtOffset([this, player]()
             {
-                GetContextCreature()->Say(103595, player);
-            });
+                me->Say(103595, player);
+            }, Seconds(10));
         }
 
     }
 private:
     InstanceScript * instance;
+    bool IsLock;
 };
 
 struct npc_the_conservator_101257 : public ScriptedAI
@@ -365,21 +387,21 @@ struct npc_the_conservator_101257 : public ScriptedAI
 
     enum
     {
-        SPELL_HATEFUL_BOLT = 201693,
-        SPELL_EVOCATION = 201692 ,
+        SPELL_HATEFUL_BOLT = 201693, EVENT_HATEFUL_BOLT = 1,
+        SPELL_EVOCATION = 201692, EVENT_EVOCATION = 2
     };
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
         case 1:
             me->Yell(103603);
-            me->GetMotionMaster()->MovePoint(1, me->GetPositionWithDistInFront(15.0f), true);
+            me->GetMotionMaster()->MovePoint(1, me->GetNearPosition(15.0f, 0.0f), true);
             break;
         case 2:
             islow = true;
-            events.CancelEvent(SPELL_HATEFUL_BOLT);
-            events.ScheduleEvent(SPELL_EVOCATION, 2 * IN_MILLISECONDS);
+            events.CancelEvent(EVENT_HATEFUL_BOLT);
+            events.ScheduleEvent(EVENT_EVOCATION, 2s);
             break;
         }
     }
@@ -390,9 +412,9 @@ struct npc_the_conservator_101257 : public ScriptedAI
         islow = false;
     }
 
-    void EnterCombat(Unit* victim)
+    void JustEngagedWith(Unit* /*who*/) override
     {
-        events.ScheduleEvent(SPELL_HATEFUL_BOLT, 2 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_HATEFUL_BOLT, 2s);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -420,47 +442,61 @@ struct npc_the_conservator_101257 : public ScriptedAI
         {
             switch (eventId)
             {
-            case SPELL_HATEFUL_BOLT:
+            case EVENT_HATEFUL_BOLT:
             {
                 DoCast(SPELL_HATEFUL_BOLT);
-                events.ScheduleEvent(SPELL_HATEFUL_BOLT, 2 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_HATEFUL_BOLT, 2s);
                 break;
             }
-            case SPELL_EVOCATION:
+            case EVENT_EVOCATION:
             {
                 DoCast(SPELL_EVOCATION);
-                events.ScheduleEvent(SPELL_EVOCATION, 10 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_EVOCATION, 10s);
                 break;
             }
             default:
                 break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 private:
     InstanceScript * instance;
     bool islow;
+    EventMap events;
 };
 
 ///go 246436 The Scythe of Elune
 class go_the_scythe_of_elune_1 : public GameObjectScript
 {
 public:
-    go_the_scythe_of_elune_1() : GameObjectScript("go_the_scythe_of_elune_1") { isloot = false; }
+    go_the_scythe_of_elune_1() : GameObjectScript("go_the_scythe_of_elune_1") { }
 
-    bool OnGossipHello(Player* /*player*/, GameObject* go)
+    class go_the_scythe_of_elune_1_AI : public GameObjectAI
     {
-        if (!isloot)
+    public:
+        go_the_scythe_of_elune_1_AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* /*player*/) override
         {
-            isloot = true;
-            TempSummon* ariden = go->SummonCreature(100850, Position(-10962.4f, -1874.459961f, -48.288898f, 4.70906f));
-            ariden->AI()->DoAction(2);
+            if (!IsLoot)
+            {
+                IsLoot = true;
+                if (TempSummon* ariden = me->SummonCreature(100850, Position(-10962.4f, -1874.459961f, -48.288898f, 4.70906f)))
+                    ariden->AI()->DoAction(2);
+            }
+
+            return false;
         }
 
-        return false;
+    private:
+        bool IsLoot = false;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_the_scythe_of_elune_1_AI(go);
     }
-    bool isloot;
 };
 
 struct npc_ariden_100850 : public ScriptedAI
@@ -474,18 +510,19 @@ struct npc_ariden_100850 : public ScriptedAI
         ACTION_STAGE_4_COMPLETE = 3,
     };
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
         case ACTION_STAGE_2:
         {
-            std::list<Creature*> cList = me->FindNearestCreatures(100845, 50.0f);
-            for (auto creature : cList)
+            std::list<Creature*> cList;
+            me->GetCreatureListWithEntryInGrid(cList, 100845, 50.0f);
+            for (Creature* creature : cList)
                 creature->DespawnOrUnsummon();
 
             me->Say(103602);
-            me->DespawnOrUnsummon(2000);
+            me->DespawnOrUnsummon(2s);
             if (instance->GetData(DATA_STAGE_2) == NOT_STARTED)
                 instance->SetData(DATA_STAGE_2, DONE);
             if (Creature* revil1 = me->FindNearestCreature(101282, 50.0f, true))
@@ -498,33 +535,34 @@ struct npc_ariden_100850 : public ScriptedAI
 
             if (Creature* revil = me->FindNearestCreature(101282, 50.0f, true))
             {
-                revil->GetScheduler().Schedule(Milliseconds(2000), [](TaskContext context)
+                revil->m_Events.AddEventAtOffset([revil]()
                 {
-                    GetContextCreature()->Say(103609);
-                });
+                    revil->Say(103609);
+                }, Milliseconds(2000));
 
-                revil->GetScheduler().Schedule(Milliseconds(5000), [this, revil](TaskContext context)
+                revil->m_Events.AddEventAtOffset([this, revil]()
                 {
                     me->CastSpell(revil, 199735, true);
-                });
+                }, Milliseconds(5000));
 
-                revil->GetScheduler().Schedule(Milliseconds(7000), [](TaskContext context)
+                revil->m_Events.AddEventAtOffset([revil]()
                 {
-                    GetContextCreature()->Say(103612);
-                });
+                    revil->Say(103612);
+                }, Milliseconds(7000));
             }
 
-            me->GetScheduler().Schedule(Milliseconds(4000), [](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->Say(103610);
-            });
+                me->Say(103610);
+            }, Milliseconds(4000));
 
-            me->GetScheduler().Schedule(Milliseconds(6000), [](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
-                GetContextCreature()->Say(104467);
-                GetContextCreature()->GetMotionMaster()->MoveAwayAndDespawn(40.0f, 5000);
-                GetContextCreature()->AI()->DoAction(ACTION_STAGE_4_COMPLETE);
-            });
+                me->Say(104467);
+                me->GetMotionMaster()->MovePoint(4, me->GetNearPosition(40.0f, 0.0f), true);
+                me->DespawnOrUnsummon(5s);
+                DoAction(ACTION_STAGE_4_COMPLETE);
+            }, Milliseconds(6000));
             break;
         }
         case ACTION_STAGE_4_COMPLETE:
@@ -536,7 +574,7 @@ struct npc_ariden_100850 : public ScriptedAI
         }
     }
 
-    void SpellHit(Unit* /*caster*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
     {
         if (spell->Id == 78675 || spell->Id == 97547)
             DoAction(ACTION_STAGE_2);
@@ -558,12 +596,12 @@ struct npc_ariden_102200 : public ScriptedAI
     {
         ACTION_STAGE_5 = 1,
 
-        SPELL_PHANTOM_SCYTHE = 201833,
-        SPELL_BLOODREAP = 204659,
-        SPELL_EXHAUSTION = 204661,
+        SPELL_PHANTOM_SCYTHE = 201833, EVENT_PHANTOM_SCYTHE = 2,
+        SPELL_BLOODREAP = 204659, EVENT_BLOODREAP = 3,
+        SPELL_EXHAUSTION = 204661, EVENT_EXHAUSTION = 4,
     };
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
@@ -581,31 +619,31 @@ struct npc_ariden_102200 : public ScriptedAI
             instance->SetData(DATA_STAGE_6, DONE);
     }
 
-    void EnterCombat(Unit* victim)
+    void JustEngagedWith(Unit* /*who*/) override
     {
         Talk(0);
-        me->GetScheduler().Schedule(Milliseconds(1000), [](TaskContext context)
+        me->m_Events.AddEventAtOffset([this]()
         {
-            GetContextCreature()->AI()->Talk(1);
-        });
+            Talk(1);
+        }, Milliseconds(1000));
 
-        me->GetScheduler().Schedule(Milliseconds(10000), [](TaskContext context)
+        me->m_Events.AddEventAtOffset([this]()
         {
-            GetContextCreature()->AI()->Talk(2);
-        });
+            Talk(2);
+        }, Milliseconds(10000));
 
-        me->GetScheduler().Schedule(Milliseconds(12000), [](TaskContext context)
+        me->m_Events.AddEventAtOffset([this]()
         {
-            GetContextCreature()->AI()->Talk(3);
-        });
+            Talk(3);
+        }, Milliseconds(12000));
 
-        me->GetScheduler().Schedule(Milliseconds(14000), [](TaskContext context)
+        me->m_Events.AddEventAtOffset([this]()
         {
-            GetContextCreature()->AI()->Talk(4);
-        });
-        events.ScheduleEvent(SPELL_PHANTOM_SCYTHE, 2 * IN_MILLISECONDS);
-        events.ScheduleEvent(SPELL_BLOODREAP, 10 * IN_MILLISECONDS);
-        events.ScheduleEvent(SPELL_EXHAUSTION, 25 * IN_MILLISECONDS);
+            Talk(4);
+        }, Milliseconds(14000));
+        events.ScheduleEvent(EVENT_PHANTOM_SCYTHE, 2s);
+        events.ScheduleEvent(EVENT_BLOODREAP, 10s);
+        events.ScheduleEvent(EVENT_EXHAUSTION, 25s);
     }
 
     void UpdateAI(uint32 diff) override
@@ -622,37 +660,38 @@ struct npc_ariden_102200 : public ScriptedAI
         {
             switch (eventId)
             {
-            case SPELL_PHANTOM_SCYTHE:
+            case EVENT_PHANTOM_SCYTHE:
             {
                 DoCast(SPELL_PHANTOM_SCYTHE);
-                events.ScheduleEvent(SPELL_PHANTOM_SCYTHE, 10 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_PHANTOM_SCYTHE, 10s);
                 break;
             }
-            case SPELL_BLOODREAP:
+            case EVENT_BLOODREAP:
             {
                 DoCast(SPELL_BLOODREAP);
-                events.ScheduleEvent(SPELL_BLOODREAP, 10 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_BLOODREAP, 10s);
                 break;
             }
-            case SPELL_EXHAUSTION:
+            case EVENT_EXHAUSTION:
             {
                 DoCast(SPELL_EXHAUSTION);
-                events.ScheduleEvent(SPELL_EXHAUSTION, 25 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_EXHAUSTION, 25s);
                 break;
             }
             default:
                 break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
+
     void Initialize()
     {
         instance = me->GetInstanceScript();
         issay = false;
     }
 
-    void SpellHit(Unit* /*caster*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*caster*/, SpellInfo const* spell) override
     {
         if (!issay && spell->Id == 339)
         {
@@ -676,28 +715,42 @@ struct npc_ariden_102200 : public ScriptedAI
 private:
     InstanceScript * instance;
     bool issay;
+    EventMap events;
 };
 
 class go_the_scythe_of_elune_246437 : public GameObjectScript
 {
 public:
-    go_the_scythe_of_elune_246437() : GameObjectScript("go_the_scythe_of_elune_246437") { isloot = false; }
+    go_the_scythe_of_elune_246437() : GameObjectScript("go_the_scythe_of_elune_246437") { }
 
-    void OnLootStateChanged(GameObject* go, uint32 state, Unit* unit)
+    class go_the_scythe_of_elune_246437_AI : public GameObjectAI
     {
-        if (state == GO_ACTIVATED && unit && !isloot)
+    public:
+        go_the_scythe_of_elune_246437_AI(GameObject* go) : GameObjectAI(go), isloot(false) { }
+
+        void OnLootStateChanged(uint32 state, Unit* unit) override
         {
-            isloot = true;
-            if (InstanceScript * instance = go->GetInstanceScript())
-                instance->SetData(DATA_STAGE_7, DONE);
+            if (state == GO_ACTIVATED && unit && !isloot)
+            {
+                isloot = true;
+                if (InstanceScript * instance = me->GetInstanceScript())
+                    instance->SetData(DATA_STAGE_7, DONE);
+            }
         }
+
+    private:
+        bool isloot;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_the_scythe_of_elune_246437_AI(go);
     }
-    bool isloot;
 };
 
 void AddSC_scenario_artifact_karazhan_catacombs()
 {
-    RegisterInstanceScript(scenario_artifact_karazhan_catacombs, 1533);
+    new scenario_artifact_karazhan_catacombs();
 
     RegisterCreatureAI(npc_revil_kost_101282);
     RegisterCreatureAI(npc_ariden_100850);

@@ -228,9 +228,9 @@ public:
                         areaObj->Despawn();
         }*/
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
-            _EnterCombat();
+            _JustEngagedWith(who);
             EntryCheckPredicate pred1(NPC_EYE_OF_ILGYNOTH);
             EntryCheckPredicate pred2(NPC_DOMINATOR_TENTACLE);
             summons.DoAction(true, pred1);
@@ -239,9 +239,9 @@ public:
             TeleportPlayer();
             Talk(SAY_AGGRO);
 
-            events.ScheduleEvent(EVENT_SUMMON_1, 20000); //Sum Deathglare
-            events.ScheduleEvent(EVENT_CHECK_TARGET_DISTANCE, 2000);
-            events.ScheduleEvent(100, 10000);
+            events.ScheduleEvent(EVENT_SUMMON_1, 20000ms); //Sum Deathglare
+            events.ScheduleEvent(EVENT_CHECK_TARGET_DISTANCE, 2000ms);
+            events.ScheduleEvent(100, 10000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -275,13 +275,13 @@ public:
                 specialPhase = true;
                 instance->SetData(DATA_EYE_ILGYNOTH, DONE);
                 me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                events.ScheduleEvent(EVENT_DARK_RECONSTITUTION, 10000);
-                events.ScheduleEvent(EVENT_CURSED_BLOOD, 15000);
+                events.ScheduleEvent(EVENT_DARK_RECONSTITUTION, 10000ms);
+                events.ScheduleEvent(EVENT_CURSED_BLOOD, 15000ms);
 
                 if (GetDifficulty() == DIFFICULTY_MYTHIC_RAID)
                 {
                     if (finalTorpor)
-                        events.ScheduleEvent(EVENT_SUM_SHRIVELED_EYESTALK, 16000);
+                        events.ScheduleEvent(EVENT_SUM_SHRIVELED_EYESTALK, 16000ms);
 
                     if (me->GetHealth() > me->CountPctFromMaxHealth(33))
                         me->SetHealth(me->GetHealth() - me->CountPctFromMaxHealth(33));
@@ -325,43 +325,43 @@ public:
                 {
                 case EVENT_SUMMON_1:
                     SummomRandPos(1, NPC_DEATHGLARE_TENTACLE);
-                    events.ScheduleEvent(EVENT_SUMMON_2, 70000); //Next: 2 Corruptors
+                    events.ScheduleEvent(EVENT_SUMMON_2, 70000ms); //Next: 2 Corruptors
                     break;
                 case EVENT_SUMMON_2:
                     SummomRandPos(2, NPC_CORRUPTOR_TENTACLE);
-                    events.ScheduleEvent(EVENT_SUMMON_3, 6000); //Next: 2 Deathglare
+                    events.ScheduleEvent(EVENT_SUMMON_3, 6000ms); //Next: 2 Deathglare
                     break;
                 case EVENT_SUMMON_3:
                     SummomRandPos(2, NPC_DEATHGLARE_TENTACLE);
-                    events.ScheduleEvent(EVENT_SUMMON_4, 84000); //Next: 1 Deathglare
+                    events.ScheduleEvent(EVENT_SUMMON_4, 84000ms); //Next: 1 Deathglare
                     break;
                 case EVENT_SUMMON_4:
                     SummomRandPos(1, NPC_DEATHGLARE_TENTACLE);
-                    events.ScheduleEvent(EVENT_SUMMON_5, 4000); //Next: 2 Corruptors
+                    events.ScheduleEvent(EVENT_SUMMON_5, 4000ms); //Next: 2 Corruptors
                     break;
                 case EVENT_SUMMON_5:
                     SummomRandPos(2, NPC_CORRUPTOR_TENTACLE);
-                    events.ScheduleEvent(EVENT_SUMMON_6, 40000); //Next: 1 Corruptors
+                    events.ScheduleEvent(EVENT_SUMMON_6, 40000ms); //Next: 1 Corruptors
                     break;
                 case EVENT_SUMMON_6:
                     SummomRandPos(1, NPC_CORRUPTOR_TENTACLE);
-                    events.ScheduleEvent(EVENT_SUMMON_7, 15000); //Next: 1 Deathglare
+                    events.ScheduleEvent(EVENT_SUMMON_7, 15000ms); //Next: 1 Deathglare
                     break;
                 case EVENT_SUMMON_7:
                     SummomRandPos(1, NPC_DEATHGLARE_TENTACLE);
-                    events.ScheduleEvent(EVENT_SUMMON_6, 30000); //Next:
+                    events.ScheduleEvent(EVENT_SUMMON_6, 30000ms); //Next:
                     break;
                 case EVENT_DARK_RECONSTITUTION:
                     DoCast(finalTorpor ? SPELL_FINAL_TORPOR : SPELL_DARK_RECONSTITUTION);
                     finalTorpor = true;
-                    events.ScheduleEvent(EVENT_ANNOUNCE_FINAL, 45000);
-                    events.ScheduleEvent(EVENT_EYE_RESPAWN, 51000);
-                    events.ScheduleEvent(EVENT_ANNOUNCE, 10000);
+                    events.ScheduleEvent(EVENT_ANNOUNCE_FINAL, 45000ms);
+                    events.ScheduleEvent(EVENT_EYE_RESPAWN, 51000ms);
+                    events.ScheduleEvent(EVENT_ANNOUNCE, 10000ms);
                     AnnText = 1;
                     break;
                 case EVENT_CURSED_BLOOD:
                     DoCast(me, SPELL_CURSED_BLOOD, true);
-                    events.ScheduleEvent(EVENT_CURSED_BLOOD, 15000);
+                    events.ScheduleEvent(EVENT_CURSED_BLOOD, 15000ms);
                     break;
                 case EVENT_SUM_SHRIVELED_EYESTALK:
                 {
@@ -373,7 +373,7 @@ public:
                         me->GetNearPosition(20.0f, angle);
                         me->CastSpell(pos, SPELL_SUM_SHRIVELED_EYESTALK, true);
                     }
-                    events.ScheduleEvent(EVENT_SUM_SHRIVELED_EYESTALK, 20000);
+                    events.ScheduleEvent(EVENT_SUM_SHRIVELED_EYESTALK, 20000ms);
                     break;
                 }
                 case 100:
@@ -386,7 +386,7 @@ public:
                     SummomRandPos(2, NPC_NIGHTMARE_ICHOR);
                     SummomRandPos(1, NPC_NIGHTMARE_ICHOR);
                     SummomRandPos(1, NPC_NIGHTMARE_ICHOR);
-                    events.RescheduleEvent(100, 45000);
+                    events.RescheduleEvent(100, 45000ms);
                     break;
                 case EVENT_EYE_RESPAWN:
                     events.Reset();
@@ -396,8 +396,8 @@ public:
                     TeleportPlayer();
                     Talk(SAY_EVADE);
                     specialPhase = false;
-                    events.ScheduleEvent(EVENT_SUMMON_1, 20000); //Sum Deathglare
-                    events.ScheduleEvent(EVENT_CHECK_TARGET_DISTANCE, 2000);
+                    events.ScheduleEvent(EVENT_SUMMON_1, 20000ms); //Sum Deathglare
+                    events.ScheduleEvent(EVENT_CHECK_TARGET_DISTANCE, 2000ms);
                     break;
                 case EVENT_ANNOUNCE_FINAL:
                     Talk(SAY_ANNOUNCE);
@@ -407,7 +407,7 @@ public:
                     if (AnnText == 1)
                     {
                         AnnText++;
-                        events.ScheduleEvent(EVENT_ANNOUNCE, 20000);
+                        events.ScheduleEvent(EVENT_ANNOUNCE, 20000ms);
                     }
                     break;
                 case EVENT_CHECK_TARGET_DISTANCE:
@@ -416,25 +416,21 @@ public:
                         TeleportPlayer();
 
                     bool closestPlayers = false;
-                    std::list<HostileReference*> threatlist = me->getThreatManager().getThreatList();
-                    if (!threatlist.empty())
-                    {
-                        for (std::list<HostileReference*>::iterator itr = threatlist.begin(); itr != threatlist.end(); ++itr)
-                            if (Unit* target = me->GetOwner())
+                    for (ThreatReference const* ref : me->GetThreatManager().GetSortedThreatList())
+                        if (Unit* target = ref->GetVictim())
+                        {
+                            if (me->GetDistance(target) < 150.0f)
                             {
-                                if (me->GetDistance(target) < 150.0f)
-                                {
-                                    closestPlayers = true;
-                                    break;
-                                }
+                                closestPlayers = true;
+                                break;
                             }
-                    }
+                        }
                     /*if (!closestPlayers)
                     {
                         //EnterEvadeMode(EVADE_REASON_OTHER);
                         return;
                     }*/
-                    events.ScheduleEvent(EVENT_CHECK_TARGET_DISTANCE, 2000);
+                    events.ScheduleEvent(EVENT_CHECK_TARGET_DISTANCE, 2000ms);
                     break;
                 }
                 }
@@ -480,14 +476,14 @@ public:
 
         void Reset() override {}
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             DoZoneInCombat();
-            events.ScheduleEvent(1, 2000);
-            events.ScheduleEvent(2, 65000); //Summon Nightmare Horror
+            events.ScheduleEvent(1, 2000ms);
+            events.ScheduleEvent(2, 65000ms); //Summon Nightmare Horror
 
             if (GetDifficulty() == DIFFICULTY_MYTHIC_RAID)
-                events.ScheduleEvent(EVENT_DEATH_BLOSSOM, 60000);
+                events.ScheduleEvent(EVENT_DEATH_BLOSSOM, 60000ms);
         }
 
         void MoveInLineOfSight(Unit* who) override
@@ -508,13 +504,14 @@ public:
             instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            if (summoner->IsInCombat())
-            {
-                DoZoneInCombat();
-                DoAction(true);
-            }
+            if (Unit* summonerUnit = summoner->ToUnit())
+                if (summonerUnit->IsInCombat())
+                {
+                    DoZoneInCombat();
+                    DoAction(true);
+                }
         }
 
         void DoAction(int32 const action) override
@@ -537,23 +534,23 @@ public:
                 switch (eventId)
                 {
                 case 1:
-                    if (Unit* pTarget = SelectTarget(SELECT_TARGET_RANDOM, 0, 120.0f, true))
+                    if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 120.0f, true))
                     {
-                        DoResetThreat();
-                        me->AddThreat(pTarget, 100000.0f);
+                        me->GetThreatManager().ResetAllThreat();
+                        me->GetThreatManager().AddThreat(pTarget, 100000.0f);
                         DoCast(pTarget, SPELL_NIGHTMARE_GAZE);
                     }
-                    events.ScheduleEvent(1, 2000);
+                    events.ScheduleEvent(1, 2000ms);
                     break;
                 case 2:
                     if (Unit* summoner = me->GetOwner())
                         if (Creature* horror = summoner->SummonCreature(NPC_NIGHTMARE_HORROR, sumPos[3]))
                         {
                             DoCast(horror, SPELL_SUM_NIGHTMARE_HORROR, true);
-                            horror->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                            horror->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                         }
                     Talk(0);
-                    events.ScheduleEvent(2, 3 * MINUTE * IN_MILLISECONDS + 40 * IN_MILLISECONDS); //3m40s
+                    events.ScheduleEvent(2, Milliseconds(3 * MINUTE * IN_MILLISECONDS + 40 * IN_MILLISECONDS)); //3m40s
                     break;
                 case EVENT_DEATH_BLOSSOM:
                     DoCast(SPELL_DEATH_BLOSSOM);
@@ -566,13 +563,13 @@ public:
                         Trinity::Containers::RandomResize(randList, 10);
 
                         for (std::list<uint8>::iterator itr = randList.begin(); itr != randList.end(); ++itr)
-                            if (Creature* blossom = summoner->SummonCreature(NPC_DEATH_BLOSSOM, blossPos[*itr], TEMPSUMMON_TIMED_DESPAWN, 16000))
+                            if (Creature* blossom = summoner->SummonCreature(NPC_DEATH_BLOSSOM, blossPos[*itr], TEMPSUMMON_TIMED_DESPAWN, 16000ms))
                             {
                                 blossom->CastSpell(blossom, SPELL_DEATH_BLOSSOM_AT, true);
                                 blossom->CastSpell(blossom, SPELL_DEATH_BLOSSOM_VISUAL, true);
                             }
                     }
-                    events.ScheduleEvent(EVENT_DEATH_BLOSSOM, 100000); //1m40s
+                    events.ScheduleEvent(EVENT_DEATH_BLOSSOM, 100000ms); //1m40s
                     break;
                 }
             }
@@ -608,23 +605,23 @@ public:
 
         void Reset() override {}
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             DoZoneInCombat();
 
             switch (me->GetEntry())
             {
             case NPC_DOMINATOR_TENTACLE:
-                events.ScheduleEvent(1, 7000);
-                events.ScheduleEvent(2, 13000);
-                events.ScheduleEvent(3, 4000);
+                events.ScheduleEvent(1, 7000ms);
+                events.ScheduleEvent(2, 13000ms);
+                events.ScheduleEvent(3, 4000ms);
                 break;
             case NPC_DEATHGLARE_TENTACLE:
             case NPC_SHRIVELED_EYESTALK:
-                events.ScheduleEvent(4, 2000);
+                events.ScheduleEvent(4, 2000ms);
                 break;
             case NPC_CORRUPTOR_TENTACLE:
-                events.ScheduleEvent(5, 2000);
+                events.ScheduleEvent(5, 2000ms);
                 break;
             }
         }
@@ -641,7 +638,7 @@ public:
 
             if (Unit* summoner = me->GetOwner())
                 for (uint8 i = 0; i < bloodCount; i++)
-                    me->CastSpell(me, SPELL_SPAWN_BLOOD, true, nullptr, nullptr, summoner->GetGUID());
+                    me->CastSpell(me, SPELL_SPAWN_BLOOD, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetOriginalCaster(summoner->GetGUID()));
 
             if (me->GetEntry() == NPC_DOMINATOR_TENTACLE)
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
@@ -653,7 +650,7 @@ public:
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             if (me->GetEntry() != NPC_DOMINATOR_TENTACLE)
                 DoZoneInCombat();
@@ -675,10 +672,10 @@ public:
                 {
                 case 1:
                     DoCast(SPELL_NIGHTMARISH_FURY);
-                    events.ScheduleEvent(1, 11000);
+                    events.ScheduleEvent(1, 11000ms);
                     break;
                 case 2:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 40.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 40.0f, true))
                     {
                         DoCast(target, SPELL_GROUND_SLAM_DMG);
                         float dist = 0.0f;
@@ -688,33 +685,30 @@ public:
                             Position groundPos;
                             me->GetClosePoint(groundPos.m_positionX, groundPos.m_positionY, groundPos.m_positionZ, 1.0f, dist, angle + frand(-0.12f, 0.12f));
                             dist += 0.54f;
-                            AddTimedDelayedOperation(50 * i, [this, groundPos]() -> void
-                            {
-                                if (me && me->IsAlive() && me->IsInCombat())
-                                    me->CastSpell(groundPos, SPELL_GROUND_SLAM_VISUAL, true);
-                            });
+                            if (me && me->IsAlive() && me->IsInCombat())
+                                me->CastSpell(groundPos, SPELL_GROUND_SLAM_VISUAL, true);
                         }
                     }
-                    events.ScheduleEvent(2, 22000);
+                    events.ScheduleEvent(2, 22000ms);
                     break;
                 case 3:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_NEAREST, 0, 100.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MinDistance, 0, 100.0f, true))
                         if (!me->IsWithinMeleeRange(target))
                             DoCast(SPELL_RUPTURING_ROAR);
-                    events.ScheduleEvent(3, 3000);
+                    events.ScheduleEvent(3, 3000ms);
                     break;
                 case 4:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 120.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 120.0f, true))
                         DoCast(target, SPELL_MIND_FLAY);
-                    events.ScheduleEvent(4, urand(9, 12) * IN_MILLISECONDS);
+                    events.ScheduleEvent(4, Milliseconds(urand(9, 12) * IN_MILLISECONDS));
                     break;
                 case 5:
                     DoCast(me, SPELL_SPEW_CORRUPTION, true);
-                    events.ScheduleEvent(5, 10000);
+                    events.ScheduleEvent(5, 10000ms);
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -751,10 +745,10 @@ public:
             tickPower_Timer = 1000;
         }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
-            DoZoneInCombat(me, 120.0f);
-            events.ScheduleEvent(1, 5000);
+            DoZoneInCombat();
+            events.ScheduleEvent(1, 5000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -764,7 +758,7 @@ public:
 
             if (Unit* summoner = me->GetOwner())
                 for (uint8 i = 0; i < 4; i++)
-                    me->CastSpell(me, SPELL_SPAWN_BLOOD, true, nullptr, nullptr, summoner->GetGUID());
+                    me->CastSpell(me, SPELL_SPAWN_BLOOD, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetOriginalCaster(summoner->GetGUID()));
         }
 
         void UpdateAI(uint32 diff) override
@@ -797,14 +791,14 @@ public:
                 switch (eventId)
                 {
                 case 1:
-                    me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                     me->SetReactState(REACT_AGGRESSIVE);
                     if (instance)
                         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -842,26 +836,26 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             explosion = false;
-            DoZoneInCombat(me, 120.0f);
-            events.ScheduleEvent(1, 1000);
-            events.ScheduleEvent(3, 2000);
+            DoZoneInCombat();
+            events.ScheduleEvent(1, 1000ms);
+            events.ScheduleEvent(3, 2000ms);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_FIXATE)
             {
                 me->AttackStop();
-                DoResetThreat();
-                me->AddThreat(target, 100000.0f);
-                AttackStart(target);
+                me->GetThreatManager().ResetAllThreat();
+                me->GetThreatManager().AddThreat(target->ToUnit(), 100000.0f);
+                AttackStart(target->ToUnit());
             }
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType, SpellInfo const*) override
         {
             if (damage >= me->GetHealth())
             {
@@ -874,7 +868,7 @@ public:
                     me->AttackStop();
                     me->StopMoving();
                     DoCast(SPELL_NIGHTMARE_EXPLOSION);
-                    events.ScheduleEvent(2, 3000);
+                    events.ScheduleEvent(2, 3000ms);
                 }
             }
         }
@@ -896,11 +890,11 @@ public:
                         DoCast(me, SPELL_FIXATE, true);
                         me->ClearUnitState(UNIT_STATE_CASTING);
                     }
-                    events.ScheduleEvent(1, 2000);
+                    events.ScheduleEvent(1, 2000ms);
                     break;
                 case 2:
                     DoCast(me, SPELL_NIGHTMARE_EXPLOSION_PCT, true);
-                    me->Kill(me);
+                    me->KillSelf();
                     break;
                 case 3:
                     if (Unit* summoner = me->GetOwner())
@@ -908,16 +902,16 @@ public:
                         {
                             explosion = true;
                             me->AttackStop();
-                            me->DespawnOrUnsummon(1000);
+                            me->DespawnOrUnsummon(1000ms);
                             DoCast(me, SPELL_REABSORPTION, true);
-                            me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                             break;
                         }
-                    events.ScheduleEvent(3, 2000);
+                    events.ScheduleEvent(3, 2000ms);
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -928,122 +922,98 @@ public:
 };
 
 // 218415 - Death Blossom
+class spell_ilgynoth_death_blossom_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_ilgynoth_death_blossom_SpellScript);
 
-    class spell_ilgynoth_death_blossom_SpellScript : public SpellScript
+    void HandleOnHit()
     {
-        PrepareSpellScript(spell_ilgynoth_death_blossom_SpellScript);
-
-        void HandleOnHit()
+        if (GetCaster() && GetHitUnit())
         {
-            if (GetCaster() && GetHitUnit())
+            if (GetHitUnit()->HasAura(SPELL_DEATH_BLOSSOM_VISUAL))
             {
-                if (GetHitUnit()->HasAura(SPELL_DEATH_BLOSSOM_VISUAL))
-                {
-                    GetHitUnit()->CastSpell(GetHitUnit(), SPELL_DISPERSED_SPORES);
-                    GetHitUnit()->RemoveAurasDueToSpell(SPELL_DEATH_BLOSSOM_VISUAL);
-                }
-                else
-                    GetHitUnit()->CastSpell(GetHitUnit(), SPELL_DEATH_BLOSSOM_DMG);
+                GetHitUnit()->CastSpell(GetHitUnit(), SPELL_DISPERSED_SPORES);
+                GetHitUnit()->RemoveAurasDueToSpell(SPELL_DEATH_BLOSSOM_VISUAL);
             }
+            else
+                GetHitUnit()->CastSpell(GetHitUnit(), SPELL_DEATH_BLOSSOM_DMG);
         }
-
-        void Register() override
-        {
-            OnHit += SpellHitFn(spell_ilgynoth_death_blossom_SpellScript::HandleOnHit);
-        }
-    };
-
-    {
     }
+
+    void Register() override
+    {
+        OnHit += SpellHitFn(spell_ilgynoth_death_blossom_SpellScript::HandleOnHit);
+    }
+};
 
 // 215128 - Cursed Blood
+class spell_ilgynoth_cursed_blood_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_ilgynoth_cursed_blood_AuraScript);
 
-    class spell_ilgynoth_cursed_blood_AuraScript : public AuraScript
+    void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
-        PrepareAuraScript(spell_ilgynoth_cursed_blood_AuraScript);
+        if (!GetCaster() || !GetTarget() || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE)
+            return;
 
-        void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
-        {
-            if (!GetCaster() || !GetTarget() || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE)
-                return;
-
-            GetTarget()->CastSpell(GetTarget(), SPELL_CURSED_BLOOD_EXPLOSION, true);
-        }
-
-        void Register() override
-        {
-            OnEffectRemove += AuraEffectRemoveFn(spell_ilgynoth_cursed_blood_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
-        }
-    };
-
-    {
+        GetTarget()->CastSpell(GetTarget(), SPELL_CURSED_BLOOD_EXPLOSION, true);
     }
+
+    void Register() override
+    {
+        OnEffectRemove += AuraEffectRemoveFn(spell_ilgynoth_cursed_blood_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
+    }
+};
 
 // 209471 - Nightmare Explosion
+class spell_ilgynoth_nightmare_explosion_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_ilgynoth_nightmare_explosion_SpellScript);
 
-    class spell_ilgynoth_nightmare_explosion_SpellScript : public SpellScript
+    void FilterTargets(std::list<WorldObject*>& targets)
     {
-        PrepareSpellScript(spell_ilgynoth_nightmare_explosion_SpellScript);
-
-        void FilterTargets(std::list<WorldObject*>& targets)
-        {
-            if (GetCaster() && GetCaster()->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_RAID)
-                targets.clear();
-        }
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_ilgynoth_nightmare_explosion_SpellScript::FilterTargets, EFFECT_1, TARGET_UNIT_DEST_AREA_ENEMY);
-        }
-    };
-
-    {
+        if (GetCaster() && GetCaster()->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_RAID)
+            targets.clear();
     }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_ilgynoth_nightmare_explosion_SpellScript::FilterTargets, EFFECT_1, TARGET_UNIT_DEST_AREA_ENEMY);
+    }
+};
 
 // 210048 - Nightmare Explosion
+class spell_ilgynoth_nightmare_explosion_pct_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_ilgynoth_nightmare_explosion_pct_SpellScript);
 
-    class spell_ilgynoth_nightmare_explosion_pct_SpellScript : public SpellScript
+    uint8 dmgPct;
+
+    void HandleDamage(SpellEffIndex effIndex)
     {
-        PrepareSpellScript(spell_ilgynoth_nightmare_explosion_pct_SpellScript);
-
-        uint8 dmgPct;
-
-        void HandleDamage(SpellEffIndex effIndex)
+        if (GetHitUnit())
         {
-            if (GetHitUnit())
+            switch (GetHitUnit()->GetMap()->GetDifficultyID())
             {
-                switch (GetHitUnit()->GetMap()->GetDifficultyID())
-                {
-                case DIFFICULTY_LFR:
-                    dmgPct = 7;
-                    break;
-                case DIFFICULTY_MYTHIC_RAID:
-                    dmgPct = 4;
-                    break;
-                default:
-                    dmgPct = 5;
-                    break;
-                }
-                SetHitDamage(GetHitUnit()->CountPctFromMaxHealth(dmgPct));
+            case DIFFICULTY_LFR:
+                dmgPct = 7;
+                break;
+            case DIFFICULTY_MYTHIC_RAID:
+                dmgPct = 4;
+                break;
+            default:
+                dmgPct = 5;
+                break;
             }
+            SetHitDamage(GetHitUnit()->CountPctFromMaxHealth(dmgPct));
         }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(spell_ilgynoth_nightmare_explosion_pct_SpellScript::HandleDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-    };
-
-    {
     }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_ilgynoth_nightmare_explosion_pct_SpellScript::HandleDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
 
 void AddSC_ilgynoth()
 {

@@ -102,11 +102,11 @@ public:
             _EnterCombat();
             DoCast(SPELL_HEAT_UP);
 
-            events.RescheduleEvent(EVENT_VOLCANO, 10000);     //12:12, 12:34
-            events.RescheduleEvent(EVENT_LAVA_WREATH, 25000); //12:27, 13:22
-            events.RescheduleEvent(EVENT_FISSURE, 40000);     //12:42, 13:29
-            events.RescheduleEvent(EVENT_SUM_EMBER, 15000);
-            events.RescheduleEvent(EVENT_SYSTEM_SECURITY, 45000);
+            events.RescheduleEvent(EVENT_VOLCANO, 10000ms);     //12:12, 12:34
+            events.RescheduleEvent(EVENT_LAVA_WREATH, 25000ms); //12:27, 13:22
+            events.RescheduleEvent(EVENT_FISSURE, 40000ms);     //12:42, 13:29
+            events.RescheduleEvent(EVENT_SUM_EMBER, 15000ms);
+            events.RescheduleEvent(EVENT_SYSTEM_SECURITY, 45000ms);
         }
 
         void JustReachedHome() override
@@ -150,7 +150,7 @@ public:
             {
                 Talk(SAY_FREEZE);
                 Talk(SAY_FREEZE_EMOTE);
-                events.RescheduleEvent(EVENT_SYSTEM_SECURITY, 80000);
+                events.RescheduleEvent(EVENT_SYSTEM_SECURITY, 80000ms);
             }
         }
 
@@ -201,21 +201,21 @@ public:
                 {
                     case EVENT_VOLCANO:
                         DoCast(SPELL_VOLCANO);
-                        events.RescheduleEvent(EVENT_VOLCANO, 20000);
+                        events.RescheduleEvent(EVENT_VOLCANO, 20000ms);
                         break;
                     case EVENT_LAVA_WREATH:
                         DoCast(SPELL_LAVA_WREATH);
-                        events.RescheduleEvent(EVENT_LAVA_WREATH, 55000);
+                        events.RescheduleEvent(EVENT_LAVA_WREATH, 55000ms);
                         break;
                     case EVENT_FISSURE:
-                        if (me->getVictim())
-                            DoCast(me->getVictim(), SPELL_FISSURE);
-                        events.RescheduleEvent(EVENT_FISSURE, 46000);
+                        if (me->GetVictim())
+                            DoCast(me->GetVictim(), SPELL_FISSURE);
+                        events.RescheduleEvent(EVENT_FISSURE, 46000ms);
                         break;
                     case EVENT_SUM_EMBER:
                         if (GameObject* volcano = me->FindNearestGameObject(GO_ASHGOLM_VOLCANO, 60.0f))
                             me->CastSpell(volcano->GetPositionX(), volcano->GetPositionY(), volcano->GetPositionZ(), SPELL_SUM_EMBER, true);
-                        events.RescheduleEvent(EVENT_SUM_EMBER, 15000);
+                        events.RescheduleEvent(EVENT_SUM_EMBER, 15000ms);
                         break;
                     case EVENT_SYSTEM_SECURITY:
                         if (instance->GetData(DATA_ASHGOLM_SYSTEM) != SPECIAL)
@@ -225,7 +225,7 @@ public:
                     
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -252,13 +252,13 @@ public:
         void SpellHit(Unit* caster, const SpellInfo* spell) override
         {
             if (spell->Id == SPELL_FIRED_UP)
-                events.RescheduleEvent(EVENT_1, 500);
+                events.RescheduleEvent(EVENT_1, 500ms);
         }
 
         void IsSummonedBy(Unit* summoner) override
         {
             DoCast(me, SPELL_EMBER_SMOLDERING, true);
-            events.RescheduleEvent(EVENT_2, 2000);
+            events.RescheduleEvent(EVENT_2, 2000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -279,13 +279,13 @@ public:
                         DoCast(SPELL_DETONATE);
                         break;
                     case EVENT_2:
-                        if (Unit* pTarget = SelectTarget(SELECT_TARGET_RANDOM, 0, 80.0f, true))
+                        if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 80.0f, true))
                             DoCast(pTarget, SPELL_SEAR);
-                        events.RescheduleEvent(EVENT_2, 4000);
+                        events.RescheduleEvent(EVENT_2, 4000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

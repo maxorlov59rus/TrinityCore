@@ -92,45 +92,43 @@ public:
         uint8 curID;
         EventMap events;
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_ACTIVATE);
             DoZoneInCombat();
-            _EnterCombat();
+            _JustEngagedWith(who);
             DoCast(SPELL_ARCANE_SEEPAGE_PRC);
         }
 
         void Reset() override
         {
             events.Reset();
-            events.ScheduleEvent(EVENT_PHASE_0, 1000);
+            events.ScheduleEvent(EVENT_PHASE_0, 1000ms);
             me->SetHealth(me->GetMaxHealth());
             me->GetMotionMaster()->MoveTargetedHome();
             _Reset();
 
             if (!me->FindNearestCreature(112255, 100, true))
             {
-                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 me->RemoveAurasDueToSpell(SPELL_DEATH_COSMETIC);
             }
             else
                 DoCast(SPELL_DEATH_COSMETIC);
         }
 
-        void EnterEvadeMode(EvadeReason /*why*/) override
+        void EnterEvadeMode(EvadeReason why) override
         {
             me->GetMotionMaster()->MoveTargetedHome();
-            Reset();
-
-            _EnterEvadeMode();
+            BossAI::EnterEvadeMode(why);
         }
 
         void DoAction(int32 param)
         {
             if (param == 1)
             {
-                events.ScheduleEvent(EVENT_PHASE_1_END, 5000);
-                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                events.ScheduleEvent(EVENT_PHASE_1_END, 5000ms);
+                me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 me->AI()->Talk(SAY_ACTIVATE);
                 me->RemoveAurasDueToSpell(SPELL_DEATH_COSMETIC);
             }
@@ -165,25 +163,25 @@ public:
                         if (me->FindNearestCreature(112255, 100, true))
                         {
                             Talk(SAY_START);
-                            events.ScheduleEvent(EVENT_PHASE_1, 10000);
+                            events.ScheduleEvent(EVENT_PHASE_1, 10000ms);
                         }
                         else
-                            events.ScheduleEvent(EVENT_PHASE_0, 1000);
+                            events.ScheduleEvent(EVENT_PHASE_0, 1000ms);
                     }
                     else
-                        events.ScheduleEvent(EVENT_PHASE_0, 1000);
+                        events.ScheduleEvent(EVENT_PHASE_0, 1000ms);
                     break;
                 }
                 case EVENT_PHASE_1:
                 {
                     Talk(SAY_START2);
-                    events.ScheduleEvent(EVENT_PHASE_1_START, 10000);
+                    events.ScheduleEvent(EVENT_PHASE_1_START, 10000ms);
                     break;
                 }
                 case EVENT_PHASE_1_START:
                 {
                     Talk(SAY_PHASE1);
-                    events.ScheduleEvent(EVENT_PHASE_1_TEXT, 10000);
+                    events.ScheduleEvent(EVENT_PHASE_1_TEXT, 10000ms);
                     break;
                 }
                 case EVENT_PHASE_1_TEXT:
@@ -202,7 +200,7 @@ public:
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         void JustDied(Unit* killer) override
@@ -227,11 +225,11 @@ public:
 
         EventMap events;
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             DoCast(SPELL_VILE_SLURGE);
-            events.ScheduleEvent(EVENT_SLUDGE, urand(5000, 7000));
-            events.ScheduleEvent(EVENT_SLOP_BURST, 10000);
+            events.ScheduleEvent(EVENT_SLUDGE, Milliseconds(urand(5000, 7000)));
+            events.ScheduleEvent(EVENT_SLOP_BURST, 10000ms);
         }
 
         void Reset() override
@@ -241,11 +239,10 @@ public:
             me->GetMotionMaster()->MoveTargetedHome();
         }
 
-        void EnterEvadeMode(EvadeReason /*why*/) override
+        void EnterEvadeMode(EvadeReason why) override
         {
             me->GetMotionMaster()->MoveTargetedHome();
-            Reset();
-            _EnterEvadeMode();
+            ScriptedAI::EnterEvadeMode(why);
         }
 
         void KilledUnit(Unit* who)
@@ -268,15 +265,15 @@ public:
                 {
                 case EVENT_SLUDGE:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                         me->CastSpell(target, SPELL_SLUDGE_CRAWL, false);
-                    events.ScheduleEvent(EVENT_SLUDGE, 20000);
+                    events.ScheduleEvent(EVENT_SLUDGE, 20000ms);
                     break;
                 }
                 case EVENT_SLOP_BURST:
                 {
                     DoCast(SPELL_SLOP_BURST);
-                    events.ScheduleEvent(EVENT_SLOP_BURST, 20000);
+                    events.ScheduleEvent(EVENT_SLOP_BURST, 20000ms);
                     break;
                 }
                 default:
@@ -284,7 +281,7 @@ public:
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         void JustDied(Unit* killer) override
@@ -312,7 +309,7 @@ public:
 
         EventMap events;
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {           
         }
 
@@ -350,12 +347,10 @@ public:
             }
         }
 
-        void EnterEvadeMode(EvadeReason /*why*/) override
+        void EnterEvadeMode(EvadeReason why) override
         {
             me->GetMotionMaster()->MoveTargetedHome();
-            Reset();
-
-            _EnterEvadeMode();
+            ScriptedAI::EnterEvadeMode(why);
         }
 
         void KilledUnit(Unit* who)
@@ -388,7 +383,7 @@ public:
 
         EventMap events;
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {           
         }
 
@@ -409,18 +404,17 @@ public:
             }
         }
 
-        void EnterEvadeMode(EvadeReason /*why*/) override
+        void EnterEvadeMode(EvadeReason why) override
         {
             me->GetMotionMaster()->MoveTargetedHome();
-            Reset();
-            _EnterEvadeMode();
+            ScriptedAI::EnterEvadeMode(why);
         }
 
         void DoAction(int32 param)
         {
             if (param == 1)
             {
-                events.ScheduleEvent(EVENT_ACTIVATE, 1000);
+                events.ScheduleEvent(EVENT_ACTIVATE, 1000ms);
             }
         }
 
@@ -446,20 +440,20 @@ public:
                 {
                 case EVENT_SLUDGE:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                         me->CastSpell(target, SPELL_SLUDGE_CRAWL, false);
-                    events.ScheduleEvent(EVENT_SLUDGE, 20000);
+                    events.ScheduleEvent(EVENT_SLUDGE, 20000ms);
                     break;
                 }
                 case EVENT_SLOP_BURST:
                 {
                     DoCast(SPELL_SLOP_BURST);
-                    events.ScheduleEvent(EVENT_SLOP_BURST, 20000);
+                    events.ScheduleEvent(EVENT_SLOP_BURST, 20000ms);
                     break;
                 }
                 case EVENT_ACTIVATE:
                 {
-                    me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                     me->RemoveAurasDueToSpell(SPELL_DEATH_STATE);
                     break;
                 }
@@ -468,7 +462,7 @@ public:
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         void JustDied(Unit* killer) override
@@ -491,34 +485,28 @@ public:
 };
 
 //206482
+class spell_gen_arcane_seepage_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_gen_arcane_seepage_AuraScript);
 
-    class spell_gen_arcane_seepage_AuraScript : public AuraScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareAuraScript(spell_gen_arcane_seepage_AuraScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            if (!sSpellMgr->GetSpellInfo(SPELL_ARCANE_SEEPAGE))
-                return false;
-            return true;
-        }
-
-        void HandleEffectProc(AuraEffect const* /*aurEff*/, ProcEventInfo& /*eventInfo*/)
-        {
-            if (Unit* caster = GetCaster())
-                caster->CastSpell(caster, SPELL_ARCANE_SEEPAGE, true);
-        }
-
-        void Register() override
-        {
-            OnEffectProc += AuraEffectProcFn(spell_gen_arcane_seepage_AuraScript::HandleEffectProc, EFFECT_0, SPELL_AURA_DUMMY);
-        }
-    };
-
-    {
+        if (!sSpellMgr->GetSpellInfo(SPELL_ARCANE_SEEPAGE, DIFFICULTY_NONE))
+            return false;
+        return true;
     }
+
+    void HandleEffectProc(AuraEffect const* /*aurEff*/, ProcEventInfo& /*eventInfo*/)
+    {
+        if (Unit* caster = GetCaster())
+            caster->CastSpell(caster, SPELL_ARCANE_SEEPAGE, true);
+    }
+
+    void Register() override
+    {
+        OnEffectProc += AuraEffectProcFn(spell_gen_arcane_seepage_AuraScript::HandleEffectProc, EFFECT_0, SPELL_AURA_DUMMY);
+    }
+};
 
 class areatrigger_gen_arcane_seepage : public AreaTriggerEntityScript
 {
@@ -531,19 +519,19 @@ public:
 
         void OnUnitEnter(Unit* unit) override
         {
-            SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_ARCANE_SEEPAGE_DMG);
+            SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_ARCANE_SEEPAGE_DMG, at->GetCaster()->GetMap()->GetDifficultyID());
             Unit* caster = at->GetCaster();
             if (!caster || !unit || !spellInfo)
                 return;
 
-            if (!caster->IsValidAttackTarget(unit) || unit->IsImmunedToSpell(spellInfo, caster))
+            if (!caster->IsValidAttackTarget(unit) || unit->IsImmunedToSpellEffect(spellInfo, spellInfo->GetEffect(EFFECT_0), caster))
                 return;
 
             if (!unit->HasAura(spellInfo->Id, caster->GetGUID()))
                 caster->CastSpell(unit, spellInfo->Id, true);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             Unit* caster = at->GetCaster();
             if (!caster || !unit)

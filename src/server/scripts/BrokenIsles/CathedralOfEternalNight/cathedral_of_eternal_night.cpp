@@ -69,10 +69,11 @@ struct npc_nalasha : public ScriptedAI
             events.Repeat(5s, 10s);
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
+    EventMap events;
     InstanceScript* _instance;
 };
 

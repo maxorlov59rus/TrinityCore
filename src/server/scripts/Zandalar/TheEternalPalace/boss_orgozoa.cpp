@@ -394,8 +394,8 @@ public:
                 summon->SetInCombatWithZone();
                 break;
             case NPC_HATCHERY_EGG:
-                summon->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
-                summon->SetUnitFlags(UNIT_FLAG_NOT_SELECTABLE);
+                summon->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                summon->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 summon->AddAura(SPELL_HATCHERY_EGG_AT_MARK, summon);
                 summon->AddAura(SPELL_HATCHERY_MOULTING_AURA, summon);
                 break;
@@ -580,7 +580,7 @@ public:
                 }
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -751,8 +751,8 @@ public:
             if (damage >= me->GetHealth() && !_dead)
             {
                 _dead = true;
-                me->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
-                me->SetUnitFlags(UNIT_FLAG_NOT_SELECTABLE);
+                me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 me->SetStandState(UNIT_STAND_STATE_DEAD);
                 damage = 0;
                 me->AddAura(SPELL_AMNIOTIC_SPLATTER_AT, me);
@@ -792,7 +792,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -888,7 +888,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -944,7 +944,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -1041,7 +1041,7 @@ public:
                 }
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

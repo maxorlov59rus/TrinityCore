@@ -102,7 +102,7 @@ public:
             attumenSpawnRide = false;
             phaseRiderless = false;
             attumenDied = false;
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_NOT_SELECTABLE);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_UNINTERACTIBLE);
             me->SetReactState(REACT_PASSIVE);
 
             AddDelayedEvent(500, [this] () -> void
@@ -149,7 +149,7 @@ public:
             if (!attumenSpawnRide && passenger->GetEntry() == NPC_ATTUMEN_THE_HUNTSMAN)
             {
                 attumenSpawnRide = true;
-                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_NOT_SELECTABLE);
+                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_UNINTERACTIBLE);
                 me->SetReactState(REACT_AGGRESSIVE);
             }
         }
@@ -161,13 +161,13 @@ public:
             switch (phaseEvent)
             {
                 case PHASE_1:
-                    events.RescheduleEvent(EVENT_INTANGIBLE_PRESENCE, 6000);
-                    events.RescheduleEvent(EVENT_MIGHTY_STOMP, 14000);
-                    //events.RescheduleEvent(EVENT_SPECTRAL_CHARGE, 47000); //47s
+                    events.RescheduleEvent(EVENT_INTANGIBLE_PRESENCE, 6000ms);
+                    events.RescheduleEvent(EVENT_MIGHTY_STOMP, 14000ms);
+                    //events.RescheduleEvent(EVENT_SPECTRAL_CHARGE, 47000ms); //47s
                     break;
                 case PHASE_2:
-                    events.RescheduleEvent(EVENT_CHECK_HEALTH, 1000);
-                    events.RescheduleEvent(EVENT_MEZAIR, 3000);
+                    events.RescheduleEvent(EVENT_CHECK_HEALTH, 1000ms);
+                    events.RescheduleEvent(EVENT_MEZAIR, 3000ms);
                     break;
             }
         }
@@ -250,7 +250,7 @@ public:
         void MovementInform(uint32 type, uint32 id) override
         {
             if (type == POINT_MOTION_TYPE && id == 1003) // charge - SPELL_MEZAIR
-                events.RescheduleEvent(EVENT_MOVING_TO_HUNTSMAN, 500);
+                events.RescheduleEvent(EVENT_MOVING_TO_HUNTSMAN, 500ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -275,7 +275,7 @@ public:
                         EntryCheckPredicate pred(NPC_ATTUMEN_THE_HUNTSMAN);
                         summons.DoAction(ACTION_3, pred); //Talk
                         DoCast(SPELL_INTANGIBLE_PRESENCE);
-                        events.RescheduleEvent(EVENT_INTANGIBLE_PRESENCE, 58000);
+                        events.RescheduleEvent(EVENT_INTANGIBLE_PRESENCE, 58000ms);
                         break;
                     }
                     case EVENT_MIGHTY_STOMP:
@@ -283,13 +283,13 @@ public:
                         EntryCheckPredicate pred(NPC_ATTUMEN_THE_HUNTSMAN);
                         summons.DoAction(ACTION_4, pred); //Talk
                         DoCast(SPELL_MIGHTY_STOMP);
-                        events.RescheduleEvent(EVENT_MIGHTY_STOMP, 14000);
+                        events.RescheduleEvent(EVENT_MIGHTY_STOMP, 14000ms);
                         break;
                     }
                     case EVENT_SPECTRAL_CHARGE:
                         spectralCount = 0;
                         DoCast(SPELL_SPECTRAL_CHARGE);
-                        events.RescheduleEvent(EVENT_SPECTRAL_CHARGE, 47000);
+                        events.RescheduleEvent(EVENT_SPECTRAL_CHARGE, 47000ms);
                         break;
                     case EVENT_CHECK_HEALTH:
                     {
@@ -303,17 +303,17 @@ public:
                             DefaultEvents(PHASE_1);
                             break;
                         }
-                        events.RescheduleEvent(EVENT_CHECK_HEALTH, 1000);
+                        events.RescheduleEvent(EVENT_CHECK_HEALTH, 1000ms);
                         break;
                     }
                     case EVENT_MEZAIR:
                         me->StopMoving();
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                         {
                             me->SetFacingToObject(target);
                             me->CastSpell(target, SPELL_MEZAIR, false);
                         }
-                        events.RescheduleEvent(EVENT_MEZAIR, 6000);
+                        events.RescheduleEvent(EVENT_MEZAIR, 6000ms);
                         break;
                     case EVENT_MOVING_TO_HUNTSMAN:
                         if (Creature* huntsman = me->FindNearestCreature(NPC_ATTUMEN_THE_HUNTSMAN, 80.0f))
@@ -329,7 +329,7 @@ public:
             if (!phaseRiderless)
                 DoSpellAttackIfReady(SPELL_STAMP_VISUAL);
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
     };
 
@@ -358,13 +358,13 @@ public:
             events.Reset();
             ride = true;
             fakeDied = false;
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
         }
 
         void EnterCombat(Unit* /*who*/) override
         {
             Talk(SAY_AGGRO);
-            events.RescheduleEvent(EVENT_CHECK_VICTIM, 1000);
+            events.RescheduleEvent(EVENT_CHECK_VICTIM, 1000ms);
         }
 
         void DoAction(int32 const action) override
@@ -372,26 +372,26 @@ public:
             switch (action)
             {
                 case ACTION_1:
-                    if (me->isAlive())
+                    if (me->IsAlive())
                         Talk(SAY_RIDERLESS);
                     ride = false;
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
-                    events.RescheduleEvent(EVENT_MORTAL_STRIKE, 10000);
-                    events.RescheduleEvent(EVENT_SHARED_SUFFERING, 18000);
+                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+                    events.RescheduleEvent(EVENT_MORTAL_STRIKE, 10000ms);
+                    events.RescheduleEvent(EVENT_SHARED_SUFFERING, 18000ms);
                     break;
                 case ACTION_2:
                     ride = true;
                     events.Reset();
-                    me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+                    me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
                     if (Unit* owner = me->GetAnyOwner())
                         DoCast(owner, 46598, true); //Ride veh
                     break;
                 case ACTION_3:
-                    if (me->isAlive())
+                    if (me->IsAlive())
                         Talk(SAY_INTANGIBLE_PRESENCE);
                     break;
                 case ACTION_4:
-                    if (me->isAlive())
+                    if (me->IsAlive())
                         Talk(SAY_MIGHTY_STOMP);
                     break;
                 case ACTION_5:
@@ -424,7 +424,7 @@ public:
 
                     if (auto owner = me->GetAnyOwner())
                     {
-                        if (owner->isAlive())
+                        if (owner->IsAlive())
                             owner->GetAI()->DoAction(ACTION_1);
                     }
                 }
@@ -447,25 +447,25 @@ public:
                 {
                     case EVENT_MORTAL_STRIKE:
                         DoCastVictim(SPELL_MORTAL_STRIKE);
-                        events.RescheduleEvent(EVENT_MORTAL_STRIKE, 16000);
+                        events.RescheduleEvent(EVENT_MORTAL_STRIKE, 16000ms);
                         break;
                     case EVENT_SHARED_SUFFERING:
                         DoCast(SPELL_SHARED_SUFFERING);
-                        events.RescheduleEvent(EVENT_SHARED_SUFFERING, 18000);
+                        events.RescheduleEvent(EVENT_SHARED_SUFFERING, 18000ms);
                         break;
                     case EVENT_CHECK_VICTIM:
                         if (ride)
                         {
                             if (Unit* owner = me->GetAnyOwner())
                             {
-                                if (owner->getVictim() && me->getVictim() && owner->getVictim() != me->getVictim())
+                                if (owner->GetVictim() && me->GetVictim() && owner->GetVictim() != me->GetVictim())
                                 {
                                     DoResetThreat();
-                                    me->AddThreat(owner->getVictim(), 10000.0f);
+                                    me->AddThreat(owner->GetVictim(), 10000.0f);
                                 }
                             }
                         }
-                        events.RescheduleEvent(EVENT_CHECK_VICTIM, 1000);
+                        events.RescheduleEvent(EVENT_CHECK_VICTIM, 1000ms);
                         break;
                 }
             }
@@ -473,7 +473,7 @@ public:
             if (me->GetVehicleCreatureBase())
                 DoSpellAttackIfReady(SPELL_MOUNTED_STRIKE, TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE);
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
     };
 
@@ -502,8 +502,8 @@ public:
 
         void Reset() override
         {
-            events.RescheduleEvent(EVENT_1, 3000);
-            events.RescheduleEvent(EVENT_2, 500);
+            events.RescheduleEvent(EVENT_1, 3000ms);
+            events.RescheduleEvent(EVENT_2, 500ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -516,7 +516,7 @@ public:
                 {
                     case EVENT_1:
                         me->CastSpell(me, SPELL_INTANGIBLE_PRESENCE_DMG, TriggerCastFlags(TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE));
-                        events.RescheduleEvent(EVENT_1, 3000);
+                        events.RescheduleEvent(EVENT_1, 3000ms);
                         break;
                     case EVENT_2:
                         if (!me->GetVehicleBase())
@@ -525,7 +525,7 @@ public:
                             me->DespawnOrUnsummon(100);
                             break;
                         }
-                        events.RescheduleEvent(EVENT_2, 500);
+                        events.RescheduleEvent(EVENT_2, 500ms);
                         break;
                 }
             }

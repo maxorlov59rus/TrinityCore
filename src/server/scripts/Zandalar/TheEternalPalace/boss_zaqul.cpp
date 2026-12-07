@@ -133,12 +133,12 @@ struct checkSpecsPlayers : public std::unary_function<Unit*, bool>
     {
         Player* player = const_cast<Player*>(pTarget->ToPlayer());
         uint32 specialization = player->GetSpecializationId();
-        return ((player->getClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BEAR)
-            || (player->getClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_PROTECTION)
-            || (player->getClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_PROTECTION)
-            || (player->getClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_BLOOD)
-            || (player->getClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_VENGEANCE)
-            || (player->getClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BREWMASTER));
+        return ((player->GetClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BEAR)
+            || (player->GetClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_PROTECTION)
+            || (player->GetClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_PROTECTION)
+            || (player->GetClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_BLOOD)
+            || (player->GetClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_VENGEANCE)
+            || (player->GetClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BREWMASTER));
     }
 };
 
@@ -826,7 +826,7 @@ public:
                 }
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     private:
         EventMap events;
@@ -1034,8 +1034,8 @@ struct bfa_npc_crushing_grasp_trigger : public ScriptedAI
     bfa_npc_crushing_grasp_trigger(Creature* creature) : ScriptedAI(creature)
     {
         Initialize();
-        me->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
-        me->SetUnitFlags(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     void Initialize()
@@ -1083,7 +1083,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     private: EventMap events;
     };
@@ -1197,7 +1197,7 @@ public:
             }
         }
 
-        void DoMeleeAttackIfReady()
+        void me->DoMeleeAttackIfReady()
         {
             if (Unit* target = me->GetVictim())
                 me->CastSpell(target, SPELL_QUIVERING_CLAWS, true);

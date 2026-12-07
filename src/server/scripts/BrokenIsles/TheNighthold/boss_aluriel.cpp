@@ -100,15 +100,15 @@ public:
             init.Launch();
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
             DoZoneInCombat();
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-            _EnterCombat();
+            _JustEngagedWith(who);
 
-            events.ScheduleEvent(EVENT_ANNIHILATE, 8000);
-            events.ScheduleEvent(EVENT_STATE_FROST, 25000);
+            events.ScheduleEvent(EVENT_ANNIHILATE, 8000ms);
+            events.ScheduleEvent(EVENT_STATE_FROST, 25000ms);
         }
 
         void Reset() override
@@ -164,51 +164,50 @@ public:
 
                     DoCastVictim(SPELL_ANNIHILATE);
                     annihilate++;
-                    events.ScheduleEvent(EVENT_ANNIHILATE, 45000);
+                    events.ScheduleEvent(EVENT_ANNIHILATE, 45000ms);
                     break;
                 }
                 case EVENT_STATE_FROST:
                     Talk(SAY_FROST);
-                    events.ScheduleEvent(EVENT_MARK_OF_FROST, 5000);
+                    events.ScheduleEvent(EVENT_MARK_OF_FROST, 5000ms);
                     break;
                 case EVENT_MARK_OF_FROST:
                 {
-                    std::list<Unit*> targetList;
                     float radius = 50.0f;
                     std::list<Unit*> validList;
-                    me->GetAttackableUnitListInRange(targetList, radius);
+                    std::list<Player*> targetList;
+                    me->GetPlayerListInGrid(targetList, radius);
 
-                    if (!targetList.empty())
-                        for (auto itr : targetList)
-                            if (me->IsValidAttackTarget(itr))
-                                validList.push_back(itr);
+                    for (Player* player : targetList)
+                        if (me->IsValidAttackTarget(player))
+                            validList.push_back(player);
 
                     Trinity::Containers::RandomResize(validList, 2);
                     if (!validList.empty())
                         for (auto itr : validList)
                             itr->CastSpell(itr, SPELL_MARK_OF_FROST, true);
 
-                    events.ScheduleEvent(EVENT_REPLICATE_MARK_OF_FROST, 15000);
+                    events.ScheduleEvent(EVENT_REPLICATE_MARK_OF_FROST, 15000ms);
                     break;
                 }
                 case EVENT_REPLICATE_MARK_OF_FROST:
                 {
                     Talk(SAY_REPLICATE);
                     DoCast(SPELL_REPLICATE_MARK_OF_FROST);
-                    events.ScheduleEvent(EVENT_FROST_SAY, 9000);
+                    events.ScheduleEvent(EVENT_FROST_SAY, 9000ms);
                     break;
                 }
                 case EVENT_FROST_SAY:
                 {
                     Talk(SAY_4);
-                    events.ScheduleEvent(EVENT_DETONATE, 15000);
+                    events.ScheduleEvent(EVENT_DETONATE, 15000ms);
                     break;
                 }
                 case EVENT_DETONATE:
                 {
                     DoCast(SPELL_DETONATE);
                     Talk(SAY_DETONATE);
-                    events.ScheduleEvent(EVENT_ANIMATE, 7000);
+                    events.ScheduleEvent(EVENT_ANIMATE, 7000ms);
                     break;
                 }
                 case EVENT_ANIMATE:
@@ -216,7 +215,7 @@ public:
                     Talk(SAY_ANIMATE);
                     DoCast(SPELL_ANIMATE);
                     me->RemoveAllAreaTriggers();
-                    events.ScheduleEvent(EVENT_STATE_FIRE, 10000);
+                    events.ScheduleEvent(EVENT_STATE_FIRE, 10000ms);
                     break;
                 }
                 case EVENT_STATE_FIRE:
@@ -230,7 +229,7 @@ public:
                 }
             }
 
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         void JustDied(Unit* killer) override
@@ -249,205 +248,181 @@ public:
 
 // 212494 - annihilate
 // 7.3.5
+class spell_gen_aluriel_annihilate_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_gen_aluriel_annihilate_SpellScript);
 
-    class spell_gen_aluriel_annihilate_SpellScript : public SpellScript
+    void FilterTargets(std::list<WorldObject*>& targets)
     {
-        PrepareSpellScript(spell_gen_aluriel_annihilate_SpellScript);
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
 
-        void FilterTargets(std::list<WorldObject*>& targets)
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            targetcount = targets.size();
-        }
-
-        void Damage(SpellEffIndex /*effIndex*/)
-        {
-            Unit* caster = GetCaster();
-            if (!caster || !targetcount)
-                return;
-
-            SetHitDamage(GetHitDamage() / targetcount);
-        }
-
-        void Debuff(SpellEffIndex /*effIndex*/)
-        {
-            Unit* caster = GetCaster();
-            ObjectGuid target = caster->GetTarget();
-            if (!caster || !target)
-                return;
-
-            if (Unit* t = ObjectAccessor::GetUnit(*caster, target))
-            {
-                if (Aura* aura = t->GetAura(SPELL_ANNIHILATE_DEB))
-                    if (aura->GetDuration() + 5000 > aura->GetMaxDuration())
-                        return;
-                    caster->CastSpell(t, SPELL_ANNIHILATE_DEB, true);
-            }
-        }
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_gen_aluriel_annihilate_SpellScript::FilterTargets, EFFECT_1, TARGET_UNIT_CONE_ENEMY_104);
-            OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_annihilate_SpellScript::Damage, EFFECT_1, SPELL_EFFECT_SCHOOL_DAMAGE);
-            OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_annihilate_SpellScript::Debuff, EFFECT_0, SPELL_EFFECT_DUMMY);
-        }
-
-    private:
-        uint32 targetcount;
-    };
-
-    {
+        targetcount = targets.size();
     }
+
+    void Damage(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        if (!caster || !targetcount)
+            return;
+
+        SetHitDamage(GetHitDamage() / targetcount);
+    }
+
+    void Debuff(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        ObjectGuid target = caster->GetTarget();
+        if (!caster || !target)
+            return;
+
+        if (Unit* t = ObjectAccessor::GetUnit(*caster, target))
+        {
+            if (Aura* aura = t->GetAura(SPELL_ANNIHILATE_DEB))
+                if (aura->GetDuration() + 5000 > aura->GetMaxDuration())
+                    return;
+            caster->CastSpell(t, SPELL_ANNIHILATE_DEB, true);
+        }
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_gen_aluriel_annihilate_SpellScript::FilterTargets, EFFECT_1, TARGET_UNIT_CONE_ENEMY_24);
+        OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_annihilate_SpellScript::Damage, EFFECT_1, SPELL_EFFECT_SCHOOL_DAMAGE);
+        OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_annihilate_SpellScript::Debuff, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+
+private:
+    uint32 targetcount = 0;
+};
 
 // Mark of Frost - 212587
 // 7.3.5
+class spell_gen_mark_of_frost_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_gen_mark_of_frost_AuraScript);
 
-    class spell_gen_mark_of_frost_AuraScript : public AuraScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareAuraScript(spell_gen_mark_of_frost_AuraScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            if (!sSpellMgr->GetSpellInfo(SPELL_MARK_OF_FROST))
-                return false;
-            return true;
-        }
-
-        void Tick(AuraEffect const* aurEff)
-        {
-            if (Unit* caster = GetCaster())
-            {
-                std::list<Unit*> targetList;
-                float radius = 2.0f;
-                Trinity::AnyFriendlyUnitInObjectRangeCheck u_check(caster, caster, radius);
-                Trinity::UnitListSearcher<Trinity::AnyFriendlyUnitInObjectRangeCheck> searcher(caster, targetList, u_check);
-                Cell::VisitAllObjects(caster, searcher, radius);
-
-                if (!targetList.empty())
-                    for (auto itr : targetList)
-                        if (caster->IsFriendlyTo(itr))
-                            if (itr->HasAura(SPELL_MARK_OF_FROST) && itr != caster)
-                            {
-                                std::list<Unit*> PlayerList;
-                                radius = 50.0f;
-                                std::list<Unit*> validList;
-                                Trinity::AnyFriendlyUnitInObjectRangeCheck u_check(caster, caster, radius);
-                                Trinity::UnitListSearcher<Trinity::AnyFriendlyUnitInObjectRangeCheck> searcher(caster, PlayerList, u_check);
-                                Cell::VisitAllObjects(caster, searcher, radius);
-
-                                if (!PlayerList.empty())
-                                    for (auto itr2 : PlayerList)
-                                        if (caster->IsFriendlyTo(itr2))
-                                            validList.push_back(itr2);
-
-                                Trinity::Containers::RandomResize(validList, 2);
-                                if (!validList.empty())
-                                {
-                                    itr->RemoveAura(GetId());
-                                    caster->RemoveAura(GetId());
-
-                                    for (auto newtarget : validList)
-                                    {
-                                        if (Aura* newaura = caster->AddAura(GetId(), newtarget))
-                                            newaura->SetDuration(GetDuration());
-
-                                        if (newtarget == caster || newtarget == itr)
-                                            newtarget->RemoveAura(SPELL_FROSTBITTEN);
-                                    }
-                                    
-                                    caster->CastSpell(caster, SPELL_MARK_OF_FROST_AOE, true);
-                                }
-                            }
-            }
-        }
-
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_gen_mark_of_frost_AuraScript::Tick, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-        }
-    };
-
-    {
+        if (!sSpellMgr->GetSpellInfo(SPELL_MARK_OF_FROST, DIFFICULTY_NONE))
+            return false;
+        return true;
     }
+
+    void Tick(AuraEffect const* aurEff)
+    {
+        if (Unit* caster = GetCaster())
+        {
+            std::list<Unit*> targetList;
+            float radius = 2.0f;
+            Trinity::AnyFriendlyUnitInObjectRangeCheck u_check(caster, caster, radius);
+            Trinity::UnitListSearcher<Trinity::AnyFriendlyUnitInObjectRangeCheck> searcher(caster, targetList, u_check);
+            Cell::VisitAllObjects(caster, searcher, radius);
+
+            if (!targetList.empty())
+                for (auto itr : targetList)
+                    if (caster->IsFriendlyTo(itr))
+                        if (itr->HasAura(SPELL_MARK_OF_FROST) && itr != caster)
+                        {
+                            std::list<Unit*> PlayerList;
+                            radius = 50.0f;
+                            std::list<Unit*> validList;
+                            Trinity::AnyFriendlyUnitInObjectRangeCheck u_check2(caster, caster, radius);
+                            Trinity::UnitListSearcher<Trinity::AnyFriendlyUnitInObjectRangeCheck> searcher2(caster, PlayerList, u_check2);
+                            Cell::VisitAllObjects(caster, searcher2, radius);
+
+                            if (!PlayerList.empty())
+                                for (auto itr2 : PlayerList)
+                                    if (caster->IsFriendlyTo(itr2))
+                                        validList.push_back(itr2);
+
+                            Trinity::Containers::RandomResize(validList, 2);
+                            if (!validList.empty())
+                            {
+                                itr->RemoveAura(GetId());
+                                caster->RemoveAura(GetId());
+
+                                for (auto newtarget : validList)
+                                {
+                                    if (Aura* newaura = caster->AddAura(GetId(), newtarget))
+                                        newaura->SetDuration(GetDuration());
+
+                                    if (newtarget == caster || newtarget == itr)
+                                        newtarget->RemoveAura(SPELL_FROSTBITTEN);
+                                }
+
+                                caster->CastSpell(caster, SPELL_MARK_OF_FROST_AOE, true);
+                            }
+                        }
+        }
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_gen_mark_of_frost_AuraScript::Tick, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+    }
+};
 
 // 212531 Mark of Forst
 // 7.3.5
+class spell_gen_target_mark_of_forst_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_gen_target_mark_of_forst_AuraScript);
 
-    class spell_gen_target_mark_of_forst_AuraScript : public AuraScript
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        PrepareAuraScript(spell_gen_target_mark_of_forst_AuraScript);
-
-        void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
-        {
-            if (Unit* caster = GetTarget())
-                caster->CastSpell(caster, SPELL_MARK_OF_FROST, true);
-        }
-
-        void Register() override
-        {
-            AfterEffectRemove += AuraEffectApplyFn(spell_gen_target_mark_of_forst_AuraScript::HandleRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
-        }
-    };
-
-    {
+        if (Unit* caster = GetTarget())
+            caster->CastSpell(caster, SPELL_MARK_OF_FROST, true);
     }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectApplyFn(spell_gen_target_mark_of_forst_AuraScript::HandleRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
 
 // Detonate 212735
 // 7.3.5
+class spell_gen_aluriel_detonate_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_gen_aluriel_detonate_SpellScript);
 
-    class spell_gen_aluriel_detonate_SpellScript : public SpellScript
+    void FilterTargets(std::list<WorldObject*>& targetsList)
     {
-        PrepareSpellScript(spell_gen_aluriel_detonate_SpellScript);
+        if (targetsList.empty())
+            return;
 
-        void FilterTargets(std::list<WorldObject*>& targetsList)
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        targetsList.remove_if([caster](WorldObject* obj)
         {
-            if (targetsList.empty())
-                return;
+            if (Unit* target = obj->ToUnit())
+                return !target->HasAura(SPELL_MARK_OF_FROST);
 
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            targetsList.remove_if([caster](WorldObject* obj)
-            {
-                if (Unit* target = obj->ToUnit())
-                    return !target->HasAura(SPELL_MARK_OF_FROST);
-
-                return true;
-            });
-        }
-
-        void Detonate(SpellEffIndex /*effIndex*/)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
-
-            caster->CastSpell(target, SPELL_AREA_DETONATE, true);
-            target->CastSpell(target, SPELL_MARK_OF_FROST_AOE, true);
-        }
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_gen_aluriel_detonate_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
-            OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_detonate_SpellScript::Detonate, EFFECT_0, SPELL_EFFECT_DUMMY);
-        }
-    };
-
-    {
+            return true;
+        });
     }
+
+    void Detonate(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
+
+        caster->CastSpell(target, SPELL_AREA_DETONATE, true);
+        target->CastSpell(target, SPELL_MARK_OF_FROST_AOE, true);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_gen_aluriel_detonate_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+        OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_detonate_SpellScript::Detonate, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
 
 // Mark of frost detonate 212734
 // Last Update 7.1.5
@@ -462,8 +437,8 @@ public:
 
         void OnUnitEnter(Unit* unit) override
         {
-            SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_POOL_OF_FROST);
             Unit* caster = at->GetCaster();
+            SpellInfo const* spellInfo = caster ? sSpellMgr->GetSpellInfo(SPELL_POOL_OF_FROST, caster->GetMap()->GetDifficultyID()) : nullptr;
             if (!caster || !unit || !spellInfo)
                 return;
 
@@ -474,7 +449,7 @@ public:
                 caster->AddAura(spellInfo->Id, unit);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             Unit* caster = at->GetCaster();
             if (!caster || !unit)
@@ -493,50 +468,44 @@ public:
 
 // 213853
 // 7.3.5
+class spell_gen_aluriel_animate_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_gen_aluriel_animate_SpellScript);
 
-    class spell_gen_aluriel_animate_SpellScript : public SpellScript
+    void FilterTargets(std::list<WorldObject*>& targetsList)
     {
-        PrepareSpellScript(spell_gen_aluriel_animate_SpellScript);
+        if (targetsList.empty())
+            return;
 
-        void FilterTargets(std::list<WorldObject*>& targetsList)
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        targetsList.remove_if([caster](WorldObject* obj)
         {
-            if (targetsList.empty())
-                return;
+            if (Creature* target = obj->ToCreature())
+                return target->GetEntry() != 107694;
 
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            targetsList.remove_if([caster](WorldObject* obj)
-            {
-                if (Creature* target = obj->ToCreature())
-                    return target->GetEntry() != 107694;
-
-                return true;
-            });
-        }
-
-        void Animate(SpellEffIndex /*effIndex*/)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
-
-            caster->CastSpell(target, SPELL_ANIMATE_SUMMON, true);
-        }
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_gen_aluriel_animate_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENTRY);
-            OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_animate_SpellScript::Animate, EFFECT_0, SPELL_EFFECT_DUMMY);
-        }
-    };
-
-    {
+            return true;
+        });
     }
+
+    void Animate(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
+
+        caster->CastSpell(target, SPELL_ANIMATE_SUMMON, true);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_gen_aluriel_animate_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENTRY);
+        OnEffectHitTarget += SpellEffectFn(spell_gen_aluriel_animate_SpellScript::Animate, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
 
 void AddSC_boss_aluriel()
 {

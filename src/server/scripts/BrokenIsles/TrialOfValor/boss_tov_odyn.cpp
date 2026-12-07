@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,8 +15,13 @@
  */
 
 #include "trial_of_valor.h"
-#include "ScriptUtils.h"
 #include "AreaTriggerAI.h"
+#include "Conversation.h"
+#include "Creature.h"
+#include "Player.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellDefines.h"
 
 namespace
 {
@@ -188,7 +193,17 @@ namespace
         //Hyrja
         EVENT_EXPEL_LIGHT           = 18,
         EVENT_SHIELD_OF_LIGHT       = 19,
-        EVENT_SHIELD_OF_LIGHT_REACT = 20
+        EVENT_SHIELD_OF_LIGHT_REACT = 20,
+
+        EVENT_1                     = 21
+    };
+
+    enum Actions
+    {
+        ACTION_1 = 1,
+        ACTION_2,
+        ACTION_3,
+        ACTION_4
     };
 }
 
@@ -286,13 +301,13 @@ struct boss_tov_odyn : BossAI
         {
             _Reset();
 
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC);
-            me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_QUESTGIVER);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+            me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_QUESTGIVER);
             me->SetPower(POWER_ENERGY, 0);
             me->SetMaxPower(POWER_ENERGY, 100);
-            me->setFaction(35);
+            me->SetFaction(35);
             me->RemoveAllAuras();
-            me->RemoveAllAreaObjects();
+            me->RemoveAllAreaTriggers(Unit::AreaTriggerRemoveReason::Default);
 
             summons.DespawnAll();
             DespawnAllSummons();
@@ -308,7 +323,7 @@ struct boss_tov_odyn : BossAI
             introDone               = false;
             disableEvade            = false;
 
-            if (IsHeroicPlusRaid())
+            if (me->GetMap()->IsHeroicOrHigher())
                 instance->SetData(Data::DataMisc::OdynTestOfAges, FAIL);
 
             for (uint8 i = 0; i < 5; ++i)
@@ -316,7 +331,7 @@ struct boss_tov_odyn : BossAI
                 instance->DoRemoveAurasDueToSpellOnPlayers(SpellsRunicOnPlayerMythic[i]);
                 instance->SetData(Data::DataMisc::OdynRunesDeactivated, i);
 
-                if (IsMythicRaid())
+                if (me->GetMap()->IsMythic())
                     instance->DoRemoveAurasDueToSpellOnPlayers(SpellsRunicOnOdynMythic[i]);
             }
 
@@ -339,7 +354,7 @@ struct boss_tov_odyn : BossAI
         instance->DoRemoveAurasDueToSpellOnPlayers(SpellProtected);
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
         if (disableEvade && eventPhase == PHASE_1)
             return;
@@ -355,7 +370,7 @@ struct boss_tov_odyn : BossAI
             }
         }
 
-        BossAI::EnterEvadeMode();
+        CreatureAI::EnterEvadeMode(EvadeReason::Other);
 
         if (!encounterComplete)
             me->NearTeleportTo(2341.88f, 528.594f, 770.091f, 0.0f);
@@ -370,14 +385,14 @@ struct boss_tov_odyn : BossAI
         {
             introDone = true;
             instance->SetData(Data::DataMisc::OdynIntroEvent, DONE);
-            events.RescheduleEvent(EVENT_INTRO, 55000);
+            events.RescheduleEvent(EVENT_INTRO, 55000ms);
             DoCast(SpellIntroConverstaion);
         }
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
     }
 
     void KilledUnit(Unit* victim) override
@@ -388,14 +403,11 @@ struct boss_tov_odyn : BossAI
         Talk(SAY_DEATH_TANK);
     }
 
-    void SetPower(Powers power, int32 value) override
+    void HandleEnergyCap()
     {
-        if (power != POWER_ENERGY)
-            return;
-
-        if (value == 100)
+        if (me->GetPower(POWER_ENERGY) == 100)
         {
-            if (!unneringBlast && !me->HasAura(SpellRunicBrandMythic) && me->isInCombat())
+            if (!unneringBlast && !me->HasAura(SpellRunicBrandMythic) && me->IsInCombat())
             {
                 unneringBlast = true;
                 DoCast(SpellUnneringBlast);
@@ -422,7 +434,7 @@ struct boss_tov_odyn : BossAI
             defGUID[1] = sum->GetGUID();
             break;
         case Data::Creatures::ValarjarRunebearer:
-            if (auto target = ObjectAccessor::GetUnit(*sum, sum->GetTargetGUID()))
+            if (auto target = ObjectAccessor::GetUnit(*sum, sum->GetTarget()))
             {
                 sum->CastSpell(target, SpellsRunicOnValarjar[CountBranded], true);
                 CountBranded++;
@@ -451,7 +463,7 @@ struct boss_tov_odyn : BossAI
                 cre->DespawnOrUnsummon();
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -468,23 +480,24 @@ struct boss_tov_odyn : BossAI
             break;
         case SpellTestForPlayersMythic:
             if (target->IsPlayer())
-                DoCast(target, SpellTestOfTheChosen, true);
+                if (Unit* unitTarget = target->ToUnit())
+                    DoCast(unitTarget, SpellTestOfTheChosen, true);
             break;
         case SpellStormForgedSpear:
             Talk(SAY_STORM_FERGED_SPEAR);
-            if (auto victim = me->getVictim())
-                Talk(SAY_STORM_FERGED_SPEAR_RAID, victim->GetGUID());
+            if (auto victim = me->GetVictim())
+                Talk(SAY_STORM_FERGED_SPEAR_RAID, victim);
             break;
         }
     }
 
-    void SpellHit(Unit* /*owner*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*owner*/, SpellInfo const* spell) override
     {
         if (spell->Id == SpellValarjarsBondDummy)
             DoCast(me, SpellValarjarsBondHeroic, true);
     }
 
-    void SpellFinishCast(SpellInfo const* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -495,21 +508,23 @@ struct boss_tov_odyn : BossAI
 
             std::list<Player*> playerList;
             GetPlayerListInGrid(playerList, me, 300.0f);
-            Trinity::Containers::RandomResizeList(playerList, 5);
+            std::vector<Player*> shuffleList(playerList.begin(), playerList.end());
+            Trinity::Containers::RandomShuffle(shuffleList);
+            shuffleList.resize(5);
 
-            if (playerList.empty())
+            if (shuffleList.empty())
                 return;
 
-            for (auto& player : playerList)
+            for (auto& player : shuffleList)
             {
                 ObjectGuid playerGuid = player->GetGUID();
-                me->SummonCreature(Data::Creatures::ValarjarRunebearer, ValarjarRunebearer[SummonCheckPosition], playerGuid, TEMPSUMMON_MANUAL_DESPAWN, 0);
+                me->SummonCreature(Data::Creatures::ValarjarRunebearer, ValarjarRunebearer[SummonCheckPosition], TEMPSUMMON_MANUAL_DESPAWN, 0ms, 0, 0, playerGuid);
                 SummonCheckPosition++;
             }
             break;
         }
         case SpellUnneringBlast:
-            me->AddDelayedEvent(1000, [=]() -> void
+            scheduler.Schedule(1000ms, [this](TaskContext)
             {
                 for (uint8 i = 0; i < 5; ++i)
                 {
@@ -519,15 +534,15 @@ struct boss_tov_odyn : BossAI
                 }
             });
             RemoveInCorrectAuras = 0;
-            me->AddDelayedEvent(8000, [=]() -> void { DoCast(SpellDrawPowerMythicCleanUp); });
-            me->AddDelayedEvent(4000, [=]() -> void { DoCast(SpellRunicBrandCleanUp); });
-            me->RemoveAllAreaObjects();
+            scheduler.Schedule(8000ms, [this](TaskContext) { DoCast(SpellDrawPowerMythicCleanUp); });
+            scheduler.Schedule(4000ms, [this](TaskContext) { DoCast(SpellRunicBrandCleanUp); });
+            me->RemoveAllAreaTriggers(Unit::AreaTriggerRemoveReason::Default);
             DespawnAllSummons();
             break;
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (damage >= me->GetHealth())
             damage = 0;
@@ -537,18 +552,18 @@ struct boss_tov_odyn : BossAI
             encounterComplete = true;
             me->SetHomePosition(2400.65f, 529.3139f, 748.99609f, 6.18879f);
             _JustDied();
-            EnterEvadeMode();
-            me->setFaction(35);
+            EnterEvadeMode(EvadeReason::Other);
+            me->SetFaction(35);
             me->RemoveAllAuras();
 
             Talk(SAY_DEFEATED);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
-            me->SetFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_QUESTGIVER);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_QUESTGIVER);
 
             DespawnAllSummons();
             RemoveDebuffsOnPlayer();
-            instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, 1958, 0, 0, me);
-            instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_DUNGEON_ENCOUNTER_COUNTER, 1958, 0, 0, me);
+            instance->DoUpdateCriteria(CriteriaType::DefeatDungeonEncounter, 1958, 0, me);
+            instance->DoUpdateCriteria(CriteriaType::DefeatDungeonEncounter, 1958, 0, me);
         }
 
         if (!SecondPhaseSay && me->HealthBelowPct(55))
@@ -558,13 +573,14 @@ struct boss_tov_odyn : BossAI
         }
     }
 
-    void sGossipSelect(Player* player, uint32 /*sender*/, uint32 action) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
     {
         if (action == 0)
         {
             player->CastSpell(player, SpellSkyJump, false);
-            player->CLOSE_GOSSIP_MENU();
+            CloseGossipMenuFor(player);
         }
+        return false;
     }
 
     void DoAction(int32 const action) override
@@ -593,13 +609,13 @@ struct boss_tov_odyn : BossAI
                         add->AI()->DoAction(ACTION_3);
 
                 disableEvade = true;
-                events.RescheduleEvent(EVENT_START_ODYN, 7000);
+                events.RescheduleEvent(EVENT_START_ODYN, 7000ms);
                 events.CancelEvent(EVENT_FELMAGNARON_RUNE);
             }
             break;
         case ACTION_3:
-            BossAI::EnterEvadeMode();
-            events.RescheduleEvent(EVENT_INTRO, 0);
+            CreatureAI::EnterEvadeMode(EvadeReason::Other);
+            events.RescheduleEvent(EVENT_INTRO, 0ms);
             break;
         case ACTION_4:
             StartEvents(PHASE_1);
@@ -618,29 +634,29 @@ struct boss_tov_odyn : BossAI
         {
         case PHASE_1:
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-            events.RescheduleEvent(EVENT_FELMAGNARON_RUNE, 40000);
+            events.RescheduleEvent(EVENT_FELMAGNARON_RUNE, 40000ms);
             break;
         case PHASE_2:
-            if (auto player = me->FindNearestPlayer(300.0f, true))
+            if (auto player = me->SelectNearestPlayer(300.0f))
             {
-                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_REMOVE_CLIENT_CONTROL | UNIT_FLAG_IMMUNE_TO_PC);
+                me->RemoveUnitFlag(UNIT_FLAG_REMOVE_CLIENT_CONTROL | UNIT_FLAG_IMMUNE_TO_PC);
                 me->SetReactState(REACT_AGGRESSIVE);
                 AttackStart(player);
             }
             disableEvade = false;
             DoCast(me, SpellSpearTransitionHoly, false);
-            events.RescheduleEvent(EVENT_SPEAR_OF_LIGHT, 5000);
-            events.RescheduleEvent(EVENT_ODYNS_TEST, 30000);
-            events.RescheduleEvent(EVENT_FELMAGNARON_RUNE, 40000);
+            events.RescheduleEvent(EVENT_SPEAR_OF_LIGHT, 5000ms);
+            events.RescheduleEvent(EVENT_ODYNS_TEST, 30000ms);
+            events.RescheduleEvent(EVENT_FELMAGNARON_RUNE, 40000ms);
 
-            if (IsHeroicPlusRaid())
+            if (me->GetMap()->IsHeroicOrHigher())
             {
                 instance->SetData(Data::DataMisc::OdynTestOfAges, DONE);
-                events.RescheduleEvent(EVENT_PHASE_TWO_HYRJA, 10000);
-                events.RescheduleEvent(EVENT_PHASE_TWO_HYMDALL, 76000);
+                events.RescheduleEvent(EVENT_PHASE_TWO_HYRJA, 10000ms);
+                events.RescheduleEvent(EVENT_PHASE_TWO_HYMDALL, 76000ms);
             }
 
-            if (IsMythicRaid())
+            if (me->GetMap()->IsMythic())
                 if (instance->GetBossState(Data::BossIDs::OdynID) != DONE)
                     DoCast(SpellTestForPlayersMythic);
             break;
@@ -658,13 +674,13 @@ struct boss_tov_odyn : BossAI
             me->RemoveAurasDueToSpell(SpellSpearTransitionHoly);
             me->RemoveAurasDueToSpell(SpellOdynsTest);
             me->RemoveAurasDueToSpell(SpellOdynsTestProc);
-            me->RemoveAllAreaObjects();
+            me->RemoveAllAreaTriggers(Unit::AreaTriggerRemoveReason::Default);
             me->RemoveAura(SpellDrawPower);
             me->SetPower(POWER_ENERGY, 0);
             me->SetReactState(REACT_PASSIVE);
             me->AttackStop();
             DespawnAllSummons();
-            events.RescheduleEvent(EVENT_START_THIRD_PHASE, 4000);
+            events.RescheduleEvent(EVENT_START_THIRD_PHASE, 4000ms);
             break;
         }
     }
@@ -681,11 +697,18 @@ struct boss_tov_odyn : BossAI
         if (instance->GetBossState(Data::BossIDs::OdynID) == DONE)
             return;
 
-        if (me->getFaction() == 16)
+        HandleEnergyCap();
+
+        if (me->GetFaction() == 16)
             UpdateVictim();
 
-        if (CheckHomeDistToEvade(diff, 150.0f))
+        if (me->GetDistance(me->GetHomePosition()) > 150.0f)
+        {
+            EnterEvadeMode(EvadeReason::Other);
             return;
+        }
+
+        scheduler.Update(diff);
 
         events.Update(diff);
 
@@ -700,12 +723,12 @@ struct boss_tov_odyn : BossAI
                 break;
             case EVENT_START_ODYN:
                 DoCast(SpellLeapIntoBattle);
-                me->setFaction(16);
+                me->SetFaction(16);
 
-                if (IsHeroicPlusRaid())
+                if (me->GetMap()->IsHeroicOrHigher())
                     DoCast(me, SpellValarjarsBondProc, true);
 
-                events.RescheduleEvent(EVENT_START_SECOND_PHASE, 2000);
+                events.RescheduleEvent(EVENT_START_SECOND_PHASE, 2000ms);
                 break;
             case EVENT_START_SECOND_PHASE:
                 StartEvents(PHASE_2);
@@ -714,10 +737,10 @@ struct boss_tov_odyn : BossAI
                 me->SetReactState(REACT_AGGRESSIVE);
                 DoCast(SpellSpearTransitionThunder);
                 DoCast(SpellArcingStormProc);
-                events.RescheduleEvent(EVENT_STORM_OF_JUSTICE, 4000);
-                events.RescheduleEvent(EVENT_STORM_FORGED_SPEAR, 14000);
-                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_1, 1000);
-                events.RescheduleEvent(EVENT_ARCING_STORM_BUFF, 6000);
+                events.RescheduleEvent(EVENT_STORM_OF_JUSTICE, 4000ms);
+                events.RescheduleEvent(EVENT_STORM_FORGED_SPEAR, 14000ms);
+                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_1, 1000ms);
+                events.RescheduleEvent(EVENT_ARCING_STORM_BUFF, 6000ms);
                 break;
             case EVENT_FELMAGNARON_RUNE:
                 runicBrandCount         = 0;
@@ -725,79 +748,79 @@ struct boss_tov_odyn : BossAI
                 CountBranded            = 0;
                 RemoveInCorrectAuras    = 500;
                 unneringBlast           = false;
-                ZoneTalk(SAY_RAID_FELMAGNARON_RUNE);
+                Talk(SAY_RAID_FELMAGNARON_RUNE);
                 Talk(SAY_FELMAGNARON_RUNE);
                 DoCast(SpellDrawPowerDummy);
                 DoCast(SpellDrawPower);
-                events.RescheduleEvent(EVENT_FELMAGNARON_RUNE, 70000);
+                events.RescheduleEvent(EVENT_FELMAGNARON_RUNE, 70000ms);
                 break;
             case EVENT_ODYNS_TEST:
                 DoCast(SpellOdynsTest);
 
-                if (IsMythicRaid())
-                    events.RescheduleEvent(EVENT_ODYNS_TEST, 80000);
+                if (me->GetMap()->IsMythic())
+                    events.RescheduleEvent(EVENT_ODYNS_TEST, 80000ms);
                 else
-                    events.RescheduleEvent(EVENT_ODYNS_TEST, 70000);
+                    events.RescheduleEvent(EVENT_ODYNS_TEST, 70000ms);
                 break;
             case EVENT_STORM_FORGED_SPEAR:
                 DoCast(SpellStormForgedSpear);
-                events.RescheduleEvent(EVENT_STORM_FORGED_SPEAR, 11000);
+                events.RescheduleEvent(EVENT_STORM_FORGED_SPEAR, 11000ms);
                 break;
             case EVENT_STORM_OF_JUSTICE:
                 DoCast(SpellStormOfJustice);
-                events.RescheduleEvent(EVENT_STORM_OF_JUSTICE, 12000);
+                events.RescheduleEvent(EVENT_STORM_OF_JUSTICE, 12000ms);
                 break;
             case EVENT_SPEAR_OF_LIGHT:
             {
-                auto threatlist = me->getThreatManager().getThreatList();
-                for (uint8 i = 0; i < (IsLfrRaid() ? 3 : 5); ++i)
+                auto threatlist = me->GetThreatManager().GetModifiableThreatList();
+                for (uint8 i = 0; i < (me->GetMap()->IsLFR() ? 3 : 5); ++i)
                 {
                     if (threatlist.empty())
                         break;
 
                     if (auto itr = Trinity::Containers::SelectRandomContainerElement(threatlist))
                     {
-                        if (Unit* target = itr->getTarget())
+                        if (Unit* target = itr->GetVictim())
                             DoCast(target, SpellSpearOfLight, true);
 
-                        threatlist.remove(itr);
+                        std::erase(threatlist, itr);
                     }
                 }
-                events.RescheduleEvent(EVENT_SPEAR_OF_LIGHT, 10000);
+                events.RescheduleEvent(EVENT_SPEAR_OF_LIGHT, 10000ms);
                 break;
             }
             case EVENT_CLEANSING_FLAME_AT_1:
                 DoCast(SpellCleansingFlameAT_1);
-                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_1, 105000);
-                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_2, 35000);
+                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_1, 105000ms);
+                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_2, 35000ms);
                 break;
             case EVENT_CLEANSING_FLAME_AT_2:
                 DoCast(SpellCleansingFlameAT_2);
-                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_2, 105000);
-                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_3, 35000);
+                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_2, 105000ms);
+                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_3, 35000ms);
                 break;
             case EVENT_CLEANSING_FLAME_AT_3:
                 DoCast(SpellCleansingFlameAT_3);
-                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_3, 105000);
-                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_1, 35000);
+                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_3, 105000ms);
+                events.RescheduleEvent(EVENT_CLEANSING_FLAME_AT_1, 35000ms);
                 break;
             case EVENT_PHASE_TWO_HYMDALL:
                 if (auto hymdall = instance->instance->GetCreature(instance->GetGuidData(Data::Creatures::Hymdall)))
-                    if (!hymdall->isInCombat())
+                    if (!hymdall->IsInCombat())
                         hymdall->AI()->DoAction(ACTION_2);
 
-                events.RescheduleEvent(EVENT_PHASE_TWO_HYMDALL, 135000);
+                events.RescheduleEvent(EVENT_PHASE_TWO_HYMDALL, 135000ms);
                 break;
             case EVENT_PHASE_TWO_HYRJA:
                 if (auto hyrja = instance->instance->GetCreature(instance->GetGuidData(Data::Creatures::Hyrja)))
-                    if (!hyrja->isInCombat())
+                    if (!hyrja->IsInCombat())
                         hyrja->AI()->DoAction(ACTION_2);
 
-                events.RescheduleEvent(EVENT_PHASE_TWO_HYRJA, 135000);
+                events.RescheduleEvent(EVENT_PHASE_TWO_HYRJA, 135000ms);
                 break;
             case EVENT_ARCING_STORM_BUFF:
                 DoCast(me, SpellArcingStormBuff, false);
-                events.RescheduleEvent(EVENT_ARCING_STORM_BUFF, 9000);
+                events.RescheduleEvent(EVENT_ARCING_STORM_BUFF, 9000ms);
                 break;
             }
         }
@@ -807,7 +830,7 @@ struct boss_tov_odyn : BossAI
             checktimer = 0;
             if (checktimer <= diff)
             {
-                if (auto victim = me->getVictim())
+                if (auto victim = me->GetVictim())
                 {
                     if (victim->GetGUID() != tankGUID)
                     {
@@ -834,7 +857,7 @@ struct boss_tov_odyn : BossAI
             else
                 RemoveInCorrectAuras -= diff;
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -864,7 +887,7 @@ struct npc_tov_hymdall : ScriptedAI
         event2 = false;
 
         if ((instance->GetData(Data::DataMisc::OdynIntroEvent) == DONE) && (instance->GetData(Data::DataMisc::OdynEventComplete1) != DONE))
-            me->setFaction(16);
+            me->SetFaction(16);
         if (instance->GetData(Data::DataMisc::OdynEventComplete1) != DONE)
             DoCast(SpellValarjarsBond);
     }
@@ -878,25 +901,25 @@ struct npc_tov_hymdall : ScriptedAI
         }
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         DoZoneInCombat();
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 8000);
-            events.RescheduleEvent(EVENT_DANCING_BLADE, 15000);
+            events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 8000ms);
+            events.RescheduleEvent(EVENT_DANCING_BLADE, 15000ms);
         }
-        else if (IsHeroicRaid())
+        else if (me->GetMap()->IsHeroic())
         {
-            events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 8000);
-            events.RescheduleEvent(EVENT_DANCING_BLADE, 16000);
+            events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 8000ms);
+            events.RescheduleEvent(EVENT_DANCING_BLADE, 16000ms);
         }
-        else if (IsNormalRaid() || IsLfrRaid())
+        else if (me->GetMap()->IsNormal() || me->GetMap()->IsLFR())
         {
-            events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 10000);
-            events.RescheduleEvent(EVENT_DANCING_BLADE, 20000);
+            events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 10000ms);
+            events.RescheduleEvent(EVENT_DANCING_BLADE, 20000ms);
         }
 
         if (instance->GetData(Data::DataMisc::OdynTestOfAges) != DONE)
@@ -904,16 +927,16 @@ struct npc_tov_hymdall : ScriptedAI
             EnterCombatEncounter(instance);
 
             if (auto Hyrja = instance->instance->GetCreature(instance->GetGuidData(Data::Creatures::Hyrja)))
-                if (auto player = me->FindNearestPlayer(300.0f, true))
+                if (auto player = me->SelectNearestPlayer(300.0f))
                     Hyrja->AI()->AttackStart(player);
         }
 
-        if (IsHeroicPlusRaid())
+        if (me->GetMap()->IsHeroicOrHigher())
         {
             if (instance->GetData(Data::DataMisc::OdynTestOfAges) == DONE)
             {
                 Talk(SAY_AGGRO_MYTHIC);
-                ZoneTalk(SAY_ANN_AGGRO_MYTHIC);
+                Talk(SAY_ANN_AGGRO_MYTHIC);
                 DoCast(me, SpellValarjarsBondProc, true);
             }
         }
@@ -929,7 +952,7 @@ struct npc_tov_hymdall : ScriptedAI
                 cre->DespawnOrUnsummon();
     }
 
-    void SpellHit(Unit* /*owner*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*owner*/, SpellInfo const* spell) override
     {
         if (spell->Id == SpellValarjarsBondDummy)
             DoCast(me, SpellValarjarsBondHeroic, true);
@@ -940,22 +963,19 @@ struct npc_tov_hymdall : ScriptedAI
         switch (action)
         {
             case ACTION_1:
-                me->setFaction(16);
+                me->SetFaction(16);
                 DoCast(SpellValarjarsBond);
                 break;
             case ACTION_2:
-                me->setFaction(16);
+                me->SetFaction(16);
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-                me->GetMotionMaster()->MoveJump(2410.51f, 508.8186f, 748.9946f, 20, 10, 2, 0.91346f);
-                me->AddDelayedEvent(2000, [=]() -> void
-                {
-                    if (auto player = me->FindNearestPlayer(300.0f, true))
-                        AttackStart(player);
-                });
+                me->GetMotionMaster()->MoveJump(0, Position(2410.51f, 508.8186f, 748.9946f), 10.0f, 2.0f);
+                if (auto player = me->SelectNearestPlayer(300.0f))
+                    AttackStart(player);
                 break;
             case ACTION_3:
                 me->CastStop();
-                me->setFaction(35);
+                me->SetFaction(35);
                 me->RemoveAllAuras();
                 me->SetHomePosition(2402.68f, 477.41f, 772.893f, 1.31159f);
                 me->NearTeleportTo(2402.68f, 477.41f, 772.893f, 1.31159f);
@@ -968,7 +988,7 @@ struct npc_tov_hymdall : ScriptedAI
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (damage >= me->GetHealth())
             damage = 0;
@@ -980,18 +1000,18 @@ struct npc_tov_hymdall : ScriptedAI
 
             event1 = true;
             DoCast(SpellRevivify);
-            me->SetFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_DISABLE_TURN | UNIT_FLAG2_UNK6);
+            me->SetUnitFlag2(UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_CANNOT_TURN | UNIT_FLAG2_UNK2);
 
             if (instance->GetData(Data::DataMisc::OdynEventComplete1) != DONE)
             {
                 instance->SetData(Data::DataMisc::OdynEventComplete1, DONE);
 
-                if (auto owner = me->GetAnyOwner())
+                if (auto owner = me->GetOwner())
                     owner->GetAI()->DoAction(ACTION_1);
             }
         }
 
-        if (IsHeroicPlusRaid())
+        if (me->GetMap()->IsHeroicOrHigher())
         {
             if (instance->GetData(Data::DataMisc::OdynTestOfAges) == DONE)
             {
@@ -1002,7 +1022,7 @@ struct npc_tov_hymdall : ScriptedAI
                 {
                     event2 = true;
                     me->CastStop();
-                    me->setFaction(35);
+                    me->SetFaction(35);
                     me->RemoveAllAuras();
                     me->NearTeleportTo(2402.68f, 477.41f, 772.893f, 1.31159f);
                     instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
@@ -1011,13 +1031,13 @@ struct npc_tov_hymdall : ScriptedAI
         }
     }
 
-    void SpellFinishCast(SpellInfo const* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
             case SpellRevivify:
                 event1 = false;
-                me->RemoveFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_DISABLE_TURN | UNIT_FLAG2_UNK6);
+                me->RemoveUnitFlag2(UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_CANNOT_TURN | UNIT_FLAG2_UNK2);
 
                 if (instance->GetData(Data::DataMisc::OdynEventComplete1) == DONE && instance->GetData(Data::DataMisc::OdynEventComplete2) != DONE)
                     instance->SetData(Data::DataMisc::OdynEventComplete1, FAIL);
@@ -1030,11 +1050,11 @@ struct npc_tov_hymdall : ScriptedAI
         }
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
         if ((instance->GetData(Data::DataMisc::OdynIntroEvent) == DONE) && (instance->GetData(Data::DataMisc::OdynEventComplete1) != DONE))
         {
-            if (auto owner = me->GetAnyOwner())
+            if (auto owner = me->GetOwner())
                 owner->GetAI()->DoAction(ACTION_3);
         }
 
@@ -1066,29 +1086,29 @@ struct npc_tov_hymdall : ScriptedAI
             {
             case EVENT_HORN_OF_VALOUR:
                 DoCast(SpellHornOfValour);
-                ZoneTalk(SAY_RAID_CAST);
+                Talk(SAY_RAID_CAST);
                 Talk(SAY_CAST_SPELL);
 
-                if (IsMythicRaid())
-                    events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 22000);
-                else if (IsHeroicRaid())
-                    events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 27000);
-                else if (IsLfrRaid() || IsNormalRaid())
-                    events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 69000);
+                if (me->GetMap()->IsMythic())
+                    events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 22000ms);
+                else if (me->GetMap()->IsHeroic())
+                    events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 27000ms);
+                else if (me->GetMap()->IsLFR() || me->GetMap()->IsNormal())
+                    events.RescheduleEvent(EVENT_HORN_OF_VALOUR, 69000ms);
 
                 break;
             case EVENT_DANCING_BLADE:
-                if (auto target = MS::ScriptUtils::SelectRandomPlayerExcludedTank(me, 300.0f))
+                if (auto target = SelectTarget(SelectTargetMethod::Random, 1, 300.0f, true))
                     DoCast(target, SpellDancingBlade, false);
 
-                if (IsMythicRaid())
-                    events.RescheduleEvent(EVENT_DANCING_BLADE, 20000);
+                if (me->GetMap()->IsMythic())
+                    events.RescheduleEvent(EVENT_DANCING_BLADE, 20000ms);
                 else
-                    events.RescheduleEvent(EVENT_DANCING_BLADE, 30000);
+                    events.RescheduleEvent(EVENT_DANCING_BLADE, 30000ms);
                 break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1115,7 +1135,7 @@ struct npc_tov_hyrja : ScriptedAI
         event2 = false;
 
         if ((instance->GetData(Data::DataMisc::OdynIntroEvent) == DONE) && (instance->GetData(Data::DataMisc::OdynEventComplete2) != DONE))
-            me->setFaction(16);
+            me->SetFaction(16);
         if (instance->GetData(Data::DataMisc::OdynEventComplete2) != DONE)
             DoCast(SpellValarjarsBond);
     }
@@ -1130,25 +1150,25 @@ struct npc_tov_hyrja : ScriptedAI
         }
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         DoZoneInCombat();
         instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
-        if (IsMythicRaid())
+        if (me->GetMap()->IsMythic())
         {
-            events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 20000);
-            events.RescheduleEvent(EVENT_EXPEL_LIGHT, 25000);
+            events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 20000ms);
+            events.RescheduleEvent(EVENT_EXPEL_LIGHT, 25000ms);
         }
-        else if (IsHeroicRaid())
+        else if (me->GetMap()->IsHeroic())
         {
-            events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 23000);
-            events.RescheduleEvent(EVENT_EXPEL_LIGHT, 32000);
+            events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 23000ms);
+            events.RescheduleEvent(EVENT_EXPEL_LIGHT, 32000ms);
         }
-        else if (IsNormalRaid() || IsLfrRaid())
+        else if (me->GetMap()->IsNormal() || me->GetMap()->IsLFR())
         {
-            events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 30000);
-            events.RescheduleEvent(EVENT_EXPEL_LIGHT, 40000);
+            events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 30000ms);
+            events.RescheduleEvent(EVENT_EXPEL_LIGHT, 40000ms);
         }
 
         if (instance->GetData(Data::DataMisc::OdynTestOfAges) != DONE)
@@ -1156,22 +1176,22 @@ struct npc_tov_hyrja : ScriptedAI
             DoCast(SpellHyrjaConversation);
 
             if (auto hymdall = instance->instance->GetCreature(instance->GetGuidData(Data::Creatures::Hymdall)))
-                if (auto player = me->FindNearestPlayer(300.0f, true))
+                if (auto player = me->SelectNearestPlayer(300.0f))
                     hymdall->AI()->AttackStart(player);
         }
 
-        if (IsHeroicPlusRaid())
+        if (me->GetMap()->IsHeroicOrHigher())
         {
             if (instance->GetData(Data::DataMisc::OdynTestOfAges) == DONE)
             {
                 Talk(SAY_AGGRO_MYTHIC);
-                ZoneTalk(SAY_ANN_AGGRO_MYTHIC);
+                Talk(SAY_ANN_AGGRO_MYTHIC);
                 DoCast(me, SpellValarjarsBondProc, true);
             }
         }
     }
 
-    void SpellHit(Unit* /*owner*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*owner*/, SpellInfo const* spell) override
     {
         if (spell->Id == SpellValarjarsBondDummy)
             DoCast(me, SpellValarjarsBondHeroic, true);
@@ -1182,23 +1202,20 @@ struct npc_tov_hyrja : ScriptedAI
         switch (action)
         {
             case ACTION_1:
-                me->setFaction(16);
+                me->SetFaction(16);
                 DoCast(SpellValarjarsBond);
                 break;
             case ACTION_2:
-                me->setFaction(16);
+                me->SetFaction(16);
                 me->RemoveAura(SpellHoverModeAnimState);
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-                me->GetMotionMaster()->MoveJump(2414.0634f, 552.47f, 748.9953f, 20, 10, 2, 4.82082f);
-                me->AddDelayedEvent(2000, [=]() -> void
-                {
-                    if (auto player = me->FindNearestPlayer(300.0f, true))
-                        AttackStart(player);
-                });
+                me->GetMotionMaster()->MoveJump(0, Position(2414.0634f, 552.47f, 748.9953f), 10.0f, 2.0f);
+                if (auto player = me->SelectNearestPlayer(300.0f))
+                    AttackStart(player);
                 break;
             case ACTION_3:
                 me->CastStop();
-                me->setFaction(35);
+                me->SetFaction(35);
                 me->RemoveAllAuras();
                 me->SetHomePosition(2404.92f, 578.45605f, 772.8941f, 5.05401f);
                 me->NearTeleportTo(2404.92f, 578.45605f, 772.8941f, 5.05401f);
@@ -1211,7 +1228,7 @@ struct npc_tov_hyrja : ScriptedAI
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (damage >= me->GetHealth())
             damage = 0;
@@ -1223,18 +1240,18 @@ struct npc_tov_hyrja : ScriptedAI
 
             event1 = true;
             DoCast(SpellRevivify);
-            me->SetFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_DISABLE_TURN | UNIT_FLAG2_UNK6);
+            me->SetUnitFlag2(UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_CANNOT_TURN | UNIT_FLAG2_UNK2);
 
             if (instance->GetData(Data::DataMisc::OdynEventComplete2) != DONE)
             {
                 instance->SetData(Data::DataMisc::OdynEventComplete2, DONE);
 
-                if (auto owner = me->GetAnyOwner())
+                if (auto owner = me->GetOwner())
                     owner->GetAI()->DoAction(ACTION_1);
             }
         }
 
-        if (IsHeroicPlusRaid())
+        if (me->GetMap()->IsHeroicOrHigher())
         {
             if (instance->GetData(Data::DataMisc::OdynTestOfAges) == DONE)
             {
@@ -1245,7 +1262,7 @@ struct npc_tov_hyrja : ScriptedAI
                 {
                     event2 = true;
                     me->CastStop();
-                    me->setFaction(35);
+                    me->SetFaction(35);
                     me->RemoveAllAuras();
                     me->NearTeleportTo(2404.92f, 578.45605f, 772.8941f, 5.05401f);
                     instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
@@ -1254,13 +1271,13 @@ struct npc_tov_hyrja : ScriptedAI
         }
     }
 
-    void SpellFinishCast(SpellInfo const* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
         case SpellRevivify:
             event1 = false;
-            me->RemoveFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_DISABLE_TURN | UNIT_FLAG2_UNK6);
+            me->RemoveUnitFlag2(UNIT_FLAG2_REGENERATE_POWER | UNIT_FLAG2_CANNOT_TURN | UNIT_FLAG2_UNK2);
 
             if ((instance->GetData(Data::DataMisc::OdynEventComplete2) == DONE) && (instance->GetData(Data::DataMisc::OdynEventComplete1) != DONE))
                 instance->SetData(Data::DataMisc::OdynEventComplete2, FAIL);
@@ -1269,11 +1286,11 @@ struct npc_tov_hyrja : ScriptedAI
         }
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
         if ((instance->GetData(Data::DataMisc::OdynIntroEvent) == DONE) && (instance->GetData(Data::DataMisc::OdynEventComplete2) != DONE))
         {
-            if (auto owner = me->GetAnyOwner())
+            if (auto owner = me->GetOwner())
                 owner->GetAI()->DoAction(ACTION_3);
         }
 
@@ -1303,40 +1320,40 @@ struct npc_tov_hyrja : ScriptedAI
             switch (eventId)
             {
             case EVENT_EXPEL_LIGHT:
-                if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 300.0f, true))
+                if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 300.0f, true))
                     DoCast(target, SpellExpelLight, false);
 
-                if (IsMythicRaid())
-                    events.RescheduleEvent(EVENT_EXPEL_LIGHT, 20000);
-                else if (IsHeroicRaid())
-                    events.RescheduleEvent(EVENT_EXPEL_LIGHT, 32000);
-                else if (IsLfrRaid() || IsNormalRaid())
-                    events.RescheduleEvent(EVENT_EXPEL_LIGHT, 19500);
+                if (me->GetMap()->IsMythic())
+                    events.RescheduleEvent(EVENT_EXPEL_LIGHT, 20000ms);
+                else if (me->GetMap()->IsHeroic())
+                    events.RescheduleEvent(EVENT_EXPEL_LIGHT, 32000ms);
+                else if (me->GetMap()->IsLFR() || me->GetMap()->IsNormal())
+                    events.RescheduleEvent(EVENT_EXPEL_LIGHT, 19500ms);
                 break;
             case EVENT_SHIELD_OF_LIGHT:
-                if (auto target = MS::ScriptUtils::SelectRandomPlayerExcludedTank(me, 60.0f))
+                if (auto target = SelectTarget(SelectTargetMethod::Random, 1, 60.0f, true))
                 {
                     me->SetReactState(REACT_PASSIVE);
-                    events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT_REACT, 5500);
+                    events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT_REACT, 5500ms);
                     DoCast(target, SpellShieldOfLight2, false);
                     DoCast(target, SpellShieldOfLight, false);
                     DoCast(target, SpellShieldOfLight3, false);
-                    ZoneTalk(SAY_RAID_CAST, target->GetGUID());
+                    Talk(SAY_RAID_CAST, target);
                 }
 
                 Talk(SAY_CAST_SPELL);
 
-                if (IsMythicRaid())
-                    events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 20000);
+                if (me->GetMap()->IsMythic())
+                    events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 20000ms);
                 else
-                    events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 32000);
+                    events.RescheduleEvent(EVENT_SHIELD_OF_LIGHT, 32000ms);
                 break;
             case EVENT_SHIELD_OF_LIGHT_REACT:
                 me->SetReactState(REACT_AGGRESSIVE);
                 break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1345,10 +1362,10 @@ struct npc_tov_dancing_blade : ScriptedAI
 {
     explicit npc_tov_dancing_blade(Creature* creature) : ScriptedAI(creature) {}
 
-    void IsSummonedBy(Unit* /*owner*/) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
         DoCast(SpellDancingBlade3);
     }
 };
@@ -1360,13 +1377,13 @@ struct npc_tov_raging_tempest : ScriptedAI
 
     EventMap events;
 
-    void IsSummonedBy(Unit* /*owner*/) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
         me->GetMotionMaster()->MoveRandom(5.0f);
         DoCast(SpellRagingTempest);
-        events.RescheduleEvent(EVENT_1, 2500);
+        events.RescheduleEvent(EVENT_1, 2500ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -1379,7 +1396,7 @@ struct npc_tov_raging_tempest : ScriptedAI
             {
             case EVENT_1:
                 me->GetMotionMaster()->MoveRandom(5.0f);
-                events.RescheduleEvent(EVENT_1, 2500);
+                events.RescheduleEvent(EVENT_1, 2500ms);
                 break;
             }
         }
@@ -1397,23 +1414,23 @@ struct npc_tov_spear_of_light : ScriptedAI
 
     InstanceScript* instance;
 
-    void IsSummonedBy(Unit* /*owner*/) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
-        for (uint8 i = 0; i < (IsLfrRaid() ? 3 : 5); ++i)
+        for (uint8 i = 0; i < (me->GetMap()->IsLFR() ? 3 : 5); ++i)
         {
             Position pos;
-            float angle = 6.28f / (IsLfrRaid() ? 3 : 5) * i;
-            me->GetNearPosition(pos, 3.0f, angle);
+            float angle = 6.28f / (me->GetMap()->IsLFR() ? 3 : 5) * i;
+            pos = me->GetNearPosition(3.0f, angle);
 
             if (auto odyn = instance->instance->GetCreature(instance->GetGuidData(Data::Creatures::Odyn)))
             {
-                if (!odyn || !odyn->isInCombat())
+                if (!odyn || !odyn->IsInCombat())
                     return;
 
-                odyn->CastSpell(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), SpellGlowingFragment, true);
+                odyn->CastSpell(Position(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ()), SpellGlowingFragment, true);
             }
         }
-        me->DespawnOrUnsummon(1000);
+        me->DespawnOrUnsummon(1000ms);
     }
 };
 
@@ -1424,7 +1441,7 @@ struct npc_valarjar_runebearer : ScriptedAI
 
     uint32 spellId = 0;
 
-    void IsSummonedBy(Unit* /*owner*/) override
+    void IsSummonedBy(WorldObject* /*owner*/) override
     {
         DoCast(SpellRunebearerSpawn);
         me->SetReactState(REACT_PASSIVE);
@@ -1439,7 +1456,7 @@ struct npc_valarjar_runebearer : ScriptedAI
         }
     }
 
-    void SpellHit(Unit* /*owner*/, SpellInfo const* spell) override
+    void SpellHit(WorldObject* /*owner*/, SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -1454,7 +1471,7 @@ struct npc_valarjar_runebearer : ScriptedAI
         }
     }
 
-    void SpellFinishCast(SpellInfo const* spell) override
+    void OnSpellCast(SpellInfo const* spell) override
     {
         switch (spell->Id)
         {
@@ -1476,7 +1493,7 @@ struct npc_valarjar_runebearer : ScriptedAI
         }
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
         me->DespawnOrUnsummon();
     }
@@ -1486,7 +1503,7 @@ struct npc_valarjar_runebearer : ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1532,21 +1549,24 @@ class spell_arcing_storm : public AuraScript
 
         if (auto odyn = caster->ToCreature())
         {
-            if (odyn->GetMap() && (odyn->GetMap()->GetSpawnMode() == DIFFICULTY_NORMAL_RAID || odyn->GetMap()->GetSpawnMode() == DIFFICULTY_HEROIC_RAID))
+            if (odyn->GetMap() && (odyn->GetMap()->GetDifficultyID() == DIFFICULTY_NORMAL_RAID || odyn->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC_RAID))
                 count = 2;
-            else if (odyn->GetMap() && (odyn->GetMap()->GetSpawnMode() == DIFFICULTY_MYTHIC_RAID))
+            else if (odyn->GetMap() && (odyn->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_RAID))
                 count = 4;
-            else if (odyn->GetMap() && (odyn->GetMap()->GetSpawnMode() == DIFFICULTY_LFR_RAID))
+            else if (odyn->GetMap() && (odyn->GetMap()->GetDifficultyID() == DIFFICULTY_LFR))
                 count = 1;
 
             std::list<Player*> playerList;
+            std::vector<Player*> shuffleList;
             GetPlayerListInGrid(playerList, odyn, 300.0f);
-            Trinity::Containers::RandomResizeList(playerList, count);
+            shuffleList.assign(playerList.begin(), playerList.end());
+            Trinity::Containers::RandomShuffle(shuffleList);
+            shuffleList.resize(count);
 
-            if (playerList.empty())
+            if (shuffleList.empty())
                 return;
 
-            for (auto& player : playerList)
+            for (auto& player : shuffleList)
                 odyn->CastSpell(player, SpellArcingStorm, true);
         }
     }
@@ -1640,21 +1660,24 @@ class spell_odyn_branded_event : public AuraScript
         {
             odyn->RemoveAura(SpellDrawPowerOnOdynBlue);
 
-            if (target && target->GetMap()->GetSpawnMode() != DIFFICULTY_MYTHIC_RAID)
+            if (target && target->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_RAID)
             {
-                odyn->RemoveAreaObject(SpellBrandedOdynBlueAT);
+                odyn->RemoveAreaTrigger(SpellBrandedOdynBlueAT);
                 instance->SetData(Data::DataMisc::OdynDeactivatedBlueRune, DONE);
             }
             else
             {
                 std::list<Player*> playerList;
+                std::vector<Player*> shuffleList;
                 GetPlayerListInGrid(playerList, target, 300.0f);
-                Trinity::Containers::RandomResizeList(playerList, 4);
+                shuffleList.assign(playerList.begin(), playerList.end());
+                Trinity::Containers::RandomShuffle(shuffleList);
+                shuffleList.resize(4);
 
-                if (playerList.empty())
+                if (shuffleList.empty())
                     return;
 
-                for (auto& player : playerList)
+                for (auto& player : shuffleList)
                 {
                     if (Player* players = player->ToPlayer())
                         if (!players->HasAura(SpellBrandedOdynPurple) && !players->HasAura(SpellBrandedOdynGreen) && !players->HasAura(SpellBrandedOdynOrange) && !players->HasAura(SpellBrandedOdynBlue) && !players->HasAura(SpellBrandedOdynYellow))
@@ -1666,21 +1689,24 @@ class spell_odyn_branded_event : public AuraScript
         {
             odyn->RemoveAura(SpellDrawPowerOnOdynPurple);
 
-            if (target && target->GetMap()->GetSpawnMode() != DIFFICULTY_MYTHIC_RAID)
+            if (target && target->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_RAID)
             {
-                odyn->RemoveAreaObject(SpellBrandedOdynPurpleAT);
+                odyn->RemoveAreaTrigger(SpellBrandedOdynPurpleAT);
                 instance->SetData(Data::DataMisc::OdynDeactivatedPurpleRune, DONE);
             }
             else
             {
                 std::list<Player*> playerList;
+                std::vector<Player*> shuffleList;
                 GetPlayerListInGrid(playerList, target, 300.0f);
-                Trinity::Containers::RandomResizeList(playerList, 4);
+                shuffleList.assign(playerList.begin(), playerList.end());
+                Trinity::Containers::RandomShuffle(shuffleList);
+                shuffleList.resize(4);
 
-                if (playerList.empty())
+                if (shuffleList.empty())
                     return;
 
-                for (auto& player : playerList)
+                for (auto& player : shuffleList)
                 {
                     if (Player* players = player->ToPlayer())
                         if (!players->HasAura(SpellBrandedOdynPurple) && !players->HasAura(SpellBrandedOdynGreen) && !players->HasAura(SpellBrandedOdynOrange) && !players->HasAura(SpellBrandedOdynBlue) && !players->HasAura(SpellBrandedOdynYellow))
@@ -1692,21 +1718,24 @@ class spell_odyn_branded_event : public AuraScript
         {
             odyn->RemoveAura(SpellDrawPowerOnOdynYellow);
 
-            if (target && target->GetMap()->GetSpawnMode() != DIFFICULTY_MYTHIC_RAID)
+            if (target && target->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_RAID)
             {
-                odyn->RemoveAreaObject(SpellBrandedOdynYellowAT);
+                odyn->RemoveAreaTrigger(SpellBrandedOdynYellowAT);
                 instance->SetData(Data::DataMisc::OdynDeactivatedYellowRune, DONE);
             }
-            if (target && target->GetMap()->GetSpawnMode() == DIFFICULTY_MYTHIC_RAID)
+            if (target && target->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_RAID)
             {
                 std::list<Player*> playerList;
+                std::vector<Player*> shuffleList;
                 GetPlayerListInGrid(playerList, target, 300.0f);
-                Trinity::Containers::RandomResizeList(playerList, 4);
+                shuffleList.assign(playerList.begin(), playerList.end());
+                Trinity::Containers::RandomShuffle(shuffleList);
+                shuffleList.resize(4);
 
-                if (playerList.empty())
+                if (shuffleList.empty())
                     return;
 
-                for (auto& player : playerList)
+                for (auto& player : shuffleList)
                 {
                     if (Player* players = player->ToPlayer())
                         if (!players->HasAura(SpellBrandedOdynPurple) && !players->HasAura(SpellBrandedOdynGreen) && !players->HasAura(SpellBrandedOdynOrange) && !players->HasAura(SpellBrandedOdynBlue) && !players->HasAura(SpellBrandedOdynYellow))
@@ -1718,21 +1747,24 @@ class spell_odyn_branded_event : public AuraScript
         {
             odyn->RemoveAura(SpellDrawPowerOnOdynOrange);
 
-            if (target && target->GetMap()->GetSpawnMode() != DIFFICULTY_MYTHIC_RAID)
+            if (target && target->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_RAID)
             {
-                odyn->RemoveAreaObject(SpellBrandedOdynOrangeAT);
+                odyn->RemoveAreaTrigger(SpellBrandedOdynOrangeAT);
                 instance->SetData(Data::DataMisc::OdynDeactivatedOrangeRune, DONE);
             }
             else
             {
                 std::list<Player*> playerList;
+                std::vector<Player*> shuffleList;
                 GetPlayerListInGrid(playerList, target, 300.0f);
-                Trinity::Containers::RandomResizeList(playerList, 4);
+                shuffleList.assign(playerList.begin(), playerList.end());
+                Trinity::Containers::RandomShuffle(shuffleList);
+                shuffleList.resize(4);
 
-                if (playerList.empty())
+                if (shuffleList.empty())
                     return;
 
-                for (auto& player : playerList)
+                for (auto& player : shuffleList)
                 {
                     if (Player* players = player->ToPlayer())
                         if (!players->HasAura(SpellBrandedOdynPurple) && !players->HasAura(SpellBrandedOdynGreen) && !players->HasAura(SpellBrandedOdynOrange) && !players->HasAura(SpellBrandedOdynBlue) && !players->HasAura(SpellBrandedOdynYellow))
@@ -1744,21 +1776,24 @@ class spell_odyn_branded_event : public AuraScript
         {
             odyn->RemoveAura(SpellDrawPowerOnOdynGreen);
 
-            if (target && target->GetMap()->GetSpawnMode() != DIFFICULTY_MYTHIC_RAID)
+            if (target && target->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_RAID)
             {
-                odyn->RemoveAreaObject(SpellBrandedOdynGreenAT);
+                odyn->RemoveAreaTrigger(SpellBrandedOdynGreenAT);
                 instance->SetData(Data::DataMisc::OdynDeactivatedGreenRune, DONE);
             }
             else
             {
                 std::list<Player*> playerList;
+                std::vector<Player*> shuffleList;
                 GetPlayerListInGrid(playerList, target, 300.0f);
-                Trinity::Containers::RandomResizeList(playerList, 4);
+                shuffleList.assign(playerList.begin(), playerList.end());
+                Trinity::Containers::RandomShuffle(shuffleList);
+                shuffleList.resize(4);
 
-                if (playerList.empty())
+                if (shuffleList.empty())
                     return;
 
-                for (auto& player : playerList)
+                for (auto& player : shuffleList)
                 {
                     if (Player* players = player->ToPlayer())
                         if (!players->HasAura(SpellBrandedOdynPurple) && !players->HasAura(SpellBrandedOdynGreen) && !players->HasAura(SpellBrandedOdynOrange) && !players->HasAura(SpellBrandedOdynBlue) && !players->HasAura(SpellBrandedOdynYellow))
@@ -1770,7 +1805,7 @@ class spell_odyn_branded_event : public AuraScript
 
     void Register() override
     {
-        OnEffectRemove += AuraEffectRemoveFn(spell_odyn_branded_event::OnRemove, EFFECT_0, SPELL_AURA_FIXATE, AURA_EFFECT_HANDLE_REAL);
+        OnEffectRemove += AuraEffectRemoveFn(spell_odyn_branded_event::OnRemove, EFFECT_0, SPELL_AURA_MOD_FIXATE, AURA_EFFECT_HANDLE_REAL);
     }
 };
 
@@ -1794,7 +1829,7 @@ class spell_shield_of_light_filter : public SpellScript
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_shield_of_light_filter::FilterTargets, EFFECT_1, TARGET_UNIT_ENEMY_BETWEEN_DEST);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_shield_of_light_filter::FilterTargets, EFFECT_1, TARGET_UNIT_CONE_180_DEG_ENEMY);
         OnEffectHitTarget += SpellEffectFn(spell_shield_of_light_filter::HandleDamage, EFFECT_1, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
@@ -1811,11 +1846,11 @@ class spell_odyn_storm_of_justice : public SpellScript
         if (!caster)
             return;
 
-        if (caster->GetMap() && (caster->GetMap()->GetSpawnMode() == DIFFICULTY_NORMAL_RAID || caster->GetMap()->GetSpawnMode() == DIFFICULTY_HEROIC_RAID))
+        if (caster->GetMap() && (caster->GetMap()->GetDifficultyID() == DIFFICULTY_NORMAL_RAID || caster->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC_RAID))
             count = 4;
-        else if (caster->GetMap() && (caster->GetMap()->GetSpawnMode() == DIFFICULTY_MYTHIC_RAID))
+        else if (caster->GetMap() && (caster->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_RAID))
             count = 5;
-        else if (caster->GetMap() && (caster->GetMap()->GetSpawnMode() == DIFFICULTY_LFR_RAID))
+        else if (caster->GetMap() && (caster->GetMap()->GetDifficultyID() == DIFFICULTY_LFR))
             count = 2;
 
         if (targets.size() > count)
@@ -1833,7 +1868,7 @@ struct at_odyn_tov_branded : AreaTriggerAI
 {
     explicit at_odyn_tov_branded(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) {}
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (target->GetEntry() != Data::Creatures::ValarjarRunebearer)
             return;
@@ -1851,11 +1886,11 @@ void AddSC_tov_boss_odyn()
     RegisterCreatureAI(npc_tov_raging_tempest);
     RegisterCreatureAI(npc_tov_spear_of_light);
     RegisterCreatureAI(npc_valarjar_runebearer);
-    RegisterAuraScript(spell_odyn_power_regen);
-    RegisterAuraScript(spell_odyn_test);
-    RegisterAuraScript(spell_odyn_power_regen_mythic);
-    RegisterAuraScript(spell_odyn_branded_event);
-    RegisterAuraScript(spell_arcing_storm);
+    RegisterSpellScript(spell_odyn_power_regen);
+    RegisterSpellScript(spell_odyn_test);
+    RegisterSpellScript(spell_odyn_power_regen_mythic);
+    RegisterSpellScript(spell_odyn_branded_event);
+    RegisterSpellScript(spell_arcing_storm);
     RegisterSpellScript(spell_shield_of_light_filter);
     RegisterSpellScript(spell_odyn_storm_of_justice);
     RegisterAreaTriggerAI(at_odyn_tov_branded);

@@ -146,8 +146,8 @@ struct npc_captains_controller : public ScriptedAI
 
     void InitializeAI() override
     {
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-        me->AddUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
         me->AddUnitState(UNIT_STATE_STUNNED);
 
         ScriptedAI::InitializeAI();
@@ -216,8 +216,8 @@ struct boss_council_captain : public BossAI
         events.Reset();
         summons.DespawnAll();
         me->RemoveAllAreaTriggers();
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-        me->AddUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
         if (instance)
         {
             instance->SetBossState(FreeholdData::DataCounciloCaptains, NOT_STARTED);
@@ -232,19 +232,19 @@ struct boss_council_captain : public BossAI
                     if (jolly->isDead())
                     {
                         jolly->Respawn();
-                        jolly->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+                        jolly->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
                         jolly->GetMotionMaster()->MoveTargetedHome();
                     }
                     if (raoul->isDead())
                     {
                         raoul->Respawn();
-                        raoul->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+                        raoul->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
                         raoul->GetMotionMaster()->MoveTargetedHome();
                     }
                     if (eudora->isDead())
                     {
                         eudora->Respawn();
-                        eudora->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+                        eudora->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
                         eudora->GetMotionMaster()->MoveTargetedHome();
                     }
                 }
@@ -276,7 +276,7 @@ struct boss_council_captain : public BossAI
         evadeModeActivated = true;
         me->AttackStop();
         me->CastStop();
-        me->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
         me->InterruptNonMeleeSpells(true);
         me->SetReactState(ReactStates::REACT_PASSIVE);
       //  me->DeleteThreatList();
@@ -416,7 +416,7 @@ struct boss_council_captain : public BossAI
     {
         if (instance->GetBossState(FreeholdData::DataSkycapKragg) == DONE)
         {
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+            me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
             me->RemoveUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
         }
 
@@ -438,14 +438,14 @@ struct boss_council_captain : public BossAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
                     me->CastSpell(target, CouncilCaptainSpells::BlackoutBarrel, false);
 
-                events.Repeat(8000);
+                events.Repeat(8000ms);
                 break;
             }
             case CouncilCaptainEvents::EventBarrelSmash:
             {
                 me->CastSpell(me, CouncilCaptainSpells::BarrelSmash, false);
 
-                events.Repeat(8000);
+                events.Repeat(8000ms);
                 break;
             }
             case CouncilCaptainEvents::EventPowderShot:
@@ -453,7 +453,7 @@ struct boss_council_captain : public BossAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0.0, 0.0, true))
                     me->CastSpell(target, CouncilCaptainSpells::PowderShot, false);
 
-                events.Repeat(8000);
+                events.Repeat(8000ms);
                 break;
             }
             case CouncilCaptainEvents::EventGrapeshotJump:
@@ -478,7 +478,7 @@ struct boss_council_captain : public BossAI
                         me->CastSpell(target, CouncilCaptainSpells::GrapeShotFire, false);
                     }
 
-                    events.Repeat(1500);
+                    events.Repeat(1500ms);
                 }
                 else
                 {
@@ -495,7 +495,7 @@ struct boss_council_captain : public BossAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0.0, 0.0, true))
                     me->CastSpell(target, CouncilCaptainSpells::CuttingSurgeCast, false);
 
-                events.Repeat(15000);
+                events.Repeat(15000ms);
                 break;
             }
             case CouncilCaptainEvents::EventWhirlpoolofBlades:
@@ -504,7 +504,7 @@ struct boss_council_captain : public BossAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0.0, 0.0, true))
                     me->CastSpell(target, CouncilCaptainSpells::WhirlpoolofBladesMissile, false);
 
-                events.Repeat(15000);
+                events.Repeat(15000ms);
                 break;
             }
             case CouncilCaptainEvents::EventCheckPlayers:
@@ -539,7 +539,7 @@ struct boss_council_captain : public BossAI
                         }
                     }
 
-                events.Repeat(1000);
+                events.Repeat(1000ms);
                 break;
             }
             case CouncilCaptainEvents::EventAlliedBuff:
@@ -572,13 +572,13 @@ struct boss_council_captain : public BossAI
                     break;
                 }
                 }
-                events.Repeat(15000);
+                events.Repeat(15000ms);
                 break;
             }
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
@@ -679,7 +679,7 @@ struct npc_rummy_mancomb : public ScriptedAI
     void Reset()
     {
         me->SetReactState(REACT_PASSIVE);
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     void DoAction(int32 const action) override
@@ -694,7 +694,7 @@ struct npc_rummy_mancomb : public ScriptedAI
         case CouncilCaptainAction::ActionResetRummy:
         {
             me->SetReactState(REACT_PASSIVE);
-            me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         //    events.Reset();
           //  me->DeleteThreatList();
             break;
@@ -737,7 +737,7 @@ struct npc_rummy_mancomb : public ScriptedAI
                 if (Unit* target = Trinity::Containers::SelectRandomContainerElement(targetList))
                     me->CastSpell(target, HeroicSpell[urand(0, 2)], true);
 
-              //  events.Repeat(5000);
+              //  events.Repeat(5000ms);
               //  break;
           //  }
             }

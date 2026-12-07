@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright (C) 2021 ShadowCore
 *
 * This program is free software; you can redistribute it and/or modify it
@@ -72,15 +72,15 @@ struct boss_huntsman_altimor : public BossAI
         BossAI::Reset();
         me->SetReactState(REACT_AGGRESSIVE);
         me->SummonCreature(NPC_MARGORE, -1651.586f, 6700.420f, 4279.040f, TEMPSUMMON_MANUAL_DESPAWN);
-        me->AddAura(SPELL_HUNTSMAN_BLOOD);
+        me->AddAura(SPELL_HUNTSMAN_BLOOD, me);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         /*if (instance->GetBossState(DATA_SHRIEKWING) != DONE)
             BossAI::EnterEvadeMode();*/
 
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(SPELL_SPREADSHOT, 6s);
         events.ScheduleEvent(SPELL_VICIOUS_LUNGE_CIRCLE, 17s);
@@ -96,16 +96,16 @@ struct boss_huntsman_altimor : public BossAI
         {
         case NPC_MARGORE:
             summon->SetFacingTo(3.233f, true);
-            summon->AddAura(SPELL_HUNTSMAN_BLOOD);
+            summon->AddAura(SPELL_HUNTSMAN_BLOOD, summon);
             break;
 
         case NPC_BARGAST:
-            summon->AddAura(SPELL_HUNTSMAN_BLOOD);
+            summon->AddAura(SPELL_HUNTSMAN_BLOOD, summon);
             summon->AI()->DoZoneInCombat();
             break;
 
         case NPC_HECUTIS:
-            summon->AddAura(SPELL_HUNTSMAN_BLOOD);
+            summon->AddAura(SPELL_HUNTSMAN_BLOOD, summon);
             summon->AI()->DoZoneInCombat();
             break;
         }
@@ -141,20 +141,19 @@ struct boss_huntsman_altimor : public BossAI
             break;
 
         case SPELL_SINSEEKER:
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(nullptr, SPELL_SINSEEKER, false);
                 me->m_Events.AddEventAtOffset([this, targets]()
-                {
                 {
                     if (!targets)
                         return;
 
                     me->CastSpell(targets, SPELL_SINSEEKER_INIT_DAMAGE, true);
                     me->CastSpell(targets, SPELL_SINSEEKER_PERIODIC_DAMAGE, true);
-                }, Milliseconds(100));
+                }, 100ms);
             }
             events.Repeat(45s);
             break;
@@ -169,7 +168,7 @@ struct boss_huntsman_altimor : public BossAI
     void EnterEvadeMode(EvadeReason /*why*/) override
     {
         summons.DespawnAll();
-        me->DespawnCreaturesInArea(NPC_SHADE_OF_BARGAST, 100.0f);
+        summons.DespawnEntry(NPC_SHADE_OF_BARGAST);
         me->RemoveAllAreaTriggers();
         me->NearTeleportTo(me->GetHomePosition());
         _DespawnAtEvade();
@@ -178,12 +177,12 @@ struct boss_huntsman_altimor : public BossAI
     void JustDied(Unit* /*who*/) override 
     {
         summons.DespawnAll();
-        me->DespawnCreaturesInArea(NPC_SHADE_OF_BARGAST, 100.0f);
+        summons.DespawnEntry(NPC_SHADE_OF_BARGAST);
         me->RemoveAllAreaTriggers();
         _JustDied();
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override { }
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo = nullptr*/) override { }
     void MovementInform(uint32 type, uint32 point) override { }
 };
 
@@ -192,36 +191,37 @@ struct npc_altimor_pet : public ScriptedAI
 {
     npc_altimor_pet(Creature* c) : ScriptedAI(c) { }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
+        me->EngageWithTarget(who);
         switch (me->GetEntry())
         {
         case NPC_MARGORE:
-            instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
+            me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
             events.ScheduleEvent(SPELL_JAGGED_CLAWS, 5s);
             events.ScheduleEvent(SPELL_VICIOUS_LUNGE_CIRCLE, 10s);
             break;
 
         case NPC_BARGAST:
-            instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
+            me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
             events.ScheduleEvent(SPELL_RIP_SOUL, 5s);
             events.ScheduleEvent(SPELL_SHADES_OF_BARGAST, 10s);
             break;
 
         case NPC_HECUTIS:
-            instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
+            me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
             events.ScheduleEvent(SPELL_CRUSHING_STONE, 5s);
             events.ScheduleEvent(SPELL_PETRIFYING_HOWL, 10s);
             break;
         }
     }
 
-    void ExecuteEvent(uint32 eventId) override 
+    void ExecuteEvent(uint32 eventId)
     {
         switch (eventId)
         {
         case SPELL_JAGGED_CLAWS:
-            DoCastVictim(SPELL_JAGGED_CLAWS, false);
+            DoCastVictim(SPELL_JAGGED_CLAWS);
             events.Repeat(10s, 20s);
             break;
 
@@ -235,13 +235,12 @@ struct npc_altimor_pet : public ScriptedAI
                 me->AddAura(SPELL_VICIOUS_LUNGE_MARK, target);
                 me->m_Events.AddEventAtOffset([this, target]()
                 {
-                {
                     if (!target)
                         return;
 
                     me->CastSpell(target, SPELL_CHARGE, true);
 
-                }, Milliseconds(6100));
+                }, 6100ms);
             }
             events.Repeat(30s, 35s);
             break;
@@ -255,7 +254,7 @@ struct npc_altimor_pet : public ScriptedAI
             break;
 
         case SPELL_SHADES_OF_BARGAST:
-            if (!IsHeroic() || !IsMythic())
+            if (!IsHeroic() && !IsMythic())
                 me->CastSpell(me->GetRandomNearPosition(15), SPELL_SHADES_OF_BARGAST, false);
             else
             {
@@ -268,26 +267,25 @@ struct npc_altimor_pet : public ScriptedAI
             break;
 
         case SPELL_CRUSHING_STONE:
-            me->AddAura(SPELL_CRUSHING_STONE);
+            me->AddAura(SPELL_CRUSHING_STONE, me);
             events.Repeat(2s);
             break;
 
         case SPELL_PETRIFYING_HOWL:
         {
-            DoCastAOE(SPELL_PETRIFYING_HOWL, false);
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            DoCastAOE(SPELL_PETRIFYING_HOWL);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->AddAura(SPELL_PETRIFYING_HOWL, targets);
                 me->m_Events.AddEventAtOffset([this, targets]()
                 {
-                {
                     if (!targets)
                         return;
 
                     targets->CastSpell(targets->GetPosition(), SPELL_PETRIFYING_HOWL_CREATE_AT, true);
-                }, Milliseconds(8000));
+                }, 8000ms);
             }
             events.Repeat(30s, 35s);
             break;
@@ -295,7 +293,20 @@ struct npc_altimor_pet : public ScriptedAI
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override 
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+            ExecuteEvent(eventId);
+
+        me->DoMeleeAttackIfReady();
+    }
+
+    void OnSpellCast(SpellInfo const* spellInfo) override 
     { 
         switch (spellInfo->Id)
         {
@@ -303,6 +314,9 @@ struct npc_altimor_pet : public ScriptedAI
             break;
         }
     }
+
+private:
+    EventMap events;
 };
 
 //334889
@@ -310,7 +324,7 @@ struct at_stone_shards : public AreaTriggerAI
 {
     at_stone_shards(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(360000);
     }
@@ -324,7 +338,7 @@ struct at_stone_shards : public AreaTriggerAI
             at->GetCaster()->CastSpell(unit, SPELL_STONE_SHARDS_AT_DAMAGE);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (!unit->IsPlayer())
             return;
@@ -345,22 +359,39 @@ struct npc_shade_of_bargast : public ScriptedAI
             me->AI()->DoZoneInCombat();
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
+        me->EngageWithTarget(who);
+        me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
         events.ScheduleEvent(SPELL_DEATHLY_ROAR, 3s);
     }
 
-    void ExecuteEvent(uint32 eventId) override 
+    void ExecuteEvent(uint32 eventId)
     {
         switch (eventId)
         {
         case SPELL_DEATHLY_ROAR:
-            DoCastAOE(SPELL_DEATHLY_ROAR, false);
+            DoCastAOE(SPELL_DEATHLY_ROAR);
             events.Repeat(20s, 25s);
             break;
         }
     }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+            ExecuteEvent(eventId);
+
+        me->DoMeleeAttackIfReady();
+    }
+
+private:
+    EventMap events;
 };
 
 //334939
@@ -384,6 +415,9 @@ private:
 
     void HandleOnHit()
     {
+        if (!targetCount)
+            return;
+
         int32 splitDamage = GetHitDamage() / targetCount;
         SetHitDamage(splitDamage);
         if (GetCaster()->GetMap()->IsHeroic() || GetCaster()->GetMap()->IsMythic())
@@ -402,13 +436,13 @@ struct npc_ripped_soul : public ScriptedAI
 {
     npc_ripped_soul(Creature* c) : ScriptedAI(c) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         if (Creature* altimor = me->FindNearestCreature(NPC_HUNTSMAN_ALTIMOR, 100.0f, true))
         {
             if (IsHeroic() || IsMythic())
                 me->CastSpell(nullptr, SPELL_RIPPED_SOUL_AOE, true);
-            me->DealDamage(me, me->GetMaxHealth() / 2);
+            Unit::DealDamage(me, me, me->GetMaxHealth() / 2);
             me->SetWalk(true);
             me->GetMotionMaster()->MoveFollow(altimor, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE);
         }

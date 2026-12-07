@@ -183,7 +183,7 @@ struct boss_dread_captain_lockwood : public BossAI
 			me->AttackStop();
 			me->CastStop();
 			me->SetReactState(REACT_PASSIVE);
-			me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+			me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
 			me->NearTeleportTo(662.0f, -245.0f, 11.06f, 3.25f, false);
 			me->AddUnitState(UNIT_STATE_ROOT);
 			events.CancelEvent(EVENT_GUT_SHOT);			
@@ -286,7 +286,7 @@ struct npc_dread_cannon : public ScriptedAI
 	void Reset() override
 	{
 		ScriptedAI::Reset();
-		me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+		me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
 	}
 
 	void OnSuccessfulSpellCast(SpellInfo const* spell)
@@ -319,8 +319,8 @@ struct npc_dread_cannon_bunny : public ScriptedAI
 	{
 		ScriptedAI::Reset();
 		me->SetReactState(REACT_PASSIVE);
-		me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-		me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+		me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+		me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
 		me->SetDisplayId(16925, 1.0f);
 	}
 

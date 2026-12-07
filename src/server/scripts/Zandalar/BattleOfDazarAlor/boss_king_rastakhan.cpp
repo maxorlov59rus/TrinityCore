@@ -97,7 +97,7 @@ private:
         me->SetReactState(REACT_DEFENSIVE);
         me->SetVisible(true);
         me->RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);        
-        me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));
+        me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE));
         me->SetReactState(REACT_PASSIVE);
         this->phase = 0;
         if (IsHeroic() || IsMythic())
@@ -130,7 +130,7 @@ private:
         {
         case NPC_REAPING_PORTAL:
             summon->CastSpell(nullptr, SPELL_DREAD_REAPING_CREATE_AT, true);
-            summon->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE));
+            summon->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE));
             break;
 
         case NPC_PHANTOM_OF_RAGE:
@@ -373,7 +373,7 @@ private:
         case NPC_SIEGEBREAKER_ROKA:
             ScriptedAI::Reset();
             me->SetReactState(REACT_DEFENSIVE);            
-            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));
+            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE));
             me->SetPowerType(POWER_MANA);
             me->SetMaxPower(POWER_MANA, 100);
             me->SetPower(POWER_MANA, 100);
@@ -382,7 +382,7 @@ private:
         case NPC_PRELATE_ZALAN:
             ScriptedAI::Reset();
             me->SetReactState(REACT_DEFENSIVE);
-            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));
+            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE));
             me->SetPowerType(POWER_MANA);
             me->SetMaxPower(POWER_MANA, 100);
             me->SetPower(POWER_MANA, 100);
@@ -649,7 +649,7 @@ private:
     {
         ScriptedAI::Reset();
         me->SetReactState(REACT_DEFENSIVE);
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE));
         me->AddAura(SPELL_UNLIVING_PASSIVE, me);
         me->AddAura(SPELL_AURA_OF_DEATH_MAIN, me);
         me->SetHover(true);
@@ -694,7 +694,7 @@ private:
         AddTimedDelayedOperation(12000, [this]() -> void
         {
             me->NearTeleportTo(-1232.270f, 805.715f, 351.649f, 0.000f);
-            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_SELECTABLE));
+            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_UNINTERACTIBLE));
             me->SetInCombatWithZone();
         });
     }
@@ -1014,14 +1014,14 @@ void AddSC_boss_king_rastakhan()
     RegisterAreaTriggerAI(at_seal_of_purification);
     RegisterAreaTriggerAI(at_dread_reaping);
     RegisterAreaTriggerAI(at_inevitable_end_pull);
-    RegisterAuraScript(aura_plague_of_fire);
+    RegisterSpellScript(aura_plague_of_fire);
     RegisterCreatureAI(boss_bwonsamdi);
-    RegisterAuraScript(aura_deaths_door);
+    RegisterSpellScript(aura_deaths_door);
     RegisterCreatureAI(npc_phantom_generic);
     RegisterCreatureAI(npc_king_rastakhan_static_generic);
     RegisterCreatureAI(npc_plague_toad);
     RegisterAreaTriggerAI(at_plague_of_toads_personal);
     RegisterAreaTriggerAI(at_plague_of_toads_pool);
-    RegisterAuraScript(aura_bwonsamdis_toon);
+    RegisterSpellScript(aura_bwonsamdis_toon);
     RegisterAreaTriggerAI(at_death_rift);
 }

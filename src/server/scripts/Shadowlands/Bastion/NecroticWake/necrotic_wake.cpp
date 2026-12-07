@@ -18,10 +18,10 @@ struct npc_malfunctioning_goliath : public ScriptedAI
     void Reset() override
     {
         ScriptedAI::Reset();
-        me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+        me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
     }
 
-    void OnSpellClick(Unit* clicker, bool& result) override
+    void OnSpellClick(Unit* /*clicker*/, bool /*spellClickHandled*/) override
     {
         me->RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
         me->RemoveAura(SPELL_COLLAPSED_GOLIATH);

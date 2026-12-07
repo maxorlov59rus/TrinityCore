@@ -557,9 +557,9 @@ struct npc_magma_trap_bod : public ScriptedAI
     void Reset() override
     {
         ScriptedAI::Reset();
-        me->SetUnitFlags(UNIT_FLAG_IMMUNE_TO_PC);
-        me->SetUnitFlags(UNIT_FLAG_IMMUNE_TO_NPC);
-        me->SetUnitFlags(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     void IsSummonedBy(Unit* summoner) override
@@ -709,8 +709,8 @@ private:
 void AddSC_boss_jadefire_masters()
 {
     RegisterCreatureAI(boss_jadefire_masters);
-    RegisterAuraScript(aura_searing_embers);
-    RegisterAuraScript(aura_rising_flames);
+    RegisterSpellScript(aura_searing_embers);
+    RegisterSpellScript(aura_rising_flames);
     RegisterCreatureAI(npc_living_bomb_bod);
     RegisterCreatureAI(npc_magma_trap_bod);
     RegisterCreatureAI(npc_spirit_of_xuen);

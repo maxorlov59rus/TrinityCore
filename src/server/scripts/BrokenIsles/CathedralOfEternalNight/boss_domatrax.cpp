@@ -39,7 +39,7 @@ struct boss_domatrax : public BossAI
     void Reset() override
     {
         _Reset();
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
         hp25 = false;
         hp50 = false;
         hp90 = false;
@@ -83,7 +83,7 @@ struct boss_domatrax : public BossAI
             events.Repeat(5s);
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:

@@ -1,0 +1,55 @@
+-- ScriptName для неоднозначных по имени NPC-скриптов.
+-- Правило: entry должна совпасть и с именем NPC (creature_template.name), и с номером в .cpp скрипта.
+-- Только случаи, где такое совпадение единственное.
+
+UPDATE `creature_template` SET `ScriptName`='bfa_npc_overzealous_hulk' WHERE `entry`=155643;
+UPDATE `creature_template` SET `ScriptName`='bfa_npc_titan_console' WHERE `entry`=154959;
+UPDATE `creature_template` SET `ScriptName`='boss_artificer_xymox' WHERE `entry`=166644;
+UPDATE `creature_template` SET `ScriptName`='boss_blightbone' WHERE `entry`=162691;
+UPDATE `creature_template` SET `ScriptName`='boss_chopper_redhook' WHERE `entry`=128650;
+UPDATE `creature_template` SET `ScriptName`='boss_devos' WHERE `entry`=162061;
+UPDATE `creature_template` SET `ScriptName`='boss_grong' WHERE `entry`=144637;
+UPDATE `creature_template` SET `ScriptName`='boss_hadal_darkfathom' WHERE `entry`=128651;
+UPDATE `creature_template` SET `ScriptName`='boss_harlan_sweete' WHERE `entry`=126983;
+UPDATE `creature_template` SET `ScriptName`='boss_high_tinker_mekkatorque' WHERE `entry`=144796;
+UPDATE `creature_template` SET `ScriptName`='boss_jes_howlis' WHERE `entry`=127484;
+UPDATE `creature_template` SET `ScriptName`='boss_king_mechagon' WHERE `entry`=150397;
+UPDATE `creature_template` SET `ScriptName`='boss_knight_captain_valyri' WHERE `entry`=127490;
+UPDATE `creature_template` SET `ScriptName`='boss_lady_inerva_darkvein' WHERE `entry`=165521;
+UPDATE `creature_template` SET `ScriptName`='boss_mother' WHERE `entry`=135452;
+UPDATE `creature_template` SET `ScriptName`='boss_muehzala' WHERE `entry`=166608;
+UPDATE `creature_template` SET `ScriptName`='boss_opulence' WHERE `entry`=145261;
+UPDATE `creature_template` SET `ScriptName`='boss_shriekwing' WHERE `entry`=164406;
+UPDATE `creature_template` SET `ScriptName`='boss_sludgefist' WHERE `entry`=164407;
+UPDATE `creature_template` SET `ScriptName`='boss_taloc' WHERE `entry`=137119;
+UPDATE `creature_template` SET `ScriptName`='boss_vectis' WHERE `entry`=134442;
+UPDATE `creature_template` SET `ScriptName`='boss_viqgoth' WHERE `entry`=128652;
+UPDATE `creature_template` SET `ScriptName`='npc_amorphous_cyst' WHERE `entry`=134034;
+UPDATE `creature_template` SET `ScriptName`='npc_apetagonizer_3000' WHERE `entry`=149611;
+UPDATE `creature_template` SET `ScriptName`='npc_buzz_saw' WHERE `entry`=145312;
+UPDATE `creature_template` SET `ScriptName`='npc_coalesced_anima' WHERE `entry`=165807;
+UPDATE `creature_template` SET `ScriptName`='npc_crimson_cabalist' WHERE `entry`=169196;
+UPDATE `creature_template` SET `ScriptName`='npc_cyclopean_terror' WHERE `entry`=138531;
+UPDATE `creature_template` SET `ScriptName`='npc_demolishing_terror' WHERE `entry`=137614;
+UPDATE `creature_template` SET `ScriptName`='npc_explosive_sheep' WHERE `entry`=148450;
+UPDATE `creature_template` SET `ScriptName`='npc_flying_claw' WHERE `entry`=150442;
+UPDATE `creature_template` SET `ScriptName`='npc_gibbering_horror' WHERE `entry`=134010;
+UPDATE `creature_template` SET `ScriptName`='npc_gnomish_support_claw' WHERE `entry`=145924;
+UPDATE `creature_template` SET `ScriptName`='npc_gurgthock' WHERE `entry`=129350;
+UPDATE `creature_template` SET `ScriptName`='npc_hand_of_destruction' WHERE `entry`=169813;
+UPDATE `creature_template` SET `ScriptName`='npc_lightning' WHERE `entry`=130099;
+UPDATE `creature_template` SET `ScriptName`='npc_loose_spark' WHERE `entry`=136108;
+UPDATE `creature_template` SET `ScriptName`='npc_orb_of_corruption' WHERE `entry`=114523;
+UPDATE `creature_template` SET `ScriptName`='npc_otoye' WHERE `entry`=148372;
+UPDATE `creature_template` SET `ScriptName`='npc_pool_of_darkness' WHERE `entry`=139171;
+UPDATE `creature_template` SET `ScriptName`='npc_ravenous_stalker' WHERE `entry`=148962;
+UPDATE `creature_template` SET `ScriptName`='npc_remornia' WHERE `entry`=168156;
+UPDATE `creature_template` SET `ScriptName`='npc_reorigination_drive' WHERE `entry`=136263;
+UPDATE `creature_template` SET `ScriptName`='npc_riding_pterrordax' WHERE `entry`=149039;
+UPDATE `creature_template` SET `ScriptName`='npc_sinister_reflection' WHERE `entry`=170710;
+UPDATE `creature_template` SET `ScriptName`='npc_spawn_of_ghuun' WHERE `entry`=141851;
+UPDATE `creature_template` SET `ScriptName`='npc_spirit_of_niuzao' WHERE `entry`=148344;
+UPDATE `creature_template` SET `ScriptName`='npc_spirit_of_xuen' WHERE `entry`=147069;
+UPDATE `creature_template` SET `ScriptName`='npc_squirt_bot' WHERE `entry`=154746;
+UPDATE `creature_template` SET `ScriptName`='npc_surgical_grid' WHERE `entry`=136554;
+UPDATE `creature_template` SET `ScriptName`='npc_walkie_shockie_x1' WHERE `entry`=163746;

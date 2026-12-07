@@ -54,9 +54,9 @@ struct boss_amarth : public BossAI
         BossAI::Reset();
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(SPELL_NECROTIC_BOLT, 3s);
         events.ScheduleEvent(EVENT_LAND_OF_THE_DEAD, 5s);
@@ -66,7 +66,7 @@ struct boss_amarth : public BossAI
             amarth->EnterVehicle(me);
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo)
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -81,7 +81,7 @@ struct boss_amarth : public BossAI
         switch (eventId)
         {
         case SPELL_NECROTIC_BOLT:
-            DoCastVictim(SPELL_NECROTIC_BOLT, false);
+            DoCastVictim(SPELL_NECROTIC_BOLT);
             events.Repeat(15s);
             break;
 
@@ -100,7 +100,7 @@ struct boss_amarth : public BossAI
 
         case EVENT_NECROTIC_BREATH:            
             SetCombatMovement(false);
-            me->AddAura(SPELL_NECROTIC_BREATH_TRIGGER);
+            me->AddAura(SPELL_NECROTIC_BREATH_TRIGGER, me);
             events.Repeat(30s);
             break;
         }
@@ -129,7 +129,7 @@ struct npc_amarth : public ScriptedAI
     {
         ScriptedAI::Reset();
         me->SetReactState(REACT_PASSIVE);
-        me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
     }
 };
 

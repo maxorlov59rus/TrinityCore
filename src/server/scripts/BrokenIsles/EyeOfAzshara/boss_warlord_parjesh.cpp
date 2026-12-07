@@ -14,6 +14,17 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "CreatureAIImpl.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SpellMgr.h"
+#include "SpellScript.h"
+#include "Unit.h"
 #include "eye_of_azshara.h"
 
 enum Says
@@ -28,7 +39,7 @@ enum Says
     SAY_ENRAGE          = 7,
     SAY_DEATH           = 8,
     // 9 - Сш-ш!.. Сокруши их!  10 - Ха-ха, от меня не спрятаться!    (пока хз, куда)
-}; 
+};
 
 enum Spells
 {
@@ -59,354 +70,335 @@ enum eEvents
 enum eMisc
 {
     DATA_TARGET_GUID        = 0,
+    NPC_HATECOIL_SHELLBREAKER = 91791,
+    NPC_HATECOIL_CRESTRIDER   = 98102,
+};
+
+enum eShellbackEvents
+{
+    EVENT_SHELLBACK_SHOCKWAVE = 1,
+    EVENT_SHELLBACK_SHELL     = 2,
 };
 
 Position const centrPos = { -3682.64f, 4417.02f, 32.44f };
 
 //91784
-class boss_warlord_parjesh : public CreatureScript
+struct boss_warlord_parjesh : public BossAI
 {
-public:
-    boss_warlord_parjesh() : CreatureScript("boss_warlord_parjesh") {}
+    boss_warlord_parjesh(Creature* creature) : BossAI(creature, DATA_WARLORD_PARJESH) {}
 
-    struct boss_warlord_parjeshAI : public BossAI
+    bool randSum = false;
+    bool enrage = false;
+    bool introDone = false;
+    bool introDone_1 = false;
+    ObjectGuid targetPlayer;
+
+    void SetGUID(ObjectGuid const& guid, int32 type) override
     {
-        boss_warlord_parjeshAI(Creature* creature) : BossAI(creature, DATA_PARJESH) {}
+        if (type == DATA_TARGET_GUID)
+            targetPlayer = guid;
+    }
 
-        bool randSum = false;
-        bool enrage = false;
-        bool introDone = false;
-        bool introDone_1 = false;
-        ObjectGuid targetPlayer;
+    ObjectGuid GetGUID(int32 type) const override
+    {
+        if (type == DATA_TARGET_GUID)
+            return targetPlayer;
 
-        void SetGUID(ObjectGuid const& guid, int32 type) override
+        return ObjectGuid::Empty;
+    }
+
+    void Reset() override
+    {
+        _Reset();
+        me->RemoveAurasDueToSpell(SPELL_ENERGIZE);
+        me->RemoveAurasDueToSpell(SPELL_ENRAGE);
+        DoCastSelf(SPELL_EMPTY_ENERGY, CastSpellExtraArgs(true));
+        randSum = false;
+        enrage = false;
+    }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        Talk(SAY_AGGRO);
+        _JustEngagedWith(who);
+        DoCastSelf(SPELL_ENERGIZE, CastSpellExtraArgs(true));
+
+        events.RescheduleEvent(EVENT_CALL_REINFORC, Milliseconds(3500 + urand(0, 1000)));
+        events.RescheduleEvent(EVENT_THROW_SPEAR, 11000ms);
+        events.RescheduleEvent(EVENT_CRASHING_WAVE, 3000ms);
+    }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        if (!who->IsPlayer())
+            return;
+
+        if (!introDone && me->IsWithinDistInMap(who, 190.0f))
         {
-            if (type == DATA_TARGET_GUID)
-                targetPlayer = guid;
+            introDone = true;
+            Talk(SAY_INTRO);
+        }
+        if (!introDone_1 && me->IsWithinDistInMap(who, 100.0f))
+        {
+            introDone_1 = true;
+            Talk(SAY_INTRO_1);
+        }
+        BossAI::MoveInLineOfSight(who);
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        Talk(SAY_DEATH);
+        _JustDied();
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        if (type != POINT_MOTION_TYPE)
+            return;
+
+        events.RescheduleEvent(EVENT_IMPALING_SPEAR, 0ms);
+    }
+
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
+    {
+        Unit* unitTarget = target->ToUnit();
+        if (!unitTarget)
+            return;
+
+        switch (spell->Id)
+        {
+            case SPELL_IMPALING_SPEAR_FILTER:
+                Talk(SAY_TARGET, unitTarget);
+                SetGUID(unitTarget->GetGUID(), DATA_TARGET_GUID);
+                break;
+            case SPELL_IMPALING_SPEAR_DMG_NPC:
+                Talk(SAY_SPEAR_NPC);
+                break;
+            case SPELL_IMPALING_SPEAR_DMG_PLR:
+                Talk(SAY_SPEAR_PLR);
+                DoCast(unitTarget, SPELL_IMPALING_SPEAR_KNOCK, CastSpellExtraArgs(true));
+                break;
+        }
+    }
+
+    void OnSpellCast(const SpellInfo* spell) override
+    {
+        switch (spell->Id)
+        {
+            case SPELL_CRASHING_WAVE:
+                if (me->GetVictim())
+                    me->SetFacingToObject(me->GetVictim());
+                break;
+            case SPELL_CALL_REINFORCEMENTS:
+                DoCastSelf(SPELL_CALL_REINFORCEMENTS_1, CastSpellExtraArgs(true));
+                DoCastSelf(SPELL_CALL_REINFORCEMENTS_2, CastSpellExtraArgs(true));
+                break;
+        }
+    }
+
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
+    {
+        if (me->HealthBelowPct(31) && !enrage)
+        {
+            enrage = true;
+            DoCastSelf(SPELL_ENRAGE, CastSpellExtraArgs(true));
+            Talk(SAY_ENRAGE);
+        }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
+        if (me->GetDistance(me->GetHomePosition()) >= 60.0f)
+        {
+            EnterEvadeMode(EvadeReason::Other);
+            return;
         }
 
-        ObjectGuid GetGUID(int32 type) override
+        if (uint32 eventId = events.ExecuteEvent())
         {
-            if (type == DATA_TARGET_GUID)
-                return targetPlayer;
-
-            return ObjectGuid::Empty;
-        }
-
-        void Reset() override
-        {
-            _Reset();
-            me->RemoveAurasDueToSpell(SPELL_ENERGIZE);
-            me->RemoveAurasDueToSpell(SPELL_ENRAGE);
-            DoCast(me, SPELL_EMPTY_ENERGY, true);
-            randSum = false;
-            enrage = false;
-        }
-
-        void EnterCombat(Unit* /*who*/) override
-        {
-            Talk(SAY_AGGRO);
-            _EnterCombat();
-            DoCast(me, SPELL_ENERGIZE, true);
-
-            events.RescheduleEvent(EVENT_CALL_REINFORC, 3500 + urand(0, 1000));
-            events.RescheduleEvent(EVENT_THROW_SPEAR, 11000);
-            events.RescheduleEvent(EVENT_CRASHING_WAVE, 3000);
-        }
-        
-        void MoveInLineOfSight(Unit* who) override
-        {  
-            if (!who->IsPlayer())
-                return;
-
-            if (!introDone && me->IsWithinDistInMap(who, 190.0f))
+            switch (eventId)
             {
-                introDone = true;
-                ZoneTalk(SAY_INTRO);
-            }
-            if (!introDone_1 && me->IsWithinDistInMap(who, 100.0f))
-            {
-                introDone_1 = true;
-                ZoneTalk(SAY_INTRO_1);
-            }
-            BossAI::MoveInLineOfSight(who);
-        }          
-
-        void JustDied(Unit* /*killer*/) override
-        {
-            Talk(SAY_DEATH);
-            _JustDied();
-        }
-
-        void MovementInform(uint32 type, uint32 id) override
-        {
-            if (type != POINT_MOTION_TYPE)
-                return;
-
-            events.RescheduleEvent(EVENT_IMPALING_SPEAR, 0);
-        }
-
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
-        {
-            switch (spell->Id)
-            {
-                case SPELL_IMPALING_SPEAR_FILTER:
-                    Talk(SAY_TARGET, target->GetGUID());
-                    SetGUID(target->GetGUID(), DATA_TARGET_GUID);
-                    break;
-                case SPELL_IMPALING_SPEAR_DMG_NPC:
-                    Talk(SAY_SPEAR_NPC);
-                    break;
-                case SPELL_IMPALING_SPEAR_DMG_PLR:
-                    Talk(SAY_SPEAR_PLR);
-                    DoCast(target, SPELL_IMPALING_SPEAR_KNOCK, true);
-                    break;
-            }
-        }
-
-        void SpellFinishCast(const SpellInfo* spell) override
-        {
-            switch (spell->Id)
-            {
-                case SPELL_CRASHING_WAVE:
-                    if (me->getVictim())
-                        me->SetFacingTo(me->getVictim());
-                    break;
-                case SPELL_CALL_REINFORCEMENTS:
-                    DoCast(me, SPELL_CALL_REINFORCEMENTS_1, true);
-                    DoCast(me, SPELL_CALL_REINFORCEMENTS_2, true);
-                    break;
-            }
-        }
-
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
-        {
-            if (me->HealthBelowPct(31) && !enrage)
-            {
-                enrage = true;
-                DoCast(me, SPELL_ENRAGE, true);
-                Talk(SAY_ENRAGE);
-            }
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            if (!UpdateVictim())
-                return;
-
-            events.Update(diff);
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 60.0f))
-                return;
-
-            if (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
+                case EVENT_CALL_REINFORC:
                 {
-                    case EVENT_CALL_REINFORC:
+                    if (me->GetMap()->GetDifficultyID() != DIFFICULTY_LFR && me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
+                        DoCast(SPELL_CALL_REINFORCEMENTS);
+                    else
                     {
-                        if (GetDifficultyID() != DIFFICULTY_LFR && GetDifficultyID() != DIFFICULTY_NORMAL)
-                            DoCast(SPELL_CALL_REINFORCEMENTS);
+                        if (!randSum)
+                        {
+                            randSum = true;
+                            DoCast(SPELL_CALL_REINFORCEMENTS_1);
+                        }
                         else
                         {
-                            if (!randSum)
-                            {
-                                randSum = true;
-                                DoCast(SPELL_CALL_REINFORCEMENTS_1);
-                            }
-                            else
-                            {
-                                randSum = false;
-                                DoCast(SPELL_CALL_REINFORCEMENTS_2);
-                            }
+                            randSum = false;
+                            DoCast(SPELL_CALL_REINFORCEMENTS_2);
                         }
-                        Talk(SAY_CALL);
-                        events.RescheduleEvent(EVENT_CALL_REINFORC, urand(28000, 35000));
-                        break;
                     }
-                    case EVENT_THROW_SPEAR:
-                        if (auto pTarget = SelectTarget(SELECT_TARGET_RANDOM, 0, 80.0f, true))
-                            DoCast(pTarget, SPELL_THROW_SPEAR);
-                        events.RescheduleEvent(EVENT_THROW_SPEAR, 16000);
-                        break;
-                    case EVENT_CRASHING_WAVE:
-                        DoCast(SPELL_CRASHING_WAVE);
-                        events.RescheduleEvent(EVENT_CRASHING_WAVE, 3000);
-                        break;
-                    case EVENT_IMPALING_SPEAR:
-                        targetPlayer.Clear();
-                        DoCast(me, SPELL_IMPALING_SPEAR_FILTER, true);
-                        break;
+                    Talk(SAY_CALL);
+                    events.RescheduleEvent(EVENT_CALL_REINFORC, Milliseconds(urand(28000, 35000)));
+                    break;
                 }
+                case EVENT_THROW_SPEAR:
+                    if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 80.0f, true))
+                        DoCast(pTarget, SPELL_THROW_SPEAR);
+                    events.RescheduleEvent(EVENT_THROW_SPEAR, 16000ms);
+                    break;
+                case EVENT_CRASHING_WAVE:
+                    DoCast(SPELL_CRASHING_WAVE);
+                    events.RescheduleEvent(EVENT_CRASHING_WAVE, 3000ms);
+                    break;
+                case EVENT_IMPALING_SPEAR:
+                    targetPlayer.Clear();
+                    DoCastSelf(SPELL_IMPALING_SPEAR_FILTER, CastSpellExtraArgs(true));
+                    break;
             }
-            DoMeleeAttackIfReady();
         }
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new boss_warlord_parjeshAI (creature);
+        me->DoMeleeAttackIfReady();
     }
 };
 
 //trash 91785
-class npc_wandering_shellback : public CreatureScript
+struct npc_wandering_shellback : public ScriptedAI
 {
-public:
-    npc_wandering_shellback() : CreatureScript("npc_wandering_shellback") {}
+    npc_wandering_shellback(Creature* creature) : ScriptedAI(creature) {}
 
-    struct npc_wandering_shellbackAI : public ScriptedAI
+    EventMap events;
+
+    void JustEngagedWith(Unit* /*who*/) override
     {
-        npc_wandering_shellbackAI(Creature* creature) : ScriptedAI(creature) {}
-        
-        EventMap events;    
-        
-        void EnterCombat(Unit* /*who*/) override
+        events.RescheduleEvent(EVENT_SHELLBACK_SHOCKWAVE, 15000ms);
+        events.RescheduleEvent(EVENT_SHELLBACK_SHELL, 25000ms);
+    }
+
+    void SpellHit(WorldObject* caster, SpellInfo const* spell) override
+    {
+        if (spell->Id == 197141)
         {
-            events.RescheduleEvent(EVENT_1, 15000);
-            events.RescheduleEvent(EVENT_2, 25000);
-        }            
-
-        void SpellHit(Unit* caster, SpellInfo const* spell) override   
-        {
-            if (spell->Id == 197141)
-            {
-                DoCast(me, 15716);
-                DoZoneInCombat(me, 50.0f);
-            }
-
-            if (me->HasAura(195103) && caster->GetTypeId() == TYPEID_PLAYER)
-                me->CastSpell(caster, 195104);
-        } 
-    
-        void UpdateAI(uint32 diff) override
-        {
-            if (!UpdateVictim())
-                return;
-
-            events.Update(diff);
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
-                {
-                    case EVENT_1:
-                        DoCast(195105);
-                        events.RescheduleEvent(EVENT_1, 15000);
-                        break;                     
-                    case EVENT_2:
-                        DoCast(195103);
-                        events.RescheduleEvent(EVENT_2, 25000);
-                        break;        
-                }
-            }
-            DoMeleeAttackIfReady();
+            DoCastSelf(15716);
+            DoZoneInCombat();
         }
-    };
 
-    CreatureAI* GetAI(Creature* creature) const override
+        if (me->HasAura(195103) && caster->GetTypeId() == TYPEID_PLAYER)
+            me->CastSpell(caster, 195104);
+    }
+
+    void UpdateAI(uint32 diff) override
     {
-        return new npc_wandering_shellbackAI (creature);
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
+        if (uint32 eventId = events.ExecuteEvent())
+        {
+            switch (eventId)
+            {
+                case EVENT_SHELLBACK_SHOCKWAVE:
+                    DoCast(195105);
+                    events.RescheduleEvent(EVENT_SHELLBACK_SHOCKWAVE, 15000ms);
+                    break;
+                case EVENT_SHELLBACK_SHELL:
+                    DoCast(195103);
+                    events.RescheduleEvent(EVENT_SHELLBACK_SHELL, 25000ms);
+                    break;
+            }
+        }
+        me->DoMeleeAttackIfReady();
     }
 };
 
 //191946
-class spell_parjesh_impaling_spear : public SpellScriptLoader
+class spell_parjesh_impaling_spear : public SpellScript
 {
-    public:
-        spell_parjesh_impaling_spear() : SpellScriptLoader("spell_parjesh_impaling_spear") { }
+    ObjectGuid targetGUID;
+    WorldObject* objTarget = nullptr;
 
-        class spell_parjesh_impaling_spear_SpellScript : public SpellScript
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Creature* caster = GetCaster()->ToCreature();
+        if (!caster || targets.empty())
+            return;
+
+        targetGUID = caster->AI()->GetGUID(DATA_TARGET_GUID);
+        if (!targetGUID)
         {
-            PrepareSpellScript(spell_parjesh_impaling_spear_SpellScript);
-
-            ObjectGuid targetGUID;
-            WorldObject* objTarget = nullptr;
-
-            void FilterTargets(std::list<WorldObject*>& targets)
-            {
-                Creature* caster = GetCaster()->ToCreature();
-                if (!caster || targets.empty())
-                    return;
-
-                targetGUID = caster->AI()->GetGUID(DATA_TARGET_GUID);
-                if (!targetGUID)
-                {
-                    targets.clear();
-                    return;
-                }
-
-                Player* pPlayer = ObjectAccessor::GetPlayer(*caster, targetGUID);
-                if (!pPlayer)
-                {
-                    targets.clear();
-                    return;
-                }
-
-                std::list<Creature*> creList;
-                caster->GetAliveCreatureListWithEntryInGrid(creList, NPC_HATECOIL_SHELLBREAKER, 100.0f);
-                caster->GetAliveCreatureListWithEntryInGrid(creList, NPC_HATECOIL_CRESTRIDER, 100.0f);
-                for (auto const& trashTarget : creList)
-                    targets.push_back(trashTarget);
-
-                for (auto const& target : targets)
-                    if (target->IsInBetween(caster, pPlayer, 3.0f))
-                        if (!objTarget || (caster->GetDistance(objTarget) > caster->GetDistance(target)))
-                            objTarget = target;
-
-                if (!objTarget)
-                    objTarget = pPlayer;
-
-                targets.clear();
-                targets.push_back(objTarget);
-            }
-
-            void HandleOnHit()
-            {
-                if (!GetCaster() || !GetHitUnit())
-                    return;
-
-                if (GetHitUnit() != objTarget)
-                    return;
-
-                if (GetHitUnit()->GetTypeId() != TYPEID_PLAYER)
-                    GetCaster()->CastSpell(GetHitUnit(), SPELL_IMPALING_SPEAR_DMG_NPC, true);
-                else
-                    GetCaster()->CastSpell(GetHitUnit(), SPELL_IMPALING_SPEAR_DMG_PLR, true);
-            }
-
-            void Register() override
-            {
-                OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_parjesh_impaling_spear_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_ENEMY_BETWEEN_DEST2);
-                OnHit += SpellHitFn(spell_parjesh_impaling_spear_SpellScript::HandleOnHit);
-            }
-        };
-
-        SpellScript* GetSpellScript() const override
-        {
-            return new spell_parjesh_impaling_spear_SpellScript();
+            targets.clear();
+            return;
         }
+
+        Player* pPlayer = ObjectAccessor::GetPlayer(*caster, targetGUID);
+        if (!pPlayer)
+        {
+            targets.clear();
+            return;
+        }
+
+        std::list<Creature*> creList;
+        caster->GetCreatureListWithEntryInGrid(creList, NPC_HATECOIL_SHELLBREAKER, 100.0f);
+        caster->GetCreatureListWithEntryInGrid(creList, NPC_HATECOIL_CRESTRIDER, 100.0f);
+        for (auto const& trashTarget : creList)
+            targets.push_back(trashTarget);
+
+        for (auto const& target : targets)
+            if (target->IsInBetween(caster, pPlayer, 3.0f))
+                if (!objTarget || (caster->GetDistance(objTarget) > caster->GetDistance(target)))
+                    objTarget = target;
+
+        if (!objTarget)
+            objTarget = pPlayer;
+
+        targets.clear();
+        targets.push_back(objTarget);
+    }
+
+    void HandleOnHit()
+    {
+        if (!GetCaster() || !GetHitUnit())
+            return;
+
+        if (GetHitUnit() != objTarget)
+            return;
+
+        if (GetHitUnit()->GetTypeId() != TYPEID_PLAYER)
+            GetCaster()->CastSpell(GetHitUnit(), SPELL_IMPALING_SPEAR_DMG_NPC, CastSpellExtraArgs(true));
+        else
+            GetCaster()->CastSpell(GetHitUnit(), SPELL_IMPALING_SPEAR_DMG_PLR, CastSpellExtraArgs(true));
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_parjesh_impaling_spear::FilterTargets, EFFECT_0, TARGET_UNIT_CONE_CASTER_TO_DEST_ENEMY);
+        OnHit += SpellHitFn(spell_parjesh_impaling_spear::HandleOnHit);
+    }
 };
 
 //192072, 192073
 class spell_parjesh_call_reinforcements : public SpellScript
 {
-    PrepareSpellScript(spell_parjesh_call_reinforcements);
-
     Position pos;
 
     void HandleScript(SpellEffIndex effIndex)
     {
         if (effIndex == EFFECT_0)
         {
-          centrPos.SimplePosXYRelocationByAngle(pos, 38.0f, frand(0.0f, 6.28f));
-          pos.m_positionZ = GetCaster()->GetHeight(pos.m_positionX, pos.m_positionY, pos.m_positionZ + 2.0f, true);
+            pos = centrPos;
+            float angle = frand(0.0f, 2.0f * float(M_PI));
+            pos.m_positionX = centrPos.GetPositionX() + 38.0f * std::cos(angle);
+            pos.m_positionY = centrPos.GetPositionY() + 38.0f * std::sin(angle);
+            pos.m_positionZ = GetCaster()->GetMap()->GetHeight(GetCaster()->GetPhaseShift(), pos.m_positionX, pos.m_positionY, pos.m_positionZ + 2.0f);
         }
 
         GetHitDest()->Relocate(pos);
@@ -421,8 +413,8 @@ class spell_parjesh_call_reinforcements : public SpellScript
 
 void AddSC_boss_warlord_parjesh()
 {
-    new boss_warlord_parjesh();
-    new npc_wandering_shellback();
-    new spell_parjesh_impaling_spear();
+    RegisterEyeOfAzsharaCreatureAI(boss_warlord_parjesh);
+    RegisterEyeOfAzsharaCreatureAI(npc_wandering_shellback);
+    RegisterSpellScript(spell_parjesh_impaling_spear);
     RegisterSpellScript(spell_parjesh_call_reinforcements);
 }

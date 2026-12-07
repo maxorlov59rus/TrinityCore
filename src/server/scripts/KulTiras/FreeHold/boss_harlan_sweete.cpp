@@ -173,9 +173,9 @@ struct boss_harlan_sweete : public BossAI
                     }
                 }
                 if (!me->HasAura(HarlanSweeteSpells::LoadedDiceManOWar))
-                    events.Repeat(12000);
+                    events.Repeat(12000ms);
                 else
-                    events.Repeat(8000);
+                    events.Repeat(8000ms);
                 break;
             }
             case HarlanSweeteEvents::EventSwiftwindSaber:
@@ -183,9 +183,9 @@ struct boss_harlan_sweete : public BossAI
                 me->CastSpell(me, HarlanSweeteSpells::SwiftwindSaber, false);
 
                 if (!me->HasAura(HarlanSweeteSpells::LoadedDiceManOWar))
-                    events.Repeat(12000);
+                    events.Repeat(12000ms);
                 else
-                    events.Repeat(8000);
+                    events.Repeat(8000ms);
                 break;
             }
             case HarlanSweeteEvents::EventSummonIrontideGrenadier:
@@ -195,15 +195,15 @@ struct boss_harlan_sweete : public BossAI
                 me->SummonCreature(FreeholdCreature::NpcIrontideGrenadier, GranadierSummonPos, TEMPSUMMON_MANUAL_DESPAWN);
 
                 if (!me->HasAura(HarlanSweeteSpells::LoadedDiceManOWar))
-                    events.Repeat(20000);
+                    events.Repeat(20000ms);
                 else
-                    events.Repeat(15000);
+                    events.Repeat(15000ms);
                 break;
             }
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
 
     }
 
@@ -255,7 +255,7 @@ struct npc_irontide_granadier : public ScriptedAI
                //     if (me->GetDistance(target) <= 3.0f)
                         me->CastSpell(me, HarlanSweeteSpells::BlackPowderBomb, false);
                 }
-              //  events.Repeat(500);
+              //  events.Repeat(500ms);
                // break;
            // }
           //  }
@@ -429,7 +429,7 @@ void AddSC_boss_harlan_sweete()
     RegisterSpellScript(spell_cannon_barrage_target);
     RegisterSpellScript(spell_swiftwind_saber);
     ///Aura
-    RegisterAuraScript(spell_cannon_barrage_aura);
+    RegisterSpellScript(spell_cannon_barrage_aura);
     ///Areatrigger
     RegisterAreaTriggerAI(at_cannon_barrage);
     RegisterAreaTriggerAI(at_swiftwind_saber);

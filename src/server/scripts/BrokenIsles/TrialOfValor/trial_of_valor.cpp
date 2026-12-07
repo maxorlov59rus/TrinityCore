@@ -14,8 +14,18 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "AreaTrigger.h"
+#include "AreaTriggerAI.h"
+#include "Conversation.h"
+#include "Creature.h"
+#include "InstanceScript.h"
+#include "ObjectMgr.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "SpellAuraEffects.h"
+#include "SpellScript.h"
 #include "trial_of_valor.h"
-#include "QuestData.h"
+#include <cmath>
 
 enum Conversations
 {
@@ -35,13 +45,13 @@ struct npc_odyn_after_kill_helya : ScriptedAI
         DoCast(SpellOdynTeleport);
     }
 
-    void SpellHit(Unit* /*who*/, const SpellInfo* spellInfo)
+    void SpellHit(WorldObject* /*who*/, const SpellInfo* spellInfo) override
     {
         if (spellInfo->Id == SpellOdynTeleportTrigger)
-            me->CreateConversation(CONV_INTRO);
+            Conversation::CreateConversation(CONV_INTRO, me, me->GetPosition(), ObjectGuid::Empty);
     }
 
-    void sGossipSelect(Player* player, uint32 /*sender*/, uint32 action) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
     {
         uint32 graveyardId = 0;
 
@@ -49,59 +59,57 @@ struct npc_odyn_after_kill_helya : ScriptedAI
             graveyardId = 5779;
 
         if (graveyardId)
-            if (WorldSafeLocsEntry const* entry = sWorldSafeLocsStore.LookupEntry(graveyardId))
-                player->TeleportTo(entry->MapID, entry->Loc.X, entry->Loc.Y, entry->Loc.Z, entry->Loc.O * M_PI / 180.0f);
+            if (WorldSafeLocsEntry const* entry = sObjectMgr->GetWorldSafeLoc(graveyardId))
+player->TeleportTo(entry->Loc.GetMapId(), entry->Loc.GetPositionX(), entry->Loc.GetPositionY(), entry->Loc.GetPositionZ(), entry->Loc.GetOrientation());
 
-        player->CLOSE_GOSSIP_MENU();
+            CloseGossipMenuFor(player);
+        return true;
     }
 };
 
-class eventobject_teleport_helheim_target : public EventObjectScript
+class AreaTrigger_at_tov_helheim_target : public AreaTriggerScript
 {
 public:
-    eventobject_teleport_helheim_target() : EventObjectScript("eventobject_teleport_helheim_target") {}
+    AreaTrigger_at_tov_helheim_target() : AreaTriggerScript("eventobject_teleport_helheim_target") {}
 
-    bool OnTrigger(Player* player, EventObject* eo, bool enter) override
+    bool OnTrigger(Player* player, AreaTriggerEntry const* /*areaTrigger*/) override
     {
-        if (!enter)
+        if (player->IsInCombat())
+            return true;
+
+        InstanceScript* instance = player->GetInstanceScript();
+        if (!instance)
             return true;
 
         uint32 graveyardId = 0;
+        graveyardId = 5827;
 
-        InstanceScript* instance = eo->GetInstanceScript();
-        if (!instance)
-            return true;
-        if (player->isInCombat())
-            return true;
-
-        if (graveyardId = 5827)
-            if (WorldSafeLocsEntry const* entry = sWorldSafeLocsStore.LookupEntry(graveyardId))
-                player->TeleportTo(entry->MapID, entry->Loc.X, entry->Loc.Y, entry->Loc.Z, entry->Loc.O * M_PI / 180.0f);
+        if (WorldSafeLocsEntry const* entry = sObjectMgr->GetWorldSafeLoc(graveyardId))
+            player->TeleportTo(entry->Loc.GetMapId(), entry->Loc.GetPositionX(), entry->Loc.GetPositionY(), entry->Loc.GetPositionZ(), entry->Loc.GetOrientation());
 
         return true;
     }
 };
 
-class eventobject_teleport_helheim_exit : public EventObjectScript
+class AreaTrigger_at_tov_helheim_exit : public AreaTriggerScript
 {
 public:
-    eventobject_teleport_helheim_exit() : EventObjectScript("eventobject_teleport_helheim_exit") {}
+    AreaTrigger_at_tov_helheim_exit() : AreaTriggerScript("eventobject_teleport_helheim_exit") {}
 
-    bool OnTrigger(Player* player, EventObject* eo, bool enter) override
+    bool OnTrigger(Player* player, AreaTriggerEntry const* /*areaTrigger*/) override
     {
-        if (!enter)
+        if (player->IsInCombat())
+            return true;
+
+        InstanceScript* instance = player->GetInstanceScript();
+        if (!instance)
             return true;
 
         uint32 graveyardId = 0;
-        InstanceScript* instance = eo->GetInstanceScript();
-        if (!instance)
-            return true;
-        if (player->isInCombat())
-            return true;
+        graveyardId = 5828;
 
-        if (graveyardId = 5828)
-            if (WorldSafeLocsEntry const* entry = sWorldSafeLocsStore.LookupEntry(graveyardId))
-                player->TeleportTo(entry->MapID, entry->Loc.X, entry->Loc.Y, entry->Loc.Z, entry->Loc.O * M_PI / 180.0f);
+        if (WorldSafeLocsEntry const* entry = sObjectMgr->GetWorldSafeLoc(graveyardId))
+            player->TeleportTo(entry->Loc.GetMapId(), entry->Loc.GetPositionX(), entry->Loc.GetPositionY(), entry->Loc.GetPositionZ(), entry->Loc.GetOrientation());
 
         return true;
     }
@@ -127,140 +135,89 @@ class spell_frigid_spray : public SpellScript
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_frigid_spray::FilterTargets, EFFECT_0, TARGET_UNIT_CONE_ENEMY_54);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_frigid_spray::FilterTargets, EFFECT_0, TARGET_UNIT_CONE_180_DEG_ENEMY);
         OnEffectHitTarget += SpellEffectFn(spell_frigid_spray::HandleDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
-class spell_vantus_rune_trial_of_valor : public SpellScriptLoader
+class spell_vantus_rune_trial_of_valor_AuraScript : public AuraScript
 {
-public:
-    spell_vantus_rune_trial_of_valor() : SpellScriptLoader("spell_vantus_rune_trial_of_valor") {}
+    PrepareAuraScript(spell_vantus_rune_trial_of_valor_AuraScript);
 
-    class spell_vantus_rune_trial_of_valor_AuraScript : public AuraScript
+    void HandleEffectPeriodic(AuraEffect const* /*aurEff*/)
     {
-        PrepareAuraScript(spell_vantus_rune_trial_of_valor_AuraScript);
+        Unit* player = GetCaster();
+        if (!player)
+            return;
 
-        uint16 checkOnProc;
-        uint16 checkOnRemove;
+        InstanceScript* instance = player->GetInstanceScript();
+        if (!instance)
+            return;
 
-        bool Load()
+        switch (m_scriptSpellId)
         {
-            checkOnProc = 1000;
-            checkOnRemove = 1000;
-            return true;
+            case 229175:
+                if (instance->GetBossState(Data::BossIDs::GarmID) == IN_PROGRESS)
+                {
+                    if (!player->HasAura(229187))
+                        player->CastSpell(player, 229187, true);
+                }
+                else if (player->HasAura(229187))
+                    player->RemoveAura(229187);
+                break;
+            case 229174:
+                if (instance->GetBossState(Data::BossIDs::OdynID) == IN_PROGRESS)
+                {
+                    if (!player->HasAura(229186))
+                        player->CastSpell(player, 229186, true);
+                }
+                else if (player->HasAura(229186))
+                    player->RemoveAura(229186);
+                break;
+            case 229176:
+                if (instance->GetBossState(Data::BossIDs::HelyaID) == IN_PROGRESS)
+                {
+                    if (!player->HasAura(229188))
+                        player->CastSpell(player, 229188, true);
+                }
+                else if (player->HasAura(229188))
+                    player->RemoveAura(229188);
+                break;
         }
-
-        void OnUpdate(uint32 diff, AuraEffect* aurEff)
-        {
-            Unit* player = GetCaster();
-            if (!player)
-                return;
-
-            InstanceScript* instance = player->GetInstanceScript();
-            if (!instance)
-                return;
-
-            if (checkOnProc <= diff)
-            {
-                switch (aurEff->GetSpellInfo()->Id)
-                {
-                case 229175:
-                    if (instance->GetBossState(Data::BossIDs::GarmID) == IN_PROGRESS && !player->HasAura(229187))
-                        player->CastSpell(player, 229187, false);
-                    break;
-                case 229174:
-                    if (instance->GetBossState(Data::BossIDs::OdynID) == IN_PROGRESS && !player->HasAura(229186))
-                        player->CastSpell(player, 229186, false);
-                    break;
-                case 229176:
-                    if (instance->GetBossState(Data::BossIDs::HelyaID) == IN_PROGRESS && !player->HasAura(229188))
-                        player->CastSpell(player, 229188, false);
-                    break;
-                }
-            }
-            else
-                checkOnProc -= diff;
-
-            if (checkOnRemove <= diff)
-            {
-                if (player->HasAura(229187))
-                {
-                    if (instance->GetBossState(Data::BossIDs::GarmID) == DONE || instance->GetBossState(Data::BossIDs::GarmID) == NOT_STARTED)
-                    {
-                        player->RemoveAura(229187);
-                        checkOnProc = 1000;
-                        checkOnRemove = 1000;
-                    }
-                }
-
-                if (player->HasAura(229186))
-                {
-                    if (instance->GetBossState(Data::BossIDs::OdynID) == DONE || instance->GetBossState(Data::BossIDs::OdynID) == NOT_STARTED)
-                    {
-                        player->RemoveAura(229186);
-                        checkOnProc = 1000;
-                        checkOnRemove = 1000;
-                    }
-                }
-
-                if (player->HasAura(229188))
-                {
-                    if (instance->GetBossState(Data::BossIDs::HelyaID) == DONE || instance->GetBossState(Data::BossIDs::HelyaID) == NOT_STARTED)
-                    {
-                        player->RemoveAura(229188);
-                        checkOnProc = 1000;
-                        checkOnRemove = 1000;
-                    }
-                }
-            }
-            else
-                checkOnRemove -= diff;
-        }
-
-        void Register() override
-        {
-            OnEffectUpdate += AuraEffectUpdateFn(spell_vantus_rune_trial_of_valor_AuraScript::OnUpdate, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
-        }
-    };
-
-    AuraScript* GetAuraScript() const override
-    {
-        return new spell_vantus_rune_trial_of_valor_AuraScript();
     }
 
-    class spell_vantus_rune_trial_of_valor_SpellScript : public SpellScript
+    void Register() override
     {
-        PrepareSpellScript(spell_vantus_rune_trial_of_valor_SpellScript);
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_vantus_rune_trial_of_valor_AuraScript::HandleEffectPeriodic, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
+    }
+};
 
-        SpellCastResult CheckCast()
-        {
-            if (auto player = GetCaster()->ToPlayer())
-                if (!player->GetQuestRewardStatus(39695))
-                    return SPELL_CAST_OK;
+class spell_vantus_rune_trial_of_valor_SpellScript : public SpellScript
+{
+    PrepareSpellScript(spell_vantus_rune_trial_of_valor_SpellScript);
 
-            SetCustomCastResultMessage(SPELL_CUSTOM_ERROR_YOU_ALREADY_USED_VANTUS_RUNE);
-            return SPELL_FAILED_CUSTOM_ERROR;
-        }
-
-        void HandleOnHit()
-        {
-            if (auto player = GetCaster()->ToPlayer())
-                if (Quest const* quest = sQuestDataStore->GetQuestTemplate(39695))
-                    if (player->CanTakeQuest(quest, false))
-                        player->CompleteQuest(39695);
-        }
-
-        void Register() override
-        {
-            OnCheckCast += SpellCheckCastFn(spell_vantus_rune_trial_of_valor_SpellScript::CheckCast);
-            OnHit += SpellHitFn(spell_vantus_rune_trial_of_valor_SpellScript::HandleOnHit);
-        }
-    };
-
-    SpellScript* GetSpellScript() const override
+    SpellCastResult CheckCast()
     {
-        return new spell_vantus_rune_trial_of_valor_SpellScript();
+        if (auto player = GetCaster()->ToPlayer())
+            if (!player->GetQuestRewardStatus(39695))
+                return SPELL_CAST_OK;
+
+        SetCustomCastResultMessage(SPELL_CUSTOM_ERROR_YOU_ALREADY_USED_VANTUS_RUNE);
+        return SPELL_FAILED_CUSTOM_ERROR;
+    }
+
+    void HandleOnHit()
+    {
+        if (auto player = GetCaster()->ToPlayer())
+            if (Quest const* quest = sObjectMgr->GetQuestTemplate(39695))
+                if (player->CanTakeQuest(quest, false))
+                    player->CompleteQuest(39695);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_vantus_rune_trial_of_valor_SpellScript::CheckCast);
+        OnHit += SpellHitFn(spell_vantus_rune_trial_of_valor_SpellScript::HandleOnHit);
     }
 };
 
@@ -268,7 +225,7 @@ void AddSC_trial_of_valor()
 {
     RegisterCreatureAI(npc_odyn_after_kill_helya);
     RegisterSpellScript(spell_frigid_spray);
-    new spell_vantus_rune_trial_of_valor();
-    new eventobject_teleport_helheim_target();
-    new eventobject_teleport_helheim_exit();
+    RegisterSpellAndAuraScriptPair(spell_vantus_rune_trial_of_valor_SpellScript, spell_vantus_rune_trial_of_valor_AuraScript);
+    new AreaTrigger_at_tov_helheim_target();
+    new AreaTrigger_at_tov_helheim_exit();
 }

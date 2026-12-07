@@ -202,8 +202,8 @@ public:
             switch (summon->GetEntry())
             {
             case NPC_BIG_RED_ROCKET:
-                summon->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
-                summon->SetUnitFlags(UNIT_FLAG_NOT_SELECTABLE);
+                summon->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                summon->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 summon->CastSpell(summon, SPELL_BIG_RED_ROCKET_VISUAL, true);
                 break;
             case NPC_VENTURE_SKYSCORCHER:
@@ -407,8 +407,8 @@ public:
             me->SetSpeed(MOVE_WALK, 0.5f);
             me->SetSpeed(MOVE_FLIGHT, 0.5f);
             me->SetSpeed(MOVE_RUN, 0.5f);
-            me->SetUnitFlags(UNIT_FLAG_NOT_SELECTABLE);
-            me->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             me->SetWalk(true);
         }
 
@@ -504,8 +504,8 @@ public:
     {
         bfa_npc_boomba_AI(Creature* creature) : ScriptedAI(creature)
         {
-            me->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
-            me->SetUnitFlags(UNIT_FLAG_IMMUNE_TO_PC);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
         }
 
         EventMap events;
@@ -641,7 +641,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

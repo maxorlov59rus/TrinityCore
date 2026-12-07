@@ -67,9 +67,9 @@ struct boss_sun_kings_salvation : public BossAI
     boss_sun_kings_salvation(Creature* creature) : BossAI(creature, DATA_SUN_KINGS_SALVATION) { }
 
 private:
-    bool isInProgress;
-    bool shadeOfKaelthas45;
-    bool shadeOfKaelthas90;
+    bool isInProgress = false;
+    bool shadeOfKaelthas45 = false;
+    bool shadeOfKaelthas90 = false;
     uint32 Timer;
     uint32 UpdateTimer;
     Map* instanceMap = me->GetMap();
@@ -82,8 +82,8 @@ private:
         me->SetPower(POWER_ENERGY, 0);
         me->SetReactState(REACT_PASSIVE);
         me->SetFaction(16);
-        me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->setRegeneratingHealth(false);
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE));
+        me->SetRegenerateHealth(false);
         isInProgress = false;
         if (Creature* darithos = me->FindNearestCreature(NPC_HIGH_TORTURER_DARITHOS, 100.0f, false))
         {
@@ -103,14 +103,12 @@ private:
         switch (action)
         {
         case ACTION_SPAWN_ADDS:
-            me->m_Events.AddEventAtOffset([this, me]()
-            {
-                auto context = std::make_shared<EventContext>();
+            me->m_Events.AddEventAtOffset([this]()
             {
                 if (Creature* shadeofKaelthas = me->FindNearestCreature(NPC_SHADE_OF_KAELTHAS, 100.0f, true))
                     return;
 
-                me->SummonCreature(NPC_ROCKBOUND_VANQUISHER, -2212.901f, 6384.651f, 4367.636f, TEMPSUMMON_MANUAL_DESPAWN);
+                me->SummonCreature(NPC_ROCKBOUND_VANQUISHER, -2212.901f, 6384.651f, 4367.636f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
                 for (uint8 i = 0; i < 2; i++)
                 {
                     me->SummonCreature(NPC_BLEAKWING_ASSASIN, -2258.140f, 6344.804f, 4367.202f, 1.806f, TEMPSUMMON_MANUAL_DESPAWN);
@@ -121,7 +119,7 @@ private:
                 }
                 for (uint8 i = 0; i < urand(3, 5); i++)
                 {
-                    me->SummonCreature(NPC_VILE_OCCULTIST, -2212.901f, 6384.651f, 4367.636f, TEMPSUMMON_MANUAL_DESPAWN);
+                    me->SummonCreature(NPC_VILE_OCCULTIST, -2212.901f, 6384.651f, 4367.636f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
                 }
                 for (uint8 i = 0; i < 8; i++)
                 {
@@ -135,27 +133,35 @@ private:
                 {
                     me->SummonCreature(NPC_SOUL_INFUSER, me->GetRandomPoint(Position(-2203.518f, 6328.727f, 4367.776f, 2.177f), 15.0f), TEMPSUMMON_MANUAL_DESPAWN);
                 }
-                if (!me->HasUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE)))
-                    Reschedule();
-            }, Milliseconds(1000));
+                if (!me->HasUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE)))
+                    SpawnAddsLoop();
+            }, 1000ms);
             break;
 
         case ACTION_RESET_ENCOUNTER:
             _JustReachedHome();
             me->RemoveAllAreaTriggers();
-            me->DespawnCreaturesInArea(NPC_VILE_OCCULTIST, 200.0f);
-            me->DespawnCreaturesInArea(NPC_ROCKBOUND_VANQUISHER, 200.0f);
-            me->DespawnCreaturesInArea(NPC_BLEAKWING_ASSASIN, 200.0f);
-            me->DespawnCreaturesInArea(NPC_PESTERING_FIEND, 200.0f);
-            me->DespawnCreaturesInArea(NPC_SOUL_INFUSER, 200.0f);
-            me->DespawnCreaturesInArea(NPC_SHADE_OF_KAELTHAS, 200.0f);
-            me->DespawnCreaturesInArea(NPC_REBORN_PHOENIX, 200.0f);           
-            me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-            me->SetUnitFlags(UNIT_FLAG_PVP_ATTACKABLE);
+            summons.DespawnEntry(NPC_VILE_OCCULTIST);
+            summons.DespawnEntry(NPC_ROCKBOUND_VANQUISHER);
+            summons.DespawnEntry(NPC_BLEAKWING_ASSASIN);
+            summons.DespawnEntry(NPC_PESTERING_FIEND);
+            summons.DespawnEntry(NPC_SOUL_INFUSER);
+            summons.DespawnEntry(NPC_SHADE_OF_KAELTHAS);
+            summons.DespawnEntry(NPC_REBORN_PHOENIX);
+            me->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE));
             me->SetFaction(16);
             me->SetFullHealth();
             break;
         }
+    }
+
+    void SpawnAddsLoop()
+    {
+        me->m_Events.AddEventAtOffset([this]()
+        {
+            if (!me->HasUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE)))
+                SpawnAddsLoop();
+        }, 1000ms);
     }
 
     void JustSummoned(Creature* summon) override
@@ -183,34 +189,33 @@ private:
         if (UpdateTimer <= diff)
         {
             Map::PlayerList const& playerList = instanceMap->GetPlayers();
-            if (playerList.isEmpty())
-                me->AI()->EnterEvadeMode(EvadeReason::EVADE_REASON_NO_HOSTILES);
+            if (playerList.begin() == playerList.end())
+                me->AI()->EnterEvadeMode(EvadeReason::NoHostiles);
 
             if (me->GetHealthPct() == 45 && !shadeOfKaelthas45)
             {
                 shadeOfKaelthas45 = true;
-                me->SummonCreature(NPC_SHADE_OF_KAELTHAS, -2251.194f, 6384.164f, 4367.203f, TEMPSUMMON_MANUAL_DESPAWN);
+                me->SummonCreature(NPC_SHADE_OF_KAELTHAS, -2251.194f, 6384.164f, 4367.203f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
             }
 
             if (me->GetHealthPct() == 90 && !shadeOfKaelthas90)
             {
                 shadeOfKaelthas90 = true;
-                me->SummonCreature(NPC_SHADE_OF_KAELTHAS, -2251.194f, 6384.164f, 4367.203f, TEMPSUMMON_MANUAL_DESPAWN);
+                me->SummonCreature(NPC_SHADE_OF_KAELTHAS, -2251.194f, 6384.164f, 4367.203f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
             }
 
             if (Timer <= diff && IsMythic() && !me->HasAura(SPELL_CLOAK_OF_FLAMES_ABSORB) && me->IsInCombat())
             {
-                me->CastCustomSpell(SPELL_CLOAK_OF_FLAMES_ABSORB, SPELLVALUE_BASE_POINT0, 531461);
+                me->CastSpell(me, SPELL_CLOAK_OF_FLAMES_ABSORB, CastSpellExtraArgs(SPELLVALUE_BASE_POINT0, 531461).SetTriggerFlags(TRIGGERED_FULL_MASK));
                 me->CastSpell(nullptr, SPELL_UNLEASHED_PYROCLASM, false);
                 me->m_Events.AddEventAtOffset([this]()
-                {
                 {
                     if (!me)
                         return;
 
                     if (me->HasAura(SPELL_CLOAK_OF_FLAMES_ABSORB) && me->HasUnitState(UNIT_STATE_CASTING))
                         me->InterruptSpell(CurrentSpellTypes::CURRENT_GENERIC_SPELL, false, true);
-                }, Milliseconds(5900));
+                }, 5900ms);
                 Timer = 30000;
             }
             else
@@ -222,7 +227,7 @@ private:
             UpdateTimer -= diff;
     }
 
-    void EnterEvadeMode(EvadeReason /*why**/) override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
         me->AI()->DoAction(ACTION_RESET_ENCOUNTER);
         _DespawnAtEvade();
@@ -234,15 +239,17 @@ struct npc_high_torturer_darithos : public ScriptedAI
 {
     npc_high_torturer_darithos(Creature* c) : ScriptedAI(c) { }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
+        me->EngageWithTarget(who);
         if (Creature* kaelthas = me->FindNearestCreature(NPC_SUN_KING_SALVATION, 100.0f, true))
         {
-            instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, kaelthas);
-            kaelthas->RemoveUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE));
-            kaelthas->SetInCombatWithZone();
-            int32 GetKaelHitPoints = std::max<uint32>(kaelthas->CountPctFromMaxHealth(int32(80)), 1);
-            kaelthas->DealDamage(kaelthas, GetKaelHitPoints, 0, SPELL_DIRECT_DAMAGE, SPELL_SCHOOL_MASK_FIRE, 0, true);
+            me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, kaelthas);
+            kaelthas->RemoveUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE));
+            if (Unit* victim = kaelthas->AI()->SelectTarget(SelectTargetMethod::MaxThreat, 0, 200.0f, true))
+                kaelthas->EngageWithTarget(victim);
+            uint32 kaelHitPoints = std::max<uint32>(kaelthas->CountPctFromMaxHealth(int32(80)), 1);
+            Unit::DealDamage(kaelthas, kaelthas, kaelHitPoints, nullptr, SPELL_DIRECT_DAMAGE, SPELL_SCHOOL_MASK_FIRE, nullptr, true);
             kaelthas->AI()->DoAction(ACTION_SPAWN_ADDS);
             kaelthas->SetFaction(35);
         }
@@ -255,7 +262,7 @@ struct npc_high_torturer_darithos : public ScriptedAI
         events.ScheduleEvent(SPELL_GREATER_CASTIGNATION_CAST, 6s);
     }
 
-    void ExecuteEvent(uint32 eventId) override
+    void ExecuteEvent(uint32 eventId)
     {
         switch (eventId)
         {
@@ -265,7 +272,20 @@ struct npc_high_torturer_darithos : public ScriptedAI
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+            ExecuteEvent(eventId);
+
+        me->DoMeleeAttackIfReady();
+    }
+
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -277,8 +297,11 @@ struct npc_high_torturer_darithos : public ScriptedAI
     void JustReachedHome() override
     {
         if (Creature* kaelthas = me->FindNearestCreature(NPC_SUN_KING_SALVATION, 100.0f, true))
-            kaelthas->AI()->EnterEvadeMode(EvadeReason::EVADE_REASON_NO_HOSTILES);
+            kaelthas->AI()->EnterEvadeMode(EvadeReason::NoHostiles);
     }
+
+private:
+    EventMap events;
 };
 
 //165805
@@ -304,16 +327,17 @@ struct npc_shade_of_kaelthas : public ScriptedAI
         switch (summon->GetEntry())
         {
         case NPC_REBORN_PHOENIX:
-            summon->AddAura(SPELL_SMOLDERING_PLUMAGE_PERIODIC_TRIGER);
+            summon->AddAura(SPELL_SMOLDERING_PLUMAGE_PERIODIC_TRIGER, summon);
             summon->SetWalk(true);
             summon->AI()->DoZoneInCombat();
             break;
         }
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        if (instance)
+        me->EngageWithTarget(who);
+        if (InstanceScript* instance = me->GetInstanceScript())
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
         events.ScheduleEvent(EVENT_GAIN_ENERGY, 1s);
@@ -321,7 +345,7 @@ struct npc_shade_of_kaelthas : public ScriptedAI
         events.ScheduleEvent(SPELL_EMBER_BLAST_CAST, 10s);
     }
 
-    void ExecuteEvent(uint32 eventId) override
+    void ExecuteEvent(uint32 eventId)
     {
         if (me->GetPower(POWER_ENERGY) == 100)
         {
@@ -331,7 +355,6 @@ struct npc_shade_of_kaelthas : public ScriptedAI
                 me->CastSpell(target, SPELL_BLAZING_SURGE, false);
                 me->m_Events.AddEventAtOffset([this, target]()
                 {
-                {
                     if (!target)
                         return;
 
@@ -339,7 +362,7 @@ struct npc_shade_of_kaelthas : public ScriptedAI
                     {
                         me->CastSpell(target->GetRandomNearPosition(urand(1, 10)), SPELL_BLAZING_SURGE_MISSILE, true);
                     }
-                }, Milliseconds(3100));
+                }, 3100ms);
             }
         }
         switch (eventId)
@@ -365,9 +388,22 @@ struct npc_shade_of_kaelthas : public ScriptedAI
         }
     }
 
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+            ExecuteEvent(eventId);
+
+        me->DoMeleeAttackIfReady();
+    }
+
     void JustDied(Unit* /*victim*/) override
     {
-        if (instance)
+        if (InstanceScript* instance = me->GetInstanceScript())
             instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
 
         if (!IsMythic())
@@ -380,6 +416,9 @@ struct npc_shade_of_kaelthas : public ScriptedAI
             }
         }
     }
+
+private:
+    EventMap events;
 };
 
 //328658,328578,328600
@@ -387,7 +426,7 @@ struct at_smoldering_remnants : public AreaTriggerAI
 {
     at_smoldering_remnants(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(360000);
     }
@@ -401,7 +440,7 @@ struct at_smoldering_remnants : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_SMOLDERING_REMNANTS_AT_DAMAGE, target);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;
@@ -437,17 +476,43 @@ class aura_smoldering_plumage : public AuraScript
         if (!GetCaster() || !GetCaster()->HasAura(328659))
             return;
 
-        GetCaster()->m_Events.AddEventAtOffset([this, GetCaster()]()
+        GetCaster()->m_Events.AddEventAtOffset([this]()
         {
-            auto context = std::make_shared<EventContext>();
-        {
-            GetCaster()->CastSpell(nullptr, SPELL_SMOLDERING_REMNANTS_CREATE_AT_ONE, true);
-
-            if (!GetCaster() || !GetCaster()->HasAura(328659))
+            Unit* caster = GetCaster();
+            if (!caster)
                 return;
 
-            Reschedule();
-        }, Milliseconds(100));
+            caster->CastSpell(nullptr, SPELL_SMOLDERING_REMNANTS_CREATE_AT_ONE, true);
+
+            if (!caster->HasAura(328659))
+                return;
+
+            AuraEffect* triggerEff = caster->GetAuraEffect(SPELL_SMOLDERING_PLUMAGE_PERIODIC_TRIGER, EFFECT_1);
+            if (!triggerEff)
+                return;
+
+            // re-run only if the trigger aura still exists
+            Aura* triggerAura = triggerEff->GetBase();
+            if (!triggerAura)
+                return;
+
+            CastSmolderingRemnant(triggerAura);
+        }, 100ms);
+    }
+
+    void CastSmolderingRemnant(Aura* aura)
+    {
+        aura->GetCaster()->m_Events.AddEventAtOffset([this, aura]()
+        {
+            Unit* caster = aura->GetCaster();
+            if (!caster)
+                return;
+
+            caster->CastSpell(nullptr, SPELL_SMOLDERING_REMNANTS_CREATE_AT_ONE, true);
+
+            if (caster->HasAura(328659))
+                CastSmolderingRemnant(aura);
+        }, 100ms);
     }
 
     void Register() override
@@ -463,5 +528,5 @@ void AddSC_boss_sun_kings_salvation()
     RegisterCreatureAI(npc_shade_of_kaelthas);
     RegisterAreaTriggerAI(at_smoldering_remnants);
     RegisterSpellScript(spell_smoldering_plumage);
-    RegisterAuraScript(aura_smoldering_plumage);
+    RegisterSpellScript(aura_smoldering_plumage);
 }

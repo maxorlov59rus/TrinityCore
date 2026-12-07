@@ -115,12 +115,6 @@ enum GameObjects
     GOB_NYTHENDRA_ENTRANCE_2    = 251536,
 };
 
-enum SpellVisualKit
-{
-    SPELL_VISUAL_KIT_EMERALD_NIGHTMARE_ENTRANCE_LOCATION = 70900,
-    SPELL_VISUAL_KIT_EMERALD_NIGHTMATE_POST_XAVIUS_EXIT  = 74270,
-};
-
 class DelayDestCastEvent : public BasicEvent
 {
 public:

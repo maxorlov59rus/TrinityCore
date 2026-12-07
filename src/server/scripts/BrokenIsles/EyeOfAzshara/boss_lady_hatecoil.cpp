@@ -14,6 +14,17 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "GameObject.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellMgr.h"
+#include "SpellScript.h"
+#include "Unit.h"
 #include "eye_of_azshara.h"
 
 enum Says
@@ -49,7 +60,6 @@ enum Spells
     SPELL_MONSOON_VISUAL        = 196609,
     SPELL_MONSOON_SEARCH_PLR    = 196624,
     SPELL_MONSOON_FIXATE        = 196622,
-
     SPELL_SAND_DUNE_GO          = 193060,
     SPELL_SAND_DUNE_AT          = 193064,
 };
@@ -62,6 +72,14 @@ enum eEvents
     EVENT_BECKON_STORM          = 4,
     EVENT_FOCUSED_LIGHTNING     = 5,
     EVENT_MONSOON               = 6, //Heroic
+};
+
+enum eMisc
+{
+    NPC_HATECOIL_ARCANIST       = 91790,
+    NPC_HATECOIL_SAND_DUNE      = 97853,
+    NPC_HATECOIL_MONSOON        = 99852,
+    GO_SAND_DUNE                = 258045, // TODO verify id
 };
 
 uint32 curseSpells[3] =
@@ -82,381 +100,332 @@ Position const nagPos[4] =
 };
 
 //91789
-class boss_lady_hatecoil : public CreatureScript
+struct boss_lady_hatecoil : public BossAI
 {
-public:
-    boss_lady_hatecoil() : CreatureScript("boss_lady_hatecoil") {}
-
-    struct boss_lady_hatecoilAI : public BossAI
+    boss_lady_hatecoil(Creature* creature) : BossAI(creature, DATA_LADY_HATECOIL)
     {
-        boss_lady_hatecoilAI(Creature* creature) : BossAI(creature, DATA_HATECOIL) 
-        {
-            me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
-            SummonNagas();
-        }
+        me->SetReactState(REACT_PASSIVE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
+        SummonNagas();
+    }
 
-        uint8 nagaDiedCount = 0;
-        uint8 monsoonCount = 0;
+    uint8 nagaDiedCount = 0;
+    uint8 monsoonCount = 0;
 
-        void Reset() override
-        {
-            DelSandDune();
-            _Reset();
-
-            monsoonCount = 0;
-        }
-
-        void EnterCombat(Unit* /*who*/) override
-        {
-            Talk(SAY_AGGRO);
-            _EnterCombat();
-
-            events.RescheduleEvent(EVENT_CRACKLING_THUNDER, 4000);
-            events.RescheduleEvent(EVENT_STATIC_NOVA, 11000);
-            events.RescheduleEvent(EVENT_CURSE_WITCH, 17000);
-            events.RescheduleEvent(EVENT_BECKON_STORM, 19000);
-            events.RescheduleEvent(EVENT_FOCUSED_LIGHTNING, 25000);
-
-            if (GetDifficultyID() != DIFFICULTY_LFR && GetDifficultyID() != DIFFICULTY_NORMAL)
-                events.RescheduleEvent(EVENT_MONSOON, 32000);
-        }
-
-        void JustDied(Unit* /*killer*/) override
-        {
-            Talk(SAY_DEATH);
-            _JustDied();
-        }
-
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
-        {
-            switch (spell->Id)
-            {
-                case SPELL_CURSE_WITCH_1:
-                case SPELL_CURSE_WITCH_2:
-                case SPELL_CURSE_WITCH_3:
-                    DoCast(target, SPELL_CURSE_WITCH_AURA, true);
-                    break;
-                case SPELL_MONSOON_FILTER_1:
-                case SPELL_MONSOON_FILTER_2:
-                case SPELL_MONSOON_FILTER_3:
-                    DoCast(target, SPELL_MONSOON_SUM, true);
-                    break;
-            }   
-        }
-
-        void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
-        {
-            if (summon->GetEntry() == NPC_HATECOIL_ARCANIST)
-            {
-                ++nagaDiedCount;
-
-                if (nagaDiedCount == 1)
-                {
-                    summon->AI()->Talk(0);
-
-                    if (auto aura = me->GetAura(SPELL_ARCANE_SHIELDING))
-                        aura->ModStackAmount(-1);
-                }
-                else if (nagaDiedCount == 2)
-                {
-                    summon->AI()->Talk(1);
-                    me->GetMotionMaster()->MovePoint(1, me->GetHomePosition(), false);
-                }
-            }
-            
-        }
-
-        void MovementInform(uint32 type, uint32 id) override
-        {
-            if (type != POINT_MOTION_TYPE)
-                return;
-
-            me->SetDisableGravity(false);
-            me->RemoveAurasDueToSpell(SPELL_ARCANE_SHIELDING);
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
-            me->SetReactState(REACT_DEFENSIVE);
-        }
-
-        void DelSandDune()
-        {
-            std::list<GameObject*> duneList;
-            me->GetGameObjectListWithEntryInGrid(duneList, GO_SAND_DUNE, 100.0f);
-            for (std::list<GameObject*>::iterator itr = duneList.begin(); itr != duneList.end(); ++itr)
-                (*itr)->Delete();
-        }
-
-        void SummonNagas()
-        {
-            me->SetDisableGravity(true);
-            me->NearTeleportTo(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 14.0f, me->GetOrientation());
-
-            for (uint8 i = 0; i < 4; ++i)
-            {
-                auto naga = me->SummonCreature(NPC_HATECOIL_ARCANIST, nagPos[i]);
-                if (!naga)
-                    return;
-
-                if (i < 2)
-                    DoCast(me, SPELL_ARCANE_SHIELDING, true);
-                if (i == 3)
-                    naga->GetMotionMaster()->MovePath(9717100, true);
-            }
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            if (!UpdateVictim())
-                return;
-
-            events.Update(diff);
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (me->GetDistance(me->GetHomePosition()) >= 50.0f)
-            {
-                EnterEvadeMode();
-                return;
-            }
-
-            if (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
-                {
-                    case EVENT_CRACKLING_THUNDER:
-                        DoCast(me, SPELL_CRACKLING_THUNDER, true);
-                        events.RescheduleEvent(EVENT_CRACKLING_THUNDER, 4000);
-                        break;
-                    case EVENT_STATIC_NOVA:
-                        DoCast(SPELL_STATIC_NOVA);
-                        Talk(SAY_NOVA);
-                        Talk(SAY_NOVA_EMOTE);
-                        events.RescheduleEvent(EVENT_STATIC_NOVA, 35000);
-                        break;
-                    case EVENT_CURSE_WITCH:
-                        DoCast(curseSpells[urand(0, 2)]);
-                        events.RescheduleEvent(EVENT_CURSE_WITCH, 24000);
-                        break;
-                    case EVENT_BECKON_STORM:
-                        DoCast(SPELL_BECKON_STORM);
-                        Talk(SAY_STORM_EMOTE);
-                        Talk(SAY_STORM);
-                        events.RescheduleEvent(EVENT_BECKON_STORM, 47000);
-                        break;
-                    case EVENT_FOCUSED_LIGHTNING:
-                        DoCast(SPELL_FOCUSED_LIGHTNING);
-                        Talk(SAY_FOCUSED);
-                        events.RescheduleEvent(EVENT_FOCUSED_LIGHTNING, 36000);
-                        break;
-                    case EVENT_MONSOON:
-                        if (monsoonCount < 2)
-                            DoCast(SPELL_MONSOON_FILTER_1);
-                        else if (monsoonCount >= 2 && monsoonCount <= 5)
-                            DoCast(SPELL_MONSOON_FILTER_2);
-                        else if (monsoonCount > 5)
-                            DoCast(SPELL_MONSOON_FILTER_3);
-                        monsoonCount++;
-                        events.RescheduleEvent(EVENT_MONSOON, 21000);
-                        break;
-                }
-            }
-            DoMeleeAttackIfReady();
-        }
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
+    void Reset() override
     {
-        return new boss_lady_hatecoilAI (creature);
+        DelSandDune();
+        _Reset();
+
+        monsoonCount = 0;
+    }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        Talk(SAY_AGGRO);
+        _JustEngagedWith(who);
+
+        events.RescheduleEvent(EVENT_CRACKLING_THUNDER, 4000ms);
+        events.RescheduleEvent(EVENT_STATIC_NOVA, 11000ms);
+        events.RescheduleEvent(EVENT_CURSE_WITCH, 17000ms);
+        events.RescheduleEvent(EVENT_BECKON_STORM, 19000ms);
+        events.RescheduleEvent(EVENT_FOCUSED_LIGHTNING, 25000ms);
+
+        if (me->GetMap()->GetDifficultyID() != DIFFICULTY_LFR && me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
+            events.RescheduleEvent(EVENT_MONSOON, 32000ms);
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        Talk(SAY_DEATH);
+        _JustDied();
+    }
+
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
+    {
+        Unit* unitTarget = target->ToUnit();
+        if (!unitTarget)
+            return;
+
+        switch (spell->Id)
+        {
+            case SPELL_CURSE_WITCH_1:
+            case SPELL_CURSE_WITCH_2:
+            case SPELL_CURSE_WITCH_3:
+                DoCast(unitTarget, SPELL_CURSE_WITCH_AURA, CastSpellExtraArgs(true));
+                break;
+            case SPELL_MONSOON_FILTER_1:
+            case SPELL_MONSOON_FILTER_2:
+            case SPELL_MONSOON_FILTER_3:
+                DoCast(unitTarget, SPELL_MONSOON_SUM, CastSpellExtraArgs(true));
+                break;
+        }
+    }
+
+    void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
+    {
+        if (summon->GetEntry() == NPC_HATECOIL_ARCANIST)
+        {
+            ++nagaDiedCount;
+
+            if (nagaDiedCount == 1)
+            {
+                summon->AI()->Talk(0);
+
+                if (auto aura = me->GetAura(SPELL_ARCANE_SHIELDING))
+                    aura->ModStackAmount(-1);
+            }
+            else if (nagaDiedCount == 2)
+            {
+                summon->AI()->Talk(1);
+                me->GetMotionMaster()->MovePoint(1, me->GetHomePosition(), false);
+            }
+        }
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        if (type != POINT_MOTION_TYPE)
+            return;
+
+        me->SetDisableGravity(false);
+        me->RemoveAurasDueToSpell(SPELL_ARCANE_SHIELDING);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+        me->RemoveUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
+        me->SetReactState(REACT_DEFENSIVE);
+    }
+
+    void DelSandDune()
+    {
+        std::list<GameObject*> duneList;
+        me->GetGameObjectListWithEntryInGrid(duneList, GO_SAND_DUNE, 100.0f);
+        for (std::list<GameObject*>::iterator itr = duneList.begin(); itr != duneList.end(); ++itr)
+            (*itr)->Delete();
+    }
+
+    void SummonNagas()
+    {
+        me->SetDisableGravity(true);
+        me->NearTeleportTo(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 14.0f, me->GetOrientation());
+
+        for (uint8 i = 0; i < 4; ++i)
+        {
+            auto naga = me->SummonCreature(NPC_HATECOIL_ARCANIST, nagPos[i]);
+            if (!naga)
+                return;
+
+            if (i < 2)
+                DoCastSelf(SPELL_ARCANE_SHIELDING, CastSpellExtraArgs(true));
+            if (i == 3)
+                naga->GetMotionMaster()->MovePath(9717100, true);
+        }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
+        if (me->GetDistance(me->GetHomePosition()) >= 50.0f)
+        {
+            EnterEvadeMode(EvadeReason::Other);
+            return;
+        }
+
+        if (uint32 eventId = events.ExecuteEvent())
+        {
+            switch (eventId)
+            {
+                case EVENT_CRACKLING_THUNDER:
+                    DoCastSelf(SPELL_CRACKLING_THUNDER, CastSpellExtraArgs(true));
+                    events.RescheduleEvent(EVENT_CRACKLING_THUNDER, 4000ms);
+                    break;
+                case EVENT_STATIC_NOVA:
+                    DoCast(SPELL_STATIC_NOVA);
+                    Talk(SAY_NOVA);
+                    Talk(SAY_NOVA_EMOTE);
+                    events.RescheduleEvent(EVENT_STATIC_NOVA, 35000ms);
+                    break;
+                case EVENT_CURSE_WITCH:
+                    DoCast(curseSpells[urand(0, 2)]);
+                    events.RescheduleEvent(EVENT_CURSE_WITCH, 24000ms);
+                    break;
+                case EVENT_BECKON_STORM:
+                    DoCast(SPELL_BECKON_STORM);
+                    Talk(SAY_STORM_EMOTE);
+                    Talk(SAY_STORM);
+                    events.RescheduleEvent(EVENT_BECKON_STORM, 47000ms);
+                    break;
+                case EVENT_FOCUSED_LIGHTNING:
+                    DoCast(SPELL_FOCUSED_LIGHTNING);
+                    Talk(SAY_FOCUSED);
+                    events.RescheduleEvent(EVENT_FOCUSED_LIGHTNING, 36000ms);
+                    break;
+                case EVENT_MONSOON:
+                    if (monsoonCount < 2)
+                        DoCast(SPELL_MONSOON_FILTER_1);
+                    else if (monsoonCount >= 2 && monsoonCount <= 5)
+                        DoCast(SPELL_MONSOON_FILTER_2);
+                    else if (monsoonCount > 5)
+                        DoCast(SPELL_MONSOON_FILTER_3);
+                    monsoonCount++;
+                    events.RescheduleEvent(EVENT_MONSOON, 21000ms);
+                    break;
+            }
+        }
+        me->DoMeleeAttackIfReady();
     }
 };
 
 //97853
-class npc_hatecoil_sand_dune : public CreatureScript
+struct npc_hatecoil_sand_dune : public ScriptedAI
 {
-public:
-    npc_hatecoil_sand_dune() : CreatureScript("npc_hatecoil_sand_dune") {}
-
-    struct npc_hatecoil_sand_duneAI : public ScriptedAI
+    npc_hatecoil_sand_dune(Creature* creature) : ScriptedAI(creature)
     {
-        npc_hatecoil_sand_duneAI(Creature* creature) : ScriptedAI(creature) 
-        {
-            me->SetReactState(REACT_PASSIVE);
-        }
-
-        void Reset() override {}
-
-        void IsSummonedBy(Unit* summoner) override
-        {
-            DoCast(me, SPELL_SAND_DUNE_GO, true);
-            DoCast(me, SPELL_SAND_DUNE_AT, true);
-        }
-
-        void SpellHit(Unit* target, const SpellInfo* spell) override
-        {
-            if (spell->Id == 193625 || spell->Id == 196614)
-            {
-                me->RemoveAreaObject(SPELL_SAND_DUNE_AT);
-                me->RemoveAurasDueToSpell(SPELL_SAND_DUNE_AT);
-                me->DespawnOrUnsummon();
-            }
-        }
-
-        void UpdateAI(uint32 diff) override {}
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_hatecoil_sand_duneAI(creature);
+        me->SetReactState(REACT_PASSIVE);
     }
+
+    void Reset() override {}
+
+    void IsSummonedBy(WorldObject* /*summoner*/) override
+    {
+        DoCastSelf(SPELL_SAND_DUNE_GO, CastSpellExtraArgs(true));
+        DoCastSelf(SPELL_SAND_DUNE_AT, CastSpellExtraArgs(true));
+    }
+
+    void SpellHit(WorldObject* caster, const SpellInfo* spell) override
+    {
+        if (spell->Id == 193625 || spell->Id == 196614)
+        {
+            me->RemoveAurasDueToSpell(SPELL_SAND_DUNE_AT);
+            me->DespawnOrUnsummon();
+        }
+    }
+
+    void UpdateAI(uint32 diff) override {}
 };
 
 //99852
-class npc_hatecoil_monsoon : public CreatureScript
+struct npc_hatecoil_monsoon : public ScriptedAI
 {
-public:
-    npc_hatecoil_monsoon() : CreatureScript("npc_hatecoil_monsoon") {}
-
-    struct npc_hatecoil_monsoonAI : public ScriptedAI
+    npc_hatecoil_monsoon(Creature* creature) : ScriptedAI(creature)
     {
-        npc_hatecoil_monsoonAI(Creature* creature) : ScriptedAI(creature) 
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    bool spawn = false;
+    uint16 searchPlrTimer = 0;
+    Unit* playerTarget = nullptr;
+
+    void Reset() override {}
+
+    void IsSummonedBy(WorldObject* /*summoner*/) override
+    {
+        DoZoneInCombat();
+        searchPlrTimer = 2000;
+        spawn = false;
+    }
+
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
+    {
+        Unit* unitTarget = target->ToUnit();
+        if (!unitTarget)
+            return;
+
+        switch (spell->Id)
         {
-            me->SetReactState(REACT_PASSIVE);
+            case SPELL_MONSOON_FIXATE:
+                me->GetThreatManager().AddThreat(unitTarget, 10000.0f);
+                AttackStart(unitTarget);
+                playerTarget = unitTarget;
+                break;
         }
+    }
 
-        bool spawn;
-        uint16 searchPlrTimer;
-        Unit* playerTarget = nullptr;
-
-        void Reset() override {}
-
-        void IsSummonedBy(Unit* summoner) override
+    void UpdateAI(uint32 diff) override
+    {
+        if (searchPlrTimer <= diff)
         {
-            DoZoneInCombat(me, 100.0f);
-            searchPlrTimer = 2000;
-            spawn = false;
-        }
-
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
-        {
-            switch (spell->Id)
+            if (!playerTarget || !playerTarget->IsAlive())
             {
-                case SPELL_MONSOON_FIXATE:
-                    me->AddThreat(target, 10000.0f);
-                    AttackStart(target);
-                    playerTarget = target;
-                    break;
-            }
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            if (searchPlrTimer <= diff)
-            {
-                if (!playerTarget || !playerTarget->isAlive())
+                if (!spawn)
                 {
-                    if (!spawn)
-                    {
-                        spawn = true;
-                        DoCast(me, SPELL_MONSOON_VISUAL, true);
-                    }
-                    playerTarget = nullptr;
-                    DoCast(me, SPELL_MONSOON_SEARCH_PLR, true);
+                    spawn = true;
+                    DoCastSelf(SPELL_MONSOON_VISUAL, CastSpellExtraArgs(true));
                 }
-                searchPlrTimer = 2000;
+                playerTarget = nullptr;
+                DoCastSelf(SPELL_MONSOON_SEARCH_PLR, CastSpellExtraArgs(true));
             }
-            else
-                searchPlrTimer -= diff;
+            searchPlrTimer = 2000;
         }
-    };
-
-    CreatureAI* GetAI(Creature* creature) const override
-    {
-        return new npc_hatecoil_monsoonAI(creature);
+        else
+            searchPlrTimer -= diff;
     }
 };
 
 //197324
-class spell_crackling_thunder_filter : public SpellScriptLoader
+class spell_crackling_thunder_filter : public SpellScript
 {
-public:
-    spell_crackling_thunder_filter() : SpellScriptLoader("spell_crackling_thunder_filter") { }
-
-    class spell_crackling_thunder_filter_SpellScript : public SpellScript
+    void FilterTargets(std::list<WorldObject*>& targets)
     {
-        PrepareSpellScript(spell_crackling_thunder_filter_SpellScript);
+        if (targets.empty())
+            return;
 
-        void FilterTargets(std::list<WorldObject*>& targets)
-        {
-            if (targets.empty())
-                return;
+        std::list<WorldObject*> tempList;
+        for (std::list<WorldObject*>::const_iterator itr = targets.begin(); itr != targets.end(); ++itr)
+            if ((*itr)->GetDistance(homePos) > 45.0f)
+                tempList.push_back((*itr));
 
-            std::list<WorldObject*> tempList;
-            for (std::list<WorldObject*>::const_iterator itr = targets.begin(); itr != targets.end(); ++itr)
-                if ((*itr)->GetDistance(homePos) > 45.0f)
-                    tempList.push_back((*itr));
+        targets.clear();
+        targets = tempList;
+    }
 
-            targets.clear();
-            targets = tempList;
-        }
-
-        void HandleOnHit()
-        {
-            if (!GetCaster() || !GetHitUnit())
-                return;
-
-            GetCaster()->CastSpell(GetHitUnit(), SPELL_CRACKLING_THUNDER_DMG, true);
-        }
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_crackling_thunder_filter_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
-            OnHit += SpellHitFn(spell_crackling_thunder_filter_SpellScript::HandleOnHit);
-        }
-    };
-
-    SpellScript* GetSpellScript() const override
+    void HandleOnHit()
     {
-        return new spell_crackling_thunder_filter_SpellScript();
+        if (!GetCaster() || !GetHitUnit())
+            return;
+
+        GetCaster()->CastSpell(GetHitUnit(), SPELL_CRACKLING_THUNDER_DMG, CastSpellExtraArgs(true));
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_crackling_thunder_filter::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+        OnHit += SpellHitFn(spell_crackling_thunder_filter::HandleOnHit);
     }
 };
 
 //193698
-class spell_hatecoil_curse_of_the_witch : public SpellScriptLoader
+class spell_hatecoil_curse_of_the_witch : public AuraScript
 {
-    public:
-        spell_hatecoil_curse_of_the_witch() : SpellScriptLoader("spell_hatecoil_curse_of_the_witch") { }
+    void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (!GetCaster() || !GetTarget())
+            return;
 
-        class spell_hatecoil_curse_of_the_witch_AuraScript : public AuraScript
-        {
-            PrepareAuraScript(spell_hatecoil_curse_of_the_witch_AuraScript);
+        GetTarget()->CastSpell(GetTarget(), SPELL_CURSE_WITCH_KNOCK, CastSpellExtraArgs(true).SetOriginalCaster(GetCasterGUID()));
+        GetTarget()->CastSpell(GetTarget(), SPELL_CURSE_WITCH_KILL_G, CastSpellExtraArgs(true));
+    }
 
-            void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
-            {
-                if (!GetCaster() || !GetTarget())
-                    return;
-
-                GetTarget()->CastSpell(GetTarget(), SPELL_CURSE_WITCH_KNOCK, true, nullptr, nullptr, GetCasterGUID());
-                GetTarget()->CastSpell(GetTarget(), SPELL_CURSE_WITCH_KILL_G, true);
-            }
-
-            void Register() override
-            {
-                OnEffectRemove += AuraEffectRemoveFn(spell_hatecoil_curse_of_the_witch_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
-            }
-        };
-
-        AuraScript* GetAuraScript() const override
-        {
-            return new spell_hatecoil_curse_of_the_witch_AuraScript();
-        }
+    void Register() override
+    {
+        OnEffectRemove += AuraEffectRemoveFn(spell_hatecoil_curse_of_the_witch::OnRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
 };
 
 void AddSC_boss_lady_hatecoil()
 {
-    new boss_lady_hatecoil();
-    new npc_hatecoil_sand_dune();
-    new npc_hatecoil_monsoon();
-    new spell_crackling_thunder_filter();
-    new spell_hatecoil_curse_of_the_witch();
+    RegisterEyeOfAzsharaCreatureAI(boss_lady_hatecoil);
+    RegisterEyeOfAzsharaCreatureAI(npc_hatecoil_sand_dune);
+    RegisterEyeOfAzsharaCreatureAI(npc_hatecoil_monsoon);
+    RegisterSpellScript(spell_crackling_thunder_filter);
+    RegisterSpellScript(spell_hatecoil_curse_of_the_witch);
 }

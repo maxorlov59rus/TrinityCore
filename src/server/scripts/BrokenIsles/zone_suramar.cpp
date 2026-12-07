@@ -58,7 +58,7 @@ public:
         UseSpellMasquerade(player, player->GetAreaId(), true);
     }
 
-    void OnUpdateArea(Player* player, uint32 newArea, uint32 /*oldArea*/) override
+    void OnUpdateZone(Player* player, uint32 /*newZone*/, uint32 newArea) override
     {
         UseSpellMasquerade(player, newArea, false);
     }
@@ -103,7 +103,6 @@ public:
                 player->RemoveAurasDueToSpell(SPELL_MASQUERADE);
             if (!player->HasAura(SPELL_MASQUERADE))
                 player->CastSpell(player, SPELL_MASQUERADE, true);
-            player->GetQuestObjectiveCriteriaMgr();
             return;
             break;
         default:
@@ -124,9 +123,9 @@ struct npc_cyrille_107350 : public ScriptedAI
 {
     npc_cyrille_107350(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    bool GossipSelect(Player* player, uint32 menuId, uint32 gossipListId) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
     {
-        if (player->HasQuest(MAKE_YOUR_MARK))
+        if (player->GetQuestStatus(MAKE_YOUR_MARK) != QUEST_STATUS_NONE)
         {
             if (gossipListId == 0)
             {
@@ -145,8 +144,8 @@ struct npc_cyrille_107350 : public ScriptedAI
         {
             if (me->IsWithinDist(player, 15.0f, false))
             {
-                if (player->HasQuest(MAKE_YOUR_MARK))
-                    me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                if (player->GetQuestStatus(MAKE_YOUR_MARK) != QUEST_STATUS_NONE)
+                    me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
             }
         }
     }
@@ -156,9 +155,9 @@ struct npc_lorin_107349 : public ScriptedAI
 {
     npc_lorin_107349(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    bool GossipSelect(Player* player, uint32 menuId, uint32 gossipListId) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
     {
-        if (player->HasQuest(MAKE_YOUR_MARK))
+        if (player->GetQuestStatus(MAKE_YOUR_MARK) != QUEST_STATUS_NONE)
         {
             if (gossipListId == 0)
             {
@@ -177,8 +176,8 @@ struct npc_lorin_107349 : public ScriptedAI
         {
             if (me->IsWithinDist(player, 15.0f, false))
             {
-                if (player->HasQuest(MAKE_YOUR_MARK))
-                    me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                if (player->GetQuestStatus(MAKE_YOUR_MARK) != QUEST_STATUS_NONE)
+                    me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
             }
         }
     }
@@ -188,9 +187,9 @@ struct npc_sylessa_107348 : public ScriptedAI
 {
     npc_sylessa_107348(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    bool GossipSelect(Player* player, uint32 menuId, uint32 gossipListId) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
     {
-        if (player->HasQuest(MAKE_YOUR_MARK))
+        if (player->GetQuestStatus(MAKE_YOUR_MARK) != QUEST_STATUS_NONE)
         {
             if (gossipListId == 0)
             {
@@ -209,8 +208,8 @@ struct npc_sylessa_107348 : public ScriptedAI
         {
             if (me->IsWithinDist(player, 15.0f, false))
             {
-                if (player->HasQuest(MAKE_YOUR_MARK))
-                    me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                if (player->GetQuestStatus(MAKE_YOUR_MARK) != QUEST_STATUS_NONE)
+                    me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
             }
         }
     }
@@ -221,9 +220,9 @@ struct npc_gondolier_107225 : public ScriptedAI
 {
     npc_gondolier_107225(Creature* creature) : ScriptedAI(creature) {  }
 
-    bool GossipSelect(Player* player, uint32 menuId, uint32 gossipListId) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
     {
-        if (player->HasQuest(The_Gondolier))
+        if (player->GetQuestStatus(The_Gondolier) != QUEST_STATUS_NONE)
         {
             if (gossipListId == 0)
             {
@@ -299,7 +298,7 @@ struct npc_gossip_102600 : public ScriptedAI
 {
     npc_gossip_102600(Creature* creature) : ScriptedAI(creature) { }
 
-    bool GossipHello(Player* player) override
+    bool OnGossipHello(Player* player) override
     {
         if (player->GetQuestStatus(40010) == QUEST_STATUS_INCOMPLETE)
         {
@@ -313,9 +312,9 @@ struct npc_astoril : public ScriptedAI
 {
     npc_astoril(Creature* creature) : ScriptedAI(creature) {  }
 
-    bool GossipSelect(Player* player, uint32 menuId, uint32 gossipListId) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
     {
-        if (player->HasQuest(QUEST_A_Way_Back_In))
+        if (player->GetQuestStatus(QUEST_A_Way_Back_In) != QUEST_STATUS_NONE)
         {
             if (gossipListId == 0)
             {
@@ -332,7 +331,7 @@ struct npc_astoril : public ScriptedAI
 
 void AddSC_suramar()
 {
-    RegisterPlayerScript(Player_Spell_Masquerade);
+    new Player_Spell_Masquerade();
     RegisterCreatureAI(npc_cyrille_107350);
     RegisterCreatureAI(npc_astoril);
     RegisterCreatureAI(npc_lorin_107349);

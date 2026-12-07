@@ -48,24 +48,24 @@ struct boss_globgrog : public BossAI
         me->SetPowerType(POWER_ENERGY);
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 0);
-        me->AddAura(AURA_OVERRIDE_POWER_COLOR_GREEN);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(EVENT_ENERGY, 100ms);
         events.ScheduleEvent(SPELL_PLAGUE_STOMP, 5s);
         events.ScheduleEvent(SPELL_SLIME_WAVE, 20s);        
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
         case SPELL_PLAGUE_STOMP:
-            me->AddAura(SPELL_DEBILITATING_PLAGUE, target);
+            if (Unit* unit = target->ToUnit())
+                me->AddAura(SPELL_DEBILITATING_PLAGUE, unit);
             break;
         }
     }
@@ -96,20 +96,20 @@ struct boss_globgrog : public BossAI
 
         case SPELL_PLAGUE_STOMP:
             Talk(1);
-            DoCastAOE(SPELL_PLAGUE_STOMP, false);
+            DoCastAOE(SPELL_PLAGUE_STOMP);
             events.Repeat(20s);
             break;
 
         case SPELL_SLIME_WAVE:
             Talk(2);
-            DoCastRandom(SPELL_SLIME_WAVE, 100.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_SLIME_WAVE, false);
             events.Repeat(30s);
             break;
 
         case SPELL_BECKON:
             Talk(3);
             me->CastSpell(nullptr, SPELL_BECKON, false);
-            AddTimedDelayedOperation(5100, [this]() -> void
+            scheduler.Schedule(5100ms, [this](TaskContext const&)
             {
                 for (uint8 i = 0; i < 3; i++)
                 {
@@ -125,8 +125,8 @@ struct boss_globgrog : public BossAI
     void EnterEvadeMode(EvadeReason why) override
     {
         _JustReachedHome();
-        me->DespawnCreaturesInArea(NPC_SLIMY_MORSEL, 125.0f);
-        me->DespawnCreaturesInArea(NPC_SLIMY_SMORGASBORD, 125.0f);
+        summons.DespawnEntry(NPC_SLIMY_MORSEL);
+        summons.DespawnEntry(NPC_SLIMY_SMORGASBORD);
         //me->RemoveAllAreaTriggers();
         _DespawnAtEvade();
     }
@@ -136,8 +136,8 @@ struct boss_globgrog : public BossAI
         _JustDied();
         Talk(4);
         me->RemoveAllAreaTriggers();
-        me->DespawnCreaturesInArea(NPC_SLIMY_MORSEL, 125.0f);
-        me->DespawnCreaturesInArea(NPC_SLIMY_SMORGASBORD, 125.0f);
+        summons.DespawnEntry(NPC_SLIMY_MORSEL);
+        summons.DespawnEntry(NPC_SLIMY_SMORGASBORD);
     }
 };
 
@@ -152,10 +152,11 @@ struct npc_globgrog_add : public ScriptedAI
         me->SetReactState(REACT_PASSIVE);
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         me->SetWalk(true);
-        me->GetMotionMaster()->MoveFollow(summoner, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE);
+        if (Unit* summonerUnit = summoner ? summoner->ToUnit() : nullptr)
+            me->GetMotionMaster()->MoveFollow(summonerUnit, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE);
     }
 };
 

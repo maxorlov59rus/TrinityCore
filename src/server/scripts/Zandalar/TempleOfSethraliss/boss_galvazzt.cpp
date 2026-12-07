@@ -79,8 +79,8 @@ public:
             switch (summon->GetEntry())
             {
             case NPC_ENERGY_CORE_BFA:
-                summon->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
-                summon->SetUnitFlags(UNIT_FLAG_NOT_SELECTABLE);
+                summon->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                summon->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 summon->AddUnitState(UNIT_STATE_ROOT);
                 summon->AddAura(SPELL_ENERGY_CORE_VISUAL, summon);
                 break;
@@ -153,7 +153,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

@@ -23,3 +23,4 @@ nbproject/*
 cmake-build-*/*
 .vs
 *.user
+sql/updates/world/master/2026_12_05_07_class_errors_playercreateinfo.sql

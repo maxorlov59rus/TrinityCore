@@ -14,7 +14,23 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "Containers.h"
+#include "CreatureAI.h"
+#include "CreatureAIImpl.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellScript.h"
+#include "SharedDefines.h"
+#include "TemporarySummon.h"
 #include "maw_of_souls.h"
+#include <cmath>
 
 enum Says
 {
@@ -56,6 +72,35 @@ enum eMisc
     DATA_ACHIEVEMENT                = 0
 };
 
+// Local-only extension of the encounter types (not present in maw_of_souls.h)
+enum eMawDataTypes
+{
+    DATA_SKJAL                      = 10, // TODO verify id, discrete value not colliding with 0,1,2
+};
+
+enum eActions
+{
+    ACTION_1                        = 1,
+    ACTION_2                        = 2,
+};
+
+enum eNpcIds
+{
+    NPC_COSMIC_SCYTHE_2             = 100839, // TODO verify id
+    NPC_SOUL_FRAGMENT               = 98761,  // TODO verify id
+    NPC_CAPTURED_VALKYR             = 104906, // TODO verify id
+};
+
+enum eComponentEvents
+{
+    EVENT_1                         = 1,
+    EVENT_2                         = 2,
+    EVENT_3                         = 3,
+    EVENT_4                         = 4,
+    EVENT_5                         = 5,
+    EVENT_6                         = 6,
+};
+
 //96754
 struct boss_harbaron : public BossAI
 {
@@ -74,24 +119,24 @@ struct boss_harbaron : public BossAI
         trashGUID.clear();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         Talk(SAY_AGGRO);
-        _EnterCombat();
+        _JustEngagedWith(who);
         me->SetReactState(REACT_AGGRESSIVE);
 
-        events.RescheduleEvent(EVENT_COSMIC_SCYTHE, 4000);
-        events.RescheduleEvent(EVENT_SUM_SHACKLED_SERVITOR, 7000);
-        events.RescheduleEvent(EVENT_FRAGMENT, 18000);
+        events.RescheduleEvent(EVENT_COSMIC_SCYTHE, 4000ms);
+        events.RescheduleEvent(EVENT_SUM_SHACKLED_SERVITOR, 7000ms);
+        events.RescheduleEvent(EVENT_FRAGMENT, 18000ms);
 
-        if (GetDifficultyID() != DIFFICULTY_NORMAL)
-            events.RescheduleEvent(EVENT_NETHER_RIP, 13000);
+        if (!IsNormal())
+            events.RescheduleEvent(EVENT_NETHER_RIP, 13000ms);
     }
 
-    void EnterEvadeMode()
+    void EnterEvadeMode(EvadeReason why) override
     {
         DespawnSouls();
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -103,13 +148,13 @@ struct boss_harbaron : public BossAI
         if (auto skjal = instance->instance->GetCreature(instance->GetGuidData(DATA_SKJAL)))
             skjal->AI()->DoAction(ACTION_1);
 
-        if (auto valkyra = me->FindNearestCreature(104906, 200.f, true))
-            if (valkyra->IsAIEnabled)
+        if (auto valkyra = me->FindNearestCreature(NPC_CAPTURED_VALKYR, 200.f, true))
+            if (valkyra->IsAIEnabled())
                 valkyra->AI()->DoAction(ACTION_2);
 
         if (CheckAura())
         {
-            instance->DoAddAuraOnPlayers(213413);
+            instance->DoCastSpellOnPlayers(213413);
             instance->DoRemoveAurasDueToSpellOnPlayers(213441);
         }
     }
@@ -132,7 +177,7 @@ struct boss_harbaron : public BossAI
     {
         bool check = true;
 
-        instance->instance->ApplyOnEveryPlayer([&](Player* player)
+        instance->instance->DoOnPlayers([&](Player* player)
         {
             if (!player->HasAura(213441))
                 check = false;
@@ -144,38 +189,39 @@ struct boss_harbaron : public BossAI
     void DespawnSouls()
     {
         for (auto const& guid : trashGUID)
-            if (auto soul = Creature::GetCreature(*me, guid))
+            if (auto soul = ObjectAccessor::GetCreature(*me, guid))
                 if (soul->IsInWorld())
                     soul->DespawnOrUnsummon();
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
     {
         if (spell->Id == SPELL_COSMIC_SCYTHE)
         {
-            Position pos;
             float angle = me->GetRelativeAngle(target);
             scytheRange = 0.0f;
 
             for (uint8 i = 0; i < 6; ++i)
             {
                 scytheRange += 5;
-                me->GetNearPosition(pos, scytheRange, angle);
-                SummonCreatureDelay(i * 100, NPC_COSMIC_SCYTHE_2, pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), angle * 2.0f);
+                Position pos = me->GetNearPosition(scytheRange, angle);
+                scheduler.Schedule(Milliseconds(i * 100), [this, pos, angle](TaskContext const& /*task*/)
+                {
+                    me->SummonCreature(NPC_COSMIC_SCYTHE_2, pos, TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, ObjectGuid::Empty);
+                });
             }
         }
 
         if (spell->Id == SPELL_FRAGMENT)
         {
-            uint8 maxCount = GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON ? 4 : 2;
-            Position pos;
+            uint8 maxCount = (IsMythic() || IsMythicPlus()) ? 4 : 2;
             float angle = frand(0.0f, 6.28f);
 
             for (uint8 i = 0; i < maxCount; ++i)
             {
-                target->GetFirstCollisionPosition(pos, 1.5f, angle);
+                Position pos = target->GetFirstCollisionPosition(1.5f, angle);
                 angle += 6.28f / maxCount;
-                if (auto soul = target->SummonCreature(NPC_SOUL_FRAGMENT, pos, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000))
+                if (auto soul = target->SummonCreature(NPC_SOUL_FRAGMENT, pos, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000ms))
                     trashGUID.push_back(soul->GetGUID());
             }
         }
@@ -194,7 +240,7 @@ struct boss_harbaron : public BossAI
         BossAI::MoveInLineOfSight(who);
     }
 
-    bool GetObjectData(ObjectGuid const& guid) override
+    bool GetObjectData(ObjectGuid const& guid)
     {
         bool find = false;
 
@@ -218,45 +264,45 @@ struct boss_harbaron : public BossAI
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
-        if (CheckHomeDistToEvade(diff, 3.0f, 0.0, 0.0f, 554.28f, true))
-            return;
-
         if (uint32 eventId = events.ExecuteEvent())
         {
             switch (eventId)
             {
                 case EVENT_COSMIC_SCYTHE:
                     listGuid.clear();
-                    me->StopAttack(true);
-                    me->SetReactState(REACT_AGGRESSIVE, 2000);
+                    me->AttackStop();
+                    me->SetReactState(REACT_AGGRESSIVE);
+                    scheduler.Schedule(2s, [this](TaskContext const& /*task*/)
+                    {
+                        me->SetReactState(REACT_PASSIVE);
+                    });
                     DoCast(SPELL_COSMIC_SCYTHE);
-                    events.RescheduleEvent(EVENT_COSMIC_SCYTHE, 8000);
+                    events.RescheduleEvent(EVENT_COSMIC_SCYTHE, 8000ms);
                     break;
                 case EVENT_SUM_SHACKLED_SERVITOR:
                 {
                     Talk(SAY_SUMMON);
-                    Position pos;
-                    me->GetFirstCollisionPosition(pos, 15.0f, frand(0.0f, 6.28f));
+                    Position pos = me->GetFirstCollisionPosition(15.0f, frand(0.0f, 6.28f));
                     me->CastSpell(pos, SPELL_SUM_SHACKLED_SERVITOR, false);
-                    events.RescheduleEvent(EVENT_SUM_SHACKLED_SERVITOR, 23000);
+                    events.RescheduleEvent(EVENT_SUM_SHACKLED_SERVITOR, 23000ms);
                     break;
                 }
                 case EVENT_FRAGMENT:
                     Talk(SAY_FRAGMENT);
-                    if (auto pTarget = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                    if (auto pTarget = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                     {
-                        Talk(SAY_EMOTE_FRAGMENT, pTarget->GetGUID());
+                        Talk(SAY_EMOTE_FRAGMENT, pTarget);
                         DoCast(pTarget, SPELL_FRAGMENT);
                     }
-                    events.RescheduleEvent(EVENT_FRAGMENT, 30000);
+                    events.RescheduleEvent(EVENT_FRAGMENT, 30000ms);
                     break;
                 case EVENT_NETHER_RIP:
                     me->AddAura(SPELL_NETHER_RIP_AURA, me);
-                    events.RescheduleEvent(EVENT_NETHER_RIP, 13000);
+                    events.RescheduleEvent(EVENT_NETHER_RIP, 13000ms);
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -272,8 +318,8 @@ struct npc_harbaron_scythe : public ScriptedAI
 
     void Reset() override
     {
-        DoCast(me, SPELL_COSMIC_SCYTHE_VIS, true);
-        events.RescheduleEvent(EVENT_1, 2000);
+        me->CastSpell(me, SPELL_COSMIC_SCYTHE_VIS, true);
+        events.RescheduleEvent(EVENT_1, 2000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -287,8 +333,8 @@ struct npc_harbaron_scythe : public ScriptedAI
                 case EVENT_1:
                     me->RemoveAurasDueToSpell(SPELL_COSMIC_SCYTHE_VIS);
                     me->CastSpell(me, SPELL_COSMIC_SCYTHE_VIS_2, true);
-                    me->CastSpell(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() - 5.0f, SPELL_COSMIC_SCYTHE_DMG);
-                    me->DespawnOrUnsummon(500);
+                    me->CastSpell(Position(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() - 5.0f), SPELL_COSMIC_SCYTHE_DMG, true);
+                    me->DespawnOrUnsummon(500ms);
                     break;
             }
         }
@@ -307,15 +353,15 @@ struct npc_harbaron_shackled_servitor : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
-        DoZoneInCombat(me, 100.0f);
-        DoCast(me, SPELL_SHACKLED_SERVITOR, true);
+        DoZoneInCombat();
+        DoCastSelf(SPELL_SHACKLED_SERVITOR, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        events.RescheduleEvent(EVENT_1, 2000);
+        events.RescheduleEvent(EVENT_1, 2000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -334,7 +380,7 @@ struct npc_harbaron_shackled_servitor : public ScriptedAI
             {
                 case EVENT_1:
                     DoCast(SPELL_VOID_SNAP);
-                    events.RescheduleEvent(EVENT_1, 6000);
+                    events.RescheduleEvent(EVENT_1, 6000ms);
                     break;
             }
         }
@@ -351,7 +397,7 @@ struct npc_harbaron_soul_fragment : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         summoner->CastSpell(me, 194345, true); //Clone Caster
         me->CastSpell(summoner, 194344, true); //Dmg tick summoner
@@ -362,7 +408,7 @@ struct npc_harbaron_soul_fragment : public ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
-        if (auto summoner = me->GetAnyOwner())
+        if (auto summoner = me->GetOwner())
         {
             if (auto aura = summoner->GetAura(194344, me->GetGUID()))
                 aura->Remove();
@@ -372,7 +418,7 @@ struct npc_harbaron_soul_fragment : public ScriptedAI
         }
     }
 
-    void UpdateAI(uint32 diff) override {}
+    void UpdateAI(uint32 diff) override { }
 };
 
 //104906
@@ -395,11 +441,11 @@ struct npc_harbaron_captured_valkyr : public ScriptedAI
         {
             timer = 0;
             Talk(2);
-            me->DespawnOrUnsummon(5000);
+            me->DespawnOrUnsummon(5000ms);
         }
     }
 
-    void Reset() override {}
+    void Reset() override { }
 
     void UpdateAI(uint32 diff) override 
     {
@@ -410,11 +456,11 @@ struct npc_harbaron_captured_valkyr : public ScriptedAI
                 timer = 240000;
 
                 Talk(1);
-                if (auto boss = me->FindNearestCreature(96754, 250.f))
-                    if (boss->IsAIEnabled)
+                if (auto boss = me->FindNearestCreature(BOSS_HARBARON, 250.f))
+                    if (boss->IsAIEnabled())
                         boss->AI()->DoAction(ACTION_1);
 
-                me->DespawnOrUnsummon(2000);
+                me->DespawnOrUnsummon(2000ms);
             }
             else
                 timer -= diff;
@@ -435,16 +481,17 @@ struct npc_mos_seacursed_swiftblade : public ScriptedAI
     {
         events.Reset();
         me->SetReactState(REACT_AGGRESSIVE);
-        me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        events.RescheduleEvent(EVENT_1, urandms(3, 4));
-        events.RescheduleEvent(EVENT_2, urandms(7, 9));
+        events.RescheduleEvent(EVENT_1, Milliseconds(urandms(3, 4)));
+        events.RescheduleEvent(EVENT_2, Milliseconds(urandms(7, 9)));
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (HealthBelowPct(healtPct))
         {
@@ -464,7 +511,8 @@ struct npc_mos_seacursed_swiftblade : public ScriptedAI
         {
             if (removeFlagsTimer <= diff)
             {
-                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+                me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
             }
             else
                 removeFlagsTimer -= diff;
@@ -479,26 +527,27 @@ struct npc_mos_seacursed_swiftblade : public ScriptedAI
             {
                 case EVENT_1:
                     DoCastVictim(199327);
-                    events.RescheduleEvent(EVENT_1, urandms(9, 11));
+                    events.RescheduleEvent(EVENT_1, Milliseconds(urandms(9, 11)));
                     break;
                 case EVENT_2:
                 {
-                    me->StopAttack(true);
-                    me->SetReactState(REACT_AGGRESSIVE, 4300);
-                    me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+                    me->AttackStop();
+                    me->SetReactState(REACT_AGGRESSIVE);
+                    me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                    me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                     removeFlagsTimer = 4300;
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                     {
                         DoCast(199250);
                         DoCast(185325);
                         me->CastSpell(target, 199232);
                     }
-                    events.RescheduleEvent(EVENT_2, urandms(17, 20));
+                    events.RescheduleEvent(EVENT_2, Milliseconds(urandms(17, 20)));
                     break;
                 }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -512,14 +561,13 @@ class spell_harbaron_nether_rip : public AuraScript
         if (!GetCaster())
             return;
 
-        if (GetCaster()->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetCaster()->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+        if (GetCaster()->GetMap()->IsMythic() || GetCaster()->GetMap()->IsMythicPlus())
             if (aurEff->GetTickNumber() == 1 || aurEff->GetTickNumber() == 3)
                 return;
 
         if (aurEff->GetTickNumber() % 2)
         {
-            Position pos;
-            GetCaster()->GetRandomNearPosition(pos, 10.0f);
+            Position pos = GetCaster()->GetRandomNearPosition(10.0f);
             GetCaster()->CastSpell(pos, 199457, true); //Hack. 198726
         }
         else
@@ -548,9 +596,10 @@ class spell_harbaron_cosmic_scythe_filter : public SpellScript
             if (object == nullptr)
                 return true;
 
-            if (auto owner = GetCaster()->GetAnyOwner())
-                if (owner->GetAI()->GetObjectData(object->GetGUID()))
-                    return true;
+            if (Unit* owner = GetCaster()->GetOwner())
+                if (boss_harbaron* ai = static_cast<boss_harbaron*>(owner->ToCreature()->GetAI()))
+                    if (ai->GetObjectData(object->GetGUID()))
+                        return true;
 
             return false;
         });
@@ -559,38 +608,6 @@ class spell_harbaron_cosmic_scythe_filter : public SpellScript
     void Register() override
     {
         OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_harbaron_cosmic_scythe_filter::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
-    }
-};
-
-//1756
-class eo_mos_valkyr_data : public EventObjectScript
-{
-public:
-    eo_mos_valkyr_data() : EventObjectScript("eo_mos_valkyr_data") {}
-
-    bool meeted = false;
-
-    bool IsTriggerMeets(Player* player, EventObject* eo) override
-    {
-        if (!meeted)
-        {
-            meeted = true;
-
-            if (auto valkyr = player->FindNearestCreature(104906, 500.f, true))
-            {
-                if (valkyr->IsAIEnabled)
-                    valkyr->AI()->DoAction(ACTION_1);
-
-                ObjectGuid valkyrGUID = valkyr->GetGUID();
-                if (valkyrGUID.IsEmpty())
-                    return false;
-
-                sCreatureTextMgr->SendChat(valkyr, 0, valkyrGUID, CHAT_MSG_MONSTER_EMOTE, LANG_UNIVERSAL, TEXT_RANGE_ZONE, 0, TEAM_OTHER, false);
-            }
-            return true;
-        }
-
-        return false;
     }
 };
 
@@ -606,7 +623,7 @@ public:
             return false;
 
         if (auto boss = target->ToCreature())
-            if (boss->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || boss->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+            if (boss->GetMap()->IsMythic() || boss->GetMap()->IsMythicPlus())
                 if (boss->GetAI()->GetData(DATA_ACHIEVEMENT))
                     return true;
 
@@ -622,8 +639,7 @@ void AddSC_boss_harbaron()
     RegisterCreatureAI(npc_harbaron_soul_fragment);
     RegisterCreatureAI(npc_harbaron_captured_valkyr);
     RegisterCreatureAI(npc_mos_seacursed_swiftblade);
-    RegisterAuraScript(spell_harbaron_nether_rip);
+    RegisterSpellScript(spell_harbaron_nether_rip);
     RegisterSpellScript(spell_harbaron_cosmic_scythe_filter);
-    new eo_mos_valkyr_data();
     new achievement_helheim_hath_no_fury();
 }

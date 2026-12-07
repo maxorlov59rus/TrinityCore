@@ -5,7 +5,6 @@
 #include "InstanceScript.h"
 #include "GameObject.h"
 #include "GameObjectAI.h"
-#include "torghast_tower_of_the_damned.h"
 
 //2162
 struct instance_torgast_tower_of_the_damned : public InstanceScript

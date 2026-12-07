@@ -99,98 +99,52 @@ public:
 
 // Malfurion Stormrage
 // NPC ID - 100652
-class npc_dt_malfurion_stormrage : public CreatureScript
+struct npc_dt_malfurion_stormrage : public ScriptedAI
 {
-public:
-    npc_dt_malfurion_stormrage() : CreatureScript("npc_dt_malfurion_stormrage") {}
-
-    class npc_dt_malfurion_stormrage_AI : public ScriptedAI
+    npc_dt_malfurion_stormrage(Creature* creature) : ScriptedAI(creature)
     {
-    public:
+        Initialize();
+        instance = me->GetInstanceScript();
+    }
 
-        npc_dt_malfurion_stormrage_AI(Creature* creature) : ScriptedAI(creature)
+    InstanceScript* instance;
+    EventMap events;
+    Phase phase;
+
+    void Initialize()
+    {
+        phase = PHASE_NORMAL;
+    }
+
+    void Reset() override
+    {
+        events.Reset();
+        Initialize();
+
+        me->CastSpell(me, SPELL_MALFURION_ROOT, true);
+    }
+
+    void DoAction(int32 action) override
+    {
+        if (action == ACTION_MALFURION_OUTRO)
         {
-            Initialize();
-            instance = me->GetInstanceScript();
-        }
-
-        InstanceScript* instance;
-        EventMap events;
-        Phase phase;
-
-        void Initialize()
-        {
-            phase = PHASE_NORMAL;
-        }
-
-        void Reset() override
-        {
+            phase = PHASE_OUTRO;
             events.Reset();
-            Initialize();
-
-            me->CastSpell(me, SPELL_MALFURION_ROOT, true);
+            events.ScheduleEvent(EVENT_OUTRO_1, 1000ms);
         }
+    }
 
-        void DoAction(int32 action) override
-        {
-            if (action == ACTION_MALFURION_OUTRO)
-            {
-                phase = PHASE_OUTRO;
-                events.Reset();
-                events.ScheduleEvent(EVENT_OUTRO_1, 1000);
-            }
-        }
-
-        void MovementInform(uint32 type, uint32 pointId) override
-        {
-            if (type != POINT_MOTION_TYPE)
-                return;
-
-            if (pointId == 0)
-            {
-                me->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
-                me->SetFacingTo(0.922050f);
-            }
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            if (phase == PHASE_OUTRO)
-            {
-                events.Update(diff);
-
-                switch (events.ExecuteEvent())
-                {
-                    case EVENT_OUTRO_1:
-                        me->RemoveAurasDueToSpell(SPELL_MALFURION_ROOT);
-                        events.ScheduleNextEvent(1s);
-                        break;
-
-                    case EVENT_OUTRO_2:
-                        Talk(SAY_MALFURION_OUTRO);
-                        events.ScheduleNextEvent(2s);
-                        break;
-
-                    case EVENT_OUTRO_3:
-                        me->SetWalk(true);
-                        me->GetMotionMaster()->MovePoint(0, 2712.7009f, 1329.9001f, 128.3684f);
-                        break;
-                }
-            }
-        }
-    };
-
-    bool OnGossipHello(Player* player, Creature* creature) override
+    bool OnGossipHello(Player* player) override
     {
         if (player)
         {
-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, GOSSIP_MALFURION_OUTRO, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-            SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, creature->GetGUID());
+            AddGossipItemFor(player, GossipOptionNpc::None, GOSSIP_MALFURION_OUTRO, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+            SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, me->GetGUID());
         }
         return true;
     }
 
-    bool OnGossipSelect(Player* player, Creature* /*creature*/, uint32 /*sender*/, uint32 action) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
     {
         if (!player)
             return false;
@@ -204,53 +158,73 @@ public:
         return true;
     }
 
-    CreatureAI* GetAI(Creature* creature) const override
+    void MovementInform(uint32 type, uint32 pointId) override
     {
-        return new npc_dt_malfurion_stormrage_AI(creature);
+        if (type != POINT_MOTION_TYPE)
+            return;
+
+if (pointId == 0)
+            {
+                me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
+                me->SetFacingTo(0.922050f);
+            }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (phase == PHASE_OUTRO)
+        {
+            events.Update(diff);
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_OUTRO_1:
+                    me->RemoveAurasDueToSpell(SPELL_MALFURION_ROOT);
+                    events.ScheduleEvent(EVENT_OUTRO_2, 1s);
+                    break;
+
+                case EVENT_OUTRO_2:
+                    Talk(SAY_MALFURION_OUTRO);
+                    events.ScheduleEvent(EVENT_OUTRO_3, 2s);
+                    break;
+
+                case EVENT_OUTRO_3:
+                    me->SetWalk(true);
+                    me->GetMotionMaster()->MovePoint(0, 2712.7009f, 1329.9001f, 128.3684f);
+                    break;
+            }
+        }
     }
 };
 
 // Star Shower - 200658
+class spell_dt_trash_star_shower_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_dt_trash_star_shower_SpellScript);
 
-    class spell_dt_trash_star_shower_SpellScript : public SpellScript
+    void HandleOnCast()
     {
-        PrepareSpellScript(spell_dt_trash_star_shower_SpellScript);
-
-        void HandleOnCast()
+        if (Unit* caster = GetCaster())
         {
-            if (Unit* caster = GetCaster())
-            {
-                float radius = 40.0f;
-                std::list<Unit*> targetList;
-                caster->GetAttackableUnitListInRange(targetList, radius);
+            float radius = 40.0f;
+            std::list<Player*> targetList;
+            caster->GetPlayerListInGrid(targetList, radius);
 
-                if (!targetList.empty())
-                {
-                    for (auto itr : targetList)
-                    {
-                        caster->CastSpell(itr, SPELL_STAR_SHOWER_TRIGGER, true);
-                    }
-                }
-            }
+            for (Player* player : targetList)
+                if (caster->IsValidAttackTarget(player))
+                    caster->CastSpell(player, SPELL_STAR_SHOWER_TRIGGER, true);
         }
-
-        void Register() override
-        {
-            OnCast += SpellCastFn(spell_dt_trash_star_shower_SpellScript::HandleOnCast);
-        }
-    };
-
-    {
     }
 
-// Tormenting Eye - 204243
-{
-public:
-
-    class spell_dt_trash_tormenting_eye_AuraScript : public AuraScript
+    void Register() override
     {
+        OnCast += SpellCastFn(spell_dt_trash_star_shower_SpellScript::HandleOnCast);
+    }
+};
+
+// Tormenting Eye - 204243
+class spell_dt_trash_tormenting_eye_AuraScript : public AuraScript
+{
         PrepareAuraScript(spell_dt_trash_tormenting_eye_AuraScript);
 
         void HandleEffectRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
@@ -272,15 +246,9 @@ public:
         }
     };
 
-    {
-    }
-
 // Hatch Whelpling - 199313
+class spell_dt_trash_hatch_whelpling_SpellScript : public SpellScript
 {
-public:
-
-    class spell_dt_trash_hatch_whelpling_SpellScript : public SpellScript
-    {
         PrepareSpellScript(spell_dt_trash_hatch_whelpling_SpellScript);
 
         void HandleOnCast()
@@ -297,9 +265,6 @@ public:
             OnCast += SpellCastFn(spell_dt_trash_hatch_whelpling_SpellScript::HandleOnCast);
         }
     };
-
-    {
-    }
 
 // Propelling Charge - 200768
 // AreaTriggerID - 5670
@@ -391,7 +356,7 @@ void AddSC_darkheart_thicket()
 {
     // NPC Scripts
     new npc_dt_trash_vile_mushroom();
-    new npc_dt_malfurion_stormrage();
+    RegisterCreatureAI(npc_dt_malfurion_stormrage);
 
     // Spell Scripts
     RegisterSpellScript(spell_dt_trash_star_shower_SpellScript);

@@ -148,7 +148,7 @@ public:
                     for (TempSummon* summon : battleMages)
                     {
                         summon->CastSpell(summon, SPELL_ARCANE_CHANNELING, true);
-                        summon->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
+                        summon->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
                     }
 
                     for (uint8 i = 0; i < 8; ++i)
@@ -202,7 +202,7 @@ public:
                 {
                     if (Creature* escapeStockade = GetCreature(NPC_ESCAPE_STOCKADE))
                     {
-                        escapeStockade->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                        escapeStockade->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
 
                         // TEMP FIX.
                         if (ScenarioStepEntry const* step = sScenarioStepStore.LookupEntry(3731))
@@ -251,7 +251,7 @@ public:
                         rokhan->SetWalk(false);
                         rokhan->SetSpeed(MOVE_RUN, 6.f);
 
-                        rokhan->AddUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+                        rokhan->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
                         rokhan->CastSpell(rokhan, SPELL_ROKHAN_SOLO_STEALTH, true);
                         rokhan->GetMotionMaster()->MovePoint(1, -8692.569336f, 905.782898f, 53.733604f);
                     }, Milliseconds(2000));

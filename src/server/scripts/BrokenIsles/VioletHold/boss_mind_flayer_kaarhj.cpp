@@ -221,7 +221,7 @@ class boss_mind_flayer_kaarhj : public CreatureScript
                             break;
 
                         case EVENT_HYSTERIA:
-                            if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                             {
                                 uint32 talk_id = urand(SAY_HYSTERIA, SAY_HYSTERIA_3);
                                 Talk(talk_id);
@@ -236,7 +236,7 @@ class boss_mind_flayer_kaarhj : public CreatureScript
                     }
                 }
 
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
             }
 
             private:
@@ -274,7 +274,7 @@ class npc_faceless_tendril : public CreatureScript
 
                 if (Creature* kaarhj = me->FindNearestCreature(101950, 250.0f, true))
                 {
-                    if (Unit* target = kaarhj->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                    if (Unit* target = kaarhj->GetAI()->SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                         DoCast(target, SPELL_ETERNAL_DARKNESS_FACELESS);
                 }
             }

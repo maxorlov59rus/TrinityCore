@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,8 +15,34 @@
  */
 
 
-#include "the_nighthold.h"
+#include "thenighthold.h"
 #include "Packets/SpellPackets.h"
+
+enum KrosusData
+{
+    DATA_KROSUS                    = 10,
+    DATA_KROSUS_PLATFORM1          = 11,
+    DATA_KROSUS_PLATFORM2          = 12,
+    DATA_KROSUS_PLATFORM3          = 13,
+    DATA_KROSUS_PLATFORM4          = 14,
+};
+
+enum KrosusNPCs
+{
+    NPC_KROSUS_FEL_BEAM_CASTER     = 103725,
+    NPC_KROSUS_FEL_BEAM_TARGET     = 103999,
+    NPC_KROSUS_BURNING_EMBER       = 104262,
+};
+
+static bool TwoLineSegmentsIntersect(Position const& a, Position const& b, Position const& c, Position const& d)
+{
+    float const ca = (b.m_positionX - a.m_positionX) * (c.m_positionY - a.m_positionY) - (b.m_positionY - a.m_positionY) * (c.m_positionX - a.m_positionX);
+    float const cb = (b.m_positionX - a.m_positionX) * (d.m_positionY - a.m_positionY) - (b.m_positionY - a.m_positionY) * (d.m_positionX - a.m_positionX);
+    float const cc = (d.m_positionX - c.m_positionX) * (a.m_positionY - c.m_positionY) - (d.m_positionY - c.m_positionY) * (a.m_positionX - c.m_positionX);
+    float const cd = (d.m_positionX - c.m_positionX) * (b.m_positionY - c.m_positionY) - (d.m_positionY - c.m_positionY) * (b.m_positionX - c.m_positionX);
+
+    return (ca * cb < 0.0f) && (cc * cd < 0.0f);
+}
 
 enum Spells
 {
@@ -134,8 +160,8 @@ struct boss_krosus : BossAI
 {
     explicit boss_krosus(Creature* creature) : BossAI(creature, DATA_KROSUS)
     {
-        me->SetUnitFlag2(UNIT_FLAG2_DISABLE_TURN | UNIT_FLAG2_UNK6);
-        me->RemoveUnitFlag2(UNIT_FLAG2_PREVENT_SELECT_NPC);
+        me->SetUnitFlag2(UNIT_FLAG2_CANNOT_TURN | UNIT_FLAG2_UNK2);
+        me->RemoveUnitFlag2(UNIT_FLAG2_UNTARGETABLE_BY_CLIENT);
         me->SetSpeed(MOVE_RUN, 12.0f);
         me->SetSpeed(MOVE_FLIGHT, 2.0f);
         SetCombatMovement(false);
@@ -145,9 +171,9 @@ struct boss_krosus : BossAI
 
     void InitializeTimers()
     {
-        switch (GetDifficultyID())
+        switch (me->GetMap()->GetDifficultyID())
         {
-        case DIFFICULTY_LFR_RAID:
+        case DIFFICULTY_LFR:
         case DIFFICULTY_NORMAL_RAID:
             OrbOfDestructionTimers = { 70, 40, 60, 25, 60, 37, 15, 15, 30 };
             FelBeamTimers = { 5, 15, 30, 30, 23, 27, 30, 44, 14, 16, 14, 16, 22, 60 };
@@ -174,10 +200,9 @@ struct boss_krosus : BossAI
         {
             bool found = false;
 
-            std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
-            for (auto const& ref : threatList)
+            for (auto const& ref : me->GetThreatManager().GetModifiableThreatList())
             {
-                if (auto player = Player::GetPlayer(*me, ref->getUnitGuid()))
+                if (Player* player = ref->GetVictim()->ToPlayer())
                 {
                     if (me->IsWithinMeleeRange(player))
                     {
@@ -201,7 +226,7 @@ struct boss_krosus : BossAI
         //{
         //    context.Repeat(Seconds(3));
         //
-        //    std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
+        //    std::list<HostileReference*> threatList = me->GetThreatManager().getThreatList();
         //    for (auto const& ref : threatList)
         //    {
         //        if (auto target = Unit::GetUnit(*me, ref->getUnitGuid()))
@@ -233,10 +258,7 @@ struct boss_krosus : BossAI
 
             DoCast(me, SpellFelBeamController, true);
 
-            if (auto spellInfo = sSpellMgr->GetSpellInfo(SpellFelBeam))
-                const_cast<SpellInfo*>(spellInfo)->SetExtraSpellXSpellVisualId(FelBeamRight ? 104543 : 117235);
-
-            if (Unit* target = me->FindNearestCreature(103999, 120.0f))
+            if (Unit* target = me->FindNearestCreature(NPC_KROSUS_FEL_BEAM_TARGET, 120.0f))
                 DoCast(target, SpellFelBeam);
             else
                 DoCast(SpellFelBeam);
@@ -250,11 +272,6 @@ struct boss_krosus : BossAI
             std::list<Player*> playerList;
             GetPlayerListInGrid(playerList, me, 250.0f);
 
-            playerList.remove_if([](Player* player) -> bool
-            {
-                return !player->IsRangedDamageDealer();
-            });
-
             if (playerList.empty())
                 return;
 
@@ -263,7 +280,7 @@ struct boss_krosus : BossAI
                 return;
 
             DoCast(target, SpellOrbDestruction);
-            Talk(6, target->GetGUID());
+            Talk(6, target);
 
             DoCast(SpellOrbDestructionCast);
         });
@@ -294,7 +311,7 @@ struct boss_krosus : BossAI
 
                 auto canAdd = true;
                 for (auto& linezCros : LinezCross)
-                    if (PlatformMid[PlatformID].IsLinesCross(PlatformMid[PlatformID], pos, linezCros.Pos1, linezCros.Pos2))
+                    if (TwoLineSegmentsIntersect(PlatformMid[PlatformID], pos, linezCros.Pos1, linezCros.Pos2))
                         canAdd = false;
 
                 if (!canAdd)
@@ -341,36 +358,17 @@ struct boss_krosus : BossAI
         scheduler.Schedule(Seconds(30), [this](TaskContext context)
         {
             context.Repeat(Seconds(15), Minutes(1));
-            Talk({ 1, 3, 4, 5, 8, 9, 10 });
+            Talk(Trinity::Containers::SelectRandomContainerElement(std::vector<uint8>{ 1, 3, 4, 5, 8, 9, 10 }));
         });
     }
 
-    void SpellFinishCast(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
         case SpellSlam:
         {
-            auto atRight = me->GetAreaObject(SpellSlamATRight);
-            auto atLeft = me->GetAreaObject(SpellSlamATLeft);
-            if (!atRight || !atLeft)
-                return;
-
-            auto callback = [=](AreaTrigger* at) -> void
-            {
-                for (auto playerGuid : *at->GetAffectedPlayers())
-                    if (auto const& player = ObjectAccessor::GetPlayer(*me, playerGuid))
-                        me->CastSpell(player, SpellSlamTriggerOnCircles, true);
-            };
-
-            if (!atRight->GetAffectedPlayers()->empty() && !atLeft->GetAffectedPlayers()->empty())
-            {
-                callback(atRight);
-                callback(atLeft);
-                DoCast(SpellSlamTriggerAOE);
-            }
-            else
-                me->CastSpell(me->GetPosition(), SpellSlamSmash, true);
+            DoCast(SpellSlamTriggerAOE);
 
             ++SlamCounter;
             auto platformID = std::vector<uint8>{ DATA_KROSUS_PLATFORM1, DATA_KROSUS_PLATFORM2, DATA_KROSUS_PLATFORM3, DATA_KROSUS_PLATFORM4 }[PlatformID];
@@ -390,7 +388,7 @@ struct boss_krosus : BossAI
                 SlamCounter = 0;
                 ++PlatformID;
                 if (PlatformID == 4)
-                    instance->instance->ApplyOnEveryPlayer([&](Player* player)
+                    me->GetMap()->DoOnPlayers([&](Player* player)
                 {
                     player->CastSpell(player, 27965, true);
                 });
@@ -405,16 +403,16 @@ struct boss_krosus : BossAI
             for (auto const& pos : PointList)
                 me->CastSpell(pos, Trinity::Containers::SelectRandomContainerElement(std::vector<uint32>{SpellBurningPitchVisual, SpellBurningPitchVisual2}), true);
 
-            if (IsMythicRaid())
+            if (IsMythic())
             {
                 scheduler.Schedule(Seconds(5), [this](TaskContext context)
                 {
                     std::list<Creature*> creatureList;
-                    me->GetCreatureListWithEntryInGrid(creatureList, 104262, 150.0f);
+                    me->GetCreatureListWithEntryInGrid(creatureList, NPC_KROSUS_BURNING_EMBER, 150.0f);
                     if (!creatureList.empty())
                     {
                         context.Repeat(Seconds(10));
-                        Trinity::Containers::RandomResizeList(creatureList, 2);
+                        Trinity::Containers::RandomResize(creatureList, 2);
 
                         for (auto const& creature : creatureList)
                             me->CastSpell(creature, SpellAccelerate, true);
@@ -426,7 +424,7 @@ struct boss_krosus : BossAI
         case SpellFelBeam:
         {
             std::list<Creature*> creatureList;
-            me->GetCreatureListWithEntryInGrid(creatureList, 103725, 150.0f);
+            me->GetCreatureListWithEntryInGrid(creatureList, NPC_KROSUS_FEL_BEAM_CASTER, 150.0f);
             for (auto const& creature : creatureList)
             {
                 if (!FelBeamRight && creature->GetPositionX() < -110.f)
@@ -446,13 +444,13 @@ struct boss_krosus : BossAI
     void KilledUnit(Unit* who) override
     {
         if (who->IsPlayer())
-            Talk({ 3, 4, 6 });
+            Talk(Trinity::Containers::SelectRandomContainerElement(std::vector<uint8>{ 3, 4, 6 }));
     }
 
     void Reset() override
     {
         _Reset();
-        SetFlyMode(true);
+        me->SetDisableGravity(true);
         me->SetHover(true);
         me->SetReactState(REACT_DEFENSIVE);
         me->SetMaxPower(POWER_ENERGY, 100);
@@ -465,24 +463,19 @@ struct boss_krosus : BossAI
         FelBeamRight = urand(0, 1);
         PlayersCount = 0;
 
-        if (sGameEventMgr->IsActiveEvent(2))
-            DoCast(SPELL_CHRISTMAS_CAP);
-        else
-        {
-            if (me->HasAura(SPELL_CHRISTMAS_CAP))
-                me->RemoveAura(SPELL_CHRISTMAS_CAP);
-        }
+        if (me->HasAura(SPELL_CHRISTMAS_CAP))
+            me->RemoveAura(SPELL_CHRISTMAS_CAP);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
-        me->SetUnitFlag2(0);
+        me->RemoveUnitFlag2(UNIT_FLAG2_CANNOT_TURN | UNIT_FLAG2_UNK2);
 
         PlayersCount = std::max(me->GetMap()->GetPlayersCountExceptGMs(), 10u);
 
-        if (IsMythicRaid())
+        if (IsMythic())
             PlayersCount = 25;
     }
 
@@ -491,11 +484,10 @@ struct boss_krosus : BossAI
         _JustDied();
         Talk(11);
 
-        me->SetLootRecipient(nullptr);
-        me->DespawnOrUnsummon(500);
+        me->DespawnOrUnsummon(500ms);
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
         for (auto platformID : std::vector<uint8>{ DATA_KROSUS_PLATFORM1, DATA_KROSUS_PLATFORM2, DATA_KROSUS_PLATFORM3, DATA_KROSUS_PLATFORM4 })
             if (auto platform = instance->GetGameObject(platformID))
@@ -503,12 +495,12 @@ struct boss_krosus : BossAI
 
         me->NearTeleportTo(me->GetHomePosition());
         _DespawnAtEvade(Seconds(15));
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
     }
 
     void MoveInLineOfSight(Unit* who) override
     {
-        if (!who || me->getVictim())
+        if (!who || me->GetVictim())
             return;
 
         if (me->IsValidAttackTarget(who) && me->IsWithinDistInMap(who, me->GetAttackDistance(who)))
@@ -518,7 +510,10 @@ struct boss_krosus : BossAI
     void UpdateAI(uint32 diff) override
     {
         if (UpdateVictim())
-            scheduler.Update(diff, std::bind(&BossAI::DoMeleeAttackIfReady, this, SPELL_SCHOOL_MASK_NORMAL));
+            scheduler.Update(diff, [this]
+            {
+                me->DoMeleeAttackIfReady();
+            });
     }
 
     std::vector<uint8> FelBeamTimers = std::vector<uint8>();
@@ -554,7 +549,7 @@ struct npc_krosus_burning_ember : ScriptedAI
         me->RemoveUnitFlag2(UNIT_FLAG2_REGENERATE_POWER);
     }
 
-    void SetPower(Powers power, int32 value) override
+    void SetPower(Powers power, int32 value)
     {
         if (power != POWER_ENERGY || !me->HasAura(SpellAccelerate))
             return;
@@ -567,29 +562,29 @@ struct npc_krosus_burning_ember : ScriptedAI
         }
     }
 
-    void SpellFinishCast(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
         case SpellBurnout:
             scheduler.CancelAll();
             me->CastStop();
-            me->DespawnOrUnsummon(100);
+            me->DespawnOrUnsummon(100ms);
             break;
         default:
             break;
         }
     }
 
-    void IsSummonedBy(Unit* /*summoner*/) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         scheduler
             .Schedule(Seconds(2), [this](TaskContext context)
         {
             context.Repeat();
 
-            if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 150.f, true))
-                DoCast(target, IsHeroicPlusRaid() ? SpellFelBlust : SpellFelBlast);
+            if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 150.f, true))
+                DoCast(target, me->GetMap()->GetDifficultyID() >= DIFFICULTY_MYTHIC ? SpellFelBlust : SpellFelBlast);
         });
     }
 
@@ -601,12 +596,12 @@ struct npc_krosus_burning_ember : ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
-        me->DespawnOrUnsummon(100);
+        me->DespawnOrUnsummon(100ms);
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        me->DespawnOrUnsummon(100);
+        me->DespawnOrUnsummon(100ms);
     }
 
 private:
@@ -675,7 +670,7 @@ class spell_krosus_burning_pitch : public SpellScript
         if (targets.empty())
         {
             if (auto loc = GetExplTargetDest())
-                GetCaster()->CastSpell(loc, SpellBurningPitchSummon, true);
+                GetCaster()->CastSpell(*loc, SpellBurningPitchSummon, true);
         }
     }
 
@@ -704,22 +699,21 @@ class spell_krosus_fel_beam : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        std::list<WorldObject*> tempTargets;
-        Position casterPos = GetCaster()->GetPosition();
-        std::vector<Position> line;
-        line.push_back(lineBeamPos[0]);
-        line.push_back(lineBeamPos[1]);
-        for (auto const& target : targets)
-            if (casterPos.IsPointInBox(casterPos, line, target->GetPosition()))
-                tempTargets.push_back(target);
+        float minX = std::min(lineBeamPos[0].GetPositionX(), lineBeamPos[1].GetPositionX());
+        float maxX = std::max(lineBeamPos[0].GetPositionX(), lineBeamPos[1].GetPositionX());
+        float minY = std::min(lineBeamPos[0].GetPositionY(), lineBeamPos[1].GetPositionY());
+        float maxY = std::max(lineBeamPos[0].GetPositionY(), lineBeamPos[1].GetPositionY());
 
-        targets.clear();
-        targets = tempTargets;
+        targets.remove_if([minX, maxX, minY, maxY](WorldObject const* target) -> bool
+        {
+            return target->GetPositionX() < minX || target->GetPositionX() > maxX
+                || target->GetPositionY() < minY || target->GetPositionY() > maxY;
+        });
     }
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_krosus_fel_beam::FilterTargets, EFFECT_0, TARGET_UNIT_ENEMY_BETWEEN_DEST2);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_krosus_fel_beam::FilterTargets, EFFECT_0, TARGET_UNIT_CONE_ENEMY_24);
     }
 };
 

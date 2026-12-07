@@ -306,7 +306,7 @@ struct npc_blood_storm : public ScriptedAI
 {
     npc_blood_storm(Creature* creature) : ScriptedAI(creature)
     {
-        creature->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        creature->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
     }
 };
 

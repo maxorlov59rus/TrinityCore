@@ -47,7 +47,7 @@ struct boss_thrashbite_the_scornful : public BossAI
     void Reset() override
     {
         _Reset();
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
         _introDone = false;
     }
 
@@ -57,8 +57,8 @@ struct boss_thrashbite_the_scornful : public BossAI
             return;
 
         _introDone = true;
-        me->GetMotionMaster()->MoveJump(ThrashbiteHomePosition, 20.0f, 7.0f, 10.0f);
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
+        me->GetMotionMaster()->MoveJump(EVENT_JUMP, ThrashbiteHomePosition, 20.0f, 7.0f, 10.0f);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
         me->SetHomePosition(ThrashbiteHomePosition);
     }
 
@@ -119,7 +119,7 @@ struct boss_thrashbite_the_scornful : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
@@ -172,10 +172,11 @@ struct npc_gazerax : public ScriptedAI
             events.Repeat(5s, 10s);
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
+    EventMap events;
     InstanceScript* _instance;
 };
 

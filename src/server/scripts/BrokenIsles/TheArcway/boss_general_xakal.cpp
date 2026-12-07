@@ -170,7 +170,7 @@ struct boss_general_xakal_AI : public BossAI
                     case EVENT_SHADOW_SLASH:
                     {
                         Talk(SAY_SHADOW_SLASH);
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0,0, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0,0, true))
                         {
                             me->SetReactState(REACT_PASSIVE);
                             me->AttackStop();
@@ -321,7 +321,7 @@ struct npc_arc_dread_felbat_AI : public ScriptedAI
                 if (action == ACTION_BAT_ATTACK)
                 {
                     me->SetReactState(REACT_AGGRESSIVE);
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                         me->GetMotionMaster()->MoveChase(target);
                 }
             }
@@ -346,7 +346,7 @@ struct npc_arc_dread_felbat_AI : public ScriptedAI
                 }
 
                 if (_isInLand)
-                    DoMeleeAttackIfReady();
+                    me->DoMeleeAttackIfReady();
             }
 
             private:
@@ -379,7 +379,7 @@ struct npc_arc_dread_felbat_AI : public ScriptedAI
                     if (_counter < 5)
                         return;
 
-                    if (Unit* target = GetCaster()->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                    if (Unit* target = GetCaster()->GetAI()->SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                         GetCaster()->CastSpell(target, SPELL_BOMBARDMENT_MISSILE, true);
                 }
 

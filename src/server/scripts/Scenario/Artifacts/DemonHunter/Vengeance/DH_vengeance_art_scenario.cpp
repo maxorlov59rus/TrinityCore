@@ -211,7 +211,7 @@ public:
         {
             if (me->GetEntry() == NPC_SAERA)
                 who->CastSpell(who, 208388); // convers
-            events.RescheduleEvent(EVENT_1, 4000);
+            events.RescheduleEvent(EVENT_1, 4000ms);
             DoCast(215835); // deal damage
         }
         
@@ -249,7 +249,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         
@@ -309,9 +309,9 @@ public:
                     allari->AI()->AttackStart(me);
                 }
             }
-            events.RescheduleEvent(EVENT_1, 10000); // 215925
-            events.RescheduleEvent(EVENT_2, 10000); // add  not repeat
-            events.RescheduleEvent(EVENT_3, 7000); // not repeat
+            events.RescheduleEvent(EVENT_1, 10000ms); // 215925
+            events.RescheduleEvent(EVENT_2, 10000ms); // add  not repeat
+            events.RescheduleEvent(EVENT_3, 7000ms); // not repeat
         }
         
         void JustDied(Unit* who) override
@@ -382,7 +382,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         
@@ -575,7 +575,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
         

@@ -126,7 +126,7 @@ struct boss_overseer_korgus : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 private:
     int random = 0;
@@ -183,6 +183,6 @@ class spell_explosive_burst : public AuraScript
 void AddSC_boss_overseer_korgus()
 {
     RegisterCreatureAI(boss_overseer_korgus);
-    RegisterAuraScript(spell_generic_deadeye);
-    RegisterAuraScript(spell_explosive_burst);
+    RegisterSpellScript(spell_generic_deadeye);
+    RegisterSpellScript(spell_explosive_burst);
 }

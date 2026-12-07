@@ -56,7 +56,7 @@
         // if (Player* player = clicker->ToPlayer())
         // {
             // player->CompletedCriteriaTreeId(CRITERIA_TREE_GATHER_YOUR_FORCES_AND_MOUNT_OLD_K_ZLOTEC);
-            // me->setFaction(player->GetFaction()); 
+            // me->SetFaction(player->GetFaction()); 
             // me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
         // }
     // }
@@ -122,7 +122,7 @@
         // me->SetReactState(REACT_PASSIVE);
         // me->SetCanFly(true);
         // me->SetDisableGravity(true);
-        // me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+        // me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
     // }
 
     // void OnSpellClick(Unit* clicker, bool& /*result*/)
@@ -252,7 +252,7 @@
             // break;
         // }
         // }
-        // DoMeleeAttackIfReady();
+        // me->DoMeleeAttackIfReady();
     // }
 
     // void MoveInLineOfSight(Unit* who) override
@@ -327,7 +327,7 @@
             // break;
         // }
         // }
-        // DoMeleeAttackIfReady();
+        // me->DoMeleeAttackIfReady();
     // }
 
     // void JustDied(Unit* /*killer*/) override
@@ -388,7 +388,7 @@
             // break;
         // }
         // }
-        // DoMeleeAttackIfReady();
+        // me->DoMeleeAttackIfReady();
     // }
 
     // void JustDied(Unit* /*killer*/) override

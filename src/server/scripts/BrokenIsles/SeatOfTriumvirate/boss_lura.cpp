@@ -191,7 +191,7 @@ public:
             }
             if (spellInfo->Id == SPELL_SHIFT)
             {
-                events.RescheduleEvent(EVENT_SHIFT, 15000);
+                events.RescheduleEvent(EVENT_SHIFT, 15000ms);
                 std::list<Creature*> creaList;
                 GetCreatureListWithEntryInGrid(creaList, me, NPC_LURA_VOID_ZONE, 100.0f);
                 for (std::list<Creature*>::iterator itr = creaList.begin(); itr != creaList.end(); ++itr)
@@ -235,7 +235,7 @@ public:
                 });
                 break;
             case 2:
-                if (me->isInCombat())
+                if (me->IsInCombat())
                 {
                     me->AddDelayedEvent(1500, [this] {
                         ++shieldsbreaked;
@@ -248,7 +248,7 @@ public:
                 }
                 break;
             case 3:
-                if (me->isInCombat())
+                if (me->IsInCombat())
                 {
                     me->AddDelayedEvent(1500, [this] {
                         DoCast(SPELL_CALL);
@@ -264,7 +264,7 @@ public:
                 }
                 break;
             case 4:
-                if (me->isInCombat())
+                if (me->IsInCombat())
                 {
                     me->AddDelayedEvent(2000, [this]
                     {
@@ -272,9 +272,9 @@ public:
                         DoCast(me, SPELL_CHANNEL);
                     });
                     if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
-                        events.RescheduleEvent(EVENT_SHIFT, 21000);
+                        events.RescheduleEvent(EVENT_SHIFT, 21000ms);
 
-                    events.RescheduleEvent(EVENT_CADENCE, 25000);
+                    events.RescheduleEvent(EVENT_CADENCE, 25000ms);
                 }
                 break;
             }
@@ -283,7 +283,7 @@ public:
         void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
         {
             if (spellId == SPELL_SELF_STUN && !apply)
-                if (me->isInCombat())
+                if (me->IsInCombat())
                 {
                     if (shieldsbreaked == 1)
                         DoAction(3);
@@ -307,7 +307,7 @@ public:
                 switch (eventId)
                 {
                 case EVENT_BLAST:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 39.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 39.0f, true))
                         if (!me->HasAura(SPELL_SELF_STUN))
                             DoCast(target, SPELL_BLAST, true);
                     events.RescheduleEvent(EVENT_BLAST, urand(10000, 18000));
@@ -321,7 +321,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -484,7 +484,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -505,7 +505,7 @@ public:
         npc_lura_void_portalAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
         }
 
         void IsSummonedBy(Unit* summoner) override
@@ -602,7 +602,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -623,7 +623,7 @@ public:
         npc_lura_spells_targetAI(Creature* creature) : ScriptedAI(creature) 
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
         }
 
         void SpellHit(Unit* caster, const SpellInfo* spell) override
@@ -687,7 +687,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -723,7 +723,7 @@ public:
             Map::PlayerList const &players = me->GetMap()->GetPlayers();
             for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
                 if (Player* player = itr->getSource()->ToPlayer())
-                    if (!player->isGameMaster() && player->isAlive())
+                    if (!player->isGameMaster() && player->IsAlive())
                             PlayerSelector.push_back(player);
                    
             if (PlayerSelector.empty())

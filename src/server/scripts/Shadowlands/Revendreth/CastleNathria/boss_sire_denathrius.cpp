@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright (C) 2021 ShadowCore
 *
 * This program is free software; you can redistribute it and/or modify it
@@ -140,10 +140,10 @@ struct boss_sire_denathrius : public BossAI
     boss_sire_denathrius(Creature* creature) : BossAI(creature, DATA_SIRE_DENATHRIUS) { }
 
 private:
-    bool introConversation;
-    bool intermission;
-    bool stage_two;
-    bool stage_three;
+    bool introConversation = false;
+    bool intermission = false;
+    bool stage_two = false;
+    bool stage_three = false;
 
     void Reset() override
     {
@@ -152,10 +152,10 @@ private:
         me->SetPowerType(POWER_ENERGY);
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 0);
-        me->AddAura(AURA_OVERRIDE_POWER_COLOR_RAGE);
         introConversation = false;
         intermission = false;
         stage_two = false;
+        stage_three = false;
         me->LoadEquipment(2, true);
     }
 
@@ -169,18 +169,18 @@ private:
         return me->FindNearestCreature(NPC_REMORNIA, 250.0f, false);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         events.ScheduleEvent(EVENT_GAIN_ENERGY, 1s);
         events.ScheduleEvent(SPELL_CLEANSING_PAIN, 5s);
         events.ScheduleEvent(SPELL_FEEDING_TIME_MARK, 13s);
         events.ScheduleEvent(SPELL_BLOOD_PRICE_CHANNEL, 20s);
         std::list<Player*> playerList;
-        me->GetPlayerListInGrid(playerList, 100.0f);
+        me->GetPlayerListInGrid(playerList, 100.0f, true);
         for (Player* players : playerList)
         {
-            players->AddAura(SPELL_BURDEN_OF_SIN_PERIODIC_DUMMY);
+            players->AddAura(SPELL_BURDEN_OF_SIN_PERIODIC_DUMMY, players);
             if (Aura* burdenSin = players->GetAura(SPELL_BURDEN_OF_SIN_PERIODIC_DUMMY))
                 burdenSin->SetStackAmount(4);
         }
@@ -216,22 +216,21 @@ private:
             break;
 
         case SPELL_CLEANSING_PAIN:
-            me->AddAura(SPELL_CLEANSING_PAIN_ALLLOW_CAST);
-            DoCastVictim(SPELL_CLEANSING_PAIN, false);
+            me->AddAura(SPELL_CLEANSING_PAIN_ALLLOW_CAST, me);
+            DoCastVictim(SPELL_CLEANSING_PAIN);
             events.Repeat(25s);
             break;
 
         case SPELL_FEEDING_TIME_MARK:
         {
-            if (!IsHeroic() || !IsMythic())
+            if (!IsHeroic() && !IsMythic())
             {
-                UnitList targetList;
-                SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+                std::list<Unit*> targetList;
+                SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
                 for (Unit* targets : targetList)
                 {
                     me->CastSpell(targets, SPELL_FEEDING_TIME_MARK, true);
-                    targets->m_Events.AddEventAtOffset([this, targets]()
-                    {
+                    me->m_Events.AddEventAtOffset([this, targets]()
                     {
                         if (!targets)
                             return;
@@ -242,40 +241,39 @@ private:
                         }
 
                         me->CastSpell(targets, SPELL_FEEDING_TIME_DRAIN_HEALTH, true);
-                    }, Milliseconds(5100));
+                    }, 5100ms);
                 }
             }
             else
             {
-                UnitList targetList;
-                SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+                std::list<Unit*> targetList;
+                SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
                 for (Unit* targets : targetList)
                 {
                     me->AddAura(SPELL_NIGHT_HUNTER_MARK, targets);
-                    targets->m_Events.AddEventAtOffset([this, targets]()
-                    {
+                    me->m_Events.AddEventAtOffset([this, targets]()
                     {
                         if (!targets)
                             return;
 
                         targets->CastSpell(nullptr, SPELL_NIGHT_HUNTER_MISSILE, true);
                         me->CastSpell(targets, SPELL_NIGHT_HUNTER_DAMAGE, true);
-                    }, Milliseconds(6100));
+                    }, 6100ms);
                 }
             }
+            break;
         }
 
         case SPELL_BLOOD_PRICE_CHANNEL:
         {
             me->CastSpell(nullptr, SPELL_BLOOD_PRICE_CHANNEL, false);
             std::list<Player*> playerList;
-            me->GetPlayerListInGrid(playerList, 100.0f);
+            me->GetPlayerListInGrid(playerList, 100.0f, true);
             for (Player* players : playerList)
             {
                 players->GetMotionMaster()->MoveCharge(players->GetPositionX(), players->GetPositionY(), players->GetPositionZ() == 4720.046f, 100.0f);
                 me->AddAura(SPELL_BLOOD_PRICE_IMMOBILIZE, players);
-                players->m_Events.AddEventAtOffset([this, players]()
-                {
+                me->m_Events.AddEventAtOffset([this, players]()
                 {
                     if (!players)
                         return;
@@ -283,14 +281,14 @@ private:
                     me->CastSpell(players, SPELL_BLOOD_PRICE_EFFECT, true);
                     me->CastSpell(players, SPELL_BLOOD_PRICE_DAMAGE, true);
                     me->CastSpell(players, SPELL_BLOOD_PRICE_KNOCKBACK, true);
-                }, Milliseconds(3600));
+                }, 3600ms);
             }
             break;
         }
 
         case SPELL_WRACKING_PAIN:
-            me->AddAura(SPELL_WRACKING_PAIN_ALLOW_CAST);
-            DoCastVictim(SPELL_WRACKING_PAIN, false);
+            me->AddAura(SPELL_WRACKING_PAIN_ALLOW_CAST, me);
+            DoCastVictim(SPELL_WRACKING_PAIN);
             events.Repeat(20s);
             break;
 
@@ -306,23 +304,22 @@ private:
             break;
 
         case SPELL_SHATTERING_PAIN_TRIGGER:
-            me->AddAura(SPELL_SHATTERING_PAIN_ALLOW_CAST);
+            me->AddAura(SPELL_SHATTERING_PAIN_ALLOW_CAST, me);
             me->CastSpell(nullptr, SPELL_SHATTERING_PAIN_TRIGGER);
             if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 25.0f, true))
             {
                 me->CastSpell(target, SPELL_SHATTERING_PAIN_DAMAGE, true);
                 me->m_Events.AddEventAtOffset([this]()
                 {
-                {
                     me->CastSpell(nullptr, SPELL_SHATTERING_PAIN_DAMAGE_KNOCK, true);
-                }, Milliseconds(3100));
+                }, 3100ms);
             }
             events.Repeat(25s);
             break;
 
         case SPELL_FATAL_FINESSE_PERIODIC_DAMAGE:
-            UnitList targetList;
-            SelectTargetList(targetList, (urand(3, 4)), SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, (urand(3, 4)), SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->AddAura(SPELL_FATAL_FINESSE_PERIODIC_DAMAGE, targets);
@@ -330,13 +327,12 @@ private:
                 {
                     me->m_Events.AddEventAtOffset([this, targets]()
                     {
-                    {
                         if (!targets)
                             return;
 
                         me->CastSpell(targets, SPELL_SMOLDERING_IRE_CREATE_AT, true);
                         me->CastSpell(targets, SPELL_SMOLDERING_IRE_CREATE_AT_2, true);
-                    }, Milliseconds(19000));
+                    }, 19000ms);
                 }
             }
             events.Repeat(30s);
@@ -357,8 +353,9 @@ private:
                 remornia->NearTeleportTo(-1925.044f, -9357.142f, 4338.889f, false);
                 remornia->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE));
                 remornia->SetReactState(REACT_AGGRESSIVE);
-                remornia->SetInCombatWithZone();
-                instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, remornia);
+                if (Unit* victim = remornia->AI()->SelectTarget(SelectTargetMethod::MaxThreat, 0, 200.0f, true))
+                    remornia->EngageWithTarget(victim);
+                me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, remornia);
                 remornia->AI()->DoAction(ACTION_REMORNIA_EVENTS);
             }
             me->NearTeleportTo(-1925.044f, -9357.142f, 4338.889f, false);
@@ -375,12 +372,11 @@ private:
             me->SummonCreature(NPC_CRIMSON_CABALIST, cabalistFourPos, TEMPSUMMON_MANUAL_DESPAWN);
             me->m_Events.AddEventAtOffset([this]()
             {
-            {
                 if (!IsMythic())
                     return;
 
                 me->AI()->DoAction(ACTION_INIT_NIGHTCLOAK);
-            }, Milliseconds(5000));
+            }, 5000ms);
             break;
         }
 
@@ -407,7 +403,7 @@ private:
 
     void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) { }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override 
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo = nullptr*/) override 
     { 
         if (me->HealthBelowPct(70) && !intermission)
         {
@@ -422,23 +418,21 @@ private:
             me->CastSpell(nullptr, SPELL_MARCH_OF_THE_PENITENT_SEND_EVENT, false);
             me->m_Events.AddEventAtOffset([this]()
             {
-            {
                 me->AI()->DoAction(ACTION_INIT_PHASE_2);
-            }, Milliseconds(16000));
+            }, 16000ms);
             std::list<Player*> playerList;
-            me->GetPlayerListInGrid(playerList, 100.0f);
+            me->GetPlayerListInGrid(playerList, 100.0f, true);
             for (Player* players : playerList)
             {
                 players->AddUnitState(UNIT_STATE_LOST_CONTROL);
                 players->SetWalk(true);
                 players->GetMotionMaster()->MovePoint(1, -1901.589f, -9357.918f, 4672.623f);
-                players->m_Events.AddEventAtOffset([this, players]()
+                me->m_Events.AddEventAtOffset([this, players]()
                 {
-                {                    
                     players->NearTeleportTo(-1901.375f, -9358.053f, 4671.578f, false);
                     players->ClearUnitState(UNIT_STATE_LOST_CONTROL);
                     players->SetWalk(false);
-                }, Milliseconds(15000));
+                }, 15000ms);
             }
         }
         if (me->HealthBelowPct(40) && !stage_three)
@@ -450,7 +444,7 @@ private:
     }
     void MovementInform(uint32 type, uint32 point) override { }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override 
+    void OnSpellCast(SpellInfo const* spellInfo) override 
     { 
         switch (spellInfo->Id)
         {
@@ -460,22 +454,21 @@ private:
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 25.0f, true))
                 {
                     remornia->CastSpell(target, SPELL_RAVAGE_CAST_DUMMY, false);
-                    remornia->m_Events.AddEventAtOffset([this, remornia, target]()
-                    {
+                    me->m_Events.AddEventAtOffset([this, remornia, target]()
                     {
                         if (!remornia)
                             return;
 
                         remornia->RemoveAura(SPELL_DESOLATION_CREATE_AT);
                         remornia->CastSpell(target, SPELL_DESOLATION_CREATE_AT, true);                        
-                    }, Milliseconds(6100));
+                    }, 6100ms);
                 }
             }
             break;
         
         case SPELL_COMMAND_MASSACRE:
         {
-            me->DespawnCreaturesInArea(600601, 100.0f);
+            summons.DespawnEntry(600601);
             for (uint8 i = 0; i < 12; i++)
             {
                 me->SummonCreature(600601, me->GetRandomNearPosition(30.0f), TEMPSUMMON_MANUAL_DESPAWN);
@@ -503,14 +496,14 @@ private:
         me->RemoveAllAreaTriggers();
         me->NearTeleportTo(me->GetHomePosition());
         if (Creature* remornia = GetRemornia())
-            instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, remornia);
-        me->DespawnCreaturesInArea(NPC_ECHO_OF_SIN, 125.0f);
-        me->DespawnCreaturesInArea(NPC_CRIMSON_CABALIST, 125.0f);
-        me->DespawnCreaturesInArea(NPC_LADY_SINSEAR, 125.0f);
-        me->DespawnCreaturesInArea(NPC_LORD_EVERSHADE, 125.0f);
-        me->DespawnCreaturesInArea(NPC_BARON_DUSKHOLLOW, 125.0f);
-        me->DespawnCreaturesInArea(NPC_COUNTESS_GLOOMVEIL, 125.0f);
-        me->DespawnCreaturesInArea(600601, 125.0f);
+            me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, remornia);
+        summons.DespawnEntry(NPC_ECHO_OF_SIN);
+        summons.DespawnEntry(NPC_CRIMSON_CABALIST);
+        summons.DespawnEntry(NPC_LADY_SINSEAR);
+        summons.DespawnEntry(NPC_LORD_EVERSHADE);
+        summons.DespawnEntry(NPC_BARON_DUSKHOLLOW);
+        summons.DespawnEntry(NPC_COUNTESS_GLOOMVEIL);
+        summons.DespawnEntry(600601);
         _DespawnAtEvade();
     }
 
@@ -519,7 +512,7 @@ private:
         _JustDied();
         me->RemoveAllAreaTriggers();
         if (Creature* remornia = GetRemornia())
-            instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, remornia);
+            me->GetInstanceScript()->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, remornia);
     }
 };
 
@@ -528,7 +521,7 @@ struct at_massacre_line : public AreaTriggerAI
 {
     at_massacre_line(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         if (at->GetCaster())
             at->GetCaster()->CastSpell(at->GetCaster(), SPELL_MASSACRE_CREATE_WEAPON_AT, true);
@@ -540,26 +533,35 @@ struct at_massacre : public AreaTriggerAI
 {
     at_massacre(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(5000);
-        at->SetPeriodicProcTimer(250);
-        at->GetCaster()->m_Events.AddEventAtOffset([this]()
+        AreaTrigger* areaTrigger = at;
+        at->GetCaster()->m_Events.AddEventAtOffset([areaTrigger]()
         {
-        {
-            Position castPos = at->GetCaster()->GetPosition();
-            at->MovePosition(castPos, 60.0f, 0.0f);
-            at->SetDestination(castPos, 6000);
-        }, Milliseconds(1500));
+            Unit* caster = areaTrigger->GetCaster();
+            if (!caster)
+                return;
+
+            Position castPos = caster->GetPosition();
+            areaTrigger->MovePosition(castPos, 60.0f, 0.0f);
+            std::vector<G3D::Vector3> points;
+            points.emplace_back(areaTrigger->GetPositionX(), areaTrigger->GetPositionY(), areaTrigger->GetPositionZ());
+            points.emplace_back(castPos.GetPositionX(), castPos.GetPositionY(), castPos.GetPositionZ());
+            areaTrigger->InitSplines(points, 6000);
+        }, 1500ms);
     }
 
-    void OnPeriodicProc() override
+    void OnUpdate(uint32 /*diff*/) override
     {
-        VALIDATE_CASTER();
-        GuidUnorderedSet const& getPlayers = at->GetInsidePlayers();
-        if (Unit* target = ObjectAccessor::GetUnit(*caster, *getPlayers.begin()))
-            if (target->IsPlayer() && target != caster)
-                at->GetCaster()->Kill(target, true);
+        Unit* caster = at->GetCaster();
+        if (!caster)
+            return;
+
+        for (ObjectGuid const& guid : at->GetInsideUnits())
+            if (Unit* target = ObjectAccessor::GetUnit(*caster, guid))
+                if (target->IsPlayer() && target != caster)
+                    Unit::Kill(caster, target, true);
     }
 };
 
@@ -568,7 +570,7 @@ struct at_desolation : public AreaTriggerAI
 {
     at_desolation(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(360000);
     }
@@ -582,7 +584,7 @@ struct at_desolation : public AreaTriggerAI
             at->GetCaster()->CastSpell(target, SPELL_DESOLATION_AT_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;
@@ -600,24 +602,23 @@ struct npc_remornia : public ScriptedAI
     void Reset() override
     {
         me->CanFly();
-        me->SetFlying(true);
+        me->SetCanFly(true);
         me->SetReactState(REACT_PASSIVE);
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE));
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE));
         me->SetObjectScale(4.5f);
     }
 
-    void ExecuteEvent(uint32 eventId) override
+    void ExecuteEvent(uint32 eventId)
     {
         switch (eventId)
         {
         case SPELL_IMPALE_MARK:
-            UnitList targetList;
-            SelectTargetList(targetList, (urand(3, 4)), SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, (urand(3, 4)), SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(targets, SPELL_IMPALE_MARK, true);
-                targets->m_Events.AddEventAtOffset([this, targets]()
-                {
+                me->m_Events.AddEventAtOffset([this, targets]()
                 {
                     if (!targets)
                         return;
@@ -628,23 +629,34 @@ struct npc_remornia : public ScriptedAI
 
                     if (IsHeroic() || IsMythic())
                         me->CastSpell(targets, SPELL_RANCOR_CREATE_AREATRIGGER, true);
-                }, Milliseconds(6100));
+                }, 6100ms);
             }
             events.Repeat(25s);
             break;
         }
     }
 
-    void DoAction(int32 action)
+    void UpdateAI(uint32 diff) override
+    {
+        events.Update(diff);
+
+        while (uint32 eventId = events.ExecuteEvent())
+            ExecuteEvent(eventId);
+    }
+
+    void DoAction(int32 action) override
     {
         switch (action)
         {
         case ACTION_REMORNIA_EVENTS:
-            me->AddAura(SPELL_CARNAGE);
+            me->AddAura(SPELL_CARNAGE, me);
             events.ScheduleEvent(SPELL_IMPALE_MARK, 10s);
             break;
         }
     }
+
+private:
+    EventMap events;
 };
 
 //169813
@@ -652,21 +664,20 @@ struct npc_hand_of_destruction : public ScriptedAI
 {
     npc_hand_of_destruction(Creature* c) : ScriptedAI(c) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        if (instance)
+        if (InstanceScript* instance = me->GetInstanceScript())
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
         me->m_Events.AddEventAtOffset([this]()
         {
-        {
             me->CastSpell(nullptr, SPELL_HAND_OF_DESTRUCTION_DAMAGE, true);
             me->DespawnOrUnsummon();
-        }, Milliseconds(6000));
+        }, 6000ms);
     }
 
-    void JustDied(Unit* summoner) override
+    void JustDied(Unit* /*killer*/) override
     {
-        if (instance)
+        if (InstanceScript* instance = me->GetInstanceScript())
             instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
     }
 };
@@ -676,12 +687,12 @@ struct npc_crimson_cabalist : public ScriptedAI
 {
     npc_crimson_cabalist(Creature* c) : ScriptedAI(c) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         me->CastSpell(nullptr, SPELL_CRIMSON_CHORUS, false);
     }
 
-    void JustDied(Unit* summoner) override
+    void JustDied(Unit* /*killer*/) override
     {
         if (IsHeroic() || IsMythic())
             me->CastSpell(nullptr, SPELL_CRESCENDO_MISSILE, true);
@@ -693,7 +704,7 @@ struct npc_sinister_reflection : public ScriptedAI
 {
     npc_sinister_reflection(Creature* c) : ScriptedAI(c) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         return;
     }
@@ -744,7 +755,7 @@ struct npc_echo_of_sin : public ScriptedAI
 {
     npc_echo_of_sin(Creature* c) : ScriptedAI(c) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         SetCombatMovement(false);
         me->SetReactState(REACT_PASSIVE);
@@ -757,7 +768,7 @@ struct at_rancor : public AreaTriggerAI
 {
     at_rancor(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(60000);
     }
@@ -771,7 +782,7 @@ struct at_rancor : public AreaTriggerAI
             at->GetCaster()->CastSpell(target, SPELL_RANCOR_AT_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;
@@ -816,7 +827,7 @@ class aura_nathrian_hymn : public AuraScript
 
     void OnTick(AuraEffect const* auraEff)
     {
-        if (GetCaster())
+        if (!GetCaster())
             return;
 
         switch (GetCaster()->GetEntry())
@@ -852,7 +863,7 @@ class aura_burden_sin : public AuraScript
 
     void OnTick(AuraEffect const* auraEff)
     {
-        if (GetCaster() || GetTarget())
+        if (!GetCaster() || !GetTarget())
             return;
 
         GetCaster()->CastSpell(GetTarget(), SPELL_BURDEN_OF_SIN_DAMAGE, true);
@@ -871,7 +882,7 @@ class aura_painful_memories : public AuraScript
 
     void OnApply(AuraEffect const* /*p_AurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        if (GetCaster())
+        if (!GetCaster())
             return;
 
         GetCaster()->CastSpell(nullptr, SPELL_PAINFUL_MEMORIES_DAMAGE, true);
@@ -898,7 +909,7 @@ void AddSC_boss_sire_denathrius()
     RegisterSpellScript(spell_wracking_pain);
     RegisterAreaTriggerAI(at_rancor);
     RegisterCreatureAI(npc_nightcloak);
-    RegisterAuraScript(aura_nathrian_hymn);
-    RegisterAuraScript(aura_burden_sin);
-    RegisterAuraScript(aura_painful_memories);
+    RegisterSpellScript(aura_nathrian_hymn);
+    RegisterSpellScript(aura_burden_sin);
+    RegisterSpellScript(aura_painful_memories);
 }

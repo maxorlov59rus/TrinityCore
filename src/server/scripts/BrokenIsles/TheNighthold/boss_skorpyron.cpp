@@ -17,6 +17,7 @@
 #include "ObjectMgr.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
+#include "DB2Structure.h"
 #include "SpellAuras.h"
 #include "SpellAuraEffects.h"
 #include "SpellScript.h"
@@ -35,6 +36,7 @@
 #include "ObjectAccessor.h"
 #include "MotionMaster.h"
 #include "TemporarySummon.h"
+#include "WaypointDefines.h"
 #include "CreatureAIImpl.h"
 
 class PlaySpellVisualEvent : public BasicEvent
@@ -45,7 +47,7 @@ public:
     bool Execute(uint64 /*time*/, uint32 /*diff*/)
     {
         if (_caster && _target && _caster->IsInWorld() && _target->IsInWorld())
-			_caster->SendPlaySpellVisual(_target->GetGUID(), _spellVisualId, 0.f, 0.f, 40.0f, false);
+			_caster->SendPlaySpellVisual(_target, _spellVisualId, 0, 0, 40.0f);
 
         return true;
     }
@@ -64,7 +66,13 @@ public:
     bool Execute(uint64 /*time*/, uint32 /*diff*/)
     {
         if (_scorpid && _scorpid->IsInWorld())
-            _scorpid->GetMotionMaster()->MoveSmoothPath(1, _points, false);
+        {
+            WaypointPath path;
+            uint32 nodeId = 1;
+            for (auto const& p : _points)
+                path.Nodes.push_back({ nodeId++, p.x, p.y, p.z });
+            _scorpid->GetMotionMaster()->MovePath(path, false);
+        }
         return true;
     }
 
@@ -161,17 +169,17 @@ public:
             _calcTime = 0;
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
-            _EnterCombat();
+            _JustEngagedWith(who);
             instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
             me->RemoveAura(SPELL_CHITINOUS_EXOSKELETON_VISUAL);
-            me->CastCustomSpell(SPELL_CHITINOUS_EXOSKELETON, SPELLVALUE_AURA_STACK, 25, me, TRIGGERED_FULL_MASK);
+            me->CastSpell(me, SPELL_CHITINOUS_EXOSKELETON, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_AURA_STACK, 25));
             DoCastSelf(SPELL_POWER_PERIODIC, true);
-            events.ScheduleEvent(EVENT_ARCANOSLASH, 5000);
-            events.ScheduleEvent(EVENT_SUMMON_SCORPIDS, 3000);
-            events.ScheduleEvent(EVENT_FOCUSED_BLAST, 13000);
-            events.ScheduleEvent(EVENT_CALL_OF_THE_SCORPID, 20000);
+            events.ScheduleEvent(EVENT_ARCANOSLASH, 5000ms);
+            events.ScheduleEvent(EVENT_SUMMON_SCORPIDS, 3000ms);
+            events.ScheduleEvent(EVENT_FOCUSED_BLAST, 13000ms);
+            events.ScheduleEvent(EVENT_CALL_OF_THE_SCORPID, 20000ms);
         }
 
         void EnterEvadeMode(EvadeReason /*why*/) override
@@ -188,10 +196,10 @@ public:
             instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
             if (instance->GetData(DATA_CAGE_REMATCH) == DONE)
                 if (AchievementEntry const* achievementEntry = sAchievementStore.LookupEntry(ACHIEVEMENT_CAGE_REMATCH))
-                    instance->DoCompletedAchievement(achievementEntry);
+                    instance->DoUpdateCriteria(CriteriaType::EarnAchievement, achievementEntry->ID);
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             float healthPctDamage = 100.0f * (me->GetHealth() - damage) / me->GetMaxHealth(); // Heath pct after taken damage
             uint8 roundedValue;
@@ -216,11 +224,11 @@ public:
                     {
                         events.Reset();
                         DoCastSelf(SPELL_EXOSKELETAL_VULNERABILITY, true);
-                        me->CastCustomSpell(SPELL_CHITINOUS_EXOSKELETON, SPELLVALUE_AURA_STACK, 25, me, TRIGGERED_NONE);
-                        events.ScheduleEvent(EVENT_INFUSED_EXOSKELETON, 15000);
-                        events.ScheduleEvent(EVENT_ARCANOSLASH, 16000);
-                        events.ScheduleEvent(EVENT_FOCUSED_BLAST, 19000);
-                        events.ScheduleEvent(EVENT_CALL_OF_THE_SCORPID, 29000);
+                        me->CastSpell(me, SPELL_CHITINOUS_EXOSKELETON, CastSpellExtraArgs(TRIGGERED_NONE).AddSpellMod(SPELLVALUE_AURA_STACK, 25));
+                        events.ScheduleEvent(EVENT_INFUSED_EXOSKELETON, 15000ms);
+                        events.ScheduleEvent(EVENT_ARCANOSLASH, 16000ms);
+                        events.ScheduleEvent(EVENT_FOCUSED_BLAST, 19000ms);
+                        events.ScheduleEvent(EVENT_CALL_OF_THE_SCORPID, 29000ms);
                     }
                 }
         }
@@ -255,9 +263,13 @@ public:
                 auto itr = _scorpidsSummonMap.find(summon->GetGUID());
                 if (itr != _scorpidsSummonMap.end())
                 {
-                    if (auto crystallineScorpid = me->SummonCreature(NPC_CRYSTALLINE_SCORPID, scorpidSpawnPosition, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000))
+                    if (auto crystallineScorpid = me->SummonCreature(NPC_CRYSTALLINE_SCORPID, scorpidSpawnPosition, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10s))
                     {
-                        crystallineScorpid->GetMotionMaster()->MoveSmoothPath(1, itr->second, false);
+                        WaypointPath path;
+                        uint32 nodeId = 1;
+                        for (auto const& p : itr->second)
+                            path.Nodes.push_back({ nodeId++, p.x, p.y, p.z });
+                        crystallineScorpid->GetMotionMaster()->MovePath(path, false);
                         _scorpidsSummonMap[crystallineScorpid->GetGUID()] = itr->second;
                         _scorpidsSummonMap.erase(itr);
                     }
@@ -281,35 +293,35 @@ public:
                 {
                 case EVENT_ARCANOSLASH:
                     DoCastSelf(SPELL_ARCANOSLASH_PERIODIC, true);
-                    events.ScheduleEvent(EVENT_ARCANOSLASH, 12000);
+                    events.ScheduleEvent(EVENT_ARCANOSLASH, 12000ms);
                     break;
                 case EVENT_SUMMON_SCORPIDS:
                     for (auto itr : scorpidsPath)
                     {
-                        if (auto crystallineScorpid = me->SummonCreature(NPC_CRYSTALLINE_SCORPID, scorpidSpawnPosition, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000))
+                        if (auto crystallineScorpid = me->SummonCreature(NPC_CRYSTALLINE_SCORPID, scorpidSpawnPosition, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10s))
                         {
                             ++_calcTime;
                             _scorpidsSummonMap[crystallineScorpid->GetGUID()] = itr;
-                            crystallineScorpid->m_Events.AddEvent(new MoveSmoothPathEvent(crystallineScorpid, itr), crystallineScorpid->m_Events.CalculateTime(250 * _calcTime));
+                            crystallineScorpid->m_Events.AddEvent(new MoveSmoothPathEvent(crystallineScorpid, itr), crystallineScorpid->m_Events.CalculateTime(Milliseconds(250 * _calcTime)));
                         }
                     }
                     break;
                 case EVENT_FOCUSED_BLAST:
-                    if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                    if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                         if (auto crystalTail = me->GetVehicleKit()->GetPassenger(0))
                         {
                             me->SetReactState(REACT_PASSIVE);
                             me->AttackStop();
-                            me->SetFacingTo(me->GetAngle(target));
+                            me->SetFacingToObject(target);
                             DoCast(target, SPELL_FOCUSED_BLAST);
                             Talk(SAY_FOCUSED_BLAST);
-                            events.ScheduleEvent(EVENT_FOCUSED_BLAST, 30000);
+                            events.ScheduleEvent(EVENT_FOCUSED_BLAST, 30000ms);
                             for (uint8 I = 0; I < 24; ++I)
                             {
                                 if ((I + 1) % 2 == 0)
-                                    me->m_Events.AddEvent(new PlaySpellVisualEvent(me, crystalTail, SPELL_VISUAL_FOCUSED_BLAST_5), me->m_Events.CalculateTime(I * 100));
+                                    me->m_Events.AddEvent(new PlaySpellVisualEvent(me, crystalTail, SPELL_VISUAL_FOCUSED_BLAST_5), me->m_Events.CalculateTime(Milliseconds(I * 100)));
                                 else
-                                    me->m_Events.AddEvent(new PlaySpellVisualEvent(me, crystalTail, SPELL_VISUAL_FOCUSED_BLAST_4), me->m_Events.CalculateTime(I * 100));
+                                    me->m_Events.AddEvent(new PlaySpellVisualEvent(me, crystalTail, SPELL_VISUAL_FOCUSED_BLAST_4), me->m_Events.CalculateTime(Milliseconds(I * 100)));
                             }
                         }
                     break;
@@ -318,13 +330,13 @@ public:
                     break;
                 case EVENT_CALL_OF_THE_SCORPID:
                     DoCastSelf(SPELL_CALL_OF_THE_SCORPID_PACK_SELECT);
-                    events.ScheduleEvent(EVENT_CALL_OF_THE_SCORPID, 20000);
+                    events.ScheduleEvent(EVENT_CALL_OF_THE_SCORPID, 20000ms);
                     break;
                 default:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -349,7 +361,7 @@ public:
     {
         npc_crystalline_shardAI(Creature* creature) : ScriptedAI(creature) { }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             _ownerGuid = summoner->GetGUID();
             DoCastSelf(SPELL_CRYSTALLINE_FRAGMENTS_AREATRIGGER);
@@ -368,7 +380,7 @@ public:
             {
             case ACTION_CRYSTALLINE_FRAGMENTS_DESTROY:
                 me->SendPlaySpellVisualKit(SPELL_VISUAL_DESTROY_BY_SHOCKWAVE, 4, 500);
-                me->DespawnOrUnsummon(500);
+                me->DespawnOrUnsummon(500ms);
                 break;
             default:
                 break;
@@ -401,7 +413,7 @@ public:
     {
         npc_arcane_tetherAI(Creature* creature) : ScriptedAI(creature) { }
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* summoner) override
         {
             _ownerGuid = summoner->GetGUID();
             DoCastSelf(SPELL_ARCANE_TETHER_SUMMON_VISUAL);
@@ -435,7 +447,9 @@ public:
     {
         npc_crystalline_scorpidAI(Creature* creature) : ScriptedAI(creature) { }
 
-        void IsSummonedBy(Unit* /*summoner*/) override
+        EventMap events;
+
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCastSelf(SPELL_SHROUDED);
         }
@@ -449,10 +463,10 @@ public:
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.ScheduleEvent(EVENT_ENERGY_SURGE, urand(1000, 4000));
-            events.ScheduleEvent(EVENT_BOON_OF_THE_SCORPID, 10000);
+            events.ScheduleEvent(EVENT_ENERGY_SURGE, Milliseconds(urand(1000, 4000)));
+            events.ScheduleEvent(EVENT_BOON_OF_THE_SCORPID, 10000ms);
         }
 
         void MovementInform(uint32 /*uiType*/, uint32 uiPointId)
@@ -477,17 +491,17 @@ public:
                 {
                 case EVENT_ENERGY_SURGE:
                     DoCastVictim(SPELL_ENERGY_SURGE);
-                    events.ScheduleEvent(EVENT_ENERGY_SURGE, urand(4000, 5000));
+                    events.ScheduleEvent(EVENT_ENERGY_SURGE, Milliseconds(urand(4000, 5000)));
                     break;
                 case EVENT_BOON_OF_THE_SCORPID:
                     DoCastSelf(SPELL_BOON_OF_THE_SCORPID, true);
-                    events.ScheduleEvent(EVENT_BOON_OF_THE_SCORPID, 8000);
+                    events.ScheduleEvent(EVENT_BOON_OF_THE_SCORPID, 8000ms);
                     break;
                 default:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -499,346 +513,301 @@ public:
 
 // 204277 - Power
 // 7.1.5
+class spell_skorpyron_power_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_skorpyron_power_AuraScript);
 
-    class spell_skorpyron_power_AuraScript : public AuraScript
+    bool Load()
     {
-        PrepareAuraScript(spell_skorpyron_power_AuraScript);
-
-        bool Load()
-        {
-            return GetCaster() && GetCaster()->ToCreature();
-        }
-
-        void HandlePeriodic(AuraEffect const* /*aurEff*/)
-        {
-            Creature* caster = GetCaster()->ToCreature();
-            if (!caster)
-                return;
-
-            caster->ModifyPower(POWER_ENERGY, 2);
-            if (caster->GetPowerPct(POWER_ENERGY) == 100)
-                caster->AI()->DoAction(ACTION_EXOSKELETAL_VULNERABILITY);
-        }
-
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_power_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    {
+        return GetCaster() && GetCaster()->ToCreature();
     }
+
+    void HandlePeriodic(AuraEffect const* /*aurEff*/)
+    {
+        Creature* caster = GetCaster()->ToCreature();
+        if (!caster)
+            return;
+
+        caster->ModifyPower(POWER_ENERGY, 2);
+        if (caster->GetPowerPct(POWER_ENERGY) == 100)
+            caster->AI()->DoAction(ACTION_EXOSKELETAL_VULNERABILITY);
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_power_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
 
 // 205200 - Arcanoslash Periodic
 // 7.1.5
+class spell_skorpyron_arcanoslash_periodic_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_skorpyron_arcanoslash_periodic_AuraScript);
 
-    class spell_skorpyron_arcanoslash_periodic_AuraScript : public AuraScript
+    bool Load()
     {
-        PrepareAuraScript(spell_skorpyron_arcanoslash_periodic_AuraScript);
-
-        bool Load()
-        {
-            return GetCaster() && GetCaster()->ToCreature();
-        }
-
-        void HandlePeriodic(AuraEffect const* /*aurEff*/)
-        {
-            if (Creature* caster = GetCaster()->ToCreature())
-                if (Unit* target = caster->AI()->SelectTarget(SELECT_TARGET_TOPAGGRO))
-                    caster->CastSpell(target, SPELL_ARCANOSLASH_DAMAGE);
-        }
-
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_arcanoslash_periodic_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    {
+        return GetCaster() && GetCaster()->ToCreature();
     }
+
+    void HandlePeriodic(AuraEffect const* /*aurEff*/)
+    {
+        if (Creature* caster = GetCaster()->ToCreature())
+            if (Unit* target = caster->AI()->SelectTarget(SelectTargetMethod::MaxThreat))
+                caster->CastSpell(target, SPELL_ARCANOSLASH_DAMAGE);
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_arcanoslash_periodic_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
 
 // 204275 - Arcanoslash Damage
 // 7.1.5
+class spell_skorpyron_arcanoslash_damage_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_skorpyron_arcanoslash_damage_SpellScript);
 
-    class spell_skorpyron_arcanoslash_damage_SpellScript : public SpellScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareSpellScript(spell_skorpyron_arcanoslash_damage_SpellScript);
+        return ValidateSpellInfo
+        ({
+            SPELL_ARCANE_TETHER_DEBUFF,
+            SPELL_ARCANE_TETHER_SUMMON
+        });
+    }
 
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo
-            ({
-                SPELL_ARCANE_TETHER_DEBUFF,
-                SPELL_ARCANE_TETHER_SUMMON
-            });
-        }
-
-        void HandleHitTarget(SpellEffIndex /*effIndex*/)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
+    void HandleHitTarget(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
 
 
-            if (target->ToPlayer() && target->ToPlayer()->GetRoleForGroup() == ROLE_TANK)
+        if (Player* player = target->ToPlayer())
+        if (ChrSpecializationEntry const* chrSpec = player->GetPrimarySpecializationEntry())
+            if (chrSpec->GetRole() == ChrSpecializationRole::Tank)
             {
                 target->CastSpell(target, SPELL_ARCANE_TETHER_DEBUFF, true);
                 target->CastSpell(target, SPELL_ARCANE_TETHER_SUMMON, true);
             }
-        }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(spell_skorpyron_arcanoslash_damage_SpellScript::HandleHitTarget, EFFECT_ALL, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-    };
-
-    {
     }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_skorpyron_arcanoslash_damage_SpellScript::HandleHitTarget, EFFECT_ALL, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
 
 // 204531 - Arcane Tether Periodic Damage
 // 7.1.5
+class spell_skorpyron_arcane_tether_periodic_damage_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_skorpyron_arcane_tether_periodic_damage_AuraScript);
 
-    class spell_skorpyron_arcane_tether_periodic_damage_AuraScript : public AuraScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareAuraScript(spell_skorpyron_arcane_tether_periodic_damage_AuraScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo
-            ({
-                SPELL_ARCANE_TETHER_VISUAL_CHAIN,
-                SPELL_ARCANE_TETHER_DAMAGE
-            });
-        }
-
-        void HandlePeriodic(AuraEffect const* /*aurEff*/)
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            if (caster->HasAura(SPELL_ARCANE_TETHER_VISUAL_CHAIN))
-                caster->CastSpell(caster, SPELL_ARCANE_TETHER_DAMAGE, true);
-            else
-                Remove();
-        }
-
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_arcane_tether_periodic_damage_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    {
+        return ValidateSpellInfo
+        ({
+            SPELL_ARCANE_TETHER_VISUAL_CHAIN,
+            SPELL_ARCANE_TETHER_DAMAGE
+        });
     }
+
+    void HandlePeriodic(AuraEffect const* /*aurEff*/)
+    {
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        if (caster->HasAura(SPELL_ARCANE_TETHER_VISUAL_CHAIN))
+            caster->CastSpell(caster, SPELL_ARCANE_TETHER_DAMAGE, true);
+        else
+            Remove();
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_arcane_tether_periodic_damage_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
 
 // 211659 - Arcane Tether Damage
 // 7.1.5
+class spell_skorpyron_arcane_tether_damage_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_skorpyron_arcane_tether_damage_SpellScript);
 
-    class spell_skorpyron_arcane_tether_damage_SpellScript : public SpellScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareSpellScript(spell_skorpyron_arcane_tether_damage_SpellScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo({ SPELL_ARCANE_TETHER_DEBUFF });
-        }
-
-        void HandleHitTarget(SpellEffIndex /*effIndex*/)
-        {
-            if (Unit* caster = GetCaster())
-                if (Aura* arcaneTether = caster->GetAura(SPELL_ARCANE_TETHER_DEBUFF))
-                    SetHitDamage(GetHitDamage() * arcaneTether->GetStackAmount());
-        }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(spell_skorpyron_arcane_tether_damage_SpellScript::HandleHitTarget, EFFECT_ALL, SPELL_EFFECT_SCHOOL_DAMAGE);
-        }
-    };
-
-    {
+        return ValidateSpellInfo({ SPELL_ARCANE_TETHER_DEBUFF });
     }
+
+    void HandleHitTarget(SpellEffIndex /*effIndex*/)
+    {
+        if (Unit* caster = GetCaster())
+            if (Aura* arcaneTether = caster->GetAura(SPELL_ARCANE_TETHER_DEBUFF))
+                SetHitDamage(GetHitDamage() * arcaneTether->GetStackAmount());
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_skorpyron_arcane_tether_damage_SpellScript::HandleHitTarget, EFFECT_ALL, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
 
 // 204371 - Call of the Scorpid Pack Select
 // 7.1.5
+class spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript);
 
-    class spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript : public SpellScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareSpellScript(spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo
-            ({
-                SPELL_SHROUDED,
-                SPELL_AVAILABLE,
-                SPELL_CALL_OF_THE_SCORPID_MISSLE,
-                SPELL_CALL_OF_THE_SCORPID
-            });
-        }
-
-        void HandleAreaSelect(std::list<WorldObject*>& targets)
-        {
-            for (auto itr : targets)
-                nearestScorpids.push_back(itr);
-
-            targets.remove_if([](WorldObject* obj)
-            {
-                Creature* scorpid = obj->ToCreature();
-                if (!scorpid)
-                    return true;
-
-                std::list<Creature*>nearestScorpids;
-                scorpid->GetCreatureListWithEntryInGrid(nearestScorpids, NPC_CRYSTALLINE_SCORPID, 30.0f);
-                nearestScorpids.remove_if(Trinity::UnitAuraCheck(false, SPELL_AVAILABLE));
-                if (nearestScorpids.empty() || nearestScorpids.size() < 5)
-                    return true;
-                return false;
-            });
-
-            if (!targets.empty())
-                targets.resize(1);
-            else
-            {
-                for (auto itr : nearestScorpids)
-                    targets.push_back(itr);
-                packsAbsent = true;
-            }
-        }
-
-        void HandleHitTarget(SpellEffIndex /*effIndex*/)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
-
-            if (!packsAbsent)
-                caster->CastSpell(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), SPELL_CALL_OF_THE_SCORPID_MISSLE, false);
-            else
-                caster->CastSpell(target, SPELL_CALL_OF_THE_SCORPID);
-        }
-
-        std::list<WorldObject*>nearestScorpids;
-        bool packsAbsent = false;
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript::HandleAreaSelect, EFFECT_0, TARGET_UNIT_SRC_AREA_ENTRY);
-            OnEffectHitTarget += SpellEffectFn(spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_DUMMY);
-        }
-    };
-
-    {
+        return ValidateSpellInfo
+        ({
+            SPELL_SHROUDED,
+            SPELL_AVAILABLE,
+            SPELL_CALL_OF_THE_SCORPID_MISSLE,
+            SPELL_CALL_OF_THE_SCORPID
+        });
     }
+
+    void HandleAreaSelect(std::list<WorldObject*>& targets)
+    {
+        for (auto itr : targets)
+            nearestScorpids.push_back(itr);
+
+        targets.remove_if([](WorldObject* obj)
+        {
+            Creature* scorpid = obj->ToCreature();
+            if (!scorpid)
+                return true;
+
+            std::list<Creature*>nearestScorpids;
+            scorpid->GetCreatureListWithEntryInGrid(nearestScorpids, NPC_CRYSTALLINE_SCORPID, 30.0f);
+            nearestScorpids.remove_if([](Creature* c) { return !c->HasAura(SPELL_AVAILABLE); });
+            if (nearestScorpids.empty() || nearestScorpids.size() < 5)
+                return true;
+            return false;
+        });
+
+        if (!targets.empty())
+            targets.resize(1);
+        else
+        {
+            for (auto itr : nearestScorpids)
+                targets.push_back(itr);
+            packsAbsent = true;
+        }
+    }
+
+    void HandleHitTarget(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
+
+        if (!packsAbsent)
+            caster->CastSpell(Position(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ()), SPELL_CALL_OF_THE_SCORPID_MISSLE, CastSpellExtraArgs(TRIGGERED_NONE));
+        else
+            caster->CastSpell(target, SPELL_CALL_OF_THE_SCORPID);
+    }
+
+    std::list<WorldObject*>nearestScorpids;
+    bool packsAbsent = false;
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript::HandleAreaSelect, EFFECT_0, TARGET_UNIT_SRC_AREA_ENTRY);
+        OnEffectHitTarget += SpellEffectFn(spell_skorpyron_call_of_the_scorpid_pack_select_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
 
 // 210172 - Call of the Scorpid
 // 7.1.5
+class spell_skorpyron_call_of_the_scorpid_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_skorpyron_call_of_the_scorpid_SpellScript);
 
-    class spell_skorpyron_call_of_the_scorpid_SpellScript : public SpellScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareSpellScript(spell_skorpyron_call_of_the_scorpid_SpellScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo({ SPELL_SHROUDED });
-        }
-
-        void HandleAreaSelect(std::list<WorldObject*>& targets)
-        {
-            if (targets.size() > 5)
-                targets.resize(5);
-        }
-
-        void HandleHitTarget(SpellEffIndex /*effIndex*/)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
-
-            target->RemoveAura(SPELL_SHROUDED);
-            target->RemoveAura(SPELL_AVAILABLE);
-            target->GetMotionMaster()->MovePoint(2, caster->GetPosition(), false);
-        }
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_skorpyron_call_of_the_scorpid_SpellScript::HandleAreaSelect, EFFECT_0, TARGET_UNIT_DEST_AREA_ENTRY);
-            OnEffectHitTarget += SpellEffectFn(spell_skorpyron_call_of_the_scorpid_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_FORCE_CAST);
-        }
-    };
-
-    {
+        return ValidateSpellInfo({ SPELL_SHROUDED });
     }
+
+    void HandleAreaSelect(std::list<WorldObject*>& targets)
+    {
+        if (targets.size() > 5)
+            targets.resize(5);
+    }
+
+    void HandleHitTarget(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
+
+        target->RemoveAura(SPELL_SHROUDED);
+        target->RemoveAura(SPELL_AVAILABLE);
+        target->GetMotionMaster()->MovePoint(2, caster->GetPosition());
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_skorpyron_call_of_the_scorpid_SpellScript::HandleAreaSelect, EFFECT_0, TARGET_UNIT_DEST_AREA_ENTRY);
+        OnEffectHitTarget += SpellEffectFn(spell_skorpyron_call_of_the_scorpid_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_FORCE_CAST);
+    }
+};
 
 // 214966 - Arcane Tether Periodic Visual
 // 7.1.5
+class spell_skorpyron_arcane_tether_periodic_visual_AuraScript : public AuraScript
 {
-public:
+    PrepareAuraScript(spell_skorpyron_arcane_tether_periodic_visual_AuraScript);
 
-    class spell_skorpyron_arcane_tether_periodic_visual_AuraScript : public AuraScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareAuraScript(spell_skorpyron_arcane_tether_periodic_visual_AuraScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo
-            ({
-                SPELL_ARCANE_TETHER_VISUAL_TENTACLES,
-                SPELL_ARCANE_TETHER_VISUAL_CHAIN
-            });
-        }
-
-        bool Load()
-        {
-            return GetCaster() && GetCaster()->ToTempSummon();
-        }
-
-        void HandlePeriodic(AuraEffect const* /*aurEff*/)
-        {
-            TempSummon* caster = GetCaster()->ToTempSummon();
-            if (!caster)
-                return;
-
-            if (Unit* summoner = caster->GetSummoner())
-                if (summoner->GetExactDist(caster) <= 10.0f)
-                {
-                    caster->CastSpell(summoner, SPELL_ARCANE_TETHER_VISUAL_TENTACLES, true);
-                    caster->CastSpell(summoner, SPELL_ARCANE_TETHER_VISUAL_CHAIN, true);
-                }
-                else
-                {
-                    summoner->RemoveAura(SPELL_ARCANE_TETHER_VISUAL_CHAIN);
-                    caster->DespawnOrUnsummon();
-                }
-        }
-
-        void Register() override
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_arcane_tether_periodic_visual_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    {
+        return ValidateSpellInfo
+        ({
+            SPELL_ARCANE_TETHER_VISUAL_TENTACLES,
+            SPELL_ARCANE_TETHER_VISUAL_CHAIN
+        });
     }
+
+    bool Load()
+    {
+        return GetCaster() && GetCaster()->ToTempSummon();
+    }
+
+    void HandlePeriodic(AuraEffect const* /*aurEff*/)
+    {
+        TempSummon* caster = GetCaster()->ToTempSummon();
+        if (!caster)
+            return;
+
+        if (WorldObject* summoner = caster->GetSummoner())
+            if (summoner->GetExactDist(caster) <= 10.0f)
+            {
+                caster->CastSpell(summoner, SPELL_ARCANE_TETHER_VISUAL_TENTACLES, true);
+                caster->CastSpell(summoner, SPELL_ARCANE_TETHER_VISUAL_CHAIN, true);
+            }
+            else
+            {
+                if (Unit* summonerUnit = summoner->ToUnit())
+                    summonerUnit->RemoveAura(SPELL_ARCANE_TETHER_VISUAL_CHAIN);
+                caster->DespawnOrUnsummon();
+            }
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_skorpyron_arcane_tether_periodic_visual_AuraScript::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
 
 enum FocusedBlastData
 {
@@ -858,7 +827,7 @@ public:
         if (_caster)
         {
             uint32 visual = RAND(SPELL_VISUAL_FOCUSED_BLAST_1, SPELL_VISUAL_FOCUSED_BLAST_2, SPELL_VISUAL_FOCUSED_BLAST_3);
-			_caster->SendPlaySpellVisual(_position, 0.f, visual, 0.f, 0.f, 1.0f, false);
+			_caster->SendPlaySpellVisual(_position, visual, 0, 0, 1.0f);
         }
 
         return true;
@@ -871,132 +840,120 @@ private:
 
 // 204471 - Focused Blast
 // 7.1.5
+class spell_skorpyron_focused_blast_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_skorpyron_focused_blast_SpellScript);
 
-    class spell_skorpyron_focused_blast_SpellScript : public SpellScript
+    // Default distance between the lights
+    const float _distance = 2.5f;
+
+    uint8  _ticks = 0;
+    uint16 _timeout = 0;
+
+    void MovePosition2D(Position& position, float dist, float angle)
     {
-        PrepareSpellScript(spell_skorpyron_focused_blast_SpellScript);
+        float x = position.GetPositionX() + dist * std::cos(angle);
+        float y = position.GetPositionY() + dist * std::sin(angle);
 
-        // Default distance between the lights
-        const float _distance = 2.5f;
+        Trinity::NormalizeMapCoord(x);
+        Trinity::NormalizeMapCoord(y);
 
-        uint8  _ticks = 0;
-        uint16 _timeout = 0;
-
-        void MovePosition2D(Position& position, float dist, float angle)
-        {
-            float x = position.GetPositionX() + dist * std::cos(angle);
-            float y = position.GetPositionY() + dist * std::sin(angle);
-
-            Trinity::NormalizeMapCoord(x);
-            Trinity::NormalizeMapCoord(y);
-
-            position.Relocate(x, y);
-        }
-
-        void HandlePlay()
-        {
-            ++_ticks;
-            if (_ticks % 2 == 0)
-                _timeout += 12;
-        }
-
-        void BlastToRight(Position position)
-        {
-            Unit* caster = GetCaster();
-            for (uint8 cell = 0; cell < FOCUSED_BLAST_RIGHT_CELLS; ++cell)
-            {
-                HandlePlay();
-                MovePosition2D(position, _distance, caster->GetOrientation() - 90.0f);
-                caster->m_Events.AddEvent(new FocusedBlastEvent(caster, position), caster->m_Events.CalculateTime(_timeout));
-            }
-        }
-
-        void BlastToLeft(Position position)
-        {
-            Unit* caster = GetCaster();
-            for (uint8 cell = 0; cell < FOCUSED_BLAST_LEFT_CELLS; ++cell)
-            {
-                HandlePlay();
-                // First cell is placed in front of caster
-                float angle = cell == 0 ? 0.0f : 90.0f;
-
-                MovePosition2D(position, _distance, caster->GetOrientation() + angle);
-                caster->m_Events.AddEvent(new FocusedBlastEvent(caster, position), caster->m_Events.CalculateTime(_timeout));
-            }
-        }
-
-        void HandleCast()
-        {
-            Unit* caster = GetCaster();
-            if (!caster)
-                return;
-
-            for (uint8 line = 0; line < FOCUSED_BLAST_LINES; ++line)
-            {
-                auto pos = caster->GetPosition();
-                // Position in sniffs has no orientation
-                pos.SetOrientation(0.0f);
-                // Set distance for current line
-                MovePosition2D(pos, caster->GetObjectSize() + _distance * line, caster->GetOrientation());
-
-                // Safe for position values
-                BlastToRight(pos);
-                BlastToLeft(pos);
-            }
-        }
-
-        void Register() override
-        {
-            AfterCast += SpellCastFn(spell_skorpyron_focused_blast_SpellScript::HandleCast);
-        }
-    };
-
-    {
+        position.Relocate(x, y);
     }
+
+    void HandlePlay()
+    {
+        ++_ticks;
+        if (_ticks % 2 == 0)
+            _timeout += 12;
+    }
+
+    void BlastToRight(Position position)
+    {
+        Unit* caster = GetCaster();
+        for (uint8 cell = 0; cell < FOCUSED_BLAST_RIGHT_CELLS; ++cell)
+        {
+            HandlePlay();
+            MovePosition2D(position, _distance, caster->GetOrientation() - 90.0f);
+            caster->m_Events.AddEvent(new FocusedBlastEvent(caster, position), caster->m_Events.CalculateTime(Milliseconds(_timeout)));
+        }
+    }
+
+    void BlastToLeft(Position position)
+    {
+        Unit* caster = GetCaster();
+        for (uint8 cell = 0; cell < FOCUSED_BLAST_LEFT_CELLS; ++cell)
+        {
+            HandlePlay();
+            // First cell is placed in front of caster
+            float angle = cell == 0 ? 0.0f : 90.0f;
+
+            MovePosition2D(position, _distance, caster->GetOrientation() + angle);
+            caster->m_Events.AddEvent(new FocusedBlastEvent(caster, position), caster->m_Events.CalculateTime(Milliseconds(_timeout)));
+        }
+    }
+
+    void HandleCast()
+    {
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        for (uint8 line = 0; line < FOCUSED_BLAST_LINES; ++line)
+        {
+            auto pos = caster->GetPosition();
+            // Position in sniffs has no orientation
+            pos.SetOrientation(0.0f);
+            // Set distance for current line
+            MovePosition2D(pos, caster->GetCombatReach() + _distance * line, caster->GetOrientation());
+
+            // Safe for position values
+            BlastToRight(pos);
+            BlastToLeft(pos);
+        }
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(spell_skorpyron_focused_blast_SpellScript::HandleCast);
+    }
+};
 
 // 210074 - Shockwave Damage
 // 7.1.5
+class spell_skorpyron_shockwave_damage_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_skorpyron_shockwave_damage_SpellScript);
 
-    class spell_skorpyron_shockwave_damage_SpellScript : public SpellScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareSpellScript(spell_skorpyron_shockwave_damage_SpellScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo({ SPELL_BROKEN_SHARD });
-        }
-
-        bool Load()
-        {
-            return GetCaster() && GetCaster()->ToCreature();
-        }
-
-        void HandleHitTarget(SpellEffIndex /*effIndex*/)
-        {
-            if (Unit* target = GetHitUnit())
-                if (target->HasAura(SPELL_BROKEN_SHARD))
-                    PreventHitDamage();
-        }
-
-        void HandleCast()
-        {
-            if (Creature* caster = GetCaster()->ToCreature())
-                caster->AI()->DoAction(ACTION_CRYSTALLINE_FRAGMENTS_DESTROY);
-        }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(spell_skorpyron_shockwave_damage_SpellScript::HandleHitTarget, EFFECT_ALL, SPELL_EFFECT_SCHOOL_DAMAGE);
-            AfterCast += SpellCastFn(spell_skorpyron_shockwave_damage_SpellScript::HandleCast);
-        }
-    };
-
-    {
+        return ValidateSpellInfo({ SPELL_BROKEN_SHARD });
     }
+
+    bool Load()
+    {
+        return GetCaster() && GetCaster()->ToCreature();
+    }
+
+    void HandleHitTarget(SpellEffIndex /*effIndex*/)
+    {
+        if (Unit* target = GetHitUnit())
+            if (target->HasAura(SPELL_BROKEN_SHARD))
+                PreventHitDamage();
+    }
+
+    void HandleCast()
+    {
+        if (Creature* caster = GetCaster()->ToCreature())
+            caster->AI()->DoAction(ACTION_CRYSTALLINE_FRAGMENTS_DESTROY);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_skorpyron_shockwave_damage_SpellScript::HandleHitTarget, EFFECT_ALL, SPELL_EFFECT_SCHOOL_DAMAGE);
+        AfterCast += SpellCastFn(spell_skorpyron_shockwave_damage_SpellScript::HandleCast);
+    }
+};
 
 // 11250 - Focused Blast
 // 7.1.5
@@ -1056,7 +1013,7 @@ public:
                 caster->CastSpell(player, SPELL_BROKEN_SHARD, true);
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             unit->RemoveAura(SPELL_BROKEN_SHARD);
         }
@@ -1084,7 +1041,7 @@ public:
             _instance = at->GetInstanceScript();
         }
 
-        void OnUnitExit(Unit* unit) override
+        void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
         {
             if (unit->ToPlayer() && _instance->GetBossState(BOSS_SKORPYRON) == IN_PROGRESS)
                 _instance->SetData(DATA_CAGE_REMATCH, FAIL);

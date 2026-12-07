@@ -75,10 +75,10 @@ public:
 
         void DefaultEvents()
         {
-            events.RescheduleEvent(EVENT_HOLY_BOLT, 9000);
-            events.RescheduleEvent(EVENT_SACRED_GROUND, 11000);
-            events.RescheduleEvent(EVENT_HOLY_SHOCK, 16000);
-            events.RescheduleEvent(EVENT_MASS_REPENTANCE, 50000);
+            events.RescheduleEvent(EVENT_HOLY_BOLT, 9000ms);
+            events.RescheduleEvent(EVENT_SACRED_GROUND, 11000ms);
+            events.RescheduleEvent(EVENT_HOLY_SHOCK, 16000ms);
+            events.RescheduleEvent(EVENT_MASS_REPENTANCE, 50000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -126,10 +126,10 @@ public:
         void SpellFinishCast(const SpellInfo* spell) override
         {
             if (spell->Id == SPELL_MASS_REPENTANCE)
-                events.RescheduleEvent(EVENT_HOLY_BULWARK, 100);
+                events.RescheduleEvent(EVENT_HOLY_BULWARK, 100ms);
 
             if (spell->Id == SPELL_HOLY_BULWARK)
-                events.RescheduleEvent(EVENT_HOLY_WRATH, 1000);
+                events.RescheduleEvent(EVENT_HOLY_WRATH, 1000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -152,29 +152,29 @@ public:
                     case EVENT_HOLY_BOLT:
                         if (urand(0, 1))
                             Talk(SAY_HOLY_BOLT);
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(target, SPELL_HOLY_BOLT, false);
-                        events.RescheduleEvent(EVENT_HOLY_BOLT, 14000);
+                        events.RescheduleEvent(EVENT_HOLY_BOLT, 14000ms);
                         break;
                     case EVENT_SACRED_GROUND:
                         if (urand(0, 1))
                             Talk(SAY_SACRED_GROUND);
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(target, SPELL_SACRED_GROUND, false);
-                        events.RescheduleEvent(EVENT_SACRED_GROUND, 23000);
+                        events.RescheduleEvent(EVENT_SACRED_GROUND, 23000ms);
                         break;
                     case EVENT_HOLY_SHOCK:
                         if (urand(0, 1))
                             Talk(SAY_HOLY_SHOCK);
                         DoCastVictim(SPELL_HOLY_SHOCK);
-                        events.RescheduleEvent(EVENT_HOLY_SHOCK, 13000);
+                        events.RescheduleEvent(EVENT_HOLY_SHOCK, 13000ms);
                         break;
                     case EVENT_MASS_REPENTANCE:
                         Talk(SAY_MASS_REPENTANCE);
                         Talk(SAY_MASS_REPENTANCE_WARN);
                         events.DelayEvents(6000);
                         DoCast(SPELL_MASS_REPENTANCE);
-                        events.RescheduleEvent(EVENT_MASS_REPENTANCE, 50000);
+                        events.RescheduleEvent(EVENT_MASS_REPENTANCE, 50000ms);
                         break;
                     case EVENT_HOLY_BULWARK:
                         Talk(SAY_HOLY_BULWARK);
@@ -186,7 +186,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

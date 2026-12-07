@@ -64,11 +64,11 @@ struct boss_hungering_destroyer : public BossAI
         me->SetReactState(REACT_AGGRESSIVE);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         /*if (instance->GetBossState(DATA_HUNTSMAN_ALTIMOR) != DONE)
         BossAI::EnterEvadeMode();*/
-        _EnterCombat();
+        _JustEngagedWith(who);
         events.ScheduleEvent(EVENT_GAIN_ENERGY, 1s);
         events.ScheduleEvent(SPELL_GLUTTONOUS_MIASMA, 3s);
         events.ScheduleEvent(SPELL_OVERWHELM, 5s);
@@ -93,14 +93,14 @@ struct boss_hungering_destroyer : public BossAI
             break;
 
         case SPELL_OVERWHELM:
-            DoCastVictim(SPELL_OVERWHELM, false);
+            DoCastVictim(SPELL_OVERWHELM);
             events.Repeat(20s);
             break;
 
         case SPELL_GLUTTONOUS_MIASMA:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->AddAura(SPELL_GLUTTONOUS_MIASMA, targets);
@@ -116,7 +116,7 @@ struct boss_hungering_destroyer : public BossAI
         }
         case SPELL_DESOLATE:
         {
-            DoCastAOE(SPELL_DESOLATE, false);
+            DoCastAOE(SPELL_DESOLATE);
             events.Repeat(60s);
             break;
         }
@@ -167,7 +167,7 @@ struct at_obliterating_rift : public AreaTriggerAI
 {
     at_obliterating_rift(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(360000);
     }
@@ -207,7 +207,7 @@ class aura_gluttonous_miasma : public AuraScript
 void AddSC_boss_hungering_destroyer()
 {
     RegisterCreatureAI(boss_hungering_destroyer);
-    RegisterAuraScript(aura_expunge);
+    RegisterSpellScript(aura_expunge);
     RegisterAreaTriggerAI(at_obliterating_rift);
-    RegisterAuraScript(aura_gluttonous_miasma);
+    RegisterSpellScript(aura_gluttonous_miasma);
 }

@@ -88,7 +88,7 @@ struct boss_jes_howlis : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 private:
 

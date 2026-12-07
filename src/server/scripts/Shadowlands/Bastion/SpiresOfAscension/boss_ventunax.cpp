@@ -45,9 +45,9 @@ struct boss_ventunax : public BossAI
     boss_ventunax(Creature* creature) : BossAI(creature, DATA_VENTUNAX) { }
 
 private:
-    float randAngle;
-    float AngleOne;
-    float AngleTwo;
+    float randAngle = 0.0f;
+    float AngleOne = 0.0f;
+    float AngleTwo = 0.0f;
 
     void Reset() override
     {
@@ -55,12 +55,12 @@ private:
         me->SetPowerType(POWER_ENERGY);
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 100);
-        me->AddAura(324185); //power color from sniffs
+        me->AddAura(324185, me); //power color from sniffs
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(EVENT_ENERGY_DRAIN, 1s);
         events.ScheduleEvent(SPELL_DARK_STRIDE_TELEPORT, 5s);
@@ -76,11 +76,11 @@ private:
             this->randAngle = (float(rand()) / float((RAND_MAX)) * 6.28);
             for (uint8 i = 0; i < 15; i++)
             {
-                Creature* summonOne = me->SummonCreature(NPC_SHADOWHIRL_2, me->GetPositionWithDistInOrientation(8.0f, ((((180 / 14.0f) * i) * M_PI / 180) + this->randAngle)), TEMPSUMMON_MANUAL_DESPAWN);
+                Creature* summonOne = me->SummonCreature(NPC_SHADOWHIRL_2, me->GetNearPosition(8.0f, ((((180 / 14.0f) * i) * M_PI / 180) + this->randAngle)), TEMPSUMMON_MANUAL_DESPAWN);
                 this->AngleOne = ((((180 / 14.0f) * i) * M_PI / 180) + this->randAngle);
                 summonOne->SetFacingTo(this->AngleOne, true);
 
-                Creature* summonTwo = me->SummonCreature(NPC_SHADOWHIRL_2, me->GetPositionWithDistInOrientation(8.0f, (((((180 / 14.0f) * i) * M_PI / 180) * -1) + this->randAngle)), TEMPSUMMON_MANUAL_DESPAWN);
+                Creature* summonTwo = me->SummonCreature(NPC_SHADOWHIRL_2, me->GetNearPosition(8.0f, (((((180 / 14.0f) * i) * M_PI / 180) * -1) + this->randAngle)), TEMPSUMMON_MANUAL_DESPAWN);
                 this->AngleTwo = (((((180 / 14.0f) * i) * M_PI / 180) * -1) + this->randAngle);
                 summonTwo->SetFacingTo(this->AngleTwo, true);
             }
@@ -102,15 +102,16 @@ private:
             break;
 
         case SPELL_BLINDING_FLASH:
-            DoCastVictim(SPELL_BLINDING_FLASH, false);
+            DoCastVictim(SPELL_BLINDING_FLASH);
             events.Repeat(20s, 23s);
             break;
         }
     }
 
-    void EnterEvadeMode(EvadeReason /*why*/) override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        me->DespawnCreaturesInArea(NPC_SHADOWHIRL_2, 100.0f);
+        summons.DespawnEntry(NPC_SHADOWHIRL_2);
+        BossAI::EnterEvadeMode(why);
     }
 
     void JustReachedHome() override
@@ -130,30 +131,51 @@ struct npc_shadowhirl : public ScriptedAI
 {
     npc_shadowhirl(Creature* c) : ScriptedAI(c) { }
 
+private:
+    TaskScheduler _scheduler;
+
+public:
     void Reset() override
     {
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
+        ScriptedAI::Reset();
+        _scheduler.CancelAll();
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE));
         switch (me->GetEntry())
         {
         case NPC_SHADOWHIRL:
-            me->SetDisplayId(16925, 1.0f);
-            me->AddAura(SPELL_SHADOWHIRL_APPLY_AT_AURA);
-            me->m_Events.AddEventAtOffset([this, me]()
+            me->SetDisplayId(16925);
+            me->AddAura(SPELL_SHADOWHIRL_APPLY_AT_AURA, me);
+            me->m_Events.AddEventAtOffset([this]()
             {
-                auto context = std::make_shared<EventContext>();
-            {
-                me->SummonCreature(NPC_SHADOWHIRL_2, me->GetRandomNearPosition(5.0f), TEMPSUMMON_MANUAL_DESPAWN);
-                if (Creature* ventunax = me->FindNearestCreature(NPC_VENTUNAX, 100.0f, true))
-                    if (ventunax->IsInCombat())
-                        Reschedule();
-            }, Milliseconds(1000));
+                ScheduleShadowhirl();
+            }, 1000ms);
             break;
 
         case NPC_SHADOWHIRL_2:
-            me->AddAura(SPELL_DARK_BOLT_CREATE_AT);
+            me->AddAura(SPELL_DARK_BOLT_CREATE_AT, me);
             me->SetObjectScale(0.5f);
             break;
         }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+private:
+    void ScheduleShadowhirl()
+    {
+        Creature* meCreature = me;
+        _scheduler.Schedule(1000ms, [meCreature](TaskContext const&)
+        {
+            meCreature->SummonCreature(NPC_SHADOWHIRL_2, meCreature->GetRandomNearPosition(5.0f), TEMPSUMMON_MANUAL_DESPAWN);
+        }).Schedule(1000ms, [this](TaskContext const&)
+        {
+            if (Creature* ventunax = me->FindNearestCreature(NPC_VENTUNAX, 100.0f, true))
+                if (ventunax->IsInCombat())
+                    ScheduleShadowhirl();
+        });
     }
 };
 

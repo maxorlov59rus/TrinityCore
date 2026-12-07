@@ -118,18 +118,18 @@ public:
             switch(phase)
             {
                 case 2:
-                events.RescheduleEvent(EVENT_ROAR, 20000);
+                events.RescheduleEvent(EVENT_ROAR, 20000ms);
                 // no break
                 case 1:
-                events.RescheduleEvent(EVENT_CINDER_BREATH, 8000); 
-                events.RescheduleEvent(EVENT_IGNITE_SOUL, 20000); 
-                events.RescheduleEvent(EVENT_REVERBERATING_SHADOWS, 17000); 
-                events.RescheduleEvent(EVENT_CHARRED_GROUND, 3000); 
-                events.RescheduleEvent(EVENT_BURNING, 19000);
-                events.RescheduleEvent(EVENT_TAIL, 12000);
+                events.RescheduleEvent(EVENT_CINDER_BREATH, 8000ms); 
+                events.RescheduleEvent(EVENT_IGNITE_SOUL, 20000ms); 
+                events.RescheduleEvent(EVENT_REVERBERATING_SHADOWS, 17000ms); 
+                events.RescheduleEvent(EVENT_CHARRED_GROUND, 3000ms); 
+                events.RescheduleEvent(EVENT_BURNING, 19000ms);
+                events.RescheduleEvent(EVENT_TAIL, 12000ms);
                 
-                events.RescheduleEvent(EVENT_POWER, 30000 );
-                events.RescheduleEvent(EVENT_POWER_1, 53000);
+                events.RescheduleEvent(EVENT_POWER, 30000ms);
+                events.RescheduleEvent(EVENT_POWER_1, 53000ms);
                 break;
             }
         }
@@ -183,29 +183,29 @@ public:
                 {
                     case EVENT_CINDER_BREATH:
                         DoCast(SPELL_CINDER_BREATH);
-                        events.RescheduleEvent(EVENT_CINDER_BREATH, 20000);
+                        events.RescheduleEvent(EVENT_CINDER_BREATH, 20000ms);
                         break;
                     case EVENT_IGNITE_SOUL:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 1, 70.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 70.0f, true))
                         {
                             me->CastSpell(target, SPELL_IGNITE_SOUL);
                             Talk(SAY_SOUL, target->GetGUID());
                             Talk(SAY_SOUL_1);
                         }
-                        events.RescheduleEvent(EVENT_IGNITE_SOUL, 25000);
+                        events.RescheduleEvent(EVENT_IGNITE_SOUL, 25000ms);
                         break;
                     case EVENT_REVERBERATING_SHADOWS:
                         DoCast(SPELL_REVERBERATING_SHADOWS);
-                        events.RescheduleEvent(EVENT_REVERBERATING_SHADOWS, 13000);
+                        events.RescheduleEvent(EVENT_REVERBERATING_SHADOWS, 13000ms);
                         break;
                     case EVENT_BURNING:
                         DoCast(SPELL_BURNING_BONES);
                         Talk(SAY_BURNING);
-                        events.RescheduleEvent(EVENT_BURNING, 18000);
+                        events.RescheduleEvent(EVENT_BURNING, 18000ms);
                         break;
                     case EVENT_TAIL:
                         DoCast(SPELL_TAIL_SWIPE);
-                        events.RescheduleEvent(EVENT_TAIL, 12000);
+                        events.RescheduleEvent(EVENT_TAIL, 12000ms);
                         break;
                     case EVENT_CHARRED_GROUND:
                         DoCast(SPELL_CHARRED_GROUND_TICK);
@@ -213,7 +213,7 @@ public:
                     case EVENT_ROAR:
                         DoCast(SPELL_BELLOWING_ROAR);
                         Talk(SAY_ROAR);
-                        events.RescheduleEvent(EVENT_ROAR, 42000);
+                        events.RescheduleEvent(EVENT_ROAR, 42000ms);
                         break;
                         
                     case EVENT_POWER:
@@ -224,7 +224,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

@@ -108,7 +108,7 @@ struct boss_elerethe_renferal : public ScriptedAI
         me->SetDisplayId(SPIDER_FORM);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         Talk(SAY_AGGRO);
 
@@ -118,7 +118,7 @@ struct boss_elerethe_renferal : public ScriptedAI
         _events.ScheduleEvent(EVENT_ROC_FORM, 60s);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType, SpellInfo const*) override
     {
         if (me->HealthBelowPctDamaged(30, damage) && _events.IsInPhase(PHASE_ONE)) { }
     }
@@ -154,13 +154,13 @@ struct boss_elerethe_renferal : public ScriptedAI
                 case EVENT_WEB_OF_PAIN:
                     Talk(SAY_WEB);
 
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 1000.0f, true))
                         me->CastSpell(target, WEB_OF_PAIN, true);
                     _events.ScheduleEvent(EVENT_WEB_OF_PAIN, 35s);
                     break;
 
                 case EVENT_NECROTIC_VENOM:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 1000.0f, true))
                         me->CastSpell(target, NECROTIC_VENOM, true);
                     _events.ScheduleEvent(EVENT_NECROTIC_VENOM, 35s);
                     break;
@@ -173,7 +173,7 @@ struct boss_elerethe_renferal : public ScriptedAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:

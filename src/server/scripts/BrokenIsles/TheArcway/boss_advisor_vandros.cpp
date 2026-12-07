@@ -147,7 +147,7 @@ struct boss_advisor_vandros_AI : public BossAI
                     _reachSuccesful = false;
                     ROOM_POSITION = urand(0,3);
                     events.DelayEvents(5000);
-                    events.ScheduleEvent(EVENT_BANISH_IN_TIME, 100);
+                    events.ScheduleEvent(EVENT_BANISH_IN_TIME, 100ms);
                 }
             }
 
@@ -211,7 +211,7 @@ struct boss_advisor_vandros_AI : public BossAI
 
                     case EVENT_UNSTABLE_MANA:
                     {
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                             DoCast(target, SPELL_UNSTABLE_MANA);
                         
                         events.ScheduleEvent(EVENT_UNSTABLE_MANA, Seconds(40));
@@ -332,14 +332,14 @@ struct npc_arc_timeless_wraith_AI : public ScriptedAI
                 {
                     if (eventId == EVENT_TIME_LOCK)
                     {
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 0, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                             DoCast(target, SPELL_TIME_LOCK, false);
                         
                         _events.ScheduleEvent(EVENT_TIME_LOCK, Seconds(8));
                     }
                 }
                 
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
             };
 
             private:

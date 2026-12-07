@@ -15,13 +15,23 @@
  */
 
  /*scenario_you_cant_take_the_sky_from_me*/
-struct scenario_you_cant_take_the_sky_from_me : public InstanceScript
+class scenario_you_cant_take_the_sky_from_me : public InstanceMapScript
 {
-    scenario_you_cant_take_the_sky_from_me(InstanceMap* map) : InstanceScript(map) { }
+public:
+    scenario_you_cant_take_the_sky_from_me() : InstanceMapScript("scenario_you_cant_take_the_sky_from_me", 1731) { }
 
+    struct scenario_you_cant_take_the_sky_from_me_InstanceMapScript : public InstanceScript
+    {
+        scenario_you_cant_take_the_sky_from_me_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_you_cant_take_the_sky_from_me_InstanceMapScript(map);
+    }
 };
 
 void AddSC_scenario_you_cant_take_the_sky_from_me()
 {
-    RegisterInstanceScript(scenario_you_cant_take_the_sky_from_me, 1731);
+    new scenario_you_cant_take_the_sky_from_me();
 }

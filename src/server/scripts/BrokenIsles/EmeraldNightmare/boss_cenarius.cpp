@@ -15,7 +15,6 @@
  */
 
 
-#include "emerald_nightmare.h"
 #include "ScriptMgr.h"
 #include "CreatureGroups.h"
 #include "LFGMgr.h"
@@ -49,6 +48,11 @@
 #include "SceneMgr.h"
 #include "Unit.h"
 #include "SpellAuras.h"
+
+enum Data
+{
+    DATA_CENARIUS = 5
+};
 
 enum Events
 {
@@ -152,7 +156,7 @@ const Position brambles_pos = { 11363.907f, -16698.583f, 486.946f, 4.666f };
 
 struct boss_cenarius : public ScriptedAI
 {
-    boss_cenarius(Creature* creature) : ScriptedAI(creature), Summons(me) { }
+    boss_cenarius(Creature* creature) : ScriptedAI(creature), _instance(creature->GetInstanceScript()), Summons(me) { }
 
     void Initialize()
     {
@@ -167,10 +171,10 @@ struct boss_cenarius : public ScriptedAI
         me->RemoveAurasDueToSpell(AURA_OF_DREAD_THORNS);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         Talk(SAY_AGGRO);
-        instance->SetBossState(DATA_CENARIUS, IN_PROGRESS);
+        _instance->SetBossState(DATA_CENARIUS, IN_PROGRESS);
 
         _events.SetPhase(PHASE_ONE);
         _events.ScheduleEvent(EVENT_AURA_OF_DREAD_THORNS, 1s);
@@ -180,7 +184,7 @@ struct boss_cenarius : public ScriptedAI
         _events.ScheduleEvent(EVENT_NIGHTMARE_BRAMBLES, 30s);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (me->HealthBelowPctDamaged(67, damage) && _events.IsInPhase(PHASE_ONE)) { }
 
@@ -202,7 +206,7 @@ struct boss_cenarius : public ScriptedAI
             case ROTTEN_DRAKE:
             case NIGHTMARE_ANCIENT:
             case TWISTED_SISTER:
-                if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 1000.0f))
+                if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 1000.0f))
                     summon->AI()->AttackStart(target);
                 break;
 
@@ -212,7 +216,7 @@ struct boss_cenarius : public ScriptedAI
     void JustReachedHome() override
     {            
         Talk(SAY_WIPE);
-        instance->SetBossState(DATA_CENARIUS, FAIL);
+        _instance->SetBossState(DATA_CENARIUS, FAIL);
     }
 
     void KilledUnit(Unit* victim) override
@@ -225,7 +229,7 @@ struct boss_cenarius : public ScriptedAI
     {
         Talk(SAY_DEATH);
         Summons.DespawnAll();
-        instance->SetBossState(DATA_CENARIUS, DONE);
+        _instance->SetBossState(DATA_CENARIUS, DONE);
     }
 
     void UpdateAI(uint32 diff) override
@@ -252,7 +256,7 @@ struct boss_cenarius : public ScriptedAI
                 case EVENT_NIGHTMARE_BLAST:
                     //if (IsHeroic()); if (IsMythic())
                     {
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                             me->CastSpell(target, NIGHTMARE_BLAST, true);
                         _events.ScheduleEvent(EVENT_NIGHTMARE_BLAST, 33s);
                     }
@@ -264,7 +268,7 @@ struct boss_cenarius : public ScriptedAI
                     break;
 
                 case EVENT_CREEPING_NIGHTMARES:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 1000.0f, true))
                         me->CastSpell(target, CREEPING_NIGHTMARES, true);
                     _events.ScheduleEvent(EVENT_CREEPING_NIGHTMARES, 50s);
                     break;
@@ -272,14 +276,14 @@ struct boss_cenarius : public ScriptedAI
                 case EVENT_NIGHTMARE_BRAMBLES:
                     Talk(SAY_NIGHTMARE_VINES);
 
-                    if (Unit* target = SelectTarget(SELECT_TARGET_FARTHEST))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance))
                         me->CastSpell(target, SPELL_NIGHTMARE_BRAMBLES, true);
                     me->SummonCreature(NIGHTMARE_BRAMBLES, brambles_pos);
                     _events.ScheduleEvent(EVENT_NIGHTMARE_BRAMBLES, 30s);
                     break;
 
                 case EVENT_SPEAR_OF_NIGHTMARES:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 1000.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 1000.0f, true))
                         me->CastSpell(target, SPEAR_OF_NIGHTMARES, true);
                     _events.ScheduleEvent(EVENT_SPEAR_OF_NIGHTMARES, 25s);
                     break;
@@ -291,12 +295,13 @@ struct boss_cenarius : public ScriptedAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
     EventMap _events;
     SummonList Summons;
+    InstanceScript* _instance;
 };
 
 struct rotten_drake : public ScriptedAI
@@ -305,7 +310,7 @@ struct rotten_drake : public ScriptedAI
 
     void Initialize() { };
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         _events.ScheduleEvent(EVENT_NIGHTMARE_BUFFET, 5s);
         _events.ScheduleEvent(EVENT_ROTTEN_BREATH, 8s);
@@ -323,13 +328,13 @@ struct rotten_drake : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_NIGHTMARE_BUFFET:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 10.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 10.0f, true))
                         me->CastSpell(target, NIGHTMARE_BUFFET, true);
                     _events.ScheduleEvent(EVENT_NIGHTMARE_BUFFET, 15s);
                     break;
 
                 case EVENT_ROTTEN_BREATH:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 10.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 10.0f, true))
                         me->CastSpell(target, ROTTEN_BREATH, true);
                     _events.ScheduleEvent(EVENT_ROTTEN_BREATH, 17s);
                     break;
@@ -338,7 +343,7 @@ struct rotten_drake : public ScriptedAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
@@ -352,7 +357,7 @@ struct twisted_sister : public ScriptedAI
 
     void Initialize() { };
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         _events.ScheduleEvent(EVENT_NIGHTMARE_JAVELIN, 5s);
         _events.ScheduleEvent(EVENT_NIGHTMARE_JAVELIN_DOT, 8s);
@@ -372,19 +377,19 @@ struct twisted_sister : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_NIGHTMARE_JAVELIN:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 30.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true))
                         me->CastSpell(target, NIGHTMARE_JAVELIN, true);
                     _events.ScheduleEvent(EVENT_NIGHTMARE_JAVELIN, 5s);
                     break;
 
                 case EVENT_NIGHTMARE_JAVELIN_DOT:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 30.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true))
                         me->CastSpell(target, NIGHTMARE_JAVELIN_DOT, true);
                     _events.ScheduleEvent(EVENT_NIGHTMARE_JAVELIN_DOT, 8s);
                     break;
 
                 case EVENT_SCORNED_TOUCH:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 30.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true))
                         me->CastSpell(target, SCORNED_TOUCH, true);
                     _events.ScheduleEvent(EVENT_SCORNED_TOUCH, 20s);
                     break;
@@ -393,7 +398,7 @@ struct twisted_sister : public ScriptedAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
@@ -407,7 +412,7 @@ struct nightmare_ancient : public ScriptedAI
 
     void Initialize() { };
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         _events.ScheduleEvent(EVENT_DESICCATING_STOMP, 5s);
     }
@@ -424,7 +429,7 @@ struct nightmare_ancient : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_DESICCATING_STOMP:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 10.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 10.0f, true))
                         me->CastSpell(target, DESICCATING_STOMP, true);
                     _events.ScheduleEvent(EVENT_DESICCATING_STOMP, 15s);
                     break;
@@ -433,7 +438,7 @@ struct nightmare_ancient : public ScriptedAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
 private:
@@ -447,9 +452,9 @@ struct brambles : public ScriptedAI
 
     void Initialize() { };
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        me->GetMotionMaster()->MoveChase(me->GetVictim());
+        me->GetMotionMaster()->MoveChase(who);
     }
 
 private:
@@ -469,7 +474,7 @@ struct tormented_souls : public ScriptedAI
         Summons.DespawnAll();
     }
 
-    void IsSummonedBy(Unit* summoner) override { }
+    void IsSummonedBy(WorldObject* /*summoner*/) override { }
 
 private:
     EventMap _events;

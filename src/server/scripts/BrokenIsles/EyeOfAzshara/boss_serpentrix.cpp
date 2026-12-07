@@ -14,13 +14,26 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "Containers.h"
+#include "CreatureAI.h"
+#include "CreatureAIImpl.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellScript.h"
+#include "Unit.h"
 #include "eye_of_azshara.h"
 
 enum Says
 {
     SAY_SUBMERGE           = 0,
     SAY_TOXIC_WOUND        = 1,
-    
 };
 
 enum Spells
@@ -50,6 +63,33 @@ enum eEvents
     EVENT_RAMPAGE               = 5,
 };
 
+enum eMisc
+{
+    NPC_BLAZING_HYDRA_SPAWN     = 97259,
+    NPC_ARCANE_HYDRA_SPAWN      = 97260,
+    NPC_STORMWAKE_HYDRA         = 91792,
+    NPC_COVE_SEAGULL            = 91787,
+
+    SPELL_VIOLENT_WINDS         = 191797, //aura checked on Poison Spit targets
+    SPELL_BLINDING_PECK         = 195561,
+    SPELL_BLOWN_BY_WIND         = 194899,
+    SPELL_TAIL_SWEEP            = 196287,
+    SPELL_WATER_PULSE           = 196290,
+    SPELL_WATER_PULSE_MISSILE   = 196292,
+    SPELL_ROILING_STORM         = 196296,
+    SPELL_ROILING_STORM_MISSILE = 196298,
+    SPELL_ROILING_STORM_SCRIPT_1 = 196299,
+    SPELL_ROILING_STORM_SCRIPT_2 = 196293,
+    SPELL_ROILING_STORM_FINAL   = 196294,
+};
+
+enum eTrashEvents
+{
+    EVENT_1 = 1,
+    EVENT_2,
+    EVENT_3,
+};
+
 Position const tpPos[6] =
 {
     {-3256.36f, 4370.39f, 0.37f},
@@ -69,7 +109,7 @@ uint32 hydrasEntry[2] =
 //91808
 struct boss_serpentrix : public BossAI
 {
-    boss_serpentrix(Creature* creature) : BossAI(creature, DATA_SERPENTRIX) 
+    boss_serpentrix(Creature* creature) : BossAI(creature, DATA_SERPENTRIX)
     {
         SetCombatMovement(false);
     }
@@ -86,24 +126,24 @@ struct boss_serpentrix : public BossAI
         checkVictimTimer = 2000;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.RescheduleEvent(EVENT_TOXIC_WOUND, 6000);
-        events.RescheduleEvent(EVENT_POISON_SPIT, 11000);
+        events.RescheduleEvent(EVENT_TOXIC_WOUND, 6000ms);
+        events.RescheduleEvent(EVENT_POISON_SPIT, 11000ms);
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
         me->NearTeleportTo(me->GetHomePosition());
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
     }
 
     void JustDied(Unit* /*killer*/) override
     {
         _JustDied();
-        me->PlayOneShotAnimKit(10626); //Death anim
+        me->PlayOneShotAnimKitId(10626); //Death anim
     }
 
     void MoveInLineOfSight(Unit* who) override
@@ -114,41 +154,46 @@ struct boss_serpentrix : public BossAI
         BossAI::MoveInLineOfSight(who);
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
     {
+        Unit* unitTarget = target->ToUnit();
+        if (!unitTarget)
+            return;
+
         switch (spell->Id)
         {
             case SPELL_POISON_SPIT_TARG:
             case SPELL_RAMPAGE_TARG:
-                if (!target->HasAura(191797)) //Violent Winds
-                    DoCast(target, SPELL_POISON_SPIT_S1, true); //Medium speed
+                if (!unitTarget->HasAura(SPELL_VIOLENT_WINDS))
+                    DoCast(unitTarget, SPELL_POISON_SPIT_S1, CastSpellExtraArgs(true)); //Medium speed
                 else if (me->GetOrientation() >= 0.0f && me->GetOrientation() <= 3.14f)
-                    DoCast(target, SPELL_POISON_SPIT_S3, true); //Fast speed
-                else 
-                    DoCast(target, SPELL_POISON_SPIT_S2, true); //Slow speed
+                    DoCast(unitTarget, SPELL_POISON_SPIT_S3, CastSpellExtraArgs(true)); //Fast speed
+                else
+                    DoCast(unitTarget, SPELL_POISON_SPIT_S2, CastSpellExtraArgs(true)); //Slow speed
                 break;
             case SPELL_SUBMERGE:
-                events.RescheduleEvent(EVENT_SUM_HYDRA, 500);
+                events.RescheduleEvent(EVENT_SUM_HYDRA, 500ms);
                 break;
             case SPELL_SUM_HYDRA_SPAWN:
-                me->SummonCreature(hydrasEntry[sumGidrCount], target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
-                if (GetDifficultyID() != DIFFICULTY_LFR && GetDifficultyID() != DIFFICULTY_NORMAL)
+                me->SummonCreature(hydrasEntry[sumGidrCount], unitTarget->GetPositionX(), unitTarget->GetPositionY(), unitTarget->GetPositionZ());
+                if (me->GetMap()->GetDifficultyID() != DIFFICULTY_LFR && me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
                     ++sumGidrCount;
                 break;
             case SPELL_TOXIC_WOUND:
-                Talk(SAY_TOXIC_WOUND, target->GetGUID());
+                Talk(SAY_TOXIC_WOUND, unitTarget);
+                break;
             default:
                 break;
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (me->HealthBelowPct(healthPct))
         {
             healthPct -= 34;
             me->CastStop();
-            events.RescheduleEvent(EVENT_SUBMERGE, 1);
+            events.RescheduleEvent(EVENT_SUBMERGE, 1ms);
             checkVictimTimer += 10000;
         }
     }
@@ -164,21 +209,21 @@ struct boss_serpentrix : public BossAI
         {
             checkVictimTimer = 3000;
 
-            if (!me->IsWithinMeleeRange(me->getVictim()))
+            if (!me->IsWithinMeleeRange(me->GetVictim()))
             {
                 bool found = false;
 
-                if (auto target = SelectTarget(SELECT_TARGET_NEAREST, 0, 100.0f, true))
+                if (Unit* target = SelectTarget(SelectTargetMethod::MinDistance, 0, 100.0f, true))
                 {
                     if (me->IsWithinMeleeRange(target))
                     {
                         found = true;
-                        DoModifyThreatPercent(me->getVictim(), -100);
-                        me->AddThreat(target, 10000.0f);
+                        me->GetThreatManager().ResetThreat(me->GetVictim());
+                        me->GetThreatManager().AddThreat(target, 10000.0f);
                     }
                 }
                 if (!found && !me->HasAura(SPELL_RAMPAGE))
-                    events.RescheduleEvent(EVENT_RAMPAGE, 100);
+                    events.RescheduleEvent(EVENT_RAMPAGE, 100ms);
                 checkVictimTimer = 1500;
             }
         }
@@ -194,11 +239,11 @@ struct boss_serpentrix : public BossAI
             {
                 case EVENT_TOXIC_WOUND:
                     DoCast(SPELL_TOXIC_WOUND);
-                    events.RescheduleEvent(EVENT_TOXIC_WOUND, 25000);
+                    events.RescheduleEvent(EVENT_TOXIC_WOUND, 25000ms);
                     break;
                 case EVENT_POISON_SPIT:
                     DoCast(SPELL_POISON_SPIT);
-                    events.RescheduleEvent(EVENT_POISON_SPIT, 9000);
+                    events.RescheduleEvent(EVENT_POISON_SPIT, 9000ms);
                     break;
                 case EVENT_SUBMERGE:
                     Talk(SAY_SUBMERGE);
@@ -213,14 +258,14 @@ struct boss_serpentrix : public BossAI
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
 //97259, 97260
 struct npc_serpentrix_hydras : public ScriptedAI
 {
-    npc_serpentrix_hydras(Creature* creature) : ScriptedAI(creature) 
+    npc_serpentrix_hydras(Creature* creature) : ScriptedAI(creature)
     {
         SetCombatMovement(false);
     }
@@ -229,14 +274,18 @@ struct npc_serpentrix_hydras : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
-        if (!summoner->isInCombat())
+        Unit* summonerUnit = summoner->ToUnit();
+        if (!summonerUnit)
+            return;
+
+        if (!summonerUnit->IsInCombat())
             me->DespawnOrUnsummon();
 
-        summoner->CastSpell(me, SPELL_HYDRA_HEAD); //передает урон тому, кто кастил
-        DoZoneInCombat(me, 100.0f);
-        events.RescheduleEvent(EVENT_1, 2000);
+        summonerUnit->CastSpell(me, SPELL_HYDRA_HEAD, CastSpellExtraArgs(true)); //передает урон тому, кто кастил
+        DoZoneInCombat();
+        events.RescheduleEvent(EVENT_1, 2000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -252,13 +301,13 @@ struct npc_serpentrix_hydras : public ScriptedAI
         if (uint32 eventId = events.ExecuteEvent())
         {
             switch (eventId)
-            {                 
+            {
                 case EVENT_1:
                     if (me->GetEntry() == NPC_BLAZING_HYDRA_SPAWN)
                         DoCast(SPELL_BLAZING_NOVA);
-                    else if (Unit* pTarget = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true))
+                    else if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                         DoCast(pTarget, SPELL_ARCANE_BLAST);
-                    events.RescheduleEvent(EVENT_1, 2500);
+                    events.RescheduleEvent(EVENT_1, 2500ms);
                     break;
             }
         }
@@ -274,11 +323,11 @@ struct npc_eye_of_azshara_stormwake_hydra : public ScriptedAI
 
     void Reset() override {}
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
-        events.RescheduleEvent(EVENT_1, urandms(8, 10));
-        events.RescheduleEvent(EVENT_2, urandms(18, 20));
-        events.RescheduleEvent(EVENT_3, 2000);
+        events.RescheduleEvent(EVENT_1, Milliseconds(urandms(8, 10)));
+        events.RescheduleEvent(EVENT_2, Milliseconds(urandms(18, 20)));
+        events.RescheduleEvent(EVENT_3, 2000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -294,28 +343,30 @@ struct npc_eye_of_azshara_stormwake_hydra : public ScriptedAI
         if (uint32 eventId = events.ExecuteEvent())
         {
             switch (eventId)
-            {                 
+            {
                 case EVENT_1:
-                    DoCast(196296);
-                    events.RescheduleEvent(EVENT_1, urandms(20,22));
+                    DoCast(SPELL_ROILING_STORM);
+                    events.RescheduleEvent(EVENT_1, Milliseconds(urandms(20, 22)));
                     break;
                 case EVENT_2:
-                    DoCast(196290);
-                    events.RescheduleEvent(EVENT_2, 30000);
+                    DoCast(SPELL_WATER_PULSE);
+                    events.RescheduleEvent(EVENT_2, 30000ms);
                     break;
                 case EVENT_3:
                 {
-                    events.RescheduleEvent(EVENT_3, 2000);
-                    std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
-                    for (auto ref : threatList)
+                    events.RescheduleEvent(EVENT_3, 2000ms);
+                    for (ThreatReference const* ref : me->GetThreatManager().GetModifiableThreatList())
                     {
-                        if (auto player = Player::GetPlayer(*me, ref->getUnitGuid()))
+                        if (Unit* t = ref->GetVictim())
                         {
-                            if (player->GetDistance(me) < 5.0f && me->isInBack(player, M_PI / 2))
+                            if (Player* player = t->ToPlayer())
                             {
-                                DoCast(196287);
-                                events.RescheduleEvent(EVENT_3, 24000);
-                                break;
+                                if (player->GetDistance(me) < 5.0f && me->isInBack(player, M_PI / 2))
+                                {
+                                    DoCast(SPELL_TAIL_SWEEP);
+                                    events.RescheduleEvent(EVENT_3, 24000ms);
+                                    break;
+                                }
                             }
                         }
                     }
@@ -323,7 +374,7 @@ struct npc_eye_of_azshara_stormwake_hydra : public ScriptedAI
                 }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -341,19 +392,19 @@ struct npc_eye_of_azshara_cove_seagull : public ScriptedAI
 
     void Reset() override {}
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         blindingPeckTimer = urandms(8, 10);
     }
 
-    void OnApplyOrRemoveAura(uint32 spellId, AuraRemoveMode mode, bool apply) override
+    void OnAuraApplied(AuraApplication const* aurApp) override
     {
-        if (spellId == 194899 && apply)
+        if (aurApp->GetBase()->GetId() == SPELL_BLOWN_BY_WIND)
         {
             float x = me->GetPositionX();
             float y = me->GetPositionY();
 
-            me->GetMotionMaster()->MovePoint(1, me->GetPositionX(), me->GetPositionY(), me->GetMap()->GetHeight(x, y, me->GetPositionZ()));
+            me->GetMotionMaster()->MovePoint(1, x, y, me->GetMap()->GetHeight(me->GetPhaseShift(), Position(x, y, me->GetPositionZ())));
         }
     }
 
@@ -365,10 +416,10 @@ struct npc_eye_of_azshara_cove_seagull : public ScriptedAI
             {
                 checkWindTimer = 1000;
 
-                if (!me->isInCombat() && instance->GetData(DATA_WIND_ACTIVE))
+                if (!me->IsInCombat() && instance->GetBossState(DATA_WRATH_OF_AZSHARA) == IN_PROGRESS)
                 {
                     checkWindTimer = 0;
-                    DoCast(me, 194899, true);
+                    DoCastSelf(SPELL_BLOWN_BY_WIND, CastSpellExtraArgs(true));
                 }
             }
             else
@@ -383,21 +434,19 @@ struct npc_eye_of_azshara_cove_seagull : public ScriptedAI
             if (blindingPeckTimer <= diff)
             {
                 blindingPeckTimer = 20000;
-                DoCastVictim(195561);
+                DoCastVictim(SPELL_BLINDING_PECK);
             }
             else
                 blindingPeckTimer -= diff;
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
 //191873
 class spell_serpentrix_submerge_teleport : public SpellScript
 {
-    PrepareSpellScript(spell_serpentrix_submerge_teleport);
-
     void HandleScriptEffect(SpellEffIndex effIndex)
     {
         PreventHitDefaultEffect(effIndex);
@@ -411,52 +460,48 @@ class spell_serpentrix_submerge_teleport : public SpellScript
         {
             rand = urand(0, 5);
         }
-        GetCaster()->NearTeleportTo(tpPos[rand].GetPosition());
+        GetCaster()->NearTeleportTo(tpPos[rand]);
     }
 
     void Register() override
     {
-        OnEffectHitTarget += SpellEffectFn(spell_serpentrix_submerge_teleport::HandleScriptEffect, EFFECT_0, SPELL_EFFECT_TELEPORT_L);
+        OnEffectHitTarget += SpellEffectFn(spell_serpentrix_submerge_teleport::HandleScriptEffect, EFFECT_0, SPELL_EFFECT_TELEPORT_UNITS);
     }
 };
 
 //196175
 class spell_eye_of_azshara_armorshell : public AuraScript
 {
-    PrepareAuraScript(spell_eye_of_azshara_armorshell);
-
-    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, float & amount)
+    void Absorb(AuraEffect* /*aurEff*/, DamageInfo& dmgInfo, uint32& amount)
     {
         Unit* caster = GetCaster();
         if (!caster)
-           return;
+            return;
 
         if (amount == 0)
         {
-           Remove(AURA_REMOVE_BY_ENEMY_SPELL);
-           caster->CastStop();
-           caster->CastSpell(caster, 196183);
+            Remove(AURA_REMOVE_BY_ENEMY_SPELL);
+            caster->CastStop();
+            caster->CastSpell(caster, 196183, CastSpellExtraArgs(true));
         }
     }
 
     void Register() override
     {
-        OnEffectAbsorb += AuraEffectAbsorbFn(spell_eye_of_azshara_armorshell::Absorb, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
+        OnEffectAbsorb += AuraEffectAbsorbFn(spell_eye_of_azshara_armorshell::Absorb, EFFECT_0);
     }
 };
 
 //202314
 class spell_eye_of_azshara_vile_blood : public AuraScript
 {
-    PrepareAuraScript(spell_eye_of_azshara_vile_blood);
-
     void OnProc(AuraEffect const* auraEffect, ProcEventInfo& eventInfo)
     {
-        auto target = eventInfo.GetActionTarget();
+        Unit* target = eventInfo.GetActionTarget();
         if (!target || GetCaster()->GetGUID() == target->GetGUID())
             return;
-     
-        GetCaster()->CastSpell(target, 202315, true);
+
+        GetCaster()->CastSpell(target, 202315, CastSpellExtraArgs(true));
     }
 
     void Register() override
@@ -465,34 +510,81 @@ class spell_eye_of_azshara_vile_blood : public AuraScript
     }
 };
 
+class RoilingStormDelayedSpell : public BasicEvent
+{
+public:
+    explicit RoilingStormDelayedSpell(Unit* caster, Position pos) : _caster(caster), _pos(pos) { }
+
+    bool Execute(uint64 /*time*/, uint32 /*diff*/) override
+    {
+        if (!_caster)
+            return true;
+
+        _caster->CastSpell(_pos, SPELL_ROILING_STORM_FINAL, CastSpellExtraArgs(true));
+        return true;
+    }
+
+private:
+    Unit* _caster;
+    Position _pos;
+};
+
+class RoilingStormDelayedVisCast : public BasicEvent
+{
+public:
+    RoilingStormDelayedVisCast(Unit* caster, Position fromPos, Position toPos, uint32 visualId, float travelSpeed)
+        : _caster(caster), _fromPos(fromPos), _toPos(toPos), _visualId(visualId), _travelSpeed(travelSpeed) { }
+
+    bool Execute(uint64 /*time*/, uint32 /*diff*/) override
+    {
+        if (!_caster)
+            return true;
+
+        _caster->SendPlayOrphanSpellVisual(_fromPos, _toPos, _visualId, _travelSpeed, true);
+        _caster->m_Events.AddEventAtOffset(new RoilingStormDelayedSpell(_caster, _toPos), Milliseconds(1500));
+        return true;
+    }
+
+private:
+    Unit* _caster;
+    Position _fromPos;
+    Position _toPos;
+    uint32 _visualId;
+    float _travelSpeed;
+};
+
 //196296, 196290
 class spell_eye_of_azshara_roiling_storm : public AuraScript
 {
-    PrepareAuraScript(spell_eye_of_azshara_roiling_storm);
-
     void OnTick(AuraEffect const* aurEff)
     {
-        auto caster = GetCaster()->ToCreature();
+        Creature* caster = GetCaster()->ToCreature();
         if (!caster)
             return;
 
-        if (GetId() == 196296)
+        if (GetId() == SPELL_ROILING_STORM)
         {
             if (aurEff->GetTickNumber() == 1)
-                caster->CastSpell(caster, 196298, true);
+                caster->CastSpell(caster, SPELL_ROILING_STORM_MISSILE, CastSpellExtraArgs(true));
         }
-        else if (GetId() == 196290)
+        else if (GetId() == SPELL_WATER_PULSE)
         {
-            std::list<HostileReference*> threatList = caster->getThreatManager().getThreatList();
-            Trinity::Containers::RandomResizeList(threatList, 3);
-            for (auto ref : threatList)
+            std::vector<Unit*> targets;
+            for (ThreatReference const* ref : caster->GetThreatManager().GetModifiableThreatList())
             {
-                if (auto player = Player::GetPlayer(*caster, ref->getUnitGuid()))
-                {
-                    Position pos;
-                    player->GetRandomNearPosition(pos, 5.0f);
-                    caster->CastSpell(pos, 196292, true);
-                }
+                if (Unit* v = ref->GetVictim())
+                    if (Player* player = v->ToPlayer())
+                        targets.push_back(player);
+            }
+
+            Trinity::Containers::RandomShuffle(targets);
+            if (targets.size() > 3)
+                targets.resize(3);
+
+            for (Unit* player : targets)
+            {
+                Position pos = player->GetRandomNearPosition(5.0f);
+                caster->CastSpell(pos, SPELL_WATER_PULSE_MISSILE, CastSpellExtraArgs(true));
             }
         }
     }
@@ -507,11 +599,9 @@ class spell_eye_of_azshara_roiling_storm : public AuraScript
 //196299, 196293
 class spell_eye_of_azshara_roiling_storm_script : public SpellScript
 {
-    PrepareSpellScript(spell_eye_of_azshara_roiling_storm_script);
-
     void HandleScript(SpellEffIndex /*effectIndex*/)
     {
-        auto caster = GetCaster();
+        Unit* caster = GetCaster();
         if (!caster || !GetHitDest())
             return;
 
@@ -521,7 +611,7 @@ class spell_eye_of_azshara_roiling_storm_script : public SpellScript
         float angle = caster->GetRelativeAngle(GetHitDest());
         uint8 maxCount = 1;
 
-        if (GetId() == 196299)
+        if (GetSpellInfo()->Id == SPELL_ROILING_STORM_SCRIPT_1)
         {
             maxCount = 3;
             angle += -M_PI / 6;
@@ -529,20 +619,13 @@ class spell_eye_of_azshara_roiling_storm_script : public SpellScript
 
         for (uint8 i = 0; i < maxCount; ++i)
         {
-            caster->SimplePosXYRelocationByAngle(pos, dist + 10.0f, angle);
-            caster->PlayOrphanSpellVisual(GetHitDest()->GetPosition(), {0.f, 0.f, 0.0f}, pos, 39034, 1.75f, ObjectGuid::Empty, true);
-            caster->CastSpellDelay(pos, 196294, true, 1750);
+            pos = caster->GetNearPosition(dist + 10.0f, angle);
+            caster->SendPlayOrphanSpellVisual(GetHitDest()->GetPosition(), pos, 39034, 1.75f, true);
+            caster->m_Events.AddEventAtOffset(new RoilingStormDelayedSpell(caster, pos), Milliseconds(1750));
 
             tempPos = pos;
-            caster->SimplePosXYRelocationByAngle(pos, dist + 20.0f, angle);
-            caster->AddDelayedCombat(1750, [caster, pos, tempPos]() -> void
-            {
-                if (caster)
-                {
-                    caster->PlayOrphanSpellVisual(tempPos, {0.f, 0.f, 0.0f}, pos, 39034, 1.5f, ObjectGuid::Empty, true);
-                    caster->CastSpellDelay(pos, 196294, true, 1500);
-                }
-            });
+            pos = caster->GetNearPosition(dist + 20.0f, angle);
+            caster->m_Events.AddEventAtOffset(new RoilingStormDelayedVisCast(caster, tempPos, pos, 39034, 1.5f), Milliseconds(1750));
 
             angle += M_PI / 6;
         }
@@ -556,13 +639,13 @@ class spell_eye_of_azshara_roiling_storm_script : public SpellScript
 
 void AddSC_boss_serpentrix()
 {
-    RegisterCreatureAI(boss_serpentrix);
-    RegisterCreatureAI(npc_serpentrix_hydras);
-    RegisterCreatureAI(npc_eye_of_azshara_stormwake_hydra);
-    RegisterCreatureAI(npc_eye_of_azshara_cove_seagull);
+    RegisterEyeOfAzsharaCreatureAI(boss_serpentrix);
+    RegisterEyeOfAzsharaCreatureAI(npc_serpentrix_hydras);
+    RegisterEyeOfAzsharaCreatureAI(npc_eye_of_azshara_stormwake_hydra);
+    RegisterEyeOfAzsharaCreatureAI(npc_eye_of_azshara_cove_seagull);
     RegisterSpellScript(spell_serpentrix_submerge_teleport);
-    RegisterAuraScript(spell_eye_of_azshara_armorshell);
-    RegisterAuraScript(spell_eye_of_azshara_vile_blood);
-    RegisterAuraScript(spell_eye_of_azshara_roiling_storm);
+    RegisterSpellScript(spell_eye_of_azshara_armorshell);
+    RegisterSpellScript(spell_eye_of_azshara_vile_blood);
+    RegisterSpellScript(spell_eye_of_azshara_roiling_storm);
     RegisterSpellScript(spell_eye_of_azshara_roiling_storm_script);
 }

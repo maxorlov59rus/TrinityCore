@@ -18,7 +18,10 @@
 #include "Scenario.h"
 #include "GameObject.h"
 #include "InstanceScenario.h"
+#include "InstanceScript.h"
+#include "Map.h"
 #include "PhasingHandler.h"
+#include "Player.h"
 #include "SceneMgr.h"
 #include "ScriptMgr.h"
 
@@ -63,86 +66,114 @@ enum DataTypes
     SPELL_SCENE_MALGALOR_ARRIVES = 197593, ///warrior SceneID: 1144     PlaybackFlags : 25    SceneInstanceID : 1    SceneScriptPackageID : 1515
 };
 
-struct scenario_artifact_tirisfal_glades : public InstanceScript
+class scenario_artifact_tirisfal_glades : public InstanceMapScript
 {
-    scenario_artifact_tirisfal_glades(InstanceMap* map) : InstanceScript(map) { }
+public:
+    scenario_artifact_tirisfal_glades() : InstanceMapScript("scenario_artifact_tirisfal_glades", 1539) { }
 
-    void Initialize() override
+    struct scenario_artifact_tirisfal_glades_InstanceMapScript : public InstanceScript
     {
-        SetBossNumber(DATA_MAX_ENCOUNTERS);
-        events.ScheduleEvent(DATA_STEP_1, 3s);
-        SetData(DATA_ARTIFACT_TIRISFAL_GLADES, NOT_STARTED);
-        ///default in paradin
-        ClassMode = DATA_STAGE_7;
-        for (uint8 i = 1; i < ClassMode; ++i)
-            SetData(i, NOT_STARTED);
-        isIntr = false;
-        needKillCount = 0;
-        KillCount = 0;
-        StepID = DATA_STAGE_1;
-        isComplete = false;
-    }
+        scenario_artifact_tirisfal_glades_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
 
-    void OnPlayerAreaUpdate(Player* player, uint32 newAreaId, uint32 /*oldAreaId*/)
-    {
-        
-        if (newAreaId == 7796 && player->HasQuest(QUEST__RETURN_TO_THE_BROKEN_SHORE) && player->getClass() == CLASS_WARRIOR)
+        void Create() override
         {
-            PhasingHandler::AddPhase(player, PHASE_WARRIOR);
-            ClassMode = DATA_STAGE_5;
-            //conversation
-           // SendScenarioState(ScenarioData(SCENARIO_ID_WARRIOR, DATA_STEP_1));
-            ///SMSG_SET_DUNGEON_DIFFICULTY 12
-        }
-        ///.go -2421.58 144.59 7.7694 1500
-        if (newAreaId == 7797 && player->getClass() == CLASS_PALADIN)
-        {
-            PhasingHandler::AddPhase(player, PHASE_PALADIN);
+            InstanceScript::Create();
+
+            SetBossNumber(DATA_MAX_ENCOUNTERS);
+            events.ScheduleEvent(EVENT_STEP_1, 3s);
+            SetData(DATA_ARTIFACT_TIRISFAL_GLADES, NOT_STARTED);
+            ///default in paradin
             ClassMode = DATA_STAGE_7;
-            //conversation
-            ///SendScenarioState(ScenarioData(SCENARIO_ID_PALADIN, DATA_STEP_1));
-            ///SMSG_SET_DUNGEON_DIFFICULTY 12
+            for (uint8 i = 1; i < ClassMode; ++i)
+                SetData(i, NOT_STARTED);
+            isIntr = false;
+            needKillCount = 0;
+            KillCount = 0;
+            StepID = DATA_STAGE_1;
+            isComplete = false;
         }
-        
-    }
 
-    void NextStep()
+        void OnPlayerEnter(Player* player) override
+        {
+            InstanceScript::OnPlayerEnter(player);
+
+            if (player->GetAreaId() == 7796 && player->GetQuestStatus(QUEST__RETURN_TO_THE_BROKEN_SHORE) != QUEST_STATUS_NONE && player->GetClass() == CLASS_WARRIOR)
+            {
+                PhasingHandler::AddPhase(player, PHASE_WARRIOR, false);
+                ClassMode = DATA_STAGE_5;
+                //conversation
+                // SendScenarioState(ScenarioData(SCENARIO_ID_WARRIOR, DATA_STEP_1));
+                ///SMSG_SET_DUNGEON_DIFFICULTY 12
+            }
+            ///.go -2421.58 144.59 7.7694 1500
+            if (player->GetAreaId() == 7797 && player->GetClass() == CLASS_PALADIN)
+            {
+                PhasingHandler::AddPhase(player, PHASE_PALADIN, false);
+                ClassMode = DATA_STAGE_7;
+                //conversation
+                ///SendScenarioState(ScenarioData(SCENARIO_ID_PALADIN, DATA_STEP_1));
+                ///SMSG_SET_DUNGEON_DIFFICULTY 12
+            }
+        }
+
+        void Update(uint32 diff) override
+        {
+            events.Update(diff);
+
+            while (uint32 eventId = events.ExecuteEvent())
+            {
+                switch (eventId)
+                {
+                    case EVENT_STEP_1:
+                        NextStep();
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+        void NextStep()
+        {
+            if (StepID < ClassMode)
+            {
+                ++StepID;
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteStep(scenario->GetStep());
+            }
+            else if (StepID == ClassMode)
+            {
+                if (!isComplete)
+                    if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                        scenario->CompleteStep(scenario->GetStep());
+
+                ///COMPLETE SCENARIO
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteScenario();
+            }
+        }
+
+    private:
+        EventMap events;
+        bool isIntr;
+        ObjectGuid GUID_SKYLORD_SHADEGROVE;
+        ObjectGuid GUID_CYLINDER_COLLISION;
+        std::set<ObjectGuid> m_guardMobs;
+        std::set<ObjectGuid> m_targetMobs;
+        uint32 needKillCount;
+        uint32 KillCount;
+        uint8 StepID;
+        uint8 ClassMode;
+        bool isComplete;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        if (StepID < ClassMode)
-        {
-            ++StepID;
-            if (Scenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteCurrStep();
-        }
-        else if (StepID == ClassMode)
-        {
-            if (!isComplete)
-                if (Scenario* scenario = instance->GetInstanceScenario())
-                    scenario->CompleteCurrStep();
-
-            ///COMPLETE SCENARIO
-            if (Scenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteScenario();
-        }
+        return new scenario_artifact_tirisfal_glades_InstanceMapScript(map);
     }
-
-private:
-    EventMap events;
-    bool isIntr;
-    ObjectGuid GUID_SKYLORD_SHADEGROVE;
-    ObjectGuid GUID_CYLINDER_COLLISION;
-    std::set<ObjectGuid> m_guardMobs;
-    std::set<ObjectGuid> m_targetMobs;
-    uint32 needKillCount;
-    uint32 KillCount;
-    uint8 StepID;
-    uint8 ClassMode;
-    bool isComplete;
 };
-
 
 void AddSC_scenario_artifact_tirisfal_glades()
 {
-    RegisterInstanceScript(scenario_artifact_tirisfal_glades, 1539);
-
+    new scenario_artifact_tirisfal_glades();
 }

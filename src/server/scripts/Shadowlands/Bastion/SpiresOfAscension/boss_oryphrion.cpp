@@ -57,7 +57,7 @@ struct boss_oryphrion : public BossAI
     boss_oryphrion(Creature* creature) : BossAI(creature, DATA_ORYPHRION) { }
 
 private:
-    uint8 ordnanceCounter;    
+    uint8 ordnanceCounter = 0;
 
     void Reset() override
     {
@@ -67,9 +67,9 @@ private:
         me->SetPower(POWER_ENERGY, 0);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(SPELL_CHARGED_STOMP, 5s);
         events.ScheduleEvent(SPELL_PURIFYING_BLAST_DUMMY, 10s);
@@ -90,17 +90,18 @@ private:
         }
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spellInfo) override 
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override 
     { 
         switch (spellInfo->Id)
         {
         case SPELL_CHARGED_STOMP:
-            me->AddAura(SPELL_CHARGED_ANIMA, target);
+            if (Unit* unit = target->ToUnit())
+                me->AddAura(SPELL_CHARGED_ANIMA, unit);
             break;
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo)
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
@@ -113,12 +114,11 @@ private:
                 me->AddAura(SPELL_EMPYREAL_ORDNANCE_MARK, targets);
                 me->m_Events.AddEventAtOffset([this, targets]()
                 {
-                {
                     if (!targets)
                         return;
 
                     me->CastSpell(targets, SPELL_EMPYREAL_ORDNANCE_MISSILE, true);
-                }, Milliseconds(3100));
+                }, 3100ms);
             }
             if (this->ordnanceCounter == 2)
             {
@@ -129,7 +129,7 @@ private:
                 me->GetCreatureListWithEntryInGrid(coalescedAnimaList, NPC_COALESCED_ANIMA, 100.0f);
                 for (Creature* animaOrbs : coalescedAnimaList) 
                 {
-                    animaOrbs->AddAura(SPELL_EMPYREAL_ORDNANCE_VISUAL);
+                    animaOrbs->AddAura(SPELL_EMPYREAL_ORDNANCE_VISUAL, animaOrbs);
                     animaOrbs->SetWalk(true);
                     animaOrbs->GetMotionMaster()->MoveFollow(me, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE);
                 }
@@ -143,7 +143,7 @@ private:
         switch (eventId)
         {
         case SPELL_CHARGED_STOMP:
-            DoCastAOE(SPELL_CHARGED_STOMP, false);
+            DoCastAOE(SPELL_CHARGED_STOMP);
             events.Repeat(15s, 18s);
             break;
         case SPELL_PURIFYING_BLAST_DUMMY:
@@ -153,12 +153,11 @@ private:
                 me->SetFacingToObject(target, true);
                 me->m_Events.AddEventAtOffset([this, target]()
                 {
-                    {
-                        if (!target)
-                            return;
+                    if (!target)
+                        return;
 
-                        me->CastSpell(target, SPELL_PURIFYING_BLAST_MISSILE, true);
-                }, Milliseconds(2600));
+                    me->CastSpell(target, SPELL_PURIFYING_BLAST_MISSILE, true);
+                }, 2600ms);
             }
             events.Repeat(20s, 23s);
             break;
@@ -182,8 +181,8 @@ private:
     void Reset() override
     {        
         me->SetDisplayId(16925, 1.0f);
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
-        me->AddAura(SPELL_ANIMA_FIELD_APPLY_AT);
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE));
+        me->AddAura(SPELL_ANIMA_FIELD_APPLY_AT, me);
     }
 
     void MoveInLineOfSight(Unit* target) override
@@ -200,7 +199,7 @@ private:
             { 
                 recharged = true;
                 oryphrion->RemoveAura(SPELL_DRAINED);
-                oryphrion->AddAura(SPELL_RECHARGE_ANIMA);
+                oryphrion->AddAura(SPELL_RECHARGE_ANIMA, oryphrion);
                 oryphrion->AI()->DoAction(ACTION_RESTART_EVENTS);
                 me->DespawnOrUnsummon();
                 std::list<Creature*> coalescedAnimaList;
@@ -232,7 +231,7 @@ struct at_anima_field : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_ANIMA_FIELD_DAMAGE, target);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;

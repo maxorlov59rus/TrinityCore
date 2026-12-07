@@ -107,9 +107,9 @@ public:
             if (Creature* center = me->SummonCreature(122832, posC))
                 center->CastSpell(center, SPELL_COLLAPSINGVOID_AT, true);
             DoCast(SPELL_CALL_FOR_HELP);
-            events.RescheduleEvent(EVENT_TENTACLES, 12000);
-            events.RescheduleEvent(EVENT_FEAR, 16000);
-            events.RescheduleEvent(EVENT_ENTROPIC_FORCE, 32000);
+            events.RescheduleEvent(EVENT_TENTACLES, 12000ms);
+            events.RescheduleEvent(EVENT_FEAR, 16000ms);
+            events.RescheduleEvent(EVENT_ENTROPIC_FORCE, 32000ms);
         }
 
         void KilledUnit(Unit* unit)
@@ -222,19 +222,19 @@ public:
                 {
                 case EVENT_TENTACLES:
                     Tentacles();
-                    events.RescheduleEvent(EVENT_TENTACLES, 30000);
+                    events.RescheduleEvent(EVENT_TENTACLES, 30000ms);
                     break;
                 case EVENT_FEAR:
                     if (!cast)
                         me->InterruptSpell(CURRENT_GENERIC_SPELL);
                     DoCast(SPELL_FEAR);
-                    events.RescheduleEvent(EVENT_FEAR, 33000);
+                    events.RescheduleEvent(EVENT_FEAR, 33000ms);
                     break;
                 case EVENT_ENTROPIC_FORCE:
                     if (!cast)
                         me->InterruptSpell(CURRENT_GENERIC_SPELL);
                     DoCast(SPELL_ENTROPIC_FORCE);
-                    events.RescheduleEvent(EVENT_ENTROPIC_FORCE, 61000);
+                    events.RescheduleEvent(EVENT_ENTROPIC_FORCE, 61000ms);
                     break;
                 }
             }
@@ -260,7 +260,7 @@ public:
         npc_nezhar_center_pointAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
         }
     };
 
@@ -281,7 +281,7 @@ public:
         npc_sott_void_portalAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
         }
 
         void IsSummonedBy(Unit* summoner) override 
@@ -365,11 +365,11 @@ public:
                 {
                 case EVENT_1:
                     DoCast(SPELL_VOID_LASHING);
-                    events.RescheduleEvent(EVENT_1, 6000);
+                    events.RescheduleEvent(EVENT_1, 6000ms);
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -433,7 +433,7 @@ public:
 
         void EnterCombat(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, 1500);
+            events.RescheduleEvent(EVENT_1, 1500ms);
         }
 
         void SpellHit(Unit* caster, const SpellInfo* spell) override
@@ -455,11 +455,11 @@ public:
                 {
                 case EVENT_1:
                     DoCast(SPELL_DARK_FLAY);
-                    events.RescheduleEvent(EVENT_1, 8000);
+                    events.RescheduleEvent(EVENT_1, 8000ms);
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -490,9 +490,9 @@ public:
 
         void EnterCombat(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, 4000);
-            events.RescheduleEvent(EVENT_2, 10000);
-            events.RescheduleEvent(EVENT_3, 12000);
+            events.RescheduleEvent(EVENT_1, 4000ms);
+            events.RescheduleEvent(EVENT_2, 10000ms);
+            events.RescheduleEvent(EVENT_3, 12000ms);
         }
 
         void JustSummoned(Creature* summoned) override
@@ -519,19 +519,19 @@ public:
                 {
                 case EVENT_1:
                     DoCast(SPELL_DARK_MATTER);
-                    events.RescheduleEvent(EVENT_1, 16000);
+                    events.RescheduleEvent(EVENT_1, 16000ms);
                     break;
                 case EVENT_2:
                     DoCast(SPELL_DARK_SPLICE);
-                    events.RescheduleEvent(EVENT_2, 20000);
+                    events.RescheduleEvent(EVENT_2, 20000ms);
                     break;
                 case EVENT_3:
                     DoCast(SPELL_ESSENCE_SPLIT);
-                    events.RescheduleEvent(EVENT_3, 25000);
+                    events.RescheduleEvent(EVENT_3, 25000ms);
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -558,7 +558,7 @@ public:
 
         void IsSummonedBy(Unit* summoner) override
         {
-            events.RescheduleEvent(EVENT_1, 1000);
+            events.RescheduleEvent(EVENT_1, 1000ms);
         }
 
         void Reset() override { }
@@ -576,7 +576,7 @@ public:
                 {
                 case EVENT_1:
                     DoCast(SPELL_COLLAPSE);
-                    events.RescheduleEvent(EVENT_1, 5500);
+                    events.RescheduleEvent(EVENT_1, 5500ms);
                     break;
                 }
             }
@@ -608,7 +608,7 @@ public:
 
         void EnterCombat(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, 3000);
+            events.RescheduleEvent(EVENT_1, 3000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -628,7 +628,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -679,13 +679,13 @@ public:
                 switch (eventId)
                 {
                 case EVENT_1:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 40.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 40.0f, true))
                         DoCast(target, SPELL_ENTROPIC_MIST);
                     events.RescheduleEvent(EVENT_1, urand(5000, 8000));
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -714,7 +714,7 @@ public:
 
         void EnterCombat(Unit* /*who*/) override
         {
-            events.RescheduleEvent(EVENT_1, 2000);
+            events.RescheduleEvent(EVENT_1, 2000ms);
         }
 
         void SpellHit(Unit* caster, const SpellInfo* spell) override
@@ -744,7 +744,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

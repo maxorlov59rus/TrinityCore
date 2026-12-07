@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2021 FuzionCore Project
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -52,7 +52,7 @@ struct npc_knight_of_the_ebon_blade_166963 : public ScriptedAI
 {
     npc_knight_of_the_ebon_blade_166963(Creature* creature) : ScriptedAI(creature) { }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/) override
+    void OnSpellClick(Unit* clicker, bool /*spellClickHandled*/) override
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -62,15 +62,22 @@ struct npc_knight_of_the_ebon_blade_166963 : public ScriptedAI
                // me->RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
                 _scheduler.Schedule(1500ms, [this, player](TaskContext /*context*/)
                 {
-                    if (me && player)
+                    Creature* creature = me;
+                    if (creature && player)
                     {
-                        me->ForcedDespawn(100, 15s);
+                        creature->DespawnOrUnsummon(100ms, 15s);
                         player->KilledMonsterCredit(166605);
                     }
                 });
             }
         }
     }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
 private:
     TaskScheduler _scheduler;
     std::unordered_set<uint32> _randomEmotes;
@@ -166,7 +173,7 @@ struct npc_lady_jaina_proudmoore_166980 : public ScriptedAI
                     player->KilledMonsterCredit(167833);
     }
 
-    bool GossipSelect(Player* player, uint32 /*menuId*/, uint32 /*gossipListId*/) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 /*gossipListId*/) override
     {
         if (!player->GetQuestObjectiveData(QUEST_THE_LIONS_CAGE, 2))
             player->KilledMonsterCredit(166980);
@@ -174,7 +181,7 @@ struct npc_lady_jaina_proudmoore_166980 : public ScriptedAI
         return true;
     }
 
-    void QuestAccept(Player* player, Quest const* quest) override
+    void OnQuestAccept(Player* player, Quest const* quest) override
     {
         if (quest->GetQuestId() == QUEST_ON_BLACKENED_WINGS)
         {
@@ -183,11 +190,17 @@ struct npc_lady_jaina_proudmoore_166980 : public ScriptedAI
                 if (me && player)
                 {
                     player->KilledMonsterCredit(166980);
-                    player->GetSceneMgr().PlaySceneByPackageId(2814);
+                    player->GetSceneMgr().PlaySceneByPackageId(2814, SceneFlag::None);
                 }                
             });
         }
     };
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
 private:
     TaskScheduler _scheduler;
     std::unordered_set<uint32> _randomEmotes;
@@ -209,11 +222,10 @@ struct spell_dominating : public SpellScript
                     if (Creature* creTarget = GetTarget->ToCreature())
                         if (creTarget->GetEntry() == 165909)
                         {
-                            creTarget->ForcedDespawn(100, 15s);
+                            creTarget->DespawnOrUnsummon(100ms, 15s);
                             player->KilledMonsterCredit(168009);
                         }
     }
-
     void Register() override
     {
         AfterCast += SpellCastFn(spell_dominating::HandleAfterCast);
@@ -271,23 +283,28 @@ struct go_portal_to_torghast : public GameObjectAI
 
     void Reset() override
     {
-        me->GetScheduler().CancelAll();
+        _scheduler.CancelAll();
         _scheduler.Schedule(1s, [this](TaskContext context)
         {
             std::list<Player*> playerList;
-            me->GetPlayerListInGrid(playerList, 3.0f);
+            me->GetPlayerListInGrid(playerList, 3.0f, true);
             if (playerList.empty())
                 return;
 
             for (Player* players : playerList)
             {
-                if (players->getLevel() == 60)
+                if (players->GetLevel() == 60)
                     players->TeleportTo(2162, 1646.942f, 2315.244f, 383.060f, 4.733f);
             }
 
             if (me->IsInWorld())
                 context.Repeat(3s);
         });
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
     }
 private:
     TaskScheduler _scheduler;
@@ -299,10 +316,10 @@ struct go_mawforged_lock : public GameObjectAI
 {
     go_mawforged_lock(GameObject* go) : GameObjectAI(go) { }
 
-    bool GossipHello(Player* player) override
+    bool OnGossipHello(Player* player) override
     {
         if (player->GetQuestStatus(QUEST_THE_AFFLICTORS_KEY) == QUEST_STATUS_INCOMPLETE)
-            player->ForceCompleteQuest(QUEST_THE_AFFLICTORS_KEY);
+            player->CompleteQuest(QUEST_THE_AFFLICTORS_KEY);
 
         return true;
     }
@@ -313,10 +330,10 @@ struct go_mawsteel_cage : public GameObjectAI
 {
     go_mawsteel_cage(GameObject* go) : GameObjectAI(go) { }
 
-    bool GossipHello(Player* player) override
+    bool OnGossipHello(Player* player) override
     {
         if (player->GetQuestStatus(QUEST_AN_UNDESERVED_FATE) == QUEST_STATUS_INCOMPLETE)
-            player->ForceCompleteQuest(QUEST_AN_UNDESERVED_FATE);
+            player->CompleteQuest(QUEST_AN_UNDESERVED_FATE);
 
         return true;
     }

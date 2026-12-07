@@ -75,9 +75,9 @@ struct boss_dresaron : public BossAI
     void Reset() override
     {
         _Reset();
-        events.ScheduleEvent(EVENT_BOC, urand(15000, 20000));
-        events.ScheduleEvent(EVENT_ER, 21000);
-        events.ScheduleEvent(EVENT_DD, urand(38000, 42000));
+        events.ScheduleEvent(EVENT_BOC, Milliseconds(urand(15000, 20000)));
+        events.ScheduleEvent(EVENT_ER, 21000ms);
+        events.ScheduleEvent(EVENT_DD, Milliseconds(urand(38000, 42000)));
 
         // Respawn eggs
         me->SummonCreatureGroup(CREATURE_GROUP_EGGS);
@@ -89,14 +89,14 @@ struct boss_dresaron : public BossAI
         instance->SetBossState(DATA_DRESARON, FAIL);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         me->setActive(true);
         DoZoneInCombat();
         events.Reset();
-        events.ScheduleEvent(EVENT_BOC, urand(15000, 20000));
-        events.ScheduleEvent(EVENT_ER, 21000);
-        events.ScheduleEvent(EVENT_DD, urand(38000, 42000));
+        events.ScheduleEvent(EVENT_BOC, Milliseconds(urand(15000, 20000)));
+        events.ScheduleEvent(EVENT_ER, 21000ms);
+        events.ScheduleEvent(EVENT_DD, Milliseconds(urand(38000, 42000)));
         instance->SetBossState(DATA_DRESARON, IN_PROGRESS);
     }
 
@@ -122,25 +122,25 @@ struct boss_dresaron : public BossAI
             {
                 case EVENT_BOC:
                 {
-                    events.ScheduleEvent(EVENT_BOC, urand(15000, 20000));
+                    events.ScheduleEvent(EVENT_BOC, Milliseconds(urand(15000, 20000)));
                     DoCastVictim(SPELL_BOC_TARGET);
                     break;
                 }
                 case EVENT_ER:
                 {
-                    events.ScheduleEvent(EVENT_ER, 21000);
+                    events.ScheduleEvent(EVENT_ER, 21000ms);
                     DoCastAOE(SPELL_ER_TARGET);
                     break;
                 }
                 case EVENT_DD:
                 {
-                    events.ScheduleEvent(EVENT_DD, urand(38000, 42000));
+                    events.ScheduleEvent(EVENT_DD, Milliseconds(urand(38000, 42000)));
                     me->CastSpell(me, SPELL_DD_TARGET, false);
                 }
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -155,11 +155,11 @@ struct at_dresaron_down_draft : AreaTriggerAI
         if (unit->IsPlayer() && at->GetCaster())
         {
             unit->CastSpell(unit, SPELL_DD_DOT, true);
-            unit->ToPlayer()->ApplyMovementForce(at->GetGUID(), -8.0f, at->GetPosition());
+            unit->ToPlayer()->ApplyMovementForce(at->GetGUID(), at->GetPosition(), -8.0f, MovementForceType::Gravity);
         }
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (unit->HasAura(SPELL_DD_DOT))
             unit->RemoveAura(SPELL_DD_DOT);
@@ -178,7 +178,6 @@ public:
     void Reset() override
     {
         me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
-        SetCanSeeEvenInPassiveMode(true);
     }
 
     void MoveInLineOfSight(Unit* who) override

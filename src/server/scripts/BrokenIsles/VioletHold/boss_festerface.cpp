@@ -102,7 +102,7 @@ public:
             if (GetDifficultyID() != DIFFICULTY_NORMAL)
                 DoCast(me, SPELL_ENERGY_TRACKER, true);
 
-            events.RescheduleEvent(EVENT_CONGEALING_VOMIT, 4000); //39:37, 40:28, 41:19
+            events.RescheduleEvent(EVENT_CONGEALING_VOMIT, 4000ms); //39:37, 40:28, 41:19
         }
 
         void SummonedCreatureDies(Creature* summoned, Unit* /*who*/) override
@@ -164,14 +164,14 @@ public:
                 switch (eventId)
                 {
                     case EVENT_CONGEALING_VOMIT:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(target, SPELL_CONGEALING_VOMIT);
                         Talk(SAY_VOMIT);
-                        events.RescheduleEvent(EVENT_CONGEALING_VOMIT, 51000);
+                        events.RescheduleEvent(EVENT_CONGEALING_VOMIT, 51000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -296,7 +296,7 @@ class spell_festerface_recongealing : public SpellScriptLoader
                     return;
 
                 GetCaster()->RemoveAurasDueToSpell(SPELL_FETID_STENCH);
-                GetCaster()->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+                GetCaster()->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
                 GetCaster()->SetHealth(GetCaster()->GetMaxHealth());
             }
 
@@ -306,7 +306,7 @@ class spell_festerface_recongealing : public SpellScriptLoader
                     return;
 
                 GetCaster()->CastSpell(GetCaster(), SPELL_FETID_STENCH, true);
-                GetCaster()->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+                GetCaster()->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
             }
 
             void Register() override
@@ -337,7 +337,7 @@ public:
         void OnTick(AuraEffect const* aurEff)
         {
             Creature* caster = GetCaster()->ToCreature();
-            if (!caster || !caster->isInCombat())
+            if (!caster || !caster->IsInCombat())
                 return;
 
             PowerCount = caster->GetPower(POWER_ENERGY);

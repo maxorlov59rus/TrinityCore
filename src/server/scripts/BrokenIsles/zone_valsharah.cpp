@@ -40,16 +40,16 @@ struct npc_malfurion_valshara : public ScriptedAI
 {
     npc_malfurion_valshara(Creature* creature) : ScriptedAI(creature) { }
 
-    bool GossipHello(Player* player) override
+    bool OnGossipHello(Player* player) override
     {
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "I am ready to aid you, Malfurion.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+        AddGossipItemFor(player, GossipOptionNpc::None, "I am ready to aid you, Malfurion.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
         SendGossipMenuFor(player, 1, me->GetGUID());
         if (me->IsQuestGiver())
             player->PrepareQuestMenu(me->GetGUID());
         return true;
     }
 
-    bool GossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
     {
         ClearGossipMenuFor(player);
         if (action == GOSSIP_ACTION_INFO_DEF + 1)
@@ -66,7 +66,7 @@ struct npc_ysera_valshara : public ScriptedAI
 {
     npc_ysera_valshara(Creature* creature) : ScriptedAI(creature) { }
 
-    void QuestAccept(Player* /*player*/, Quest const* quest) override
+    void OnQuestAccept(Player* /*player*/, Quest const* quest) override
     {
         if (quest->GetQuestId() == 38595)
         {
@@ -75,21 +75,21 @@ struct npc_ysera_valshara : public ScriptedAI
         }
     }
 
-    bool GossipHello(Player* player) override
+    bool OnGossipHello(Player* player) override
     {
         if (me->IsQuestGiver())
             player->PrepareQuestMenu(me->GetGUID());
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "I am ready, Ysera. Let us find Malfurion!", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+        AddGossipItemFor(player, GossipOptionNpc::None, "I am ready, Ysera. Let us find Malfurion!", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
         SendGossipMenuFor(player, 26531, me->GetGUID());
         return true;
     }
 
-    bool GossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
     {
         ClearGossipMenuFor(player);
         if (action == GOSSIP_ACTION_INFO_DEF + 1)
         {
-            if (Creature* ysera = me->SummonCreature(92748, 0.0f, 0.0f, 0.0f, 0.0f, TEMPSUMMON_TIMED_DESPAWN, 300000))
+            if (Creature* ysera = me->SummonCreature(92748, 0.0f, 0.0f, 0.0f, 0.0f, TEMPSUMMON_TIMED_DESPAWN, Milliseconds(300000)))
                 player->CastSpell(ysera, 46598, true);
         }
         return true;
@@ -213,10 +213,10 @@ struct npc_subdued_nightwing : public ScriptedAI
 {
     npc_subdued_nightwing(Creature* creature) : ScriptedAI(creature) { }
 
-    bool GossipHello(Player* player) override
+    bool OnGossipHello(Player* player) override
     {
         if (player->GetQuestStatus(43702) == QUEST_STATUS_INCOMPLETE)
-            if (Creature* nightwing = player->SummonCreature(109827, 0.0f, 0.0f, 0.0f, 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 300000))
+            if (Creature* nightwing = player->SummonCreature(109827, 0.0f, 0.0f, 0.0f, 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, Milliseconds(300000)))
                 player->CastSpell(nightwing, 46598, true);
         return true;
     }
@@ -245,7 +245,7 @@ struct npc_92850 : public ScriptedAI
 {
     npc_92850(Creature* creature) : ScriptedAI(creature) { }
 
-    bool GossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
     {
         if (action == 1)
         {
@@ -260,7 +260,7 @@ void AddSC_valsharah()
 {
     RegisterCreatureAI(npc_malfurion_valshara);
     RegisterCreatureAI(npc_ysera_valshara);
-    RegisterPlayerScript(movie_yseras_corruption);
+    new movie_yseras_corruption();
     RegisterCreatureAI(npc_tyrande_scene);
     RegisterSpellScript(spell_return_valshara_SpellScript);
     RegisterCreatureAI(npc_subdued_nightwing);

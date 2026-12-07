@@ -274,7 +274,7 @@ private:
             {
                 //idx->Talk(0, ChatMsg::CHAT_MSG_RAID_BOSS_EMOTE, 1, idx->FindNearestCreature(NPC_GHUUN, 500.0f));
                 idx->CastSpell(idx, SPELL_POWER_MATRIX_COSMETICS);
-                idx->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                idx->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
             }
             events.Repeat(25s);
             break;
@@ -1130,7 +1130,7 @@ private:
             if (!unstopabbleCorruption)
             {
                 me->AddAura(SPELL_UNSTOPABBLE_CORRUPTION, me);
-                me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                 me->SetHealth(me->GetMaxHealth() / 100 * 80);
                 me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             };
@@ -1191,7 +1191,7 @@ void AddSC_boss_ghuun()
     RegisterSpellScript(spell_explosive_corruption_selector);
     RegisterSpellScript(spell_wave_of_corruption_selector);
     RegisterSpellScript(spell_power_matrix_cast);
-    RegisterAuraScript(spell_explosive_corruption);
+    RegisterSpellScript(spell_explosive_corruption);
     RegisterPlayerScript(unclean_corruption);
     RegisterAreaTriggerAI(areatrigger_undulating_mass);
     RegisterAreaTriggerAI(areatrigger_blighted_corruption);

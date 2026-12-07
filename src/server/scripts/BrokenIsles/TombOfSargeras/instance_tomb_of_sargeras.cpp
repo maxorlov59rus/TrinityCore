@@ -23,11 +23,11 @@
 #include "ScriptMgr.h"
 
 
-DoorData const doorData[] =
+constexpr DoorData doorData[] =
 {
-    { GO_DOOR_ROOM_GOROTH_S,    DATA_GOROTH,   DOOR_TYPE_ROOM       },
-    { GO_DOOR_ROOM_GOROTH_N,    DATA_GOROTH,   DOOR_TYPE_PASSAGE    },
-    { GO_DOOR_ROOM_GOROTH_E,    DATA_GOROTH,   DOOR_TYPE_PASSAGE    },
+    { GO_DOOR_ROOM_GOROTH_S,    DATA_GOROTH,   EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_DOOR_ROOM_GOROTH_N,    DATA_GOROTH,   EncounterDoorBehavior::OpenWhenDone },
+    { GO_DOOR_ROOM_GOROTH_E,    DATA_GOROTH,   EncounterDoorBehavior::OpenWhenDone },
 };
 
 class instance_tomb_of_sargeras : public InstanceMapScript
@@ -37,9 +37,7 @@ class instance_tomb_of_sargeras : public InstanceMapScript
 
         struct instance_tomb_of_sargeras_InstanceMapScript : public InstanceScript
         {
-            instance_tomb_of_sargeras_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
-
-            void Initialize() override
+            instance_tomb_of_sargeras_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
             {
                 SetBossNumber(DATA_MAX_ENCOUNTERS);
                 LoadDoorData(doorData);

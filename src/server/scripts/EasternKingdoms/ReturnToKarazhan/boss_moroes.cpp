@@ -133,8 +133,8 @@ public:
             Talk(SAY_AGGRO);
             _EnterCombat();
 
-            events.RescheduleEvent(EVENT_VANISH, 7000); //41:21, 41:42 42:02
-            events.RescheduleEvent(EVENT_COAT_CHECK, 30000); //41:44 42:20
+            events.RescheduleEvent(EVENT_VANISH, 7000ms); //41:21, 41:42 42:02
+            events.RescheduleEvent(EVENT_COAT_CHECK, 30000ms); //41:44 42:20
         }
 
         void EnterEvadeMode() override
@@ -191,16 +191,16 @@ public:
                 {
                     case EVENT_VANISH:
                         DoCast(me, SPELL_VANISH_FILTER, true);
-                        events.RescheduleEvent(EVENT_VANISH, 19000);
+                        events.RescheduleEvent(EVENT_VANISH, 19000ms);
                         break;
                     case EVENT_COAT_CHECK:
                         DoCast(me, SPELL_CONVERS_COAT, true);
                         DoCastVictim(SPELL_COAT_CHECK);
-                        events.RescheduleEvent(EVENT_COAT_CHECK, 30000);
+                        events.RescheduleEvent(EVENT_COAT_CHECK, 30000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -236,24 +236,24 @@ public:
             switch (me->GetEntry())
             {
                 case NPC_BARONESS_DOROTHEA:
-                    events.RescheduleEvent(EVENT_1, 1000); //41:15
-                    events.RescheduleEvent(EVENT_2, 9000); //41:23
+                    events.RescheduleEvent(EVENT_1, 1000ms); //41:15
+                    events.RescheduleEvent(EVENT_2, 9000ms); //41:23
                     break;
                 case NPC_LADY_CATRIONA:
-                    events.RescheduleEvent(EVENT_3, 1000);
-                    events.RescheduleEvent(EVENT_4, 20000);
+                    events.RescheduleEvent(EVENT_3, 1000ms);
+                    events.RescheduleEvent(EVENT_4, 20000ms);
                     break;
                 case NPC_BARON_RAFE:
-                    events.RescheduleEvent(EVENT_5, 5000); //41:19
+                    events.RescheduleEvent(EVENT_5, 5000ms); //41:19
                     break;
                 case NPC_LADY_KEIRA:
-                    events.RescheduleEvent(EVENT_6, 10000);
+                    events.RescheduleEvent(EVENT_6, 10000ms);
                     break;
                 case NPC_LORD_ROBIN:
-                    events.RescheduleEvent(EVENT_7, 1000);
+                    events.RescheduleEvent(EVENT_7, 1000ms);
                     break;
                 case NPC_LORD_CRISPIN:
-                    events.RescheduleEvent(EVENT_8, 11000); //41:25
+                    events.RescheduleEvent(EVENT_8, 11000ms); //41:25
                     break;
             }
             DoZoneInCombat(me, 100.0f);
@@ -277,9 +277,9 @@ public:
                 switch (eventId)
                 {
                     case EVENT_1:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(target, SPELL_ARCANE_BLAST);
-                        events.RescheduleEvent(EVENT_1, 4000);
+                        events.RescheduleEvent(EVENT_1, 4000ms);
                         break;
                     case EVENT_2:
                     {
@@ -292,44 +292,44 @@ public:
                                 if (player->GetPower(POWER_MANA) > 0)
                                     DoCast(player, SPELL_MANA_DRAIN);
                         }
-                        events.RescheduleEvent(EVENT_2, 15000);
+                        events.RescheduleEvent(EVENT_2, 15000ms);
                         break;
                     }
                     case EVENT_3:
                         DoCastVictim(SPELL_SMITE);
-                        events.RescheduleEvent(EVENT_3, 4000);
+                        events.RescheduleEvent(EVENT_3, 4000ms);
                         break;
                     case EVENT_4:
                         DoCast(SPELL_HEALING_STREAM);
-                        events.RescheduleEvent(EVENT_4, 30000);
+                        events.RescheduleEvent(EVENT_4, 30000ms);
                         break;
                     case EVENT_5:
                         DoCast(me, SPELL_IRON_WHIRLWIND, true);
-                        events.RescheduleEvent(EVENT_5, 10000);
+                        events.RescheduleEvent(EVENT_5, 10000ms);
                         break;
                     case EVENT_6:
                         DoCast(SPELL_EMPOWERED_ARMS);
-                        events.RescheduleEvent(EVENT_6, 12000);
+                        events.RescheduleEvent(EVENT_6, 12000ms);
                         break;
                     case EVENT_7:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 80.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 80.0f, true))
                         {
                             if (Unit* owner = me->GetAnyOwner())
                                 me->CastSpell(target, SPELL_WHIRLING_EDGE, false, nullptr, nullptr, owner->GetGUID());
                         }
-                        events.RescheduleEvent(EVENT_7, 18000);
+                        events.RescheduleEvent(EVENT_7, 18000ms);
                         break;
                     case EVENT_8:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 80.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 80.0f, true))
                         {
                             me->SetFacingToObject(target);
                             DoCast(SPELL_WILL_BREAKER);
                         }
-                        events.RescheduleEvent(EVENT_8, 18000);
+                        events.RescheduleEvent(EVENT_8, 18000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -389,9 +389,9 @@ public:
             DoCast(me, SPELL_VISION, true);
 
             if (me->GetEntry() == NPC_NIELAS_ARAN)
-                events.RescheduleEvent(EVENT_1, 500);
+                events.RescheduleEvent(EVENT_1, 500ms);
             else
-                events.RescheduleEvent(EVENT_2, 500);
+                events.RescheduleEvent(EVENT_2, 500ms);
         }
 
         void SpellHitTarget(Unit* target, const SpellInfo* spell) override
@@ -405,7 +405,7 @@ public:
                 target->SetFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_FEIGN_DEATH);
                 DoCast(me, SPELL_KNOCKBACK_SELF, true);
                 me->SetAnimKitId(ANIM_MEDIVH_2);
-                events.RescheduleEvent(EVENT_4, 3000);
+                events.RescheduleEvent(EVENT_4, 3000ms);
             }
             if (spell->Id == SPELL_PLAY_SCENE)
                 target->CastSpell(target, 232480, true);
@@ -414,7 +414,7 @@ public:
         void MovementInform(uint32 type, uint32 id) override
         {
             if (type == POINT_MOTION_TYPE && id == 1)
-                events.RescheduleEvent(EVENT_6, 1000);
+                events.RescheduleEvent(EVENT_6, 1000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -434,7 +434,7 @@ public:
                         me->SetAnimKitId(ANIM_MEDIVH_1);
                         DoCast(me, SPELL_UNCONTROLLABLE_ENERGY, true);
                         DelayTalk(13, 0);
-                        events.RescheduleEvent(EVENT_3, 17000);
+                        events.RescheduleEvent(EVENT_3, 17000ms);
                         break;
                     case EVENT_3:
                         me->SetAnimKitId(0);
@@ -444,7 +444,7 @@ public:
                         DelayTalk(1, 1);
                         me->SetAnimKitId(0);
                         me->PlayOneShotAnimKit(12312); //One Shot
-                        events.RescheduleEvent(EVENT_5, 3500);
+                        events.RescheduleEvent(EVENT_5, 3500ms);
                         break;
                     case EVENT_5:
                         me->GetMotionMaster()->MovePoint(1, -10983.81f, -1882.08f, 81.72f);

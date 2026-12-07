@@ -97,9 +97,9 @@ public:
             Talk(SAY_AGGRO);
             _EnterCombat();
 
-            events.RescheduleEvent(EVENT_DARKSTRIKES, 16000);
-            events.RescheduleEvent(EVENT_SWOOP, 22000);
-            events.RescheduleEvent(EVENT_FEL_MORTAR, 10000);
+            events.RescheduleEvent(EVENT_DARKSTRIKES, 16000ms);
+            events.RescheduleEvent(EVENT_SWOOP, 22000ms);
+            events.RescheduleEvent(EVENT_FEL_MORTAR, 10000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -150,7 +150,7 @@ public:
             if (me->HealthBelowPct(51) && !phaseSecond)
             {
                 phaseSecond = true;
-                events.RescheduleEvent(EVENT_METAMORPHOSIS, 0);
+                events.RescheduleEvent(EVENT_METAMORPHOSIS, 0ms);
                 Talk(SAY_METAMORPH);
             }
         }
@@ -226,17 +226,17 @@ public:
                     case EVENT_DARKSTRIKES:
                         DoCast(SPELL_DARKSTRIKES);
                         Talk(SAY_DARKSTRIKES);
-                        events.RescheduleEvent(EVENT_DARKSTRIKES, 60000);
+                        events.RescheduleEvent(EVENT_DARKSTRIKES, 60000ms);
                         break;
                     case EVENT_SWOOP:
                         DoCast(SPELL_SWOOP);
-                        events.RescheduleEvent(EVENT_SWOOP, 30000);
+                        events.RescheduleEvent(EVENT_SWOOP, 30000ms);
                         break;
                     case EVENT_METAMORPHOSIS:
                         if (!randMetamorph)
                         {
                             DoCast(SPELL_METAMORPHOSIS_HAVOC);
-                            events.RescheduleEvent(EVENT_LASER_BEAM, 24000);
+                            events.RescheduleEvent(EVENT_LASER_BEAM, 24000ms);
                         }
                         else
                         {
@@ -246,17 +246,17 @@ public:
                         break;
                     case EVENT_FEL_MORTAR:
                         DoCast(SPELL_FEL_MORTAR);
-                        events.RescheduleEvent(EVENT_FEL_MORTAR, 16000);
+                        events.RescheduleEvent(EVENT_FEL_MORTAR, 16000ms);
                         break;
                     case EVENT_LASER_BEAM:
                         me->StopAttack();
-                        if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, 50.0f, true))
+                        if (auto target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                             DoCast(target, SPELL_SUMMON_LASER_BEAM, true);
-                        events.RescheduleEvent(EVENT_LASER_BEAM, 30000);
+                        events.RescheduleEvent(EVENT_LASER_BEAM, 30000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -290,8 +290,8 @@ public:
             summoner->CastSpell(me, SPELL_LASER_BEAM_VISUAL, true);
             summoner->CastSpell(me, SPELL_LASER_BEAM_AT, true);
 
-            events.RescheduleEvent(EVENT_1, 2000);
-            events.RescheduleEvent(EVENT_2, 9000);
+            events.RescheduleEvent(EVENT_1, 2000ms);
+            events.RescheduleEvent(EVENT_2, 9000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -352,8 +352,8 @@ public:
             me->RemoveAurasDueToSpell(200888);
             me->RemoveAurasDueToSpell(204879);
             me->SetDisableGravity(false);
-            events.RescheduleEvent(EVENT_1, 12000);
-            events.RescheduleEvent(EVENT_5, 14000);
+            events.RescheduleEvent(EVENT_1, 12000ms);
+            events.RescheduleEvent(EVENT_5, 14000ms);
             phaseSecond = false;
             phaseThree = false;
         }
@@ -363,7 +363,7 @@ public:
             if (me->HealthBelowPct(60) && !phaseSecond)
             {
                 phaseSecond = true;
-                events.RescheduleEvent(EVENT_2, 0);
+                events.RescheduleEvent(EVENT_2, 0ms);
                 if (Creature* conv = me->SummonCreature(950003, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()-10.0f, me->GetOrientation()))
                 {
                     Conversation* conversation = new Conversation;
@@ -375,7 +375,7 @@ public:
             if (me->HealthBelowPct(50) && !phaseThree)
             {
                 phaseThree = true;
-                events.RescheduleEvent(EVENT_3, 0);
+                events.RescheduleEvent(EVENT_3, 0ms);
             }
         }
 
@@ -407,7 +407,7 @@ public:
                 }
             }
 
-            if (!me->isInCombat() && me->IsWithinDistInMap(who, 35.0f))
+            if (!me->IsInCombat() && me->IsWithinDistInMap(who, 35.0f))
                 me->AI()->AttackStart(who);
         }
 
@@ -424,27 +424,27 @@ public:
                 {
                     case EVENT_1:
                         DoCast(193607);
-                        events.RescheduleEvent(EVENT_1, 12000);
+                        events.RescheduleEvent(EVENT_1, 12000ms);
                         break;
                     case EVENT_2:
                         DoCast(193502);
                         break;
                     case EVENT_3:
                         DoCast(193609);
-                        events.RescheduleEvent(EVENT_4, 12000);
+                        events.RescheduleEvent(EVENT_4, 12000ms);
                         break;
                     case EVENT_4:
                         DoCast(193615);
-                        events.RescheduleEvent(EVENT_4, 12000);
+                        events.RescheduleEvent(EVENT_4, 12000ms);
                         break;
                     case EVENT_5:
                         DoCast(193559);
                         DoCast(193578);
-                        events.RescheduleEvent(EVENT_5, 14000);
+                        events.RescheduleEvent(EVENT_5, 14000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };           
 
@@ -610,6 +610,6 @@ void AddSC_boss_tirathon_saltheril()
     new npc_glayvianna_soulrender();
     new npc_drelanim();
     new spell_tirathon_beam_dmg();
-    RegisterAuraScript(spell_tirathon_darkstrikes);
+    RegisterSpellScript(spell_tirathon_darkstrikes);
     RegisterSpellScript(spell_tirathon_darkstrike);
 }

@@ -17,6 +17,7 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "GameObject.h"
+#include "ObjectAccessor.h"
 #include "ScriptMgr.h"
 #include "halls_of_valor.h"
 
@@ -80,7 +81,7 @@ struct boss_hyrja : public BossAI
         me->SetCanFly(false);
 
         me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     std::list<Creature*> creatureList;
@@ -93,15 +94,15 @@ struct boss_hyrja : public BossAI
         count = 0;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        me->GetMotionMaster()->MoveJump(3148.366f, 325.743f, 655.16f, 0.80f, 15.0f, 15.0f);
+        me->GetMotionMaster()->MoveJump(0, { 3148.366f, 325.743f, 655.16f }, 15.0f, 15.0f);
 
-        events.ScheduleEvent(EVENT_MYSTIC_EMPOWEREMENT, 5 * IN_MILLISECONDS);
-        events.ScheduleEvent(EVENT_CHOOSE_SPECIAL, 10 * IN_MILLISECONDS);
-        events.ScheduleEvent(EVENT_SHIELD_OF_LIGHT, 16 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_MYSTIC_EMPOWEREMENT, 5s);
+        events.ScheduleEvent(EVENT_CHOOSE_SPECIAL, 10s);
+        events.ScheduleEvent(EVENT_SHIELD_OF_LIGHT, 16s);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -152,9 +153,9 @@ struct boss_hyrja : public BossAI
         if (count1 >= 2)
         {
             me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+            me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
             inCombat = true;
-            EnterCombat(me);
+            JustEngagedWith(me);
         }
     }
 
@@ -167,7 +168,7 @@ struct boss_hyrja : public BossAI
             case 1:
                 Talk(SAY_STORM);
                 me->CastSpell(me, SPELL_EYE_OF_THE_STORM_2, true);
-                events.ScheduleEvent(EVENT_STORM, 1 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_STORM, 1s);
                 count = 0;
                 spellId = SPELL_EYE_OF_THE_STORM;
                 break;
@@ -183,7 +184,7 @@ struct boss_hyrja : public BossAI
                 break;
         }
 
-        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 5.0f, true, 0))
+        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 5.0f, true, 0))
             me->CastSpell(target, spellId, true);
     }
 
@@ -205,18 +206,18 @@ struct boss_hyrja : public BossAI
                     ChooseSpecial();
 
                     if (me->HasAura(SPELL_MYSTIC_EMPOWEREMENT_HOLY) || me->HasAura(SPELL_MYSTIC_EMPOWEREMENT_THUNDER))
-                        events.ScheduleEvent(EVENT_MYSTIC_EMPOWEREMENT, 4 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_MYSTIC_EMPOWEREMENT, 4s);
                     else
-                        events.ScheduleEvent(EVENT_MYSTIC_EMPOWEREMENT, 30 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_MYSTIC_EMPOWEREMENT, 30s);
 
-                    events.ScheduleEvent(EVENT_CHOOSE_SPECIAL, 20 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_CHOOSE_SPECIAL, 20s);
                     break;
 
                 case EVENT_SHIELD_OF_LIGHT:
                     if (Unit* target = me->GetVictim())
                         me->CastSpell(target, SPELL_SHIELD_OF_LIGHT, true);
 
-                    events.ScheduleEvent(EVENT_SHIELD_OF_LIGHT, 16 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_SHIELD_OF_LIGHT, 16s);
                     break;
 
                 case EVENT_STORM:
@@ -225,7 +226,7 @@ struct boss_hyrja : public BossAI
                     ++count;
 
                     if (count <= 8)
-                        events.ScheduleEvent(EVENT_STORM, 1 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_STORM, 1s);
                     break;
 
                 default:
@@ -233,7 +234,7 @@ struct boss_hyrja : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -245,12 +246,12 @@ struct npc_olmyr_the_enlightened : public BossAI
         me->SetCanFly(false);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.ScheduleEvent(EVENT_SANCTIFY, 3 * IN_MILLISECONDS);
-        events.ScheduleEvent(EVENT_SEARING_LIGHT, 8 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_SANCTIFY, 3s);
+        events.ScheduleEvent(EVENT_SEARING_LIGHT, 8s);
     }
 
     void JustDied(Unit* killer) override
@@ -277,18 +278,18 @@ struct npc_olmyr_the_enlightened : public BossAI
             {
                 case EVENT_SANCTIFY:
                     me->CastSpell(me, SPELL_SANCTIFY, true);
-                    events.ScheduleEvent(EVENT_SANCTIFY, 12 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_SANCTIFY, 12s);
                     break;
                 case EVENT_SEARING_LIGHT:
                     me->CastSpell(me, SPELL_SEARING_LIGHT, true);
-                    events.ScheduleEvent(EVENT_SEARING_LIGHT, 21 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_SEARING_LIGHT, 21s);
                     break;
                 default:
                     break;
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -300,6 +301,8 @@ struct npc_olmyr_ghost : public ScriptedAI
         me->SetCanFly(false);
     }
 
+    EventMap events;
+
     enum Events
     {
         EVENT_MYSTIC_EMPOWERMENT,
@@ -308,7 +311,7 @@ struct npc_olmyr_ghost : public ScriptedAI
     void Reset() override
     {
         events.Reset();
-        events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 1 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 1s);
     }
 
     void UpdateAI(uint32 diff) override
@@ -320,7 +323,7 @@ struct npc_olmyr_ghost : public ScriptedAI
             switch (eventId)
             {
             case EVENT_MYSTIC_EMPOWERMENT:
-                if (Creature* hyrja = instance->GetCreature(BOSS_HYRJA))
+                if (Creature* hyrja = me->GetInstanceScript()->GetCreature(BOSS_HYRJA))
                 {
                     if (hyrja && me->GetDistance2d(hyrja->GetPositionX(), hyrja->GetPositionY()) < 5.0f)
                         me->CastSpell(hyrja, SPELL_MYSTIC_EMPOWEREMENT_HOLY, true);
@@ -335,7 +338,7 @@ struct npc_olmyr_ghost : public ScriptedAI
                     hyrja->RemoveAurasDueToSpell(SPELL_MYSTIC_EMPOWEREMENT_HOLY_VISUAL);*/
                 }
 
-                events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 5 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 5s);
                 break;
             default:
                 break;
@@ -361,11 +364,11 @@ struct npc_solsten : public BossAI
         count = 0;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.ScheduleEvent(EVENT_EYE_OF_THE_STORM, 5 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_EYE_OF_THE_STORM, 5s);
     }
 
     void JustDied(Unit* killer) override
@@ -396,7 +399,7 @@ struct npc_solsten : public BossAI
                     ++count;
 
                     if (count <= 8)
-                        events.ScheduleEvent(EVENT_STORM, 1 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_STORM, 1s);
                     break;
 
                 case EVENT_EYE_OF_THE_STORM:
@@ -404,17 +407,17 @@ struct npc_solsten : public BossAI
                     {
                         me->CastSpell(target, SPELL_EYE_OF_THE_STORM, true);
                         me->CastSpell(me, SPELL_EYE_OF_THE_STORM_2, true);
-                        events.ScheduleEvent(EVENT_STORM, 1 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_STORM, 1s);
                     }
 
-                    events.ScheduleEvent(EVENT_EYE_OF_THE_STORM, 30 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_EYE_OF_THE_STORM, 30s);
                     break;
                 default:
                     break;
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -426,6 +429,8 @@ struct npc_solsten_ghost : public ScriptedAI
         me->SetCanFly(false);
     }
 
+    EventMap events;
+
     enum Events
     {
         EVENT_MYSTIC_EMPOWERMENT,
@@ -434,7 +439,7 @@ struct npc_solsten_ghost : public ScriptedAI
     void Reset() override
     {
         events.Reset();
-        events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 1 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 1s);
     }
 
     void UpdateAI(uint32 diff) override
@@ -446,7 +451,7 @@ struct npc_solsten_ghost : public ScriptedAI
             switch (eventId)
             {
             case EVENT_MYSTIC_EMPOWERMENT:
-                if (Creature* hyrja = instance->GetCreature(BOSS_HYRJA))
+                if (Creature* hyrja = me->GetInstanceScript()->GetCreature(BOSS_HYRJA))
                 {
                     if (hyrja && me->GetDistance2d(hyrja->GetPositionX(), hyrja->GetPositionY()) < 5.0f)
                         me->CastSpell(hyrja, SPELL_MYSTIC_EMPOWEREMENT_THUNDER, true);
@@ -462,7 +467,7 @@ struct npc_solsten_ghost : public ScriptedAI
                     hyrja->RemoveAurasDueToSpell(SPELL_MYSTIC_EMPOWEREMENT_THUNDER_VISUAL);*/
                 }
 
-                events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 5 * IN_MILLISECONDS);
+                events.ScheduleEvent(EVENT_MYSTIC_EMPOWERMENT, 5s);
                 break;
             default:
                 break;
@@ -482,7 +487,7 @@ struct at_center_eye_of_the_storm : AreaTriggerAI
             target->CastSpell(target, SPELL_EYE_OF_THE_STORM_ABSORB, true);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         target->RemoveAurasDueToSpell(SPELL_EYE_OF_THE_STORM_ABSORB);
     }
@@ -499,7 +504,7 @@ struct at_eye_of_the_storm : AreaTriggerAI
             target->CastSpell(target, SPELL_EYE_OF_THE_STORM_ACTIVE, true);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         target->RemoveAurasDueToSpell(SPELL_EYE_OF_THE_STORM_ACTIVE);
     }
@@ -509,23 +514,27 @@ struct at_sanctify : AreaTriggerAI
 {
     at_sanctify(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnInitialize() override
+    uint32 periodicTimer = 0;
+
+    void OnUpdate(uint32 diff) override
     {
-        at->SetPeriodicProcTimer(2000);
+        periodicTimer += diff;
+
+        if (periodicTimer >= 2000)
+        {
+            periodicTimer = 0;
+
+            if (Unit* caster = at->GetCaster())
+                for (ObjectGuid guid : at->GetInsideUnits())
+                    if (Unit* unit = ObjectAccessor::GetUnit(*at, guid))
+                        if (caster->IsValidAttackTarget(unit))
+                            caster->CastSpell(unit, SPELL_SANCTIFY_DAMAGE, true);
+        }
     }
 
     void OnUnitEnter(Unit* target) override
     {
         target->CastSpell(target, SPELL_SANCTIFY_DAMAGE, true);
-    }
-
-    void OnPeriodicProc() override
-    {
-        if (Unit* caster = at->GetCaster())
-            for (ObjectGuid guid : at->GetInsideUnits())
-                if (Unit* unit = ObjectAccessor::GetUnit(*at, guid))
-                    if (caster->IsValidAttackTarget(unit))
-                        caster->CastSpell(unit, SPELL_SANCTIFY_DAMAGE, true);
     }
 };
 
@@ -570,8 +579,8 @@ void AddSC_boss_hyrja()
     RegisterAreaTriggerAI(at_center_eye_of_the_storm);
     RegisterAreaTriggerAI(at_eye_of_the_storm);
     RegisterAreaTriggerAI(at_sanctify);
-    RegisterAuraScript(spell_expel_light);
-    RegisterAuraScript(spell_sanctify);
+    RegisterSpellScript(spell_expel_light);
+    RegisterSpellScript(spell_sanctify);
     RegisterCreatureAI(npc_olmyr_ghost);
     RegisterCreatureAI(npc_solsten_ghost);
 }

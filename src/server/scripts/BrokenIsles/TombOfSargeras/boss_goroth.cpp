@@ -17,6 +17,7 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "AreaTriggerTemplate.h"
+#include "ObjectAccessor.h"
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 #include "SpellAuras.h"
@@ -58,9 +59,9 @@ struct boss_goroth : public BossAI
 {
     boss_goroth(Creature* creature) : BossAI(creature, DATA_GOROTH) { }
 
-    void EnterCombat(Unit* /*attacker*/) override
+    void JustEngagedWith(Unit* attacker) override
     {
-        _EnterCombat();
+        _JustEngagedWith(attacker);
 
         events.ScheduleEvent(SPELL_BURNING_ARMOR, 16s);
         events.ScheduleEvent(SPELL_CRASHING_COMET, 10s, 20s);
@@ -75,7 +76,7 @@ struct boss_goroth : public BossAI
         {
             case SPELL_BURNING_ARMOR:
             {
-                if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO))
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat))
                     DoCast(target, SPELL_BURNING_ARMOR);
 
                 events.Repeat(16s);
@@ -84,7 +85,7 @@ struct boss_goroth : public BossAI
             case SPELL_CRASHING_COMET:
             {
                 UnitList targetList;
-                SelectTargetList(targetList, 3, SELECT_TARGET_RANDOM, 200.0f, true);
+                SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 200.0f, true);
 
                 for (Unit* target : targetList)
                     DoCast(target, SPELL_CRASHING_COMET, true);
@@ -95,7 +96,7 @@ struct boss_goroth : public BossAI
             case SPELL_INFERNAL_SPIKE_SUMMON:
             {
                 UnitList targetList;
-                SelectTargetList(targetList, 3, SELECT_TARGET_RANDOM, 200.0f, true);
+                SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 200.0f, true);
 
                 for (Unit* target : targetList)
                     DoCast(target, SPELL_INFERNAL_SPIKE_SUMMON);
@@ -105,7 +106,7 @@ struct boss_goroth : public BossAI
             }
             case SPELL_SHATTERING_STAR:
             {
-                if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 2))
+                if (Unit* target = SelectTarget(SelectTargetMethod::Random, 2))
                 {
                     _shatteringStarTargetGUID = target->GetGUID();
                     DoCast(target, SPELL_SHATTERING_STAR);
@@ -133,7 +134,7 @@ struct boss_goroth : public BossAI
             summon->CastSpell(summon, SPELL_INFERNAL_SPIKE, false);
     }
 
-    ObjectGuid GetGUID(int32 /*id*/ = 0) const override
+    ObjectGuid GetGUID(int32 /*id*/ = 0) const
     {
         return _shatteringStarTargetGUID;
     }
@@ -186,12 +187,12 @@ class spell_crashing_comet_damage : public SpellScript
         if (!target)
             return;
 
-        CreatureList infernalSpikes;
-        target->GetCreatureListWithEntryInGrid(infernalSpikes, NPC_INFERNAL_SPIKE, GetSpellInfo()->GetEffect(EFFECT_0)->CalcRadius());
+        std::list<Creature*> infernalSpikes;
+        target->GetCreatureListWithEntryInGrid(infernalSpikes, NPC_INFERNAL_SPIKE, GetSpellInfo()->GetEffect(EFFECT_0).CalcRadius().Max);
 
         for (Creature* infernalSpike : infernalSpikes)
         {
-            infernalSpike->SendPlaySpellVisual(infernalSpike->GetGUID(), SPELLVISUAL_INFERNAL_SPIKE_DESTROY);
+            infernalSpike->SendPlaySpellVisual(infernalSpike, SPELLVISUAL_INFERNAL_SPIKE_DESTROY, 0, 0, 1.0f);
             infernalSpike->DespawnOrUnsummon();
         }
     }
@@ -213,20 +214,20 @@ class spell_infernal_burning : public SpellScript
         if (!caster)
             return;
 
-        CreatureList infernalSpikes;
+        std::list<Creature*> infernalSpikes;
         caster->GetCreatureListWithEntryInGrid(infernalSpikes, NPC_INFERNAL_SPIKE, 200.0f);
 
-        for (auto reference : caster->getThreatManager().getThreatList())
+        for (auto reference : caster->GetThreatManager().GetModifiableThreatList())
             for (Creature* spike : infernalSpikes)
-                if (spike->IsInBetween(GetCaster(), reference->getTarget(), 2.0f))
-                    reference->getTarget()->CastSpell(NPC_INFERNAL_SPIKE, GetSpellInfo(, SPELL_INFERNAL_SPIKE_PROTECTION);
+                if (spike->IsInBetween(GetCaster(), reference->GetVictim(), 2.0f))
+                    reference->GetVictim()->CastSpell(spike, SPELL_INFERNAL_SPIKE_PROTECTION, true);
     }
 
     void AfterCastHandler()
     {
         if (Creature* caster = GetCaster()->ToCreature())
-            for (auto reference : caster->getThreatManager().getThreatList())
-                reference->getTarget()->RemoveAurasDueToSpell(SPELL_INFERNAL_SPIKE_PROTECTION);
+            for (auto reference : caster->GetThreatManager().GetModifiableThreatList())
+                reference->GetVictim()->RemoveAurasDueToSpell(SPELL_INFERNAL_SPIKE_PROTECTION);
     }
 
     void Register() override
@@ -243,12 +244,12 @@ class spell_infernal_burning_remove_spikes : public SpellScript
 
     void HandleOnCast()
     {
-        CreatureList infernalSpikes;
-        GetCaster()->GetCreatureListWithEntryInGrid(infernalSpikes, true)->GetMaxRange());
+        std::list<Creature*> infernalSpikes;
+        GetCaster()->GetCreatureListWithEntryInGrid(infernalSpikes, NPC_INFERNAL_SPIKE, 200.0f);
 
         for (Creature* infernalSpike : infernalSpikes)
         {
-            infernalSpike->SendPlaySpellVisual(GetCaster()->GetGUID(), SPELLVISUAL_INFERNAL_SPIKE_DESTROY);
+            infernalSpike->SendPlaySpellVisual(infernalSpike, SPELLVISUAL_INFERNAL_SPIKE_DESTROY, 0, 0, 1.0f);
             infernalSpike->DespawnOrUnsummon();
         }
     }
@@ -287,9 +288,9 @@ struct at_goroth_shattering_star : AreaTriggerAI
     {
         if (Unit* caster = at->GetCaster())
             if (Creature* creCaster = caster->ToCreature())
-                if (creCaster->IsAIEnabled)
-                    if (Unit* target = ObjectAccessor::GetUnit(*creCaster, creCaster->AI()->GetGUID()))
-                        at->SetDestination(*target, 1000);
+                if (creCaster->IsAIEnabled())
+                    if (Unit* target = ObjectAccessor::GetUnit(*creCaster, static_cast<boss_goroth*>(creCaster->GetAI())->GetGUID()))
+                        at->SetPathTarget(target->GetGUID());
     }
 
     void OnUnitEnter(Unit* unit) override
@@ -297,7 +298,7 @@ struct at_goroth_shattering_star : AreaTriggerAI
         if (unit->GetEntry() == NPC_INFERNAL_SPIKE)
         {
             ++_infernalSpikeTouched;
-            unit->SendPlaySpellVisual(unit->GetGUID(), SPELLVISUAL_INFERNAL_SPIKE_DESTROY);
+            unit->SendPlaySpellVisual(unit, SPELLVISUAL_INFERNAL_SPIKE_DESTROY, 0, 0, 1.0f);
             unit->ToCreature()->DespawnOrUnsummon();
         }
         else if (Unit* caster = at->GetCaster())
@@ -310,9 +311,9 @@ struct at_goroth_shattering_star : AreaTriggerAI
     void OnDestinationReached() override
     {
         if (Unit* caster = at->GetCaster())
-            if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_SHATTERING_STAR_FINAL_DAMAGE))
-                if (SpellEffectInfo const* spellEffectInfo = spellInfo->GetEffect(caster->GetMap()->GetDifficultyID(), EFFECT_0))
-                    caster->CastCustomSpell(SPELL_SHATTERING_STAR_FINAL_DAMAGE, SPELLVALUE_BASE_POINT0, spellEffectInfo->BasePoints / std::max(_infernalSpikeTouched, uint8(1)), nullptr, TRIGGERED_FULL_MASK);
+            if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_SHATTERING_STAR_FINAL_DAMAGE, caster->GetMap()->GetDifficultyID()))
+                if (SpellEffectInfo const* spellEffectInfo = &spellInfo->GetEffect(EFFECT_0))
+                    caster->CastSpell(caster, SPELL_SHATTERING_STAR_FINAL_DAMAGE, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, spellEffectInfo->BasePoints / std::max(_infernalSpikeTouched, uint8(1))));
 
         // TODO : Deal damage to target if _infernalSpikeTouched == 0
         at->Remove();
@@ -325,8 +326,8 @@ void AddSC_boss_goroth()
 {
     RegisterCreatureAI(boss_goroth);
 
-    RegisterAuraScript(spell_burning_armor);
-    RegisterAuraScript(aura_crashing_comet);
+    RegisterSpellScript(spell_burning_armor);
+    RegisterSpellScript(aura_crashing_comet);
     RegisterSpellScript(spell_crashing_comet_damage);
     RegisterSpellScript(spell_infernal_burning);
     RegisterSpellScript(spell_infernal_burning_remove_spikes);

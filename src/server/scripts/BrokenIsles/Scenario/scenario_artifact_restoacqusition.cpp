@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,13 +15,21 @@
  */
 
 
-#include "PhasingHandler.h"
-#include "ScriptedGossip.h"
-#include "InstanceScenario.h"
+#include "Creature.h"
 #include "GameObject.h"
-#include "SceneMgr.h"
+#include "GameObjectAI.h"
+#include "InstanceScenario.h"
+#include "InstanceScript.h"
 #include "Log.h"
+#include "Map.h"
+#include "PhasingHandler.h"
+#include "Player.h"
+#include "SceneMgr.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
 #include "Spell.h"
+#include "TaskScheduler.h"
+
 enum
 {
     DATA_RESTOACQUSITON = 0,
@@ -38,6 +46,7 @@ enum
     DRUID_RESTO_ACQUISTION_ARTIFACT_LOOTED_SCENE = 1595,
 };
 
+
 enum
 {
     NPC_SKYLORD_OMNURON_104620 = 104620,
@@ -48,12 +57,18 @@ enum
     NPC_DESTROMATH_104619 = 104619,
 };
 
-struct scenario_artifact_restoacqusition : public InstanceScript
+struct scenario_artifact_restoacqusition : public InstanceMapScript
 {
-    scenario_artifact_restoacqusition(InstanceMap* map) : InstanceScript(map) {  }
+    scenario_artifact_restoacqusition() : InstanceMapScript("scenario_artifact_restoacqusition", 1599) { }
 
-    void Initialize() override
+    struct scenario_artifact_restoacqusition_InstanceMapScript : public InstanceScript
     {
+    scenario_artifact_restoacqusition_InstanceMapScript(InstanceMap* map) : InstanceScript(map) {  }
+
+    void Create() override
+    {
+        InstanceScript::Create();
+
         SetBossNumber(DATA_MAX_ENCOUNTERS);
         SetData(DATA_RESTOACQUSITON, NOT_STARTED);
         for (uint8 i = 1; i < 8; ++i)
@@ -72,7 +87,7 @@ struct scenario_artifact_restoacqusition : public InstanceScript
         if (player->GetMapId() == 1599 )//&& player->HasQuest(QUEST_CLEANSING_THE_MOTHER_TREE)
         {
             m_playerGUID = player->GetGUID();
-            PhasingHandler::AddPhase(player, NORMAL_PHASE, true);
+            PhasingHandler::AddPhase(player, NORMAL_PHASE, false);
 
             if (Creature* lyessa = instance->GetCreature(_lyessaGUID))
                 lyessa->Say(107083, player);//"Such devastation.", LANG_UNIVERSAL
@@ -115,7 +130,9 @@ struct scenario_artifact_restoacqusition : public InstanceScript
             {
                 _lyessaGUID = creature->GetGUID();
                 break;
+            }
             case NPC_DESTROMATH_104619:
+            {
                 _destromathGUID = creature->GetGUID();
                 break;
             }
@@ -128,17 +145,17 @@ struct scenario_artifact_restoacqusition : public InstanceScript
         if (StepID < DATA_STAGE_7)
         {
             ++StepID;
-            if (Scenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteCurrStep();
+            if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                scenario->CompleteStep(scenario->GetStep());
         }
         else if (StepID == DATA_STAGE_7)
         {
             if (!isComplete)
-                if (Scenario* scenario = instance->GetInstanceScenario())
-                    scenario->CompleteCurrStep();
+                if (InstanceScenario* scenario = instance->GetInstanceScenario())
+                    scenario->CompleteStep(scenario->GetStep());
 
             ///COMPLETE SCENARIO
-            if (Scenario* scenario = instance->GetInstanceScenario())
+            if (InstanceScenario* scenario = instance->GetInstanceScenario())
                 scenario->CompleteScenario();
         }
 
@@ -146,9 +163,13 @@ struct scenario_artifact_restoacqusition : public InstanceScript
 
     void SetData(uint32 type, uint32 data) override
     {
-        InstanceScript::SetData(type, data);
         if (data == NOT_STARTED)
+        {
+            InstanceScript::SetData(type, data);
             return;
+        }
+
+        InstanceScript::SetData(type, data);
 
         if (type == DATA_STAGE_1 && data == DONE)
         {
@@ -159,7 +180,8 @@ struct scenario_artifact_restoacqusition : public InstanceScript
             {
                 omnuron->RemoveAura(68442);
                 omnuron->CastSpell(omnuron, 207043, true);
-                omnuron->GetMotionMaster()->MoveAwayAndDespawn(15.0f, 3000);
+                omnuron->GetMotionMaster()->MovePoint(0, omnuron->GetNearPosition(15.0f, 0.0f), true);
+                omnuron->DespawnOrUnsummon(3s);
             }
             if (Creature* hamuul = instance->GetCreature(_hamuulGUID))
                 hamuul->AI()->DoAction(2);
@@ -190,10 +212,8 @@ struct scenario_artifact_restoacqusition : public InstanceScript
             //show weapon
             //delay 1s play scence destromath show
             DoCastSpellOnPlayers(207276);
-            TempSummon* dest = instance->SummonCreature(NPC_DESTROMATH_104619, Position(5446.76f, -3545.663f, 1555.387f, 1.121394f));
-            PhasingHandler::AddPhase(dest, 6115, true);
-
-            //ID - 92183 Detect: Quest Invis Zone 25
+            if (TempSummon* dest = instance->SummonCreature(NPC_DESTROMATH_104619, Position(5446.76f, -3545.663f, 1555.387f, 1.121394f)))
+                PhasingHandler::AddPhase(dest, 6115, false);
 
             //hamuul fight bear
             if (Creature* hamuul = instance->GetCreature(_hamuulGUID))
@@ -215,64 +235,27 @@ struct scenario_artifact_restoacqusition : public InstanceScript
                 coth->Say("I'm gonna light you up!", LANG_UNIVERSAL);
                 //move to destromath
             }
-
-            ///destromath enterCombat 207423
-            //In Mannoroth's name!
-
-            ///lyess
-            //75%
-            //I can feel the corruption receiding.We must push forward!
-            //50%
-            //The darkness is fading faster with every moment.This day will be ours!
-            //25%
-            //107269 ?????????????!We are almost ther - do not give up hope!
-
-            //delay 10s summon 3 mob
-            //delay 20s summon 4 mob
-            //delay 20s summon 5 mob
-
-            //107130 ??????,$n!
-
-            ///104628
-            //107147 ?????????????
-            //107148 ???????????,????????!
-            //SMSG_MOVE_SPLINE_SET_WATER_WALK
-            //ID - 115790 Water Walking
-            //move
-            //ID - 227997 Earthquake Camera Shake 10s
-            //107162 ??????????????
-            //107163 ??????!
-            //ID - 207215 Ritual of Cleansing
         }
         else if (type == DATA_STAGE_4 && data == DONE)
         {
             NextStep();
             if (Creature* lyessa = instance->GetCreature(_lyessaGUID))
             {
-                lyessa->GetScheduler().Schedule(Milliseconds(2000), [lyessa](TaskContext context)
+                lyessa->m_Events.AddEventAtOffset([lyessa]()
                 {
                     lyessa->Say(108566);
-                });
-                lyessa->GetScheduler().Schedule(Milliseconds(4000), [lyessa](TaskContext context)
+                }, Milliseconds(2000));
+                lyessa->m_Events.AddEventAtOffset([lyessa]()
                 {
                     lyessa->Say(108567);
-                });
+                }, Milliseconds(4000));
             }
-            //
-            //    107222 ?????????????! man
-            //    108260 ???????,?????????????!female
-
-            //    107280 ??????????????
-            //    108261 ?,??!?????????????!
-
-            //108566 ????!??????!????????!
-            //108567 ??,????????!????????!
-            //https://cn.wowhead.com/spell=207544 ?? on 104726
         }
         else if (type == DATA_STAGE_5 && data == DONE)
         {
             NextStep();
-            instance->SummonGameObject(248499, Position(5474.0f, -3501.37f, 1557.3f), QuaternionData(), WEEK);
+            if (TempSummon* summoner = instance->SummonCreature(NPC_ZEN_TABRA_104658, Position(5474.0f, -3501.37f, 1557.3f)))
+                summoner->SummonGameObject(248499, summoner->GetPosition(), QuaternionData(), Seconds(WEEK));
         }
         else if (type == DATA_STAGE_6 && data == DONE)
         {
@@ -284,7 +267,10 @@ struct scenario_artifact_restoacqusition : public InstanceScript
             if (Creature* lyessa = instance->GetCreature(_lyessaGUID))
                 lyessa->Say(108261);
             NextStep();
-            DoPlayScenePackageIdOnPlayers(DRUID_RESTO_ACQUISTION_ARTIFACT_LOOTED_SCENE);
+            instance->DoOnPlayers([this](Player* player)
+            {
+                player->GetSceneMgr().PlaySceneByPackageId(DRUID_RESTO_ACQUISTION_ARTIFACT_LOOTED_SCENE, SceneFlag::None);
+            });
             DoCastSpellOnPlayers(207582);
         }
         else if (type == DATA_STAGE_7 && data == DONE)
@@ -298,15 +284,14 @@ struct scenario_artifact_restoacqusition : public InstanceScript
 
             if (Creature* hamuul = instance->GetCreature(_hamuulGUID))
             {
-                hamuul->GetScheduler().Schedule(Milliseconds(2000), [hamuul](TaskContext context)
+                hamuul->m_Events.AddEventAtOffset([hamuul]()
                 {
                     hamuul->Say(107310);
-                });
-                hamuul->GetScheduler().Schedule(Milliseconds(4000), [hamuul](TaskContext context)
+                }, Milliseconds(2000));
+                hamuul->m_Events.AddEventAtOffset([hamuul]()
                 {
                     hamuul->Say(107311);
-                });
-
+                }, Milliseconds(4000));
             }
         }
     }
@@ -323,13 +308,19 @@ private:
     ObjectGuid m_playerGUID;
     uint8 StepID;
     uint8 stage2count;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_artifact_restoacqusition_InstanceMapScript(map);
+    }
 };
 
 struct npc_skylord_omnuron_104620 : public ScriptedAI
 {
     npc_skylord_omnuron_104620(Creature* creature) : ScriptedAI(creature) { Initialize(); }
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
@@ -337,15 +328,15 @@ struct npc_skylord_omnuron_104620 : public ScriptedAI
             me->RemoveAura(68442);
             me->Say(107102);//"The gates of hell descended upon us. They were everywhere..."
 
-            me->GetScheduler().Schedule(Milliseconds(2000), [this](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
                 me->Say(107103);//"The other's wounds are more severe than my own. They are in dire need of aid."
-            });
+            }, Milliseconds(2000));
             ///delay 2s next step
-            me->GetScheduler().Schedule(Milliseconds(4000), [this](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
                 instance->SetData(DATA_STAGE_1, DONE);
-            });
+            }, Milliseconds(4000));
             break;
         }
     }
@@ -368,7 +359,7 @@ struct npc_zen_tabra_104658 : public ScriptedAI
 {
     npc_zen_tabra_104658(Creature* creature) : ScriptedAI(creature) { Initialize(); }
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
@@ -400,7 +391,7 @@ struct npc_zen_tabra_104658 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 private:
     bool ishaveaura;
@@ -412,7 +403,7 @@ struct npc_celestine_of_the_harvest_104657 : public ScriptedAI
 {
     npc_celestine_of_the_harvest_104657(Creature* creature) : ScriptedAI(creature) { Initialize(); }
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
@@ -458,7 +449,7 @@ struct npc_celestine_of_the_harvest_104657 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
     void MoveInLineOfSight(Unit* who) override
@@ -488,7 +479,7 @@ struct npc_archdruid_hamuul_runetotem_104659 : public ScriptedAI
 {
     npc_archdruid_hamuul_runetotem_104659(Creature* creature) : ScriptedAI(creature) { Initialize(); }
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
@@ -533,7 +524,7 @@ struct npc_archdruid_hamuul_runetotem_104659 : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 
     void MoveInLineOfSight(Unit* who) override
@@ -562,29 +553,29 @@ struct npc_lyessa_bloomwatcher_104628 : public ScriptedAI
 {
     npc_lyessa_bloomwatcher_104628(Creature* creature) : ScriptedAI(creature) { Initialize(); }
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
         case 1:
             me->Say(107104);
             me->GetMotionMaster()->MovePoint(1, Position(5475.65f, -3488.561f, 1555.676f), true);
-            me->GetScheduler().Schedule(Milliseconds(3000), [this](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
                 me->Say(107129);
-            });
+            }, Milliseconds(3000));
             break;
         case 2:
-            me->GetScheduler().Schedule(Milliseconds(2000), [this](TaskContext context)
+            me->m_Events.AddEventAtOffset([this]()
             {
                 me->Say(107147);//"I will use the well's power to absorb G'Hair's corruption into my body."
-            });
-            me->GetScheduler().Schedule(Milliseconds(4000), [this](TaskContext context)
+            }, Milliseconds(2000));
+            me->m_Events.AddEventAtOffset([this]()
             {
                 me->CastSpell(me, 115790, true);
                 me->GetMotionMaster()->MovePoint(2, Position(5474.202f, -3500.13f, 1554.453f));
-                me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
-            });
+                me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+            }, Milliseconds(4000));
             break;
         }
     }
@@ -594,12 +585,12 @@ struct npc_lyessa_bloomwatcher_104628 : public ScriptedAI
         instance = me->GetInstanceScript();
     }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*spellClickHandled*/) override
     {
         if (Player* player = clicker->ToPlayer())
         {
             //remove spellclick
-            me->AddNpcFlag(UNIT_NPC_FLAG_NONE);
+            me->SetNpcFlag(UNIT_NPC_FLAG_NONE);
 
             if (instance->GetData(DATA_STAGE_3) == NOT_STARTED)
             {
@@ -608,16 +599,16 @@ struct npc_lyessa_bloomwatcher_104628 : public ScriptedAI
                 instance->SetData(DATA_STAGE_3, DONE);
                 ///ID - 28892 Nature Channeling ID - 207215 Ritual of Cleansing
                 me->CastSpell(me, 207215, true);
-                me->GetScheduler().Schedule(Milliseconds(3000), [this](TaskContext context)
+                me->m_Events.AddEventAtOffset([this]()
                 {
                     me->Say(107148);///"You must restore my body while I fight the darkness within my soul. Only then will theritual complete!."
-                });
-                me->GetScheduler().Schedule(Milliseconds(180000), [this](TaskContext context)
+                }, Milliseconds(3000));
+                me->m_Events.AddEventAtOffset([this]()
                 {
                     instance->SetData(DATA_STAGE_4, DONE);
                     //add spellclick
-                    me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
-                });
+                    me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                }, Minutes(3));
             }
             else if(instance->GetData(DATA_STAGE_4) == DONE && instance->GetData(DATA_STAGE_5) == NOT_STARTED)
             {
@@ -632,10 +623,10 @@ private:
 
 enum
 {
-    SPELL_FEL_FIRESTORM = 208731,
-    SPELL_FEL_SLIME =209020,
-    SPELL_GRIP_OF_THE_LEGION = 208733,
-    SPELL_TREMBLING_STOMP = 208730,
+    SPELL_FEL_FIRESTORM = 208731, EVENT_FEL_FIRESTORM = 1,
+    SPELL_FEL_SLIME =209020, EVENT_FEL_SLIME = 2,
+    SPELL_GRIP_OF_THE_LEGION = 208733, EVENT_GRIP_OF_THE_LEGION = 3,
+    SPELL_TREMBLING_STOMP = 208730, EVENT_TREMBLING_STOMP = 4,
 };
 
 struct npc_destromath_104619 : public BossAI
@@ -647,7 +638,7 @@ struct npc_destromath_104619 : public BossAI
         BossAI::Reset();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         me->Say("In Mannoroth's name!", LANG_UNIVERSAL);
     }
@@ -660,13 +651,13 @@ struct npc_destromath_104619 : public BossAI
 
     void ScheduleTasks() override
     {
-        events.ScheduleEvent(SPELL_TREMBLING_STOMP, 10s);
-        events.ScheduleEvent(SPELL_GRIP_OF_THE_LEGION, 20s);
-        events.ScheduleEvent(SPELL_FEL_FIRESTORM, 10s, 20s);
-        events.ScheduleEvent(SPELL_FEL_SLIME, 12s);
+        events.ScheduleEvent(EVENT_TREMBLING_STOMP, 10s);
+        events.ScheduleEvent(EVENT_GRIP_OF_THE_LEGION, 20s);
+        events.ScheduleEvent(EVENT_FEL_FIRESTORM, 10s, 20s);
+        events.ScheduleEvent(EVENT_FEL_SLIME, 12s);
     }
 
-    void DoAction(int32 param)
+    void DoAction(int32 param) override
     {
         switch (param)
         {
@@ -683,27 +674,27 @@ struct npc_destromath_104619 : public BossAI
     {
         switch (eventId)
         {
-        case SPELL_TREMBLING_STOMP:
+        case EVENT_TREMBLING_STOMP:
         {
             DoCast(SPELL_TREMBLING_STOMP);
             events.Repeat(10s);
             break;
         }
-        case SPELL_GRIP_OF_THE_LEGION:
+        case EVENT_GRIP_OF_THE_LEGION:
         {
-            if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 1))
+            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1))
                 DoCast(target, SPELL_GRIP_OF_THE_LEGION);
             events.Repeat(20s);
 
             break;
         }
-        case SPELL_FEL_FIRESTORM:
+        case EVENT_FEL_FIRESTORM:
         {
             DoCast(SPELL_FEL_FIRESTORM);
             events.Repeat(10s, 20s);
             break;
         }
-        case SPELL_FEL_SLIME:
+        case EVENT_FEL_SLIME:
         {
             DoCast(SPELL_FEL_SLIME);
             events.Repeat(12s);
@@ -716,10 +707,9 @@ struct npc_destromath_104619 : public BossAI
 
     void SummonMob(uint16 count)
     {
-        me->GetScheduler().Schedule(1s, 2s, [this, count](TaskContext context)
+        _scheduler.Schedule(1s, 2s, [this, count](TaskContext context)
         {
-            Position pos;
-            GetRandPosFromCenterInDist(me, 30.f, pos);
+            Position pos = me->GetRandomPoint(me->GetPosition(), 30.0f);
             pos.m_positionZ = 20.0f;
 
             me->SummonCreature(NPC_SKYLORD_OMNURON_104620, pos);
@@ -742,37 +732,51 @@ struct npc_destromath_104619 : public BossAI
 private:
     InstanceScript * instance;
     ObjectGuid   m_playerGUID;
+    TaskScheduler _scheduler;
 };
 
 ///248499
 class go_g_hanir_1 : public GameObjectScript
 {
 public:
-    go_g_hanir_1() : GameObjectScript("go_g_hanir_1") { isloot = false; }
+    go_g_hanir_1() : GameObjectScript("go_g_hanir_1") { }
 
-    void OnLootStateChanged(GameObject* go, uint32 state, Unit* unit)
+    class go_g_hanir_1_AI : public GameObjectAI
     {
-        if (state == GO_ACTIVATED && unit && !isloot)
+    public:
+        go_g_hanir_1_AI(GameObject* go) : GameObjectAI(go), isloot(false) { }
+
+        void OnLootStateChanged(uint32 state, Unit* unit) override
         {
-            isloot = true;
-            if (InstanceScript * instance = go->GetInstanceScript())
-                instance->SetData(DATA_STAGE_6, DONE);
+            if (state == GO_ACTIVATED && unit && !isloot)
+            {
+                isloot = true;
+                if (InstanceScript * instance = me->GetInstanceScript())
+                    instance->SetData(DATA_STAGE_6, DONE);
+            }
         }
+
+    private:
+        bool isloot;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_g_hanir_1_AI(go);
     }
-    bool isloot;
 };
 
 class playerscript_call_of_mother_tree : public PlayerScript {
 public:
     playerscript_call_of_mother_tree() : PlayerScript("playerscript_call_of_mother_tree") {}
 
-    void OnSuccessfulSpellCast(Player* player, Spell* spell)
+    void OnSpellCast(Player* player, Spell* spell, bool /*skipCheck*/) override
     {
         if (spell->GetSpellInfo()->Id == 207583)
         {
             if (InstanceScript * instance = player->GetInstanceScript())
                 instance->SetData(DATA_STAGE_7, DONE);
-            player->ForceCompleteQuest(QUEST_CLEANSING_THE_MOTHER_TREE);
+            player->CompleteQuest(QUEST_CLEANSING_THE_MOTHER_TREE);
             //player->AddDelayedTeleport(2000, 1536, -12408.0f, -12955.2f, 320.26f, 4.427202f);
         }
     }
@@ -780,7 +784,7 @@ public:
 
 void AddSC_scenario_artifact_restoacqusition()
 {
-    RegisterInstanceScript(scenario_artifact_restoacqusition, 1599);
+    new scenario_artifact_restoacqusition();
 
     RegisterCreatureAI(npc_skylord_omnuron_104620);
     RegisterCreatureAI(npc_zen_tabra_104658);

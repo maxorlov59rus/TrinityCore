@@ -15,6 +15,24 @@
  */
 
 
+#include "AreaTrigger.h"
+#include "Containers.h"
+#include "CreatureAI.h"
+#include "CreatureAIImpl.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellScript.h"
+#include "SpellMgr.h"
+#include "TemporarySummon.h"
+#include "Unit.h"
 #include "neltharions_lair.h"
 
 enum Says
@@ -72,10 +90,28 @@ enum eEvents
     EVENT_LAVA_GEYSER               = 5,
 };
 
+// Local enums for entries not present in neltharions_lair.h
+enum NLTrashEvents
+{
+    EVENT_1 = 1,
+    EVENT_2,
+    EVENT_3,
+};
+
+enum NLLocalCreatureIds
+{
+    NPC_CRYSTAL_WALL_STALKER    = 101594,   // TODO verify entry
+};
+
+enum NLLocalGameObjectIds
+{
+    GO_CRYSTAL_WALL_COLLISION   = 248872,   // TODO verify entry
+};
+
 //91007
 struct boss_dargrul_the_underking : public BossAI
 {
-    boss_dargrul_the_underking(Creature* creature) : BossAI(creature, DATA_DARGRUL) 
+    boss_dargrul_the_underking(Creature* creature) : BossAI(creature, DATA_DARGRUL_THE_UNDERKING) 
     {
         me->SetMaxPower(POWER_MANA, 64);
     }
@@ -93,18 +129,18 @@ struct boss_dargrul_the_underking : public BossAI
         magmaTimer = 2000;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         Talk(SAY_AGGRO); //Yes. TRY to take the hammer from me!
-        _EnterCombat();
+        _JustEngagedWith(who);
         DoCast(me, SPELL_GAIN_ENERGY, true);
 
-        if (GetDifficultyID() != DIFFICULTY_LFR && GetDifficultyID() != DIFFICULTY_NORMAL)
+        if (me->GetMap()->GetDifficultyID() != DIFFICULTY_LFR && me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
             DoCast(me, SPELL_MAGMA_BREAKER_DARGRUL, true);
 
-        events.RescheduleEvent(EVENT_MAGMA_SCULPTOR, 10000);
-        events.RescheduleEvent(EVENT_LANDSLIDE, 16000);
-        events.RescheduleEvent(EVENT_CRYSTAL_WALL, 6000);
+        events.RescheduleEvent(EVENT_MAGMA_SCULPTOR, 10000ms);
+        events.RescheduleEvent(EVENT_LANDSLIDE, 16000ms);
+        events.RescheduleEvent(EVENT_CRYSTAL_WALL, 6000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -125,28 +161,27 @@ struct boss_dargrul_the_underking : public BossAI
         }
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* /*target*/, const SpellInfo* spell) override
     {
         if (spell->Id == SPELL_LANDSLIDE)
         {
-            Position pos;
             float angle;
             for (uint8 i = 0; i < 100; ++i)
             {
                 angle = frand(-0.17f, 0.17f);
-                me->GetNearPosition(pos, i, angle);
-                me->CastSpell(pos, SPELL_LANDSLIDE_MISSILE, true);
+                Position pos = me->GetNearPosition(float(i), angle);
+                me->CastSpell(pos, SPELL_LANDSLIDE_MISSILE, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
             }
         }
     }
 
     void DoAction(int32 const action) override
     {
-        if (GetDifficultyID() != DIFFICULTY_LFR && GetDifficultyID() != DIFFICULTY_NORMAL)
-            events.RescheduleEvent(EVENT_LAVA_GEYSER, 1000);
+        if (me->GetMap()->GetDifficultyID() != DIFFICULTY_LFR && me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
+            events.RescheduleEvent(EVENT_LAVA_GEYSER, 1000ms);
     }
 
-    bool GetObjectData(ObjectGuid const& guid) override
+    bool GetObjectData(ObjectGuid const& guid)
     {
         bool find = false;
 
@@ -174,7 +209,7 @@ struct boss_dargrul_the_underking : public BossAI
                 magmaTimer = 2000;
 
                 if (me->GetCurrentSpell(CURRENT_GENERIC_SPELL))
-                    if (me->GetCurrentSpell(CURRENT_GENERIC_SPELL)->m_spellInfo->Id == SPELL_MAGMA_WAVE)
+                    if (me->GetCurrentSpell(CURRENT_GENERIC_SPELL)->GetSpellInfo()->Id == SPELL_MAGMA_WAVE)
                         DoCast(me, SPELL_MAGMA_WAVE_DMG_AOE, true);
             }
             else
@@ -184,7 +219,7 @@ struct boss_dargrul_the_underking : public BossAI
 
         if (me->GetPositionZ() > -205.0f)
         {
-            EnterEvadeMode();
+            BossAI::EnterEvadeMode(EvadeReason::Other);
             return;
         }
 
@@ -196,17 +231,17 @@ struct boss_dargrul_the_underking : public BossAI
                     rand = urand(0, 1);
                     DoCast(me, rand ? SPELL_CONVERSATION_01 : SPELL_CONVERSATION_02, true);
                     DoCast(SPELL_MAGMA_SCULPTOR);
-                    events.RescheduleEvent(EVENT_MAGMA_SCULPTOR, 70000);
+                    events.RescheduleEvent(EVENT_MAGMA_SCULPTOR, 70000ms);
                     break;
                 case EVENT_LANDSLIDE:
                     listGuid.clear();
                     DoCast(SPELL_LANDSLIDE);
-                    events.RescheduleEvent(EVENT_LANDSLIDE, 16000);
-                    events.RescheduleEvent(EVENT_MOLTEN_CRASH, 3000);
+                    events.RescheduleEvent(EVENT_LANDSLIDE, 16000ms);
+                    events.RescheduleEvent(EVENT_MOLTEN_CRASH, 3000ms);
                     break;
                 case EVENT_CRYSTAL_WALL:
                     DoCast(SPELL_CRYSTAL_WALL);
-                    events.RescheduleEvent(EVENT_CRYSTAL_WALL, 22000);
+                    events.RescheduleEvent(EVENT_CRYSTAL_WALL, 22000ms);
                     break;
                 case EVENT_MOLTEN_CRASH:
                     DoCastVictim(SPELL_MOLTEN_CRASH);
@@ -216,7 +251,7 @@ struct boss_dargrul_the_underking : public BossAI
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -233,16 +268,16 @@ struct npc_dargrul_molten_charskin : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        DoZoneInCombat(me, 100.0f);
+        DoZoneInCombat();
 
         if (me->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL)
             DoCast(me, SPELL_RISING_INFERNO, true);
         else
             DoCast(me, SPELL_MAGMA_BREAKER_AURA, true);
 
-        events.RescheduleEvent(EVENT_1, 2000);
+        events.RescheduleEvent(EVENT_1, 2000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -250,20 +285,19 @@ struct npc_dargrul_molten_charskin : public ScriptedAI
         me->RemoveAurasDueToSpell(SPELL_MAGMA_BREAKER_AURA);
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
     {
         if (spell->Id == SPELL_FIXATE_PLR)
         {
             playerGuid = target->GetGUID();
-            AttackStart(target);
+            AttackStart(target->ToUnit());
             me->ClearUnitState(UNIT_STATE_CASTING);
         }
     }
 
     bool checkPlayers()
     {
-        std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
-        if (threatList.size() > 1)
+        if (me->GetThreatManager().GetThreatListSize() > 1)
             return true;
 
         return false;
@@ -282,28 +316,28 @@ struct npc_dargrul_molten_charskin : public ScriptedAI
             {
                 case EVENT_1:
                 {
-                    Unit* player = Unit::GetUnit(*me, playerGuid);
-                    if (!player || !player->isAlive() || !player->HasAura(SPELL_FIXATE_PLR))
+                    Unit* player = ObjectAccessor::GetUnit(*me, playerGuid);
+                    if (!player || !player->IsAlive() || !player->HasAura(SPELL_FIXATE_PLR))
                     {
-                        if (me->GetAnyOwner())
-                            if (Creature* summoner = me->GetAnyOwner()->ToCreature())
-                                if (Unit* pTarget = summoner->AI()->SelectTarget(SELECT_TARGET_RANDOM, checkPlayers(), 80.0f, true))
+                        if (Unit* owner = me->GetCharmerOrOwner())
+                            if (Creature* summoner = owner->ToCreature())
+                                if (Unit* pTarget = summoner->AI()->SelectTarget(SelectTargetMethod::Random, checkPlayers() ? 1 : 0, 80.0f, true))
                                 {
                                     playerGuid.Clear();
-                                    me->StopAttack();
-                                    me->CastSpell(pTarget, SPELL_FIXATE_PLR, TriggerCastFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_IGNORE_AURA_INTERRUPT_FLAGS));
+                                    me->AttackStop();
+                                    me->CastSpell(pTarget, SPELL_FIXATE_PLR, CastSpellExtraArgs(TRIGGERED_IGNORE_CAST_IN_PROGRESS));
                                 }
                     }
                     else
                         AttackStart(player);
-                    events.RescheduleEvent(EVENT_1, 2000);
+                    events.RescheduleEvent(EVENT_1, 2000ms);
                     break;
                 }
                 default:
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -313,16 +347,17 @@ struct npc_dargrul_crystal_wall : public ScriptedAI
     npc_dargrul_crystal_wall(Creature* creature) : ScriptedAI(creature) 
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     bool despawn = false;
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
-        if (!summoner->isInCombat())
+        Unit* summonerUnit = summoner->ToUnit();
+        if (!summonerUnit || !summonerUnit->IsInCombat())
         {
             me->DespawnOrUnsummon();
             return;
@@ -332,13 +367,7 @@ struct npc_dargrul_crystal_wall : public ScriptedAI
         DoCast(me, SPELL_CRYSTAL_WALL_SUM_GO, true);
     }
 
-    void OnAreaTriggerCast(Unit* caster, Unit* target, uint32 spellId, uint32 createATSpellId) override
-    {
-        if (spellId == 200672) //Stun
-            Despawn();
-    }
-
-    void SpellHit(Unit* caster, const SpellInfo* spell) override
+    void SpellHit(WorldObject* /*caster*/, const SpellInfo* spell) override
     {
         if (spell->Id == 200721 || spell->Id == 209947)
             Despawn();
@@ -351,14 +380,14 @@ struct npc_dargrul_crystal_wall : public ScriptedAI
 
         despawn = true;
 
-        me->AddDelayedEvent(200, [this] () -> void
+        me->m_Events.AddEventAtOffset([me = me]() -> void
         {
             if (me)
                 me->DespawnOrUnsummon();
-        });
+        }, 200ms);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spell*/ = nullptr) override
     {
         damage = 0;
     }
@@ -376,7 +405,7 @@ struct npc_dargrul_lava_geyser : public ScriptedAI
 
     void Reset() override {}
     
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         DoCast(me, SPELL_LAVA_GEYSER_AT, true);
         DoCast(me, SPELL_FLAME_GOUT, true);
@@ -394,9 +423,9 @@ struct npc_nl_understone_demolisher : public ScriptedAI
     EventMap events;
     uint32 healthPct = 70;
 
-    void EnterEvadeMode()
+    void EnterEvadeMode(EvadeReason why) override
     {
-        ScriptedAI::EnterEvadeMode();
+        ScriptedAI::EnterEvadeMode(why);
     }
 
     void Reset() override
@@ -404,31 +433,30 @@ struct npc_nl_understone_demolisher : public ScriptedAI
         events.Reset();
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+    void DamageTaken(Unit* /*attacker*/, uint32& /*damage*/, DamageEffectType /*dmgType*/, SpellInfo const* /*spell*/ = nullptr) override
     {
         if (HealthBelowPct(healthPct))
         {
             healthPct = 0;
-            me->StopAttack(true);
+            me->AttackStop();
             me->CastSpell(me, 188587);
-            events.RescheduleEvent(EVENT_1, 2500);
+            events.RescheduleEvent(EVENT_1, 2500ms);
         }
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
     {
         if (spell->Id == SPELL_FIXATE_PLR)
         {
             playerGuid = target->GetGUID();
-            AttackStart(target);
+            AttackStart(target->ToUnit());
             me->ClearUnitState(UNIT_STATE_CASTING);
         }
     }
 
     bool checkPlayers()
     {
-        std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
-        if (threatList.size() > 1)
+        if (me->GetThreatManager().GetThreatListSize() > 1)
             return true;
 
         return false;
@@ -448,26 +476,26 @@ struct npc_nl_understone_demolisher : public ScriptedAI
                 case EVENT_1:
                 {
                     me->SetReactState(REACT_AGGRESSIVE);
-                    Unit* player = Unit::GetUnit(*me, playerGuid);
-                    if (!player || !player->isAlive() || !player->HasAura(SPELL_FIXATE_PLR))
+                    Unit* player = ObjectAccessor::GetUnit(*me, playerGuid);
+                    if (!player || !player->IsAlive() || !player->HasAura(SPELL_FIXATE_PLR))
                     {
-                        if (Unit* plrTarget = SelectTarget(SELECT_TARGET_RANDOM, checkPlayers(), 80.0f, true))
+                        if (Unit* plrTarget = SelectTarget(SelectTargetMethod::Random, checkPlayers() ? 1 : 0, 80.0f, true))
                         {
                             playerGuid.Clear();
-                            me->StopAttack();
-                            me->CastSpell(plrTarget, SPELL_FIXATE_PLR, TriggerCastFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_IGNORE_AURA_INTERRUPT_FLAGS));
+                            me->AttackStop();
+                            me->CastSpell(plrTarget, SPELL_FIXATE_PLR, CastSpellExtraArgs(TRIGGERED_IGNORE_CAST_IN_PROGRESS));
                         }
                     }
                     else
                         AttackStart(player);
-                    events.RescheduleEvent(EVENT_1, 2000);
+                    events.RescheduleEvent(EVENT_1, 2000ms);
                     break;
                 }
                 default:
                     break;
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -478,24 +506,24 @@ struct npc_emberhusk_dominator : public ScriptedAI
     {
         if (me->GetEntry() == 102295)
         {
-            me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-            me->StopAttack(true);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+            me->AttackStop();
         }
         me->SetReactState(REACT_AGGRESSIVE);
     }
 
     EventMap events;
 
-    void EnterEvadeMode()
+    void EnterEvadeMode(EvadeReason why) override
     {
-        ScriptedAI::EnterEvadeMode();
+        ScriptedAI::EnterEvadeMode(why);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
-        events.RescheduleEvent(EVENT_1, 500);
-        events.RescheduleEvent(EVENT_2, urandms(10, 11));
-        events.RescheduleEvent(EVENT_3, 3000);
+        events.RescheduleEvent(EVENT_1, 500ms);
+        events.RescheduleEvent(EVENT_2, Milliseconds(urandms(10, 11)));
+        events.RescheduleEvent(EVENT_3, 3000ms);
     }
 
     void Reset() override
@@ -520,9 +548,9 @@ struct npc_emberhusk_dominator : public ScriptedAI
                 case EVENT_1:
                 {
                     if (me->GetEntry() == 102295)
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random))
                             DoCast(target, 201953, true);
-                    events.RescheduleEvent(EVENT_1, 3000);
+                    events.RescheduleEvent(EVENT_1, 3000ms);
                     break;
                 }
                 case EVENT_2:
@@ -531,20 +559,20 @@ struct npc_emberhusk_dominator : public ScriptedAI
                         Talk(0);
                     if (me->GetEntry() == 102287)
                         DoCast(201983);
-                    events.RescheduleEvent(EVENT_2, urandms(20, 21));
+                    events.RescheduleEvent(EVENT_2, Milliseconds(urandms(20, 21)));
                     break;
                 }
                 case EVENT_3:
                 {
                     if (me->GetEntry() == 102287)
                         DoCast(226406);
-                    events.RescheduleEvent(EVENT_3, urandms(10, 13));
+                    events.RescheduleEvent(EVENT_3, Milliseconds(urandms(10, 13)));
                     break;
                 }
             }
         }
         if (me->GetEntry() == 102287)
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
     }
 };
 
@@ -566,9 +594,14 @@ class spell_dargrul_gain_energy : public AuraScript
         {
             caster->CastSpell(caster, SPELL_CONVERSATION_05, true);
             caster->CastSpell(caster, SPELL_MAGMA_WAVE_AT);
-            caster->m_Events.AddEvent(new DelayCastEvent(*caster, caster->GetGUID(), SPELL_MAGMA_WAVE, false), caster->m_Events.CalculateTime(500));
+            ObjectGuid casterGuid = caster->GetGUID();
+            caster->m_Events.AddEventAtOffset([caster, casterGuid]() -> void
+            {
+                if (Creature* c = ObjectAccessor::GetCreature(*caster, casterGuid))
+                    c->CastSpell(c, SPELL_MAGMA_WAVE, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
+            }, 500ms);
             caster->AI()->DoAction(true);
-            if (Creature* target = caster->FindNearestCreature(91007, 50, true))
+            if (Creature* target = caster->FindNearestCreature(BOSS_DARGRUL_THE_UNDERKING, 50, true))
                 target->AI()->Talk(SAY_EMOTE);
         }
     }
@@ -648,8 +681,7 @@ class spell_dargrul_molten_crash : public SpellScript
 
     void HandleTriggerEffect(SpellEffIndex /*effIndex*/)
     {
-        if (GetHitUnit() && GetHitUnit()->IsActiveMitigation())
-            PreventHitDefaultEffect(EFFECT_1);
+        PreventHitDefaultEffect(EFFECT_1);
     }
 
     void Register() override
@@ -667,9 +699,12 @@ class spell_dargrul_landslide_filter : public SpellScript
     {
         if (auto caster = GetCaster()->ToCreature())
         {
-            for (std::list<WorldObject*>::const_iterator itr = targets.begin(); itr != targets.end(); ++itr)
-                if (caster->AI()->GetObjectData((*itr)->GetGUID()))
-                    targets.remove(*itr++);
+            targets.remove_if([caster](WorldObject* target) -> bool
+            {
+                if (boss_dargrul_the_underking* ai = CAST_AI(boss_dargrul_the_underking, caster->AI()))
+                    return ai->GetObjectData(target->GetGUID());
+                return false;
+            });
         }
     }
 
@@ -700,8 +735,8 @@ void AddSC_boss_dargrul_the_underking()
     RegisterCreatureAI(npc_dargrul_lava_geyser);
     RegisterCreatureAI(npc_emberhusk_dominator);
     RegisterCreatureAI(npc_nl_understone_demolisher);
-    RegisterAuraScript(spell_dargrul_gain_energy);
-    RegisterAuraScript(spell_dargrul_magma_breaker);
+    RegisterSpellScript(spell_dargrul_gain_energy);
+    RegisterSpellScript(spell_dargrul_magma_breaker);
     RegisterSpellScript(spell_dargrul_magma_wave_filter);
     RegisterSpellScript(spell_dargrul_molten_crash);
     RegisterSpellScript(spell_dargrul_landslide_filter);

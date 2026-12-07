@@ -120,7 +120,7 @@ public:
         {
             intro = false;
             SetCanSeeEvenInPassiveMode(true);
-            //me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            //me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
         }
 
         bool intro, vengeancePhase, creeping_phase;
@@ -176,9 +176,9 @@ public:
             });
 
             ScheduleEvents();
-            events.RescheduleEvent(EVENT_SHADOWSTEP, 20000);  // only one time
+            events.RescheduleEvent(EVENT_SHADOWSTEP, 20000ms);  // only one time
             
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -277,7 +277,7 @@ public:
             switch(id)
             {
                 case 1:
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                     break;
                 case 2:
                     StartMove(urand(0, 2));
@@ -293,7 +293,7 @@ public:
             switch(spell->Id)
             {    
                 case SPELL_KNOCKDOWN_KICK:
-                    events.RescheduleEvent(EVENT_KNOCKDOWN_KICK_TRIGGER, 500);
+                    events.RescheduleEvent(EVENT_KNOCKDOWN_KICK_TRIGGER, 500ms);
                     Talk(SAY_TURN_KICK);
                     break;
             }
@@ -312,7 +312,7 @@ public:
                         me->GetMotionMaster()->Clear();
                         me->SetWalk(false);
                         
-                        if (me->isInCombat())
+                        if (me->IsInCombat())
                         {
                             Talk(SAY_SHADOWSTEP_REMOVE);
                             ScheduleEvents();
@@ -349,24 +349,24 @@ public:
             if (me->HealthBelowPct(creeping_health) && !creeping_phase)
             {
                 creeping_phase = true;
-                events.RescheduleEvent(EVENT_CREEPING_FIRST, 1);
+                events.RescheduleEvent(EVENT_CREEPING_FIRST, 1ms);
             }
             if (me->HealthBelowPct(vengeance_health) && !vengeancePhase && !me->HasAura(SPELL_CREEPING_DOOM_SHIELD))
             {
                 vengeancePhase = true;
-                events.RescheduleEvent(EVENT_VENGEANCE, 1);
+                events.RescheduleEvent(EVENT_VENGEANCE, 1ms);
             }
         }
         
         void ScheduleEvents()
         {
-            events.RescheduleEvent(EVENT_KNOCKDOWN_KICK, 8300);
-            events.RescheduleEvent(EVENT_DEEPENING_SHADOWS, 11000);
-            events.RescheduleEvent(EVENT_DETONATING_MOONGLAIVE, 11000);
+            events.RescheduleEvent(EVENT_KNOCKDOWN_KICK, 8300ms);
+            events.RescheduleEvent(EVENT_DEEPENING_SHADOWS, 11000ms);
+            events.RescheduleEvent(EVENT_DETONATING_MOONGLAIVE, 11000ms);
             if (me->HealthBelowPct(vengeance_health) && vengeancePhase)
-                events.RescheduleEvent(EVENT_VENGEANCE, 35000);
+                events.RescheduleEvent(EVENT_VENGEANCE, 35000ms);
             if (me->HealthBelowPct(creeping_health) && creeping_phase)
-                events.RescheduleEvent(EVENT_CREEPING_SECOND, 35000);
+                events.RescheduleEvent(EVENT_CREEPING_SECOND, 35000ms);
         }
 
         bool checkaura()
@@ -418,10 +418,10 @@ public:
                 {
                     case EVENT_KNOCKDOWN_KICK:
                         DoCastVictim(SPELL_KNOCKDOWN_KICK);
-                        events.RescheduleEvent(EVENT_KNOCKDOWN_KICK, 16000);
+                        events.RescheduleEvent(EVENT_KNOCKDOWN_KICK, 16000ms);
                         break;
                     case EVENT_KNOCKDOWN_KICK_TRIGGER:
-                        if (Unit* vict = me->getVictim())
+                        if (Unit* vict = me->GetVictim())
                             if (vict->HasAura(SPELL_ELUNES_LIGHT_OVERRIDE))
                                 DoCast(vict, SPELL_TURN_KICK);
                         break;
@@ -430,12 +430,12 @@ public:
                             DoCast(SPELL_DEEPENING_SHADOWS);
                         else
                             DoCast(SPELL_DEEPENING_SHADOWS_RAND);
-                        events.RescheduleEvent(EVENT_DEEPENING_SHADOWS, 30500);
+                        events.RescheduleEvent(EVENT_DEEPENING_SHADOWS, 30500ms);
                         break;
                     case EVENT_DETONATING_MOONGLAIVE:
                         Talk(SAY_GLAIVE);
                         DoCast(SPELL_DETONATING_MOONGLAIVE);
-                        events.RescheduleEvent(EVENT_DETONATING_MOONGLAIVE, 9000);
+                        events.RescheduleEvent(EVENT_DETONATING_MOONGLAIVE, 9000ms);
                         break;
                     case EVENT_SHADOWSTEP:
                         Talk(SAY_SHADOWSTEP);
@@ -453,7 +453,7 @@ public:
                         break;
                     case EVENT_VENGEANCE:
                         me->CastSpell(vengeance_position[urand(0, 3)], SPELL_VENGEANCE, false);
-                        events.RescheduleEvent(EVENT_VENGEANCE, 35000);
+                        events.RescheduleEvent(EVENT_VENGEANCE, 35000ms);
                         break;
                     case EVENT_CREEPING_FIRST:
                         me->StopAttack();
@@ -463,12 +463,12 @@ public:
                         break;
                     case EVENT_CREEPING_SECOND:
                         DoCast(SPELL_CREEPING_DOOM_SECOND);
-                        events.RescheduleEvent(EVENT_CREEPING_SECOND, 70000);  // second time
+                        events.RescheduleEvent(EVENT_CREEPING_SECOND, 70000ms);  // second time
                         break;
                         
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
         
         void StartMove(uint8 point)
@@ -680,7 +680,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

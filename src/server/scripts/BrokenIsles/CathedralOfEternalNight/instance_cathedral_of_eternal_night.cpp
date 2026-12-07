@@ -21,62 +21,72 @@
 #include "ScriptMgr.h"
 #include "cathedral_of_eternal_night.h"
 
-DoorData const doorData[] =
+static constexpr DoorData doorData[] =
 {
-    { GO_BOSS1_DOOR_1,         DATA_AGRONOX,                 DOOR_TYPE_ROOM },
-    { GO_BOSS1_DOOR_2,         DATA_AGRONOX,                 DOOR_TYPE_ROOM },
-    { GO_BOSS1_DOOR_3,         DATA_AGRONOX,                 DOOR_TYPE_ROOM },
-    { GO_BOSS1_DOOR_4,         DATA_AGRONOX,                 DOOR_TYPE_ROOM },
-    { GO_BOSS1_POST_BOSS_DOOR, DATA_AGRONOX,                 DOOR_TYPE_ROOM },
-    { GO_PORTCULLIS_001,       DATA_AGRONOX,                 DOOR_TYPE_ROOM },
-    { GO_PORTCULLIS_002,       DATA_THRASHBITE_THE_SCORNFUL, DOOR_TYPE_ROOM },
-    { GO_PORTCULLIS_003,       DATA_THRASHBITE_THE_SCORNFUL, DOOR_TYPE_ROOM },
-    { GO_KOBOLD_SACKSMALL_001, DATA_THRASHBITE_THE_SCORNFUL, DOOR_TYPE_ROOM },
-    { GO_BOSS2_DOOR_1,         DATA_THRASHBITE_THE_SCORNFUL, DOOR_TYPE_ROOM },
-    { GO_BOSS2_DOOR_2,         DATA_THRASHBITE_THE_SCORNFUL, DOOR_TYPE_ROOM },
-    { GO_BOSS2_DOOR_3,         DATA_THRASHBITE_THE_SCORNFUL, DOOR_TYPE_ROOM },
-    { GO_BOSS3_POST_BOSS_DOOR, DATA_DOMATRAX,                DOOR_TYPE_ROOM },
-    { GO_BOSS3_DOOR,           DATA_DOMATRAX,                DOOR_TYPE_ROOM },
-    { GO_BOSS4_DOOR,           DATA_MEPHISTROTH,             DOOR_TYPE_ROOM }
+    { GO_BOSS1_DOOR_1,         DATA_AGRONOX,                 EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS1_DOOR_2,         DATA_AGRONOX,                 EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS1_DOOR_3,         DATA_AGRONOX,                 EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS1_DOOR_4,         DATA_AGRONOX,                 EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS1_POST_BOSS_DOOR, DATA_AGRONOX,                 EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_PORTCULLIS_001,       DATA_AGRONOX,                 EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_PORTCULLIS_002,       DATA_THRASHBITE_THE_SCORNFUL, EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_PORTCULLIS_003,       DATA_THRASHBITE_THE_SCORNFUL, EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_KOBOLD_SACKSMALL_001, DATA_THRASHBITE_THE_SCORNFUL, EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS2_DOOR_1,         DATA_THRASHBITE_THE_SCORNFUL, EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS2_DOOR_2,         DATA_THRASHBITE_THE_SCORNFUL, EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS2_DOOR_3,         DATA_THRASHBITE_THE_SCORNFUL, EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS3_POST_BOSS_DOOR, DATA_DOMATRAX,                EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS3_DOOR,           DATA_DOMATRAX,                EncounterDoorBehavior::OpenWhenNotInProgress },
+    { GO_BOSS4_DOOR,           DATA_MEPHISTROTH,             EncounterDoorBehavior::OpenWhenNotInProgress }
 };
 
-struct instance_cathedral_of_eternal_night : public InstanceScript
+class instance_cathedral_of_eternal_night : public InstanceMapScript
 {
-    instance_cathedral_of_eternal_night(InstanceMap* map) : InstanceScript(map) { }
+public:
+    instance_cathedral_of_eternal_night() : InstanceMapScript("instance_cathedral_of_eternal_night", 1677) { }
 
-    void Initialize() override
+    struct instance_cathedral_of_eternal_night_InstanceMapScript : public InstanceScript
     {
-        SetBossNumber(DATA_MAX_ENCOUNTERS);
-        LoadDoorData(doorData);
-    }
-
-    void OnGameObjectCreate(GameObject* go) override
-    {
-        switch (go->GetEntry())
+        instance_cathedral_of_eternal_night_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
         {
-            case GO_BOSS1_DOOR_4:
-                _boss1Door4GUID = go->GetGUID();
-                break;
-            default:
-                break;
+            SetHeaders(DataHeader);
+            SetBossNumber(DATA_MAX_ENCOUNTERS);
+            LoadDoorData(doorData);
         }
 
-        InstanceScript::OnGameObjectCreate(go);
-    }
+        void OnGameObjectCreate(GameObject* go) override
+        {
+            switch (go->GetEntry())
+            {
+                case GO_BOSS1_DOOR_4:
+                    _boss1Door4GUID = go->GetGUID();
+                    break;
+                default:
+                    break;
+            }
 
-    ObjectGuid GetGuidData(uint32 type) const override
+            InstanceScript::OnGameObjectCreate(go);
+        }
+
+        ObjectGuid GetGuidData(uint32 type) const override
+        {
+            if (type == GO_BOSS1_DOOR_4)
+                return _boss1Door4GUID;
+
+            return InstanceScript::GetGuidData(type);
+        }
+
+    private:
+        ObjectGuid _boss1Door4GUID;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
     {
-        if (type == GO_BOSS1_DOOR_4)
-            return _boss1Door4GUID;
-
-        return InstanceScript::GetGuidData(type);
+        return new instance_cathedral_of_eternal_night_InstanceMapScript(map);
     }
-
-private:
-    ObjectGuid _boss1Door4GUID;
 };
 
 void AddSC_instance_cathedral_of_eternal_night()
 {
-    RegisterInstanceScript(instance_cathedral_of_eternal_night, 1677);
+    new instance_cathedral_of_eternal_night();
 }

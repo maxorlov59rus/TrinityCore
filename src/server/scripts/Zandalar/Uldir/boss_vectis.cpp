@@ -217,14 +217,14 @@ private:
             case EVENT_CONTAGION:
             {
                 DoCast(SPELL_CONTAGION);
-                events.Repeat(22500);
+                events.Repeat(22500ms);
                 break;
             }
             case EVENT_EVOLVING_AFFLICTION:
             {
                 if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 100.0f, true))
                     me->CastSpell(target, SPELL_EVOLVING_AFFLICTION, true);
-                events.Repeat(9500);
+                events.Repeat(9500ms);
                 break;
             }
             case EVENT_GESTATE:
@@ -800,7 +800,7 @@ struct npc_pathogen_bomb : public ScriptedAI
     {
         ScriptedAI::Reset();
         me->SetReactState(REACT_PASSIVE);
-        me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
         SetCombatMovement(false);
     }
 };
@@ -812,9 +812,9 @@ void AddSC_boss_vectis()
     RegisterAreaTriggerAI(areatrigger_liquefy);
     RegisterAreaTriggerAI(areatrigger_plague_bomb);
     RegisterAreaTriggerAI(areatrigger_blood_geyser);
-    RegisterAuraScript(spell_gestate);
-    RegisterAuraScript(spell_omega_vector);
-    RegisterAuraScript(spell_blood_geyser_aura);
+    RegisterSpellScript(spell_gestate);
+    RegisterSpellScript(spell_omega_vector);
+    RegisterSpellScript(spell_blood_geyser_aura);
     RegisterSpellScript(spell_gestate_selector);
     RegisterSpellScript(spell_omega_vector_target_selector);
     RegisterSpellScript(spell_plague_bomb);
@@ -823,8 +823,8 @@ void AddSC_boss_vectis()
     RegisterSpellScript(spell_blood_geyser_damage);
     RegisterSpellScript(spell_blood_geyser_cast);
     RegisterSpellScript(spell_contagion);
-    RegisterAuraScript(aura_burning_lesions);
-    RegisterAuraScript(aura_evolving_affliction);
+    RegisterSpellScript(aura_burning_lesions);
+    RegisterSpellScript(aura_evolving_affliction);
     RegisterCreatureAI(npc_engorged_parasite);
     RegisterCreatureAI(npc_pathogen_bomb);
 }

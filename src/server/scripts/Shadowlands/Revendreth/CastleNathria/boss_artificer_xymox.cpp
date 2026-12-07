@@ -69,11 +69,10 @@ enum Spells
 //166644
 struct boss_artificer_xymox : public BossAI
 {
-    boss_artificer_xymox(Creature* creature) : BossAI(creature, DATA_ARTIFICER_XYMOX), summonList(me) { }
+    boss_artificer_xymox(Creature* creature) : BossAI(creature, DATA_ARTIFICER_XYMOX) { }
 
-    bool stage_two;
-    bool stage_three;
-    SummonList summonList;
+    bool stage_two = false;
+    bool stage_three = false;
 
     void Reset() override
     {
@@ -87,8 +86,9 @@ struct boss_artificer_xymox : public BossAI
         stage_three = false;
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
+        _JustEngagedWith(who);
         events.ScheduleEvent(SPELL_HYPERLIGHT_SPARK, 4800ms);
         events.ScheduleEvent(SPELL_DIMENSIONAL_TEAR_CAST, 13s);
         events.ScheduleEvent(SPELL_GLYPH_OF_DESTRUCTION, 8s);
@@ -98,7 +98,7 @@ struct boss_artificer_xymox : public BossAI
             events.ScheduleEvent(SPELL_STASIS_TRAP_CAST, 10s);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo = nullptr*/) override
     {
         if (HealthBelowPct(70) && !stage_two)
         {
@@ -186,7 +186,7 @@ struct boss_artificer_xymox : public BossAI
             break;
 
         case SPELL_WITHERING_TOUCH_MISSILE:
-            DoCastRandom(SPELL_WITHERING_TOUCH_MISSILE, 100.0f, true);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_WITHERING_TOUCH_MISSILE, true);
             events.Repeat(21s);
             break;
 
@@ -201,33 +201,32 @@ struct boss_artificer_xymox : public BossAI
         }
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override
+    void OnSpellCast(SpellInfo const* spellInfo) override
     {
         switch (spellInfo->Id)
         {
         case SPELL_DIMENSIONAL_TEAR_CAST:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 2, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 2, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->AddAura(SPELL_DIMENSIONAL_TEAR_DEBUFF, targets);
-                targets->m_Events.AddEventAtOffset([this, targets]()
+                me->m_Events.AddEventAtOffset([this, targets]()
                 {
-                    {
-                        if (!targets)
-                            return;
+                    if (!targets)
+                        return;
 
-                        me->CastSpell(targets, SPELL_DIMENSIONAL_TEAR_EXP, true);
-                }, Milliseconds(8100));
+                    me->CastSpell(targets, SPELL_DIMENSIONAL_TEAR_EXP, true);
+                }, 8100ms);
             }
             break;
         }
 
         case SPELL_RIFT_BLAST_CAST:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->SummonCreature(NPC_RIFT_BLAST, targets->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN);
@@ -277,8 +276,8 @@ struct boss_artificer_xymox : public BossAI
 
         case SPELL_STASIS_TRAP_CAST:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(targets, SPELL_STASIS_TRAP_TRIGGER, true);
@@ -290,14 +289,13 @@ struct boss_artificer_xymox : public BossAI
             if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 100.0f, true))
             {
                 me->AddAura(SPELL_GLYPH_OF_DESTRUCTION_PERIODIC, target);
-                target->m_Events.AddEventAtOffset([this, target]()
+                me->m_Events.AddEventAtOffset([this, target]()
                 {
-                    {
-                        if (!target)
-                            return;
+                    if (!target)
+                        return;
 
-                        me->CastSpell(target, SPELL_GLYPH_OF_DESTRUCTION_EXP, true);
-                }, Milliseconds(4000));
+                    me->CastSpell(target, SPELL_GLYPH_OF_DESTRUCTION_EXP, true);
+                }, 4000ms);
             }
             break;
         }
@@ -305,13 +303,13 @@ struct boss_artificer_xymox : public BossAI
 
     void JustSummoned(Creature* summon) override
     {
-        summonList.Summon(summon);
+        summons.Summon(summon);
         switch (summon->GetEntry())
         {
         case NPC_FLEETING_SPIRIT:
             summon->AI()->DoZoneInCombat();
             if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 100.0F, true))
-                me->AddThreat(target, 100.0f);
+                AddThreat(target, 100.0f);
             break;
 
         case NPC_RIFT_BLAST:
@@ -320,29 +318,29 @@ struct boss_artificer_xymox : public BossAI
         case NPC_ROOT_OF_EXTINCTION:
             summon->SetReactState(REACT_PASSIVE);
             summon->CanFly();
-            summon->SetFlying(true);
-            summon->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE));
+            summon->SetCanFly(true);
+            summon->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE));
             break;
 
         case NPC_SEED_OF_EXTINCTION:
             summon->SetFaction(35);
-            summon->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+            summon->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
             summon->CastSpell(nullptr, SPELL_ROOT_OF_EXTINCTION_CREATE_AT);
             summon->m_Events.AddEventAtOffset([this, summon]()
             {
-                {
-                    if (!summon)
-                        return;
+                if (!summon)
+                    return;
 
-                    summon->CastSpell(nullptr, SPELL_SEED_OF_EXTINCTION_EXP, true);
-                    summon->DespawnOrUnsummon();
-            }, Milliseconds(18100));
+                summon->CastSpell(nullptr, SPELL_SEED_OF_EXTINCTION_EXP, true);
+                summon->DespawnOrUnsummon();
+            }, 18100ms);
             break;
 
         case NPC_EDGE_OF_ANNIHILATION:
-            summon->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_NPC | UNIT_STATE_UNATTACKABLE));
+            summon->SetUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_NPC));
+            summon->AddUnitState(UNIT_STATE_UNATTACKABLE);
             summon->SetReactState(REACT_PASSIVE);
-            summon->AddAura(SPELL_EDGE_OF_ANNIHILATION_VISUAL);
+            summon->AddAura(SPELL_EDGE_OF_ANNIHILATION_VISUAL, summon);
             std::list<Player*> playerList;
             summon->GetPlayerListInGrid(playerList, 100.0f);
             for (Player* targets : playerList)
@@ -392,8 +390,7 @@ struct npc_fleeting_spirit : public ScriptedAI
         if (!target->IsPlayer() || target->GetDistance2d(me) <= 5.0f)
             return;
 
-        me->AddAura(SPELL_POSSESION, target);
-    }
+        me->AddAura(SPELL_POSSESION, target);    }
 };
 
 //326275
@@ -410,7 +407,7 @@ struct at_stasis_trap : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_STASIS_TRAP_STUN, target);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;

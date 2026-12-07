@@ -49,7 +49,7 @@ struct boss_muehzala : public BossAI
     {
         SetCombatMovement(false);
         me->CanFly();
-        me->SetFlying(true);
+        me->SetCanFly(true);
     }
 
     void Reset() override
@@ -61,18 +61,18 @@ struct boss_muehzala : public BossAI
             me->SetVisible(true);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         events.ScheduleEvent(SPELL_COSMIC_ARTIFICE, 3s);
         events.ScheduleEvent(SPELL_SOULCRASHER, 6s);
         events.ScheduleEvent(SPELL_MASTER_OF_DEATH_CHANNEL, 15s);        
         events.ScheduleEvent(SPELL_SHATTER_REALITY, 30s);
     }
 
-    void OnSpellFinished(SpellInfo const* spellInfo) override { }
+    void OnSpellCast(SpellInfo const* spellInfo) override { }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spellInfo) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     { 
         switch (spellInfo->Id)
         {
@@ -98,7 +98,7 @@ struct boss_muehzala : public BossAI
             break;
 
         case SPELL_COSMIC_ARTIFICE:
-            me->CastSpell(nullptr, SPELL_COSMIC_ARTIFICE, 100.0f, false);
+            me->CastSpell(nullptr, SPELL_COSMIC_ARTIFICE, false);
             events.Repeat(15s, 18s);
             break;
 
@@ -139,15 +139,15 @@ struct npc_bwonsamdi_portal : public ScriptedAI
     {
         ScriptedAI::Reset();
         me->SetReactState(REACT_PASSIVE);
-        me->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_NPC_FLAG_SPELLCLICK));
+        me->SetUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_NPC_FLAG_SPELLCLICK));
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         me->CastSpell(nullptr, SPELL_DEATH_GATE_APPLY_AT, false);
     }
 
-    void OnSpellClick(Unit* target, bool& /*result*/) override
+    void OnSpellClick(Unit* target, bool /*spellClickHandled*/) override
     {
         /*if (me->GetPositionX() == 100.0f)
             target->NearTeleportTo(, false);

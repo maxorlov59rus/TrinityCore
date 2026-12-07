@@ -68,11 +68,11 @@ public:
         {
             _EnterCombat();
 
-            events.RescheduleEvent(EVENT_PROTOCOL, 5000);
-            events.RescheduleEvent(EVENT_QUARANTINE, 20000);
-            events.RescheduleEvent(EVENT_CLEANSING_FORCE, 28000); 
-            events.RescheduleEvent(EVENT_ENERGY_BURST, 18000);
-            events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 13000);
+            events.RescheduleEvent(EVENT_PROTOCOL, 5000ms);
+            events.RescheduleEvent(EVENT_QUARANTINE, 20000ms);
+            events.RescheduleEvent(EVENT_CLEANSING_FORCE, 28000ms); 
+            events.RescheduleEvent(EVENT_ENERGY_BURST, 18000ms);
+            events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 13000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -141,15 +141,15 @@ public:
                 {
                     case EVENT_PROTOCOL:
                         DoCast(SPELL_SUPPRESSION_PROTOCOL);
-                        events.RescheduleEvent(EVENT_PROTOCOL, 36000);
+                        events.RescheduleEvent(EVENT_PROTOCOL, 36000ms);
                         break;
                     case EVENT_QUARANTINE:
                         DoCast(SPELL_QUARANTINE);
-                        events.RescheduleEvent(EVENT_QUARANTINE, 32000);
+                        events.RescheduleEvent(EVENT_QUARANTINE, 32000ms);
                         break;
                     case EVENT_CLEANSING_FORCE:
                         DoCast(SPELL_CLEANSING_FORCE);
-                        events.RescheduleEvent(EVENT_CLEANSING_FORCE, 32000);
+                        events.RescheduleEvent(EVENT_CLEANSING_FORCE, 32000ms);
                         break;
                     case EVENT_ENERGY_BURST:
                         if (Creature* pipe = me->SummonCreature(NPC_PIPE_STALKER, 3101.87f, 4908.10f, 622.39f, 5.86f, TEMPSUMMON_TIMED_DESPAWN, 10000))
@@ -166,15 +166,15 @@ public:
                                 pipe->CastSpell(x, y, 617.63f, SPELL_ENERGY_BURST_AT, TriggerCastFlags(TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_LOS));
                             }
                         }
-                        events.RescheduleEvent(EVENT_ENERGY_BURST, 32000);
+                        events.RescheduleEvent(EVENT_ENERGY_BURST, 32000ms);
                         break;
                     case EVENT_DESTABILIZED_ORB:
                         DoCast(SPELL_DESTABILIZED_ORB);
-                        events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 32000);
+                        events.RescheduleEvent(EVENT_DESTABILIZED_ORB, 32000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -202,7 +202,7 @@ public:
             if (spell->Id == SPELL_S_PROTOCOL_FIXATE)
             {
                 plrTarget = target;
-                events.RescheduleEvent(EVENT_1, 500);
+                events.RescheduleEvent(EVENT_1, 500ms);
             }
         }
 
@@ -221,7 +221,7 @@ public:
                 {
                     if (plrTarget)
                         me->GetMotionMaster()->MovePoint(1, plrTarget->GetPositionX(), plrTarget->GetPositionY(), plrTarget->GetPositionZ());
-                    events.RescheduleEvent(EVENT_1, 1000);
+                    events.RescheduleEvent(EVENT_1, 1000ms);
                 }
             }
         }
@@ -239,7 +239,7 @@ public:
         npc_corstilax_quarantineAI(Creature* creature) : ScriptedAI(creature) 
         {
             me->SetReactState(REACT_PASSIVE);
-            me->setFaction(35);
+            me->SetFaction(35);
         }
 
         Unit* plrTarget = nullptr;

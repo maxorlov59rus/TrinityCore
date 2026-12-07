@@ -116,9 +116,9 @@ public:
             _EnterCombat();
             me->SetReactState(REACT_AGGRESSIVE);
 
-            events.RescheduleEvent(EVENT_PULSE, 6000);
-            events.RescheduleEvent(EVENT_LINGERING_GAZE, 12000);
-            events.RescheduleEvent(EVENT_TELEPORT, 30000);
+            events.RescheduleEvent(EVENT_PULSE, 6000ms);
+            events.RescheduleEvent(EVENT_LINGERING_GAZE, 12000ms);
+            events.RescheduleEvent(EVENT_TELEPORT, 30000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -131,11 +131,11 @@ public:
             switch (spell->Id)
             {
                 case SPELL_TELEPORT_CENTR:
-                    events.RescheduleEvent(EVENT_ENERGIZE, 500);
+                    events.RescheduleEvent(EVENT_ENERGIZE, 500ms);
                     break;
                 case SPELL_ENERGIZE:
                     DoCast(me, SPELL_FOCUSED_AURA, true);
-                    events.RescheduleEvent(EVENT_FOCUSED, 500);
+                    events.RescheduleEvent(EVENT_FOCUSED, 500ms);
                     break;
                 case SPELL_BEAM_VIS_4:
                 {
@@ -146,7 +146,7 @@ public:
                     me->SetControlled(0, UNIT_STATE_ROOT);
                     EntryCheckPredicate pred(NPC_LENS);
                     summons.DoAction(true, pred);
-                    events.RescheduleEvent(EVENT_TELEPORT, 30000);
+                    events.RescheduleEvent(EVENT_TELEPORT, 30000ms);
                     break;
                 }
             }
@@ -222,13 +222,13 @@ public:
                     case EVENT_PULSE:
                         Talk(SAY_PULSE);
                         DoCast(SPELL_PULSE);
-                        events.RescheduleEvent(EVENT_PULSE, 12000);
+                        events.RescheduleEvent(EVENT_PULSE, 12000ms);
                         break;
                     case EVENT_LINGERING_GAZE:
                         Talk(SAY_LINGERING);
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                             DoCast(target, SPELL_LINGERING_GAZE);
-                        events.RescheduleEvent(EVENT_LINGERING_GAZE, 18000);
+                        events.RescheduleEvent(EVENT_LINGERING_GAZE, 18000ms);
                         break;
                     case EVENT_TELEPORT:
                         me->StopAttack();
@@ -244,7 +244,7 @@ public:
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -317,9 +317,9 @@ public:
 
         void IsSummonedBy(Unit* summoner) override
         {
-            events.RescheduleEvent(EVENT_1, 500);
-            events.RescheduleEvent(EVENT_2, 1000);
-            events.RescheduleEvent(EVENT_3, 3000);
+            events.RescheduleEvent(EVENT_1, 500ms);
+            events.RescheduleEvent(EVENT_2, 1000ms);
+            events.RescheduleEvent(EVENT_3, 3000ms);
         }
 
         void DoAction(int32 const action) override
@@ -405,7 +405,7 @@ public:
                         break;
                     case EVENT_3:
                         SearchBeamTarget();
-                        events.RescheduleEvent(EVENT_3, 1000);
+                        events.RescheduleEvent(EVENT_3, 1000ms);
                         break;
                 }
             }

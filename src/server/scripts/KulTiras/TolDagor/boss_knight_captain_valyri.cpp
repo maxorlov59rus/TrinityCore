@@ -117,7 +117,7 @@ struct boss_knight_captain_valyri : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 private:
     int maxIgnitionTargets = 0;
@@ -270,5 +270,5 @@ void AddSC_boss_knight_captain_valyri()
     RegisterCreatureAI(npc_tol_dagor_ashavane_quartermaster);
     RegisterCreatureAI(npc_tol_dagor_munitions_barrel);
     RegisterSpellScript(spell_ignition);
-    RegisterAuraScript(spell_fuselighter);
+    RegisterSpellScript(spell_fuselighter);
 }

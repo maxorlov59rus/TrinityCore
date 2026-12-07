@@ -389,7 +389,7 @@ struct boss_conclave_of_the_chosen : public BossAI
                 {
                     kimbul->RemoveAllAuras();
                     kimbul->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
-                    kimbul->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    kimbul->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                     kimbul->AI()->DoZoneInCombat();
                 }
             }
@@ -410,7 +410,7 @@ struct boss_conclave_of_the_chosen : public BossAI
                 {
                     kimbul->RemoveAllAuras();
                     kimbul->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
-                    kimbul->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    kimbul->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                     kimbul->AI()->DoZoneInCombat();
                 }
             }
@@ -427,7 +427,7 @@ struct boss_conclave_of_the_chosen : public BossAI
             {
                 akunda->RemoveAllAuras();
                 akunda->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
-                akunda->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                akunda->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 akunda->AI()->DoZoneInCombat();
             }
 
@@ -481,7 +481,7 @@ struct npc_paku_conclave : public ScriptedAI
 
     void IsSummonedBy(Unit* summoner) override
     {
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->CanFly();
         me->SetFlying(true);
         me->m_Events.AddEventAtOffset([this]()
@@ -513,7 +513,7 @@ struct npc_gonk_conclave : public ScriptedAI
 
     void IsSummonedBy(Unit* summoner) override
     {
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->CastSpell(nullptr, SPELL_GONKS_WRATH, false);
         for (uint8 i = 0; i < 5; i++)
         {
@@ -536,7 +536,7 @@ struct npc_kimbul_conclave : public ScriptedAI
 
     void IsSummonedBy(Unit* summoner) override
     {
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->m_Events.AddEventAtOffset([this]()
         {
         {
@@ -594,7 +594,7 @@ struct npc_akunda_conclave : public ScriptedAI
 
     void IsSummonedBy(Unit* summoner) override
     {
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);       
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);       
         UnitList tar_li;
         //SelectTargetList(tar_li, 3, SelectTargetMethod::Random, 100.0f, true);
         for (Unit* targets : tar_li)
@@ -662,7 +662,7 @@ struct npc_kragwa : public ScriptedAI
 
     void IsSummonedBy(Unit* summoner) override
     {
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->m_Events.AddEventAtOffset([this]()
         {
         {
@@ -755,5 +755,5 @@ void AddSC_boss_conclave_of_the_chosen()
     RegisterCreatureAI(npc_ravenous_stalker);
     RegisterCreatureAI(npc_kragwa);
     RegisterCreatureAI(npc_bwonsamdi_conclave);
-    RegisterAuraScript(aura_bwonsamdis_wrath);
+    RegisterSpellScript(aura_bwonsamdis_wrath);
 }

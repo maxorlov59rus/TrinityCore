@@ -1,4 +1,4 @@
-/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+﻿/* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -15,6 +15,13 @@
  */
 
 
+#include "Creature.h"
+#include "EventMap.h"
+#include "GameObjectAI.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
 #include "Log.h"
 #include "Scenario.h"
 #include "InstanceScenario.h"
@@ -76,12 +83,18 @@ enum DataTypes
     QUEST_VENGEANCE_WILL_BE_OURS_2 = 41863,
 };
 
-struct scenario_artifact_brokenshore : public InstanceScript
+struct scenario_artifact_brokenshore : public InstanceMapScript
 {
-    scenario_artifact_brokenshore(InstanceMap* map) : InstanceScript(map) { }
+    scenario_artifact_brokenshore() : InstanceMapScript("scenario_artifact_brokenshore", 1500) { }
 
-    void Initialize() override
+    struct scenario_artifact_brokenshore_InstanceMapScript : public InstanceScript
     {
+    scenario_artifact_brokenshore_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+
+    void Create() override
+    {
+        InstanceScript::Create();
+
         SetBossNumber(DATA_MAX_ENCOUNTERS_DH);
         SetData(DATA_BROKENSHORE, NOT_STARTED);
         for (uint8 i = 1; i <= 7; ++i)
@@ -164,14 +177,14 @@ struct scenario_artifact_brokenshore : public InstanceScript
         {
             ++StepID;
             if (InstanceScenario* scenario = instance->GetInstanceScenario())
-                scenario->CompleteCurrStep();
+                scenario->CompleteStep(scenario->GetStep());
         }
         else if (StepID == DATA_STAGE_7)
         {
             if (Scenario* scenario = instance->GetInstanceScenario())
             {
                 if (!isComplete) {
-                    scenario->CompleteCurrStep();
+                    scenario->CompleteStep(scenario->GetStep());
                 } else {
                     scenario->CompleteScenario(); // COMPLETE SCENARIO
                 }
@@ -229,7 +242,10 @@ struct scenario_artifact_brokenshore : public InstanceScript
         {
             isComplete = true;
             NextStep();
-            DoPlayScenePackageIdOnPlayers(DH_VENGEANCE_ARTIFACT_ACQUISTION_LOOTED_SCENE);
+            instance->DoOnPlayers([](Player* player)
+            {
+                player->GetSceneMgr().PlaySceneByPackageId(DH_VENGEANCE_ARTIFACT_ACQUISTION_LOOTED_SCENE, SceneFlag::None);
+            });
             SummonFelBat();
         }
     }
@@ -247,8 +263,10 @@ struct scenario_artifact_brokenshore : public InstanceScript
 
     void SummonFelsoulPortals()
     {
-        GameObject* felsoulPortal1 = instance->SummonGameObject(GO_FELSOUL_PORTAL_1, Position(-2648.52f, 19.5848f, 48.6442f, 0.85781f), QuaternionData(-0.0f, -0.0f, -0.415875f, -0.909422f), 300);
-        GameObject* felsoulPortal2 = instance->SummonGameObject(GO_FELSOUL_PORTAL_2, Position(-2618.59f, 78.8602f, 38.1285f, 6.15595f), QuaternionData(-0.0f, -0.0f, -0.0635752f, 0.997977f), 300);
+        if (TempSummon* summoner = instance->SummonCreature(NPC_ALLARI_SOULEATER, Position(-2648.52f, 19.5848f, 48.6442f, 0.85781f)))
+            summoner->SummonGameObject(GO_FELSOUL_PORTAL_1, summoner->GetPosition(), QuaternionData(-0.0f, -0.0f, -0.415875f, -0.909422f), Seconds(300));
+        if (TempSummon* summoner = instance->SummonCreature(NPC_ALLARI_SOULEATER, Position(-2618.59f, 78.8602f, 38.1285f, 6.15595f)))
+            summoner->SummonGameObject(GO_FELSOUL_PORTAL_2, summoner->GetPosition(), QuaternionData(-0.0f, -0.0f, -0.0635752f, 0.997977f), Seconds(300));
 
         /*TempSummon* portalController1 = instance->SummonCreature(105204, Position(-2620.5f, 78.9889f, 38.6922f, 6.24634f));
         TempSummon* portalController2 = instance->SummonCreature(105204, Position(-2650.28f, 17.2548f, 49.1346f, 0.858508f));*/
@@ -292,7 +310,8 @@ struct scenario_artifact_brokenshore : public InstanceScript
     void SummonAldrachiWarblades()
     {
         TempSummon* aldrachiWb = instance->SummonCreature(NPC_ALDRACHI_WARBLADES, Position(-2746.991f, -328.47f, 38.4056f, 2.2876f));
-        GameObject* aldrachiWbLoot = instance->SummonGameObject(GO_ALDRACHI_WARBLADES, Position(-2747.71f, -328.3544f, 38.4344f, 2.28768f), QuaternionData(), 300);
+        if (TempSummon* summoner = instance->SummonCreature(NPC_ALDRACHI_WARBLADES, Position(-2747.71f, -328.3544f, 38.4344f, 2.28768f)))
+            summoner->SummonGameObject(GO_ALDRACHI_WARBLADES, summoner->GetPosition(), QuaternionData(), Seconds(300));
     }
 
     void SummonFelBat()
@@ -301,7 +320,8 @@ struct scenario_artifact_brokenshore : public InstanceScript
     }
 
     void SummonCollapsedRocks() {
-        GameObject* aldrachiWbLoot = instance->SummonGameObject(GO_STONE_WALL, Position(-2740.67f, -149.12f, 48.4044f, 1.5051f), QuaternionData(), 300);
+        if (TempSummon* summoner = instance->SummonCreature(NPC_ALDRACHI_WARBLADES, Position(-2740.67f, -149.12f, 48.4044f, 1.5051f)))
+            summoner->SummonGameObject(GO_STONE_WALL, summoner->GetPosition(), QuaternionData(), Seconds(300));
     }
 
 private:
@@ -317,6 +337,12 @@ private:
     ObjectGuid _aldrachiRevenantGUID;
     uint8 demonPortalsDestroyed;
     uint8 demonTwinsKilled;
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new scenario_artifact_brokenshore_InstanceMapScript(map);
+    }
 };
 
 class npc_allari_souleater_98882 : public CreatureScript
@@ -373,12 +399,12 @@ public:
             switch (id)
             {
             case DATA_START_TALK:
-                _events.ScheduleEvent(EVENT_YELL_1, 4000);
+                _events.ScheduleEvent(EVENT_YELL_1, 4000ms);
                 break;
             case DATA_FREED:
                 sayGreeting = false;
                 Talk(1);
-                _events.ScheduleEvent(EVENT_SAY_3, 5000);
+                _events.ScheduleEvent(EVENT_SAY_3, 5000ms);
 
                 if (instance->GetData(DATA_STAGE_1) == NOT_STARTED)
                     instance->SetData(DATA_STAGE_1, DONE);
@@ -402,13 +428,13 @@ public:
                 case EVENT_SAY_3:
                     Talk(2);
                     me->LoadEquipment(1);
-                    _events.ScheduleEvent(EVENT_SAY_4, 5000);
+                    _events.ScheduleEvent(EVENT_SAY_4, 5000ms);
                     break;
                 case EVENT_SAY_4:
                     Talk(3);
                     me->RemoveAllAuras();
                     me->HandleEmoteCommand(EMOTE_STATE_SIT_GROUND_2);
-                    _events.ScheduleEvent(EVENT_DESPAWN, 30000);
+                    _events.ScheduleEvent(EVENT_DESPAWN, 30000ms);
                     break;
                 case EVENT_DESPAWN:
                     me->HandleEmoteCommand(EMOTE_STATE_NONE);
@@ -540,14 +566,14 @@ public:
             if (instance->GetData(DATA_STAGE_3) == NOT_STARTED && !conversationStarted)
             {
                 conversationStarted = true;
-                _events.ScheduleEvent(EVENT_SAY_1, 1000);
+                _events.ScheduleEvent(EVENT_SAY_1, 1000ms);
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            _events.ScheduleEvent(EVENT_SHADOW_BOLT, 1000);
-            _events.ScheduleEvent(EVENT_STALKING_SHADOWS, urand(8000, 10000));
+            _events.ScheduleEvent(EVENT_SHADOW_BOLT, 1000ms);
+            _events.ScheduleEvent(EVENT_STALKING_SHADOWS, Milliseconds(urand(8000, 10000)));
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -563,7 +589,7 @@ public:
             {
             case DATA_CAST_DEMON_LINK:
                 Talk(0);
-                _events.ScheduleEvent(EVENT_DEMON_LINK, 3000);
+                _events.ScheduleEvent(EVENT_DEMON_LINK, 3000ms);
                 break;
             default:
                 break;
@@ -583,15 +609,15 @@ public:
                     break;
                 case EVENT_SHADOW_BOLT:
                     DoCastVictim(SPELL_SHADOW_BOLT);
-                    _events.ScheduleEvent(EVENT_SHADOW_BOLT, 4000);
+                    _events.ScheduleEvent(EVENT_SHADOW_BOLT, 4000ms);
                     break;
                 case EVENT_STALKING_SHADOWS:
                     DoCastVictim(SPELL_STALKING_SHADOWS);
-                    _events.ScheduleEvent(EVENT_STALKING_SHADOWS, 8000);
+                    _events.ScheduleEvent(EVENT_STALKING_SHADOWS, 8000ms);
                     break;
                 case EVENT_SAY_1:
                     Talk(0);
-                    _events.ScheduleEvent(EVENT_SAY_2, 4000);
+                    _events.ScheduleEvent(EVENT_SAY_2, 4000ms);
                     break;
                 case EVENT_SAY_2:
                     Talk(1);
@@ -605,7 +631,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -660,15 +686,15 @@ public:
             me->setActive(true);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            _events.ScheduleEvent(EVENT_FEL_FIREBALL, 1000);
+            _events.ScheduleEvent(EVENT_FEL_FIREBALL, 1000ms);
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             /*if (HealthBelowPct(60))
-                _events.ScheduleEvent(EVENT_SUMMON_FEL_FAMILIARS, 500);*/
+                _events.ScheduleEvent(EVENT_SUMMON_FEL_FAMILIARS, 500ms);*/
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -676,7 +702,7 @@ public:
            std::list<Creature*> summonedFelFamiliars;
             me->GetCreatureListWithEntryInGrid(summonedFelFamiliars, NPC_FEL_FAMILIAR, me->GetVisibilityRange());
             for (std::list<Creature*>::const_iterator itr = summonedFelFamiliars.begin(); itr != summonedFelFamiliars.end(); ++itr)
-                (*itr)->ToCreature()->DespawnOrUnsummon(0);
+                (*itr)->ToCreature()->DespawnOrUnsummon();
 
             instance->SetData(DATA_STAGE_3, DONE);
         }
@@ -691,16 +717,16 @@ public:
                 {
                 case EVENT_FEL_FIREBALL:
                     DoCastVictim(SPELL_FEL_FIREBALL);
-                    _events.ScheduleEvent(EVENT_FEL_FIREBALL, 4000);
+                    _events.ScheduleEvent(EVENT_FEL_FIREBALL, 4000ms);
                     break;
                 case EVENT_SUMMON_FEL_FAMILIARS:
                     // DoCastVictim(SPELL_SUMMON_FEL_FAMILIARS);
-                    //if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 30.0f, true))
+                    //if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true))
                     //    SummomNearTarget(2, NPC_FEL_FAMILIAR, target->GetPosition(), 20000); // 2 Fel Familiars
                     break;
                 case EVENT_SAY_1:
                     Talk(0);
-                    _events.ScheduleEvent(EVENT_SAY_2, 3000);
+                    _events.ScheduleEvent(EVENT_SAY_2, 3000ms);
                     break;
                 case EVENT_SAY_2:
                     Talk(1);
@@ -712,7 +738,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
         void SetData(uint32 id, uint32 /*value*/) override
@@ -720,7 +746,7 @@ public:
             switch (id)
             {
             case DATA_START_TALK:
-                _events.ScheduleEvent(EVENT_SAY_1, 2000);
+                _events.ScheduleEvent(EVENT_SAY_1, 2000ms);
                 break;
             default:
                 break;
@@ -776,14 +802,14 @@ public:
             me->setActive(true);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             Talk(1);
-            _events.ScheduleEvent(EVENT_CREEPING_DOOM, 5000);
-            _events.ScheduleEvent(EVENT_FEL_CLEAVE, 500);
+            _events.ScheduleEvent(EVENT_CREEPING_DOOM, 5000ms);
+            _events.ScheduleEvent(EVENT_FEL_CLEAVE, 500ms);
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (damage >= me->GetHealth())
                 Talk(3);
@@ -791,7 +817,7 @@ public:
             if (HealthBelowPct(40) && !infernalsSummoned)
             {
                 infernalsSummoned = true;
-                _events.ScheduleEvent(EVENT_SUMMON_FEL_CRUSHER, 500);
+                _events.ScheduleEvent(EVENT_SUMMON_FEL_CRUSHER, 500ms);
             }
         }
 
@@ -802,7 +828,7 @@ public:
             std::list<Creature*> summonedCrushers;
             me->GetCreatureListWithEntryInGrid(summonedCrushers, NPC_BURNING_CRUSHER, me->GetVisibilityRange());
             for (std::list<Creature*>::const_iterator itr = summonedCrushers.begin(); itr != summonedCrushers.end(); ++itr)
-                (*itr)->ToCreature()->DespawnOrUnsummon(0);
+                (*itr)->ToCreature()->DespawnOrUnsummon();
 
             if (instance->GetData(DATA_STAGE_4) == NOT_STARTED)
                 instance->SetData(DATA_STAGE_4, DONE);
@@ -820,13 +846,13 @@ public:
                     Talk(0);
                     me->SetAIAnimKitId(0);
                     me->HandleEmoteCommand(EMOTE_STATE_CUSTOM_SPELL_07);
-                    _events.ScheduleEvent(EVENT_START_MOVE, 8000);
+                    _events.ScheduleEvent(EVENT_START_MOVE, 8000ms);
                     break;
                 case EVENT_START_MOVE:
                     me->HandleEmoteCommand(EMOTE_STATE_NONE);
                     me->SetWalk(true);
                     float x, y, z;
-                    me->GetClosePoint(x, y, z, me->GetObjectSize() / 3, 15.0f);
+                    me->GetClosePoint(x, y, z, me->GetCombatReach() / 3, 15.0f);
                     me->GetMotionMaster()->MovePoint(0, x, y, z);
                     break;
                 case EVENT_CREEPING_DOOM:
@@ -840,7 +866,7 @@ public:
                 case EVENT_SUMMON_FEL_CRUSHER:
                     _events.CancelEvent(EVENT_SUMMON_FEL_CRUSHER);
                     Talk(2);
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 20.0f, true))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 20.0f, true))
                         SummomNearTarget(2, NPC_BURNING_CRUSHER, target->GetPosition(), 20000); // 2 Burning Crushers
                     break;
                 default:
@@ -850,7 +876,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
         void SetData(uint32 id, uint32 /*value*/) override
@@ -858,7 +884,7 @@ public:
             switch (id)
             {
             case DATA_START_ANIM:
-                _events.ScheduleEvent(EVENT_START_ANIM, 100);
+                _events.ScheduleEvent(EVENT_START_ANIM, 100ms);
                 break;
             default:
                 break;
@@ -876,7 +902,7 @@ public:
                 Position randomPosition = {
                     x, y, targetPos.GetPositionZ(), targetPos.GetOrientation()
                 };
-                me->SummonCreature(entry, randomPosition, TEMPSUMMON_CORPSE_DESPAWN, duration);
+                me->SummonCreature(entry, randomPosition, TEMPSUMMON_CORPSE_DESPAWN, Milliseconds(duration));
             }
         }
 
@@ -958,19 +984,19 @@ public:
             if (instance->GetData(DATA_STAGE_6) == NOT_STARTED && !startTalk)
             {
                 startTalk = true;
-                _events.ScheduleEvent(EVENT_CALL_WARBLADES_VISUAL_1, 2000);
+                _events.ScheduleEvent(EVENT_CALL_WARBLADES_VISUAL_1, 2000ms);
             }
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             me->LoadEquipment(1);
             Talk(TEXT_SAY_3);
-            _events.ScheduleEvent(EVENT_FELSOUL_SLAM, 1500);
-            _events.ScheduleEvent(EVENT_SIGIL_OF_POWER, 8000);
-            _events.ScheduleEvent(EVENT_SIGIL_OF_POWER_2, 4000);
-            _events.ScheduleEvent(EVENT_SOUL_CARVER, 5000);
-            _events.ScheduleEvent(EVENT_TALK_3, 5000);
+            _events.ScheduleEvent(EVENT_FELSOUL_SLAM, 1500ms);
+            _events.ScheduleEvent(EVENT_SIGIL_OF_POWER, 8000ms);
+            _events.ScheduleEvent(EVENT_SIGIL_OF_POWER_2, 4000ms);
+            _events.ScheduleEvent(EVENT_SOUL_CARVER, 5000ms);
+            _events.ScheduleEvent(EVENT_TALK_3, 5000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -982,12 +1008,12 @@ public:
                 instance->SetData(DATA_STAGE_6, DONE);
         }
 
-        void DamageTaken(Unit* attacker, uint32& damage) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (HealthBelowPct(25) && !jumpPosition)
             {
                 jumpPosition = true;
-                _events.ScheduleEvent(EVENT_CALL_OF_THE_WARBLADES, 500);
+                _events.ScheduleEvent(EVENT_CALL_OF_THE_WARBLADES, 500ms);
             }
         }
 
@@ -1002,7 +1028,7 @@ public:
                 case EVENT_CALL_WARBLADES_VISUAL_1:
                     Talk(TEXT_SAY_1);
                     DoCastSelf(SPELL_CALL_WARBLADES_VISUAL_1, true);
-                    _events.ScheduleEvent(EVENT_CALL_WARBLADES_VISUAL_2, 8000);
+                    _events.ScheduleEvent(EVENT_CALL_WARBLADES_VISUAL_2, 8000ms);
                     break;
                 case EVENT_CALL_WARBLADES_VISUAL_2:
                     DoCastSelf(SPELL_CALL_WARBLADES_VISUAL_2, true);
@@ -1017,7 +1043,7 @@ public:
                     break;
                 case EVENT_SIGIL_OF_POWER:
                     DoCastSelf(SPELL_SIGIL_OF_POWER);
-                    _events.ScheduleEvent(SPELL_SIGIL_OF_POWER, urand(8000, 10000));
+                    _events.ScheduleEvent(SPELL_SIGIL_OF_POWER, Milliseconds(urand(8000, 10000)));
                     break;
                 case EVENT_SIGIL_OF_POWER_2:
                     DoCastSelf(SPELL_SIGIL_OF_POWER_2);
@@ -1025,7 +1051,7 @@ public:
                     break;
                 case EVENT_SOUL_CARVER:
                     DoCastVictim(SPELL_SOUL_CARVER);
-                    _events.ScheduleEvent(EVENT_SOUL_CARVER, 5000);
+                    _events.ScheduleEvent(EVENT_SOUL_CARVER, 5000ms);
                     break;
                 case EVENT_CALL_OF_THE_WARBLADES:
                     Talk(TEXT_SAY_5);
@@ -1035,8 +1061,8 @@ public:
                     _events.CancelEvent(EVENT_SIGIL_OF_POWER_2);
                     me->SetReactState(REACT_PASSIVE);
                     // me->AttackStop();
-                    me->GetMotionMaster()->MoveJump(-2726.95f, -313.85f, 30.8943f, 2.2876f, 15.0f, 10.0f);
-                    events.ScheduleEvent(EVENT_CAST_CALL_WARBLADES, 1300);
+                    me->GetMotionMaster()->MoveJump(0, Position(-2726.95f, -313.85f, 30.8943f, 2.2876f), 15.0f, 10.0f);
+                    _events.ScheduleEvent(EVENT_CAST_CALL_WARBLADES, 1300ms);
                     break;
                 case EVENT_CAST_CALL_WARBLADES:
                     me->StopMoving();
@@ -1044,11 +1070,11 @@ public:
                         me->SetFacingToObject(player);
                         DoCast(player, SPELL_CALL_OF_THE_WARBLADES);
                     }
-                    events.ScheduleEvent(EVENT_RESTORE_STATE, Seconds(10));
+                    _events.ScheduleEvent(EVENT_RESTORE_STATE, 10s);
                     break;
                 case EVENT_RESTORE_STATE:
                     me->SetReactState(REACT_AGGRESSIVE);
-                    _events.ScheduleEvent(EVENT_FELSOUL_SLAM, 1500);
+                    _events.ScheduleEvent(EVENT_FELSOUL_SLAM, 1500ms);
                     break;
                 default:
                     break;
@@ -1057,7 +1083,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -1106,11 +1132,11 @@ public:
             Initialize();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             Talk(TEXT_SAY_1);
-            _events.ScheduleEvent(EVENT_DARK_PRESENCE, 1500);
-            _events.ScheduleEvent(EVENT_DESPAIR, 8000);
+            _events.ScheduleEvent(EVENT_DARK_PRESENCE, 1500ms);
+            _events.ScheduleEvent(EVENT_DESPAIR, 8000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -1127,7 +1153,7 @@ public:
                     break;
                 case EVENT_DESPAIR:
                     DoCastVictim(SPELL_DESPAIR);
-                    _events.ScheduleEvent(EVENT_DESPAIR, 5000);
+                    _events.ScheduleEvent(EVENT_DESPAIR, 5000ms);
                     break;
                 default:
                     break;
@@ -1136,7 +1162,7 @@ public:
             if (!UpdateVictim())
                 return;
             else
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -1249,7 +1275,7 @@ public:
         void MovementInform(uint32 type, uint32 pointId) override
         {
             if (type == EFFECT_MOTION_TYPE && pointId == pathSize)
-                _events.ScheduleEvent(EVENT_TELEPORT, 200);
+                _events.ScheduleEvent(EVENT_TELEPORT, 200ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -1264,13 +1290,13 @@ public:
                 switch (eventId)
                 {
                 case EVENT_START_PATH:
-                    me->GetMotionMaster()->MoveSmoothPath(uint32(pathSize), outPath, pathSize, false, true);
+                    me->GetMotionMaster()->MovePath(uint32(pathSize), false);
                     break;
                 case EVENT_TELEPORT:
                     me->RemoveAllAuras();
                     if (Player* player = ObjectAccessor::GetPlayer(*me, _playerGUID)) {
                         player->KilledMonsterCredit(97377, ObjectGuid::Empty);
-                        player->TeleportTo(1220, Position(-839.796f, 4259.4711f, 746.2744f, 1.207325f));
+                        player->TeleportTo(1220, -839.796f, 4259.4711f, 746.2744f, 1.207325f);
                     }
                     me->DespawnOrUnsummon();
                     break;
@@ -1332,7 +1358,7 @@ public:
             if (instance->GetData(DATA_STAGE_2) == NOT_STARTED && !waveStarted)
             {
                 waveStarted = true;
-                _events.ScheduleEvent(EVENT_SUMMON_SOULWRATH, 500);
+                _events.ScheduleEvent(EVENT_SUMMON_SOULWRATH, 500ms);
             }
         }
 
@@ -1362,15 +1388,15 @@ public:
                         break;
                     }
 
-                    if (TempSummon* soulwrath = me->SummonCreature(105000, me->GetPosition(), TEMPSUMMON_DEAD_DESPAWN, 20000, 0, true))
+                    if (TempSummon* soulwrath = me->SummonCreature(105000, me->GetPosition(), TEMPSUMMON_DEAD_DESPAWN, Seconds(20), 0, true))
                     {
                         float x, y, z;
-                        soulwrath->GetClosePoint(x, y, z, soulwrath->GetObjectSize() / 3, 25.0f);
+                        soulwrath->GetClosePoint(x, y, z, soulwrath->GetCombatReach() / 3, 25.0f);
                         soulwrath->GetMotionMaster()->MovePoint(0, x, y, z);
                         soulwrath->SetReactState(REACT_AGGRESSIVE);
                     }
                     ++creaturesSpawned;
-                    _events.ScheduleEvent(EVENT_SUMMON_SOULWRATH, 8000);
+                    _events.ScheduleEvent(EVENT_SUMMON_SOULWRATH, 8000ms);
                     break;
                 default:
                     break;
@@ -1393,7 +1419,7 @@ public:
 
 void AddSC_scenario_artifact_brokenshore()
 {
-    RegisterInstanceScript(scenario_artifact_brokenshore, 1500);
+    new scenario_artifact_brokenshore();
     new npc_allari_souleater_98882();
     new go_temporary_allari_cage();
     new go_brokenshore_felsoul_portal();

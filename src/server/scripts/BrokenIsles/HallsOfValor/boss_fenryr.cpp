@@ -53,7 +53,7 @@ struct boss_fenryr : public BossAI
     {
         me->SetReactState(REACT_DEFENSIVE);
         me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->SetCanFly(false);
         instance->SetBossState(DATA_FENRYR, NOT_STARTED);
     }
@@ -69,26 +69,26 @@ struct boss_fenryr : public BossAI
         me->SetReactState(REACT_DEFENSIVE);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.ScheduleEvent(EVENT_UNNERVING_HOWL, 8 * IN_MILLISECONDS);
-        events.ScheduleEvent(EVENT_RAVENOUS_LEAP, 15 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_UNNERVING_HOWL, 8s);
+        events.ScheduleEvent(EVENT_RAVENOUS_LEAP, 15s);
     }
 
     void InSecondPhaseStart()
     {
         me->SetReactState(REACT_PASSIVE);
         me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->AttackStop();
 
         me->GetMotionMaster()->MovePoint(0, fenryrDen[0]);
         me->SetWalk(false);
         me->SetSpeedRate(MOVE_RUN, 2.0f);
 
-        events.ScheduleEvent(EVENT_FLEE_TO_DEN, 1 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_FLEE_TO_DEN, 1s);
         phase2 = true;
         phaseStarted = true;
     }
@@ -97,8 +97,7 @@ struct boss_fenryr : public BossAI
     {
         me->SetReactState(REACT_DEFENSIVE);
         me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-        me->SetInCombatWithZone();
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
     }
 
     void RegenerateHeal()
@@ -123,7 +122,7 @@ struct boss_fenryr : public BossAI
                 me->SetOrientation(6.0570f);
                 me->SetReactState(REACT_DEFENSIVE);
                 me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 me->CastSpell(me, 31539, true);
                 phaseStarted = false;
             }
@@ -157,13 +156,13 @@ struct boss_fenryr : public BossAI
             {
                 case EVENT_CLAW_FRENZY:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_TOPAGGRO, 0, 50.0f, true, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, 50.0f, true, 0))
                         me->CastSpell(target, SPELL_CLAW_FRENZY, true);
                     break;
                 }
                 case EVENT_FLEE_TO_DEN:
                 {
-                    events.ScheduleEvent(EVENT_AT_DEN, 1 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_AT_DEN, 1s);
                     break;
                 }
                 case EVENT_AT_DEN:
@@ -173,35 +172,35 @@ struct boss_fenryr : public BossAI
                 }
                 case EVENT_RAVENOUS_LEAP:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, 0))
                         me->CastSpell(target, SPELL_RAVENOUS_LEAP_CAST, true);
 
                     if (!phase2 || me->GetReactState() == REACT_PASSIVE)
-                        events.ScheduleEvent(EVENT_RAVENOUS_LEAP_2, 1 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_RAVENOUS_LEAP_2, 1s);
                     break;
                 }
                 case EVENT_RAVENOUS_LEAP_2:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, 0))
                         me->CastSpell(target, SPELL_RAVENOUS_LEAP_JUMP, true);
 
                     if (phase2)
-                        events.ScheduleEvent(EVENT_RAVENOUS_LEAP_3, 1 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_RAVENOUS_LEAP_3, 1s);
                     else
-                        events.ScheduleEvent(EVENT_RAVENOUS_LEAP, 22 * IN_MILLISECONDS);
+                        events.ScheduleEvent(EVENT_RAVENOUS_LEAP, 22s);
                     break;
                 }
                 case EVENT_RAVENOUS_LEAP_3:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, true, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true, 0))
                         me->CastSpell(target, SPELL_RAVENOUS_LEAP_JUMP, true);
 
-                    events.ScheduleEvent(EVENT_RAVENOUS_LEAP, 22 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_RAVENOUS_LEAP, 22s);
                     break;
                 }
                 case EVENT_SCENT_OF_BLOOD:
                 {
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 1, 100.0f, true, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 100.0f, true, 0))
                     {
                         me->CastSpell(target, SPELL_SCENT_OF_BLOOD_2, true);
                         me->CastSpell(target, SPELL_SCENT_OF_BLOOD, true);
@@ -213,7 +212,7 @@ struct boss_fenryr : public BossAI
                 {
                     DoCast(SPELL_UNNERVING_HOWL);
 
-                    events.ScheduleEvent(EVENT_UNNERVING_HOWL, 12 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_UNNERVING_HOWL, 12s);
                     break;
                 }
                 default:
@@ -221,7 +220,7 @@ struct boss_fenryr : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 

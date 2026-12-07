@@ -15,6 +15,25 @@
  */
 
 
+#include "AreaTrigger.h"
+#include "Containers.h"
+#include "CreatureAI.h"
+#include "CreatureAIImpl.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SharedDefines.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellScript.h"
+#include "SpellMgr.h"
+#include "TemporarySummon.h"
+#include "Unit.h"
 #include "neltharions_lair.h"
 
 enum Says
@@ -65,10 +84,28 @@ enum eEvents
     EVENT_STANCE_MOUNTAIN_4     = 8
 };
 
+// Local enums for entries not present in neltharions_lair.h
+enum NLLocalCreatureIds
+{
+    NPC_BELLOWING_IDOL          = 98081,
+    NPC_BELLOWING_IDOL_2        = 100818,
+};
+
+enum NLLocalActions
+{
+    ACTION_1 = 1,
+};
+
+enum NLTrashEvents
+{
+    EVENT_1 = 1,
+    EVENT_2,
+};
+
 //91004
 struct boss_ularogg_cragshaper : public BossAI
 {
-    boss_ularogg_cragshaper(Creature* creature) : BossAI(creature, DATA_ULAROGG) {}
+    boss_ularogg_cragshaper(Creature* creature) : BossAI(creature, DATA_ULAROGG_CRAGSHAPER) {}
 
     std::map<uint32, std::list<ObjectGuid>> listGuid;
     ObjectGuid stanceGUID;
@@ -82,27 +119,28 @@ struct boss_ularogg_cragshaper : public BossAI
         me->RemoveAurasDueToSpell(SPELL_STANCE_MOUNTAIN_TICK);
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         Talk(SAY_AGGRO); //Pay attention, Navarogg. I want you to see your heroes die.
-        _EnterCombat();
+        _JustEngagedWith(who);
         DefaultEvent(true);
 
         if (intro)
         {
             intro = false;
             me->SetHomePosition(2838.71f, 1668.18f, -40.64f, 3.75f);
-            me->GetMotionMaster()->MoveJump(2838.71f, 1668.18f, -40.64f, 30.0f, 10.0f);
-            me->SetReactState(REACT_AGGRESSIVE, 3000);
+            Position const pos = { 2838.71f, 1668.18f, -40.64f };
+            me->GetMotionMaster()->MoveJump(EVENT_JUMP, pos, 30.0f, 10.0f);
+            me->SetReactState(REACT_AGGRESSIVE);
         }
     }
 
     void DefaultEvent(bool enterCombat)
     {
-        events.RescheduleEvent(EVENT_SUNDER, 8000);
-        events.RescheduleEvent(EVENT_STRIKE_MOUNTAIN, 16000);
-        events.RescheduleEvent(EVENT_BELLOW_DEEPS_1, 20000);
-        events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_1, enterCombat ? 50000 : 120000);
+        events.RescheduleEvent(EVENT_SUNDER, 8000ms);
+        events.RescheduleEvent(EVENT_STRIKE_MOUNTAIN, 16000ms);
+        events.RescheduleEvent(EVENT_BELLOW_DEEPS_1, 20000ms);
+        events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_1, enterCombat ? 50000ms : 120000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -111,7 +149,7 @@ struct boss_ularogg_cragshaper : public BossAI
         _JustDied();
     }
 
-    bool GetObjectData(ObjectGuid const& guid, uint32 type) override
+    bool GetObjectData(ObjectGuid const& guid, uint32 type)
     {
         bool find = false;
 
@@ -135,8 +173,8 @@ struct boss_ularogg_cragshaper : public BossAI
                 DoCast(SPELL_STANCE_MOUNTAIN_SUM_2);
                 break;
             case SPELL_STANCE_MOUNTAIN_SUM_2:
-                if (GetDifficultyID() == DIFFICULTY_LFR || GetDifficultyID() == DIFFICULTY_NORMAL)
-                    events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_2, 2000);
+                if (me->GetMap()->GetDifficultyID() == DIFFICULTY_LFR || me->GetMap()->GetDifficultyID() == DIFFICULTY_NORMAL)
+                    events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_2, 2000ms);
                 else
                     DoCast(SPELL_STANCE_MOUNTAIN_SUM_3);
                 break;
@@ -144,30 +182,28 @@ struct boss_ularogg_cragshaper : public BossAI
                 DoCast(SPELL_STANCE_MOUNTAIN_SUM_4);
                 break;
             case SPELL_STANCE_MOUNTAIN_SUM_4:
-                events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_2, 2000);
+                events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_2, 2000ms);
                 break;
         }
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
     {
         switch (spell->Id)
         {
             case SPELL_STANCE_MOUNTAIN_FILTER:
             {
-                Position pos;
-                me->GetRandomNearPosition(pos, 30.0f);
-                target->CastSpell(pos, SPELL_STANCE_MOUNTAIN_MOVE, true);
+                Position pos = me->GetRandomNearPosition(30.0f);
+                target->CastSpell(pos, SPELL_STANCE_MOUNTAIN_MOVE, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
                 break;
             }
             case SPELL_STRIKE_MOUNTAIN_2:
             {
-                Position pos;
                 float angle = M_PI;
                 for (uint8 i = 0; i < 4; ++i)
                 {
-                    target->GetNearPosition(pos, 5.0f, angle);
-                    target->CastSpell(pos, SPELL_STRIKE_MOUNTAIN_AT, true);
+                    Position pos = target->GetNearPosition(5.0f, angle);
+                    target->CastSpell(pos, SPELL_STRIKE_MOUNTAIN_AT, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
                     angle += M_PI / 2.0f;
                 }
                 break;
@@ -179,9 +215,9 @@ struct boss_ularogg_cragshaper : public BossAI
     {
         if (summon->GetGUID() == stanceGUID)
         {
-            me->CastSpell(summon->GetPosition(), SPELL_STANCE_MOUNTAIN_TELEPORT, true);
+            me->CastSpell(summon->GetPosition(), SPELL_STANCE_MOUNTAIN_TELEPORT, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
             me->RemoveAurasDueToSpell(SPELL_STANCE_MOUNTAIN_MORPH);
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetReactState(REACT_AGGRESSIVE);
             DoCast(me, SPELL_STANCE_MOUNTAIN_END, true);
             DefaultEvent(false);
@@ -198,30 +234,27 @@ struct boss_ularogg_cragshaper : public BossAI
         if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
-        if (CheckHomeDistToEvade(diff, 40.0f))
-            return;
-
         if (uint32 eventId = events.ExecuteEvent())
         {
             switch (eventId)
             {
                 case EVENT_SUNDER:
-                    if (me->getVictim())
+                    if (me->GetVictim())
                     {
                         DoCast(me, SPELL_SUNDER_CALL, true);
                         DoCastVictim(SPELL_SUNDER);
                     }
-                    events.RescheduleEvent(EVENT_SUNDER, 10000);
+                    events.RescheduleEvent(EVENT_SUNDER, 10000ms);
                     break;
                 case EVENT_STRIKE_MOUNTAIN:
                     listGuid.clear();
                     DoCast(SPELL_STRIKE_MOUNTAIN);        
-                    events.RescheduleEvent(EVENT_STRIKE_MOUNTAIN, 16000);
+                    events.RescheduleEvent(EVENT_STRIKE_MOUNTAIN, 16000ms);
                     break;
                 case EVENT_BELLOW_DEEPS_1:
                     DoCast(SPELL_BELLOW_DEEPS_1);
-                    events.RescheduleEvent(EVENT_BELLOW_DEEPS_1, 32000);
-                    events.RescheduleEvent(EVENT_BELLOW_DEEPS_2, 3000);
+                    events.RescheduleEvent(EVENT_BELLOW_DEEPS_1, 32000ms);
+                    events.RescheduleEvent(EVENT_BELLOW_DEEPS_2, 3000ms);
                     break;
                 case EVENT_BELLOW_DEEPS_2:
                     DoCast(me, SPELL_BELLOW_DEEPS_CALL, true);
@@ -229,22 +262,22 @@ struct boss_ularogg_cragshaper : public BossAI
                     break;
                 case EVENT_STANCE_MOUNTAIN_1:
                     events.Reset();
-                    me->StopAttack();
+                    me->AttackStop();
                     me->GetMotionMaster()->Clear();
-                    me->CastSpell(me, SPELL_STANCE_MOUNTAIN_JUMP, TriggerCastFlags(TRIGGERED_IGNORE_POWER_AND_REAGENT_COST));
+                    me->CastSpell(me, SPELL_STANCE_MOUNTAIN_JUMP, CastSpellExtraArgs(TRIGGERED_IGNORE_POWER_COST | TRIGGERED_IGNORE_REAGENT_COST));
                     Talk(SAY_STANCE_EMOTE);
                     break;
                 case EVENT_STANCE_MOUNTAIN_2:
-                    me->RemoveAurasAllDots();
-                    me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->RemoveAllAuras();
+                    me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                     DoCast(SPELL_STANCE_MOUNTAIN_MORPH);
                     if (auto summon = me->SummonCreature(NPC_BELLOWING_IDOL_2, me->GetPosition()))
                         stanceGUID = summon->GetGUID();
-                    events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_3, 2000);
+                    events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_3, 2000ms);
                     break;
                 case EVENT_STANCE_MOUNTAIN_3:
                     me->CastSpell(me, SPELL_STANCE_MOUNTAIN_TICK, true);
-                    events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_4, 10000);
+                    events.RescheduleEvent(EVENT_STANCE_MOUNTAIN_4, 10000ms);
                     break;
                 case EVENT_STANCE_MOUNTAIN_4:
                 {
@@ -255,7 +288,7 @@ struct boss_ularogg_cragshaper : public BossAI
                 }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -282,20 +315,20 @@ struct npc_ularogg_bellowing_idols : public ScriptedAI
 
     void Reset() override {}
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         if (me->GetEntry() == NPC_BELLOWING_IDOL)
             DoCast(me, SPELL_FALLING_DEBRIS_2, true);
         else
         {
-            me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
             DoCast(me, 198569, true); //Visual Spawn
         }
     }
 
     void DoAction(int32 const action) override
     {
-        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
         DoCast(me, SPELL_FALLING_DEBRIS_2, true);
     }
 
@@ -317,7 +350,7 @@ struct npc_stonedark_slave : public ScriptedAI
 
         if (!_endBarrel && me->IsWithinDistInMap(who, 90.0f))
         {
-            // who->CastSpell(who, 209531, true);  РїРѕРєР° РѕС„С„ РґРѕ 7.0.3, РєСЂР°С€РёС‚
+            // who->CastSpell(who, 209531, true); пока офф до 7.0.3, крашит
             _endBarrel = true;
         }
 
@@ -339,7 +372,7 @@ struct npc_ularogg_empty_barrel : public ScriptedAI
 
     void Reset() override {}
 
-    void OnSpellClick(Unit* clicker) override
+    void OnSpellClick(Unit* clicker, bool /*spellClickHandled*/) override
     {
         //Start WP player
         if (!clicker->HasAura(183213))
@@ -359,9 +392,9 @@ struct npc_nl_understone_drummer : public ScriptedAI
     bool drumsCast = true;
     Position pos;
 
-    void EnterEvadeMode()
+    void EnterEvadeMode(EvadeReason why) override
     {
-        ScriptedAI::EnterEvadeMode();
+        ScriptedAI::EnterEvadeMode(why);
     }
 
     void Reset() override
@@ -371,12 +404,12 @@ struct npc_nl_understone_drummer : public ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* /*who*/) override
     {
         if (Creature* drums = me->FindNearestCreature(92387, 40.0f, true))
         {
-            if (drums->isAlive())
-                events.RescheduleEvent(EVENT_1, 500);
+            if (drums->IsAlive())
+                events.RescheduleEvent(EVENT_1, 500ms);
             else
                 events.Reset();
         }
@@ -398,9 +431,9 @@ struct npc_nl_understone_drummer : public ScriptedAI
         {
             if (Creature* drums = me->FindNearestCreature(92387, 40.0f, true))
             {
-                if (drums->isAlive())
+                if (drums->IsAlive())
                 {
-                    events.RescheduleEvent(EVENT_1, 1000);
+                    events.RescheduleEvent(EVENT_1, 1000ms);
                     drumsMove = false;
                 }
             }
@@ -410,7 +443,7 @@ struct npc_nl_understone_drummer : public ScriptedAI
         {
             if (Creature* drums = me->FindNearestCreature(92387, 3.0f, true))
             {
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
                 drumsCast = false;
             }
         }
@@ -423,9 +456,9 @@ struct npc_nl_understone_drummer : public ScriptedAI
                 {
                     if (Creature* drums = me->FindNearestCreature(92387, 40.0f, true))
                     {
-                        if (drums->isAlive())
+                        if (drums->IsAlive())
                         {
-                            pos = me->FindNearestCreature(92387, 40.0f, true)->GetPosition();
+                            pos = drums->GetPosition();
                             pos.m_positionX -= 3.0f;
                             me->GetMotionMaster()->MovePoint(1, pos, false);
                         }
@@ -435,14 +468,14 @@ struct npc_nl_understone_drummer : public ScriptedAI
                 case EVENT_2:
                 {
                     me->SetOrientation(0.5f);
-                    me->SetReactState(REACT_AGGRESSIVE, 24000);
-                    me->StopAttack(true);
+                    me->SetReactState(REACT_AGGRESSIVE);
+                    me->AttackStop();
                     DoCast(183526);
                     break;
                 }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -504,9 +537,10 @@ class spell_nl_avalanche : public SpellScript
         if (!GetCaster())
             return;
 
-        std::list<Player*> playerList;
+        std::vector<Player*> playerList;
         GetPlayerListInGrid(playerList, GetCaster(), 40);
-        Trinity::Containers::RandomResizeList(playerList, 2);
+        Trinity::Containers::RandomShuffle(playerList);
+        playerList.resize(std::min<std::size_t>(2, playerList.size()));
         for (auto player : playerList)
             GetCaster()->CastSpell(player, 183095, true);                 
     }
@@ -528,14 +562,15 @@ class spell_ularogg_strike_mountain : public SpellScript
             return;
 
         if (auto instance = GetCaster()->GetInstanceScript())
-            if (auto ularogg = instance->instance->GetCreature(instance->GetGuidData(NPC_ULAROGG_CRAGSHAPER)))
-                if (ularogg->AI()->GetObjectData(GetHitUnit()->GetGUID(), effectIndex))
-                {
-                    if (effectIndex == EFFECT_0)
-                        SetHitDamage(0);
-                    else
-                        PreventHitDefaultEffect(effectIndex);
-                }
+            if (auto ularogg = instance->GetCreature(DATA_ULAROGG_CRAGSHAPER))
+                if (boss_ularogg_cragshaper* ai = CAST_AI(boss_ularogg_cragshaper, ularogg->AI()))
+                    if (ai->GetObjectData(GetHitUnit()->GetGUID(), effectIndex))
+                    {
+                        if (effectIndex == EFFECT_0)
+                            SetHitDamage(0);
+                        else
+                            PreventHitDefaultEffect(effectIndex);
+                    }
     }
 
     void Register() override
@@ -552,8 +587,8 @@ void AddSC_boss_ularogg_cragshaper()
     RegisterCreatureAI(npc_stonedark_slave);
     RegisterCreatureAI(npc_ularogg_empty_barrel);
     RegisterCreatureAI(npc_nl_understone_drummer);
-    RegisterAuraScript(spell_barrel_ride_plr_move);
-    RegisterAuraScript(spell_ularogg_falling_debris);
+    RegisterSpellScript(spell_barrel_ride_plr_move);
+    RegisterSpellScript(spell_ularogg_falling_debris);
     RegisterSpellScript(spell_nl_avalanche);
     RegisterSpellScript(spell_ularogg_strike_mountain);
 }

@@ -75,7 +75,7 @@ struct npc_garrick_henry_161504 : public ScriptedAI
         {
             case SPELL_HENRY_HOLY_SMITE:
             {
-                if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 100.0f, false)) 
+                if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, false)) 
                     me->CastSpell(target, SPELL_HENRY_HOLY_SMITE, false);
                 _events.Repeat(2s);
                 break;

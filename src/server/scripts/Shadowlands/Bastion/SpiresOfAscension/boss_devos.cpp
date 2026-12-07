@@ -51,12 +51,12 @@ struct boss_devos : public BossAI
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 0);
         me->CanFly();
-        me->SetFlying(true);
+        me->SetCanFly(true);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(SPELL_LOST_CONFIDENCE_PERIODIC_DAMAGE, 5s);
     }
@@ -66,14 +66,16 @@ struct boss_devos : public BossAI
         switch (eventId)
         {
         case SPELL_LOST_CONFIDENCE_PERIODIC_DAMAGE:
-            UnitList targetList;
-            SelectTargetList(targetList, 2, SelectTargetMethod::Random, 100.0f, true);
+        {
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 2, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(targets, SPELL_LOST_CONFIDENCE_PERIODIC_DAMAGE, false);
             }
-            break;
             events.Repeat(18s, 20s);
+            break;
+        }
         }
     }
 };
@@ -92,7 +94,7 @@ struct at_lingering_doubt : public AreaTriggerAI
             at->GetCaster()->AddAura(SPELL_LINGERING_DOUBT_AT_DAMAGE, target);
     }
 
-    void OnUnitExit(Unit* target) override
+    void OnUnitExit(Unit* target, AreaTriggerExitReason /*reason*/) override
     {
         if (!target->IsPlayer())
             return;

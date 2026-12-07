@@ -136,9 +136,9 @@ public:
         void Reset() override
         {
             _Reset();
-            events.ScheduleEvent(EVENT_NIGHTFALL, 15000);
-            events.ScheduleEvent(EVENT_PR, urand(12800, 14100));
-            events.ScheduleEvent(EVENT_GL_LEAP_1, urand(20000, 22200));
+            events.ScheduleEvent(EVENT_NIGHTFALL, 15000ms);
+            events.ScheduleEvent(EVENT_PR, Milliseconds(urand(12800, 14100)));
+            events.ScheduleEvent(EVENT_GL_LEAP_1, Milliseconds(urand(20000, 22200)));
 
             phase = PHASE_NORMAL;
             hp65 = false;
@@ -151,14 +151,14 @@ public:
             instance->SetBossState(DATA_ARCHDRUID_GLAIDALIS, FAIL);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             me->setActive(true);
             DoZoneInCombat();
 
-            events.ScheduleEvent(EVENT_NIGHTFALL, 15000);
-            events.ScheduleEvent(EVENT_PR, urand(12800, 14100));
-            events.ScheduleEvent(EVENT_GL_LEAP_1, urand(21000, 23200));
+            events.ScheduleEvent(EVENT_NIGHTFALL, 15000ms);
+            events.ScheduleEvent(EVENT_PR, Milliseconds(urand(12800, 14100)));
+            events.ScheduleEvent(EVENT_GL_LEAP_1, Milliseconds(urand(21000, 23200)));
 
             Talk(SAY_PULL);
             instance->SetBossState(DATA_ARCHDRUID_GLAIDALIS, IN_PROGRESS);
@@ -180,7 +180,7 @@ public:
                 phase = PHASE_INTRO;
                 instance->SetBossState(DATA_ARCHDRUID_GLAIDALIS, SPECIAL);
                 events.Reset();
-                events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_1, 5000);
+                events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_1, 5000ms);
             }
         }
 
@@ -192,7 +192,7 @@ public:
             if (pointId == 0)
             {
                 me->SetFacingTo(0.441398f);
-                events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_2, 1000);
+                events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_2, 1000ms);
             }
         }
 
@@ -201,44 +201,47 @@ public:
             if (phase == PHASE_INTRO)
             {
                 events.Update(diff);
+                scheduler.Update(diff);
 
                 switch (uint32 eventId = events.ExecuteEvent())
                 {
                     case EVENT_INTRO_GLAIDALIS_1:
                         for (uint8 i = 0; i < 4; ++i)
-                            if (Creature* druid = me->SummonCreature(NPC_DRUIDIC_PRESERVER, SummonPositions[i], TEMPSUMMON_TIMED_DESPAWN, 25000))
-                                if (Creature* triggerSum = me->SummonCreature(NPC_TRIGGER_PERSERVER, SummonPositions[4 + i], TEMPSUMMON_TIMED_DESPAWN, 25000))
+                            if (Creature* druid = me->SummonCreature(NPC_DRUIDIC_PRESERVER, SummonPositions[i], TEMPSUMMON_TIMED_DESPAWN, 25000ms))
+                                if (Creature* triggerSum = me->SummonCreature(NPC_TRIGGER_PERSERVER, SummonPositions[4 + i], TEMPSUMMON_TIMED_DESPAWN, 25000ms))
                                 {
                                     druidGUID[i] = druid->GetGUID();
                                     ObjectGuid triggerSumGuid = triggerSum->GetGUID();
+                                    ObjectGuid druidGuid = druid->GetGUID();
 
-                                    druid->GetScheduler().Schedule(1s, 2s, [triggerSumGuid](TaskContext context)
+                                    scheduler.Schedule(1s, 2s, [this, druidGuid, triggerSumGuid](TaskContext context)
                                     {
-                                        if (Creature* triggerSum = ObjectAccessor::GetCreature(*context.GetUnit(), triggerSumGuid))
-                                            GetContextUnit()->CastSpell(triggerSum, SPELL_RAY_PRESERVATION, false);
+                                        if (Creature* triggerSum = ObjectAccessor::GetCreature(*me, triggerSumGuid))
+                                            if (Creature* druid = ObjectAccessor::GetCreature(*me, druidGuid))
+                                                druid->CastSpell(triggerSum, SPELL_RAY_PRESERVATION, false);
 
                                         context.Repeat(5s);
                                     });
                                 }
 
-                        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE);
+                        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE);
                         me->GetMotionMaster()->MovePoint(0, 2876.5976f, 1958.9278f, 189.7037f);
                         break;
                     case EVENT_INTRO_GLAIDALIS_2:
                         Talk(SAY_EVENT);
-                        events.ScheduleNextEvent(1000);
+                        events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_3, 1000ms);
                         break;
                     case EVENT_INTRO_GLAIDALIS_3:
                         if (Creature* druid = ObjectAccessor::GetCreature(*me, druidGUID[3]))
                             druid->AI()->Talk(SAY_DRUID);
 
-                        events.ScheduleNextEvent(5000);
+                        events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_4, 5000ms);
                         break;
 
                     case EVENT_INTRO_GLAIDALIS_4:
                         me->CastSpell(me, SPELL_CAT_FORM, false);
                         me->SetObjectScale(1.8f);
-                        events.ScheduleNextEvent(100);
+                        events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_5, 100ms);
                         break;
                     case EVENT_INTRO_GLAIDALIS_5:
                     case EVENT_INTRO_GLAIDALIS_6:
@@ -248,11 +251,11 @@ public:
                         {
                             JumpArrivalCastArgs args;
                             args.SpellId    = SPELL_SUICIDE;
-                            args.Caster     = args.Target = druid->GetGUID();
+                            args.Target     = druid->GetGUID();
 
-                            me->GetMotionMaster()->MoveJump(druid->GetPosition(), 20.0f, 10.0f, 1004, false, &args);
+                            me->GetMotionMaster()->MoveJump(EVENT_JUMP, druid->GetPosition(), 20.0f, 10.0f, {}, {}, false, false, {}, &args);
                         }
-                        events.ScheduleNextEvent(1800);
+                        events.ScheduleEvent(eventId + 1, 1800ms);
                         break;
 
                     case EVENT_INTRO_GLAIDALIS_9:
@@ -260,12 +263,12 @@ public:
                             triggerShield->RemoveAurasDueToSpell(SPELL_GREEN_SHIELD);
                         if (GameObject* collisionEvent = instance->GetGameObject(GO_GLAIDALIS_EVENT))
                             collisionEvent->SetGoState(GO_STATE_ACTIVE);
-                        me->GetMotionMaster()->MoveJump(2876.5976f, 1958.9278f, 189.7037f, 0.441398f, 20.0f, 20.0f);
-                        events.ScheduleNextEvent(2000);
+                        me->GetMotionMaster()->MoveJump(EVENT_JUMP, { 2876.5976f, 1958.9278f, 189.7037f, 0.441398f }, 20.0f, 20.0f);
+                        events.ScheduleEvent(EVENT_INTRO_GLAIDALIS_10, 2000ms);
                         break;
 
                     case EVENT_INTRO_GLAIDALIS_10:
-                        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE);
+                        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE);
                         me->RemoveAurasDueToSpell(SPELL_CAT_FORM);
                         me->SetObjectScale(1.0f);
                         me->SetHomePosition(2876.5976f, 1958.9278f, 189.7037f, 0.441398f);
@@ -303,21 +306,21 @@ public:
                     {
                         case EVENT_NIGHTFALL:
                         {
-                            if (Unit* target1 = SelectTarget(SELECT_TARGET_RANDOM, 0.0, 0.0, true))
+                            if (Unit* target1 = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
                                 me->CastSpell(target1, SPELL_NIGHTFALL_MISSILE, false);
 
-                            if (Unit* target2 = SelectTarget(SELECT_TARGET_RANDOM, 0.0, 0.0, true))
+                            if (Unit* target2 = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
                                 me->CastSpell(target2, SPELL_NIGHTFALL_MISSILE, false);
 
-                            events.Repeat(14500, 17500);
+                            events.Repeat(14500ms, 17500ms);
                             break;
                         }
                         case EVENT_GL_LEAP_1:
                         {
-                            if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, NonTankTargetSelector(me)))
+                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
                                 me->CastSpell(target, SPELL_GL_LEAP_1);
 
-                            events.Repeat(20200, 22200);
+                            events.Repeat(20200ms, 22200ms);
                             break;
                         }
                         case EVENT_PR:
@@ -326,13 +329,13 @@ public:
                             DoCastAOE(SPELL_PR_DAMAGE_1);
                             me->CastSpell(me, SPELL_PR_CHARGE, false);
 
-                            events.Repeat(15800, 20100);
+                            events.Repeat(15800ms, 20100ms);
                             break;
                         }
                     }
                 }
 
-                DoMeleeAttackIfReady();
+                me->DoMeleeAttackIfReady();
             }
         }
 
@@ -354,9 +357,8 @@ struct at_archdruid_glaidalis_nightfall : AreaTriggerAI
 {
     at_archdruid_glaidalis_nightfall(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
-        at->SetUInt32Value(AREATRIGGER_DECAL_PROPERTIES_ID, 34);
     }
 
     void OnUnitEnter(Unit* unit) override
@@ -366,7 +368,7 @@ struct at_archdruid_glaidalis_nightfall : AreaTriggerAI
                 caster->CastSpell(unit, SPELL_NIGHTFALL_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (unit->HasAura(SPELL_NIGHTFALL_DAMAGE))
             unit->RemoveAurasDueToSpell(SPELL_NIGHTFALL_DAMAGE);
@@ -385,7 +387,7 @@ class spell_archdruid_glaidalis_grevious_leap_target : public SpellScript
         if (!caster || !target)
             return;
 
-        caster->CastSpell(target, GetSpellInfo()->GetEffect(effIndex)->BasePoints, false);
+        caster->CastSpell(target, uint32(GetSpellInfo()->GetEffect(effIndex).BasePoints), false);
     }
 
     void Register() override
@@ -406,7 +408,7 @@ class spell_archdruid_glaidalis_grevious_leap_first : public SpellScript
         if (!caster || !caster->GetAI())
             return;
 
-        Unit* target = caster->GetAI()->SelectTarget(SELECT_TARGET_TOPAGGRO);
+        Unit* target = caster->GetAI()->SelectTarget(SelectTargetMethod::MaxThreat);
         if (!target)
             return;
 
@@ -511,5 +513,5 @@ void AddSC_boss_archdruid_glaidalis()
     RegisterSpellScript(spell_archdruid_glaidalis_grevious_leap_damage);
     RegisterSpellScript(spell_archdruid_glaidalis_grevious_leap_first);
     RegisterSpellScript(spell_archdruid_glaidalis_grevious_leap_target);
-    RegisterAuraScript(spell_archdruid_glaidalis_primal_rage_charge);
+    RegisterSpellScript(spell_archdruid_glaidalis_primal_rage_charge);
 }

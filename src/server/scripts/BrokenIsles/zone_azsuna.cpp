@@ -120,94 +120,112 @@ public:
 };
 
 // 93326
-struct npc_archmage_khadgar_93337 : public ScriptedAI
+class npc_archmage_khadgar_93337 : public CreatureScript
 {
-    npc_archmage_khadgar_93337(Creature* creature) : ScriptedAI(creature) { }
-bool OnQuestAccept(Player* /*player*/, Creature* creature, Quest const* quest) override
-{
-{
-    if (quest->GetQuestId() == QUEST_INTO_THE_FRAY)
+public:
+    npc_archmage_khadgar_93337() : CreatureScript("npc_archmage_khadgar_93337") { }
+
+    enum eNpc
     {
-        me->GetAI()->SetData(DATA_DO_SOMETHING, DATA_DO_SOMETHING);
-    }
-    return true;
-}
+        QUEST_INTO_THE_FRAY_DH = 44137,
+        QUEST_INTO_THE_FRAY = 38834,
+        SPELL_TRANSFORM_KHADGAR_RAVEN = 165291,
+        EVENT_SAY_HURRY = 11,
+        EVENT_TRANSFORM = 12,
+        EVENT_MOVE_CAMP = 13,
+        EVENT_DESPAWN = 14,
+        DATA_DO_SOMETHING = 21,
+    };
 
-    npc_archmage_khadgar_93337(Creature* creature) : ScriptedAI(creature) {
-        Initialize();
-    }
-
-    void Initialize() {}
-
-    void Reset() override
+    struct npc_archmage_khadgar_93337_AI : public ScriptedAI
     {
-        me->SetWalk(false);
-        me->SetSpeed(MOVE_RUN, 1.0f);
-        me->SetHomePosition(me->GetPosition());
-        _events.Reset();
-        Initialize();
-    }
-
-    void SetData(uint32 id, uint32 /*value*/) override
-    {
-        switch (id)
-        {
-        case DATA_DO_SOMETHING:
-            _events.ScheduleEvent(EVENT_SAY_HURRY, 300);
-            break;
-        default:
-            break;
+        npc_archmage_khadgar_93337_AI(Creature* creature) : ScriptedAI(creature) {
+            Initialize();
         }
-    }
 
-    void MovementInform(uint32 type, uint32 id) override
-    {
-        if (type == WAYPOINT_MOTION_TYPE)
+        void Initialize() {}
+
+        void OnQuestAccept(Player* /*player*/, Quest const* quest) override
+        {
+            if (quest->GetQuestId() == QUEST_INTO_THE_FRAY)
+                SetData(DATA_DO_SOMETHING, DATA_DO_SOMETHING);
+        }
+
+        void Reset() override
+        {
+            me->SetWalk(false);
+            me->SetSpeed(MOVE_RUN, 1.0f);
+            me->SetHomePosition(me->GetPosition());
+            _events.Reset();
+            Initialize();
+        }
+
+        void SetData(uint32 id, uint32 /*value*/) override
         {
             switch (id)
             {
-            case 6:
-                _events.ScheduleEvent(EVENT_DESPAWN, 1000);
+            case DATA_DO_SOMETHING:
+                _events.ScheduleEvent(EVENT_SAY_HURRY, Milliseconds(300));
                 break;
             default:
                 break;
             }
         }
-    }
 
-    void UpdateAI(uint32 diff) override
-    {
-        _events.Update(diff);
-
-        while (uint32 eventId = _events.ExecuteEvent())
+        void MovementInform(uint32 type, uint32 id) override
         {
-            switch (eventId)
+            if (type == WAYPOINT_MOTION_TYPE)
             {
-            case EVENT_SAY_HURRY:
-                me->AI()->Talk(1);
-                _events.ScheduleEvent(EVENT_TRANSFORM, 1000);
-                break;
-            case EVENT_TRANSFORM:
-                DoCast(me, SPELL_TRANSFORM_KHADGAR_RAVEN, true);
-                _events.ScheduleEvent(EVENT_MOVE_CAMP, 300);
-                break;
-            case EVENT_MOVE_CAMP:
-                me->GetMotionMaster()->MovePath(9332600, false);
-                break;
-            case EVENT_DESPAWN:
-                me->RemoveAurasDueToSpell(SPELL_TRANSFORM_KHADGAR_RAVEN);
-                me->GetMotionMaster()->MoveTargetedHome();
-                me->DespawnOrUnsummon();
-                break;
-            default:
-                break;
+                switch (id)
+                {
+                case 6:
+                    _events.ScheduleEvent(EVENT_DESPAWN, Milliseconds(1000));
+                    break;
+                default:
+                    break;
+                }
             }
         }
-    }
 
-private:
-    EventMap _events
-};;
+        void UpdateAI(uint32 diff) override
+        {
+            _events.Update(diff);
+
+            while (uint32 eventId = _events.ExecuteEvent())
+            {
+                switch (eventId)
+                {
+                case EVENT_SAY_HURRY:
+                    me->AI()->Talk(1);
+                    _events.ScheduleEvent(EVENT_TRANSFORM, Milliseconds(1000));
+                    break;
+                case EVENT_TRANSFORM:
+                    DoCast(me, SPELL_TRANSFORM_KHADGAR_RAVEN, true);
+                    _events.ScheduleEvent(EVENT_MOVE_CAMP, Milliseconds(300));
+                    break;
+                case EVENT_MOVE_CAMP:
+                    me->GetMotionMaster()->MovePath(9332600, false);
+                    break;
+                case EVENT_DESPAWN:
+                    me->RemoveAurasDueToSpell(SPELL_TRANSFORM_KHADGAR_RAVEN);
+                    me->GetMotionMaster()->MoveTargetedHome();
+                    me->DespawnOrUnsummon();
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+
+    private:
+        EventMap _events;
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_archmage_khadgar_93337_AI(creature);
+    }
+};
 
 struct questnpc_soul_gem : public ScriptedAI
 {
@@ -225,7 +243,9 @@ struct questnpc_soul_gem : public ScriptedAI
         /*if (!me->GetOwner() || !me->GetOwner()->IsPlayer())
             return;*/
 
-        std::list<Creature*> targets = me->FindAllCreaturesInRange(100.0f);
+        std::list<Creature*> targets;
+    for (uint32 entry : { 90230u, 90241u, 93619u, 101943u })
+        me->GetCreatureListWithEntryInGrid(targets, entry, 100.0f);
 
         if (Player* player = ObjectAccessor::GetPlayer(*me, _playerGUID))
         {
@@ -252,7 +272,7 @@ struct questnpc_soul_gem : public ScriptedAI
         }
     }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         if (Player* player = summoner->ToPlayer()) {
             _playerGUID = player->GetGUID();
@@ -277,26 +297,16 @@ struct questnpc_mana_drained_whelpling : public ScriptedAI
 {
     questnpc_mana_drained_whelpling(Creature* creature) : ScriptedAI(creature) { }
 
-    void OnSpellClick(Unit* /*clicker*/, bool& /*result*/) override
+    void OnSpellClick(Unit* /*clicker*/, bool /*result*/) override
     {
-        me->GetScheduler().Schedule(1s, [](TaskContext context)
-        {
-            Creature* crea = GetContextCreature();
-            crea->UpdateEntry(NPC_AZUREWING_WHELPLING);
-            crea->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-            crea->SetStandState(UnitStandStateType::UNIT_STAND_STATE_STAND);
-        });
+        me->UpdateEntry(NPC_AZUREWING_WHELPLING);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        me->SetStandState(UnitStandStateType::UNIT_STAND_STATE_STAND);
 
-        me->GetScheduler().Schedule(3s, [](TaskContext context)
-        {
-            GetContextCreature()->SetCanFly(true);
-            GetContextCreature()->GetMotionMaster()->MoveTakeoff(0, Position(1162.338135f, 6816.301270f, 236.106567f));
-        });
+        me->SetCanFly(true);
+        me->GetMotionMaster()->MoveTakeoff(0, Position(1162.338135f, 6816.301270f, 236.106567f));
 
-        me->GetScheduler().Schedule(10s, [](TaskContext context)
-        {
-            GetContextCreature()->DisappearAndDie();
-        });
+        me->DespawnOrUnsummon(10s);
     }
 };
 
@@ -372,260 +382,286 @@ enum PrinceSpells
     SPELL_DUEL_VICTORY = 52994,
 };
 
-struct npc_prince_farondis : public ScriptedAI
+class npc_prince_farondis : public CreatureScript
 {
-    npc_prince_farondis(Creature* creature) : ScriptedAI(creature) { }
-
 public:
-npc_prince_farondis() : CreatureScript("npc_prince_farondis") { }
+    npc_prince_farondis() : CreatureScript("npc_prince_farondis") { }
 
-bool bool GossipHello(Player* player) override
-{
-    if (me->IsQuestGiver())
-        player->PrepareQuestMenu(me->GetGUID());
-
-    if (player->GetQuestStatus(37467) == QUEST_STATUS_INCOMPLETE) // The Walk of Shame
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Please, show me where the Tidestone lies.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-
-    SendGossipMenuFor(player, 26247, me->GetGUID());
-
-
-    return true;
-}
-
-bool OnGossipSelect(Player* player, me* me, uint32 /*sender*/, uint32 action) override
-{
-    ClearGossipMenuFor(player);
-
-    switch (action)
+    struct npc_prince_farondisAI : public ScriptedAI
     {
-    case GOSSIP_ACTION_INFO_DEF + 1:
-        if (me* prince = me->SummonCreature(NPC_PRINCE_FARONDIS, 0.0f, 0.0f, 0.0f, 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 300000))
-        {
-            PhasingHandler::AddPhase(prince, 174, true);
-            PhasingHandler::AddPhase(player, 174, true);
-        }
-        break;
-    }
+        npc_prince_farondisAI(Creature* creature) : ScriptedAI(creature) { }
 
-    return true
-};;
+        bool OnGossipHello(Player* player) override
+        {
+            if (me->IsQuestGiver())
+                player->PrepareQuestMenu(me->GetGUID());
+
+            if (player->GetQuestStatus(37467) == QUEST_STATUS_INCOMPLETE) // The Walk of Shame
+                AddGossipItemFor(player, GossipOptionNpc::None, "Please, show me where the Tidestone lies.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+
+            SendGossipMenuFor(player, 26247, me->GetGUID());
+
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*sender*/, uint32 action) override
+        {
+            ClearGossipMenuFor(player);
+
+            switch (action)
+            {
+            case GOSSIP_ACTION_INFO_DEF + 1:
+                if (Creature* prince = me->SummonCreature(NPC_PRINCE_FARONDIS, 0.0f, 0.0f, 0.0f, 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 300s))
+                {
+                    PhasingHandler::AddPhase(prince, 174, true);
+                    PhasingHandler::AddPhase(player, 174, true);
+                }
+                break;
+            }
+
+            return true;
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_prince_farondisAI(creature);
+    }
+};
 
 // 88889 - Prince Farondis
-struct npc_prince_farondis_escort : public ScriptedAI
+class npc_prince_farondis_escort : public CreatureScript
 {
-    npc_prince_farondis_escort(Creature* creature) : ScriptedAI(creature) { }
+public:
+    npc_prince_farondis_escort() : CreatureScript("npc_prince_farondis_escort") { }
 
-    npc_prince_farondis_escort(Creature* creature) : ScriptedAI(creature) {}
-
-    bool paused;
-    uint8 count;
-    bool wp_reached;
-    ObjectGuid targetGuid;
-    ObjectGuid targetGuid2;
-    ObjectGuid playerGuid;
-
-    void Reset() override
+    struct npc_prince_farondis_escortAI : public ScriptedAI
     {
-        paused = false;
-        count = 0;
-        wp_reached = false;
-        targetGuid = ObjectGuid::Empty;
-        targetGuid2 = ObjectGuid::Empty;
-        playerGuid = ObjectGuid::Empty;
-    }
+        npc_prince_farondis_escortAI(Creature* creature) : ScriptedAI(creature) {}
 
-    void IsSummonedBy(Unit* /*me*/) override
-    {
-        wp_reached = false;
-        me->SetWalk(false);
-        me->GetMotionMaster()->MovePoint(count, PrinceFarondisWaypoints[count]);
-        me->SetSpeedRate(MOVE_RUN, 1.0f);
-        events.ScheduleEvent(EVENT_WAYPOINT_REACHED, 1000);
-        if (Player* player = me->SelectNearestPlayer(10.0f))
-            playerGuid = player->GetGUID();
-    }
+        bool paused;
+        uint8 count;
+        bool wp_reached;
+        ObjectGuid targetGuid;
+        ObjectGuid targetGuid2;
+        ObjectGuid playerGuid;
 
-    void MovementInform(uint32 type, uint32 id)
-    {
-        if (type != POINT_MOTION_TYPE || id != count || paused)
-            return;
-
-        switch (id)
+        void Reset() override
         {
-        case 0:
-            Talk(0);
-            break;
-
-        case 10:
-            if (Creature* summon = me->SummonCreature(NPC_DROWNED_MAGISTER, -120.073f, 6400.717f, 6.92f, 5.64f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000))
-            {
-                JustEngagedWith(summon);
-                me->SetInCombatWith(summon);
-                summon->SetMaxHealth(1009570);
-                summon->SetHealth(1009570);
-                summon->SetFaction(14);
-                me->AI()->AttackStart(summon);
-                summon->GetMotionMaster()->MoveChase(me, 20.0f, summon->GetOrientation());
-                targetGuid = summon->GetGUID();
-                summon->Say("Farondis! You traitor! You brought this upon us!", LANG_UNIVERSAL);
-                me->GetMotionMaster()->Clear();
-                me->SetFacingToObject(summon, true);
-            }
-            break;
-
-        case 11:
-            Talk(1);
-            break;
-
-        case 26:
-            if (Creature* summon = me->SummonCreature(NPC_UNBREATHING_SOUL, -63.1638f, 6379.03f, 1.200768f, 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000))
-            {
-                JustEngagedWith(summon);
-                me->SetInCombatWith(summon);
-                summon->SetMaxHealth(1196528);
-                summon->SetHealth(1196528);
-                summon->SetFaction(14);
-                me->AI()->AttackStart(summon);
-                summon->GetMotionMaster()->MoveChase(me, 20.0f, summon->GetOrientation());
-                targetGuid2 = summon->GetGUID();
-                summon->Yell("DIE... FARONDIS....", LANG_UNIVERSAL);
-                me->GetMotionMaster()->Clear();
-                me->SetFacingToObject(summon, true);
-            }
-            break;
-
-        case 44:
-            Talk(2);
-            if (Player* player = ObjectAccessor::GetPlayer(*me, playerGuid))
-            {
-                player->KilledMonsterCredit(88746, ObjectGuid::Empty);
-                PhasingHandler::AddPhase(player, 174, true);
-                PhasingHandler::AddPhase(player, 169, true);
-            }
-
-            me->DespawnOrUnsummon();
-            break;
-
-        default:
-            break;
+            paused = false;
+            count = 0;
+            wp_reached = false;
+            targetGuid = ObjectGuid::Empty;
+            targetGuid2 = ObjectGuid::Empty;
+            playerGuid = ObjectGuid::Empty;
         }
 
-        if (id < 45)
+        void IsSummonedBy(WorldObject* /*summoner*/) override
+        {
+            wp_reached = false;
+            me->SetWalk(false);
+            me->GetMotionMaster()->MovePoint(count, PrinceFarondisWaypoints[count]);
+            me->SetSpeedRate(MOVE_RUN, 1.0f);
+            events.ScheduleEvent(EVENT_WAYPOINT_REACHED, Milliseconds(1000));
+            if (Player* player = me->SelectNearestPlayer(10.0f))
+                playerGuid = player->GetGUID();
+        }
+
+        void MovementInform(uint32 type, uint32 id)
+        {
+            if (type != POINT_MOTION_TYPE || id != count || paused)
+                return;
+
+            switch (id)
+            {
+            case 0:
+                Talk(0);
+                break;
+
+            case 10:
+                if (Creature* summon = me->SummonCreature(NPC_DROWNED_MAGISTER, -120.073f, 6400.717f, 6.92f, 5.64f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, Milliseconds(10000)))
+                {
+                    JustEngagedWith(summon);
+                    me->SetInCombatWith(summon);
+                    summon->SetMaxHealth(1009570);
+                    summon->SetHealth(1009570);
+                    summon->SetFaction(14);
+                    me->AI()->AttackStart(summon);
+                    summon->GetMotionMaster()->MoveChase(me, 20.0f, summon->GetOrientation());
+                    targetGuid = summon->GetGUID();
+                    summon->Say("Farondis! You traitor! You brought this upon us!", LANG_UNIVERSAL);
+                    me->GetMotionMaster()->Clear();
+                    me->SetFacingToObject(summon, true);
+                }
+                break;
+
+            case 11:
+                Talk(1);
+                break;
+
+            case 26:
+                if (Creature* summon = me->SummonCreature(NPC_UNBREATHING_SOUL, -63.1638f, 6379.03f, 1.200768f, 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, Milliseconds(10000)))
+                {
+                    JustEngagedWith(summon);
+                    me->SetInCombatWith(summon);
+                    summon->SetMaxHealth(1196528);
+                    summon->SetHealth(1196528);
+                    summon->SetFaction(14);
+                    me->AI()->AttackStart(summon);
+                    summon->GetMotionMaster()->MoveChase(me, 20.0f, summon->GetOrientation());
+                    targetGuid2 = summon->GetGUID();
+                    summon->Yell("DIE... FARONDIS....", LANG_UNIVERSAL);
+                    me->GetMotionMaster()->Clear();
+                    me->SetFacingToObject(summon, true);
+                }
+                break;
+
+            case 44:
+                Talk(2);
+                if (Player* player = ObjectAccessor::GetPlayer(*me, playerGuid))
+                {
+                    player->KilledMonsterCredit(88746, ObjectGuid::Empty);
+                    PhasingHandler::AddPhase(player, 174, true);
+                    PhasingHandler::AddPhase(player, 169, true);
+                }
+
+                me->DespawnOrUnsummon();
+                break;
+
+            default:
+                break;
+            }
+
+            if (id < 45)
+            {
+                if (!paused)
+                {
+                    ++count;
+                    wp_reached = true;
+                }
+            }
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
         {
             if (!paused)
             {
-                ++count;
-                wp_reached = true;
+                events.ScheduleEvent(EVENT_FIREBALL, Milliseconds(1000));
+                events.ScheduleEvent(EVENT_METEOR_STORM, Milliseconds(12000));
+                paused = true;
             }
         }
-    }
 
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        if (!paused)
+        void UpdateAI(uint32 diff) override
         {
-            events.ScheduleEvent(EVENT_FIREBALL, 1000);
-            events.ScheduleEvent(EVENT_METEOR_STORM, 12000);
-            paused = true;
-        }
-    }
+            events.Update(diff);
 
-    void UpdateAI(uint32 diff) override
-    {
-        events.Update(diff);
-
-        switch (events.ExecuteEvent())
-        {
-        case EVENT_FIREBALL:
-        {
-            if (Unit* target = me->GetVictim())
-                me->CastSpell(target, SPELL_FIREBALL, true);
-
-            events.ScheduleEvent(EVENT_FIREBALL, 5000);
-            break;
-        }
-
-        case EVENT_METEOR_STORM:
-        {
-            if (Unit* target = me->GetVictim())
-                me->CastSpell(target, SPELL_METEOR_STORM, true);
-
-            me->GetSpellHistory()->ResetAllCooldowns();
-            events.ScheduleEvent(EVENT_METEOR_STORM, 2000);
-            break;
-        }
-
-        case EVENT_WAYPOINT_REACHED:
-        {
-            if (targetGuid != ObjectGuid::Empty)
+            switch (events.ExecuteEvent())
             {
-                if (Unit* target = ObjectAccessor::GetUnit(*me, targetGuid))
+            case EVENT_FIREBALL:
+            {
+                if (Unit* target = me->GetVictim())
+                    me->CastSpell(target, SPELL_FIREBALL, true);
+
+                events.ScheduleEvent(EVENT_FIREBALL, Milliseconds(5000));
+                break;
+            }
+
+            case EVENT_METEOR_STORM:
+            {
+                if (Unit* target = me->GetVictim())
+                    me->CastSpell(target, SPELL_METEOR_STORM, true);
+
+                me->GetSpellHistory()->ResetAllCooldowns();
+                events.ScheduleEvent(EVENT_METEOR_STORM, Milliseconds(2000));
+                break;
+            }
+
+            case EVENT_WAYPOINT_REACHED:
+            {
+                if (targetGuid != ObjectGuid::Empty)
                 {
-                    if (!target->IsAlive() && paused)
+                    if (Unit* target = ObjectAccessor::GetUnit(*me, targetGuid))
                     {
-                        events.CancelEvent(EVENT_FIREBALL);
-                        events.CancelEvent(EVENT_METEOR_STORM);
-                        ++count;
-                        paused = false;
-                        wp_reached = true;
-                        targetGuid = ObjectGuid::Empty;
+                        if (!target->IsAlive() && paused)
+                        {
+                            events.CancelEvent(EVENT_FIREBALL);
+                            events.CancelEvent(EVENT_METEOR_STORM);
+                            ++count;
+                            paused = false;
+                            wp_reached = true;
+                            targetGuid = ObjectGuid::Empty;
+                        }
                     }
                 }
-            }
 
-            if (targetGuid2 != ObjectGuid::Empty)
-            {
-                if (Unit* target = ObjectAccessor::GetUnit(*me, targetGuid2))
+                if (targetGuid2 != ObjectGuid::Empty)
                 {
-                    if (!target->IsAlive() && paused)
+                    if (Unit* target = ObjectAccessor::GetUnit(*me, targetGuid2))
                     {
-                        events.CancelEvent(EVENT_FIREBALL);
-                        events.CancelEvent(EVENT_METEOR_STORM);
-                        ++count;
-                        paused = false;
-                        wp_reached = true;
-                        targetGuid2 = ObjectGuid::Empty;
+                        if (!target->IsAlive() && paused)
+                        {
+                            events.CancelEvent(EVENT_FIREBALL);
+                            events.CancelEvent(EVENT_METEOR_STORM);
+                            ++count;
+                            paused = false;
+                            wp_reached = true;
+                            targetGuid2 = ObjectGuid::Empty;
+                        }
                     }
                 }
+
+                if (wp_reached && !paused)
+                {
+                    me->GetMotionMaster()->MovePoint(count, PrinceFarondisWaypoints[count]);
+                    wp_reached = false;
+                    me->SetWalk(false);
+                    me->SetSpeedRate(MOVE_RUN, 1.0f);
+                }
+
+                events.ScheduleEvent(EVENT_WAYPOINT_REACHED, Milliseconds(1000));
+                break;
+            }
             }
 
-            if (wp_reached && !paused)
-            {
-                me->GetMotionMaster()->MovePoint(count, PrinceFarondisWaypoints[count]);
-                wp_reached = false;
-                me->SetWalk(false);
-                me->SetSpeedRate(MOVE_RUN, 1.0f);
-            }
-
-            events.ScheduleEvent(EVENT_WAYPOINT_REACHED, 1000);
-            break;
-        }
+            me->DoMeleeAttackIfReady();
         }
 
-        DoMeleeAttackIfReady();
+    protected:
+        EventMap events;
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_prince_farondis_escortAI(creature);
     }
-
-protected:
-    EventMap events
-};;
+};
 
 
 // 250361
-struct go_sabotaged_portal_stabilizer : public GameObjectAI
+class go_sabotaged_portal_stabilizer : public GameObjectScript
 {
-    go_sabotaged_portal_stabilizer(GameObject* go) : GameObjectAI(go) { }
-
 public:
-go_sabotaged_portal_stabilizer() : GameObjectScript("go_sabotaged_portal_stabilizer") { }
+    go_sabotaged_portal_stabilizer() : GameObjectScript("go_sabotaged_portal_stabilizer") { }
 
-bool bool GossipHello(Player* player) override
-{
-    player->CastSpell(go, 6478, true);
-    player->KillCreditGO(250361, go->GetGUID());
+    struct go_sabotaged_portal_stabilizerAI : public GameObjectAI
+    {
+        go_sabotaged_portal_stabilizerAI(GameObject* go) : GameObjectAI(go) { }
 
-    return true
-};;
+        bool OnGossipHello(Player* player) override
+        {
+            player->CastSpell(me, 6478, true);
+            player->KillCreditGO(250361, me->GetGUID());
+
+            return true;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_sabotaged_portal_stabilizerAI(go);
+    }
+};
 
 enum
 {
@@ -633,114 +669,146 @@ enum
 };
 
 // 214482 - Radiant Ley Crystal
-class spell_gen_radiant_ley_crystal_SpellScript : public SpellScript
+class spell_gen_radiant_ley_crystal : public SpellScriptLoader
 {
+public:
+    spell_gen_radiant_ley_crystal() : SpellScriptLoader("spell_gen_radiant_ley_crystal") { }
 
-    PrepareSpellScript(spell_gen_radiant_ley_crystal_SpellScript);
-
-    SpellCastResult CheckRequirement()
+    class spell_gen_radiant_ley_crystal_SpellScript : public SpellScript
     {
-        if (Unit* caster = GetCaster())
+        PrepareSpellScript(spell_gen_radiant_ley_crystal_SpellScript);
+
+        SpellCastResult CheckRequirement()
         {
-            if (Unit* target = ObjectAccessor::GetUnit(*caster, GetCaster()->GetTarget()))
+            if (Unit* caster = GetCaster())
             {
-                if (target->GetTypeId() == TYPEID_UNIT)
+                if (Unit* target = ObjectAccessor::GetUnit(*caster, GetCaster()->GetTarget()))
                 {
-                    switch (target->GetEntry())
+                    if (target->GetTypeId() == TYPEID_UNIT)
                     {
-                    case 107961:
-                        caster->ToPlayer()->KilledMonsterCredit(107961, ObjectGuid::Empty);
-                        return SPELL_CAST_OK;
-                    case 107962:
-                        caster->ToPlayer()->KilledMonsterCredit(107962, ObjectGuid::Empty);
-                        return SPELL_CAST_OK;
-                    case 107963:
-                        caster->ToPlayer()->KilledMonsterCredit(107963, ObjectGuid::Empty);
-                        return SPELL_CAST_OK;
-                    case 107964:
-                        caster->ToPlayer()->KilledMonsterCredit(107964, ObjectGuid::Empty);
-                        return SPELL_CAST_OK;
-                    default:
-                        return SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW;
+                        switch (target->GetEntry())
+                        {
+                        case 107961:
+                            caster->ToPlayer()->KilledMonsterCredit(107961, ObjectGuid::Empty);
+                            return SPELL_CAST_OK;
+                        case 107962:
+                            caster->ToPlayer()->KilledMonsterCredit(107962, ObjectGuid::Empty);
+                            return SPELL_CAST_OK;
+                        case 107963:
+                            caster->ToPlayer()->KilledMonsterCredit(107963, ObjectGuid::Empty);
+                            return SPELL_CAST_OK;
+                        case 107964:
+                            caster->ToPlayer()->KilledMonsterCredit(107964, ObjectGuid::Empty);
+                            return SPELL_CAST_OK;
+                        default:
+                            return SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW;
+                        }
                     }
                 }
             }
+
+            return SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW;
         }
 
-        return SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW;
-    }
+        void Register() override
+        {
+            OnCheckCast += SpellCheckCastFn(spell_gen_radiant_ley_crystal_SpellScript::CheckRequirement);
+        }
+    };
 
-    void Register() override
+    SpellScript* GetSpellScript() const override
     {
-        OnCheckCast += SpellCheckCastFn(spell_gen_radiant_ley_crystal_SpellScript::CheckRequirement)
-};;
+        return new spell_gen_radiant_ley_crystal_SpellScript();
+    }
+};
 
 // 211546 - Word of Versatility
-class spell_word_of_versatility_SpellScript : public SpellScript
+class spell_word_of_versatility : public SpellScriptLoader
 {
+public:
+    spell_word_of_versatility() : SpellScriptLoader("spell_word_of_versatility") {}
 
-    PrepareSpellScript(spell_word_of_versatility_SpellScript);
-
-    void HandleDummy(SpellEffIndex /*effIndex*/)
+    class spell_word_of_versatility_SpellScript : public SpellScript
     {
-        if (Unit* caster = GetCaster())
-            if (Unit* target = GetHitUnit())
-                if (target->GetTypeId() == TYPEID_UNIT)
-                    switch (target->GetEntry())
-                    {
-                    case 89278:
-                    case 89969:
-                        caster->ToPlayer()->KilledMonsterCredit(106642, ObjectGuid::Empty);
-                        break;
-                    default:
-                        break;
-                    }
-    }
+        PrepareSpellScript(spell_word_of_versatility_SpellScript);
 
-    void Register()
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_word_of_versatility_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_APPLY_AURA)
-};;
-
-struct npc_quest_43521 : public ScriptedAI
-{
-    npc_quest_43521(Creature* creature) : ScriptedAI(creature) { }
-bool OnQuestReward(Player* player, Creature* creature, const Quest *_Quest, uint32 /*slot*/) override
-{
-{
-    if (_Quest->GetQuestId() == 43521)
-    {
-        if (AchievementEntry const *ForgedforBattle = sAchievementStore.LookupEntry(10746))
+        void HandleDummy(SpellEffIndex /*effIndex*/)
         {
-            player->CompletedAchievement(ForgedforBattle);
+            if (Unit* caster = GetCaster())
+                if (Unit* target = GetHitUnit())
+                    if (target->GetTypeId() == TYPEID_UNIT)
+                        switch (target->GetEntry())
+                        {
+                        case 89278:
+                        case 89969:
+                            caster->ToPlayer()->KilledMonsterCredit(106642, ObjectGuid::Empty);
+                            break;
+                        default:
+                            break;
+                        }
         }
-    }
 
-    return true;
-}
-
-    npc_quest_43521(Creature* creature) : ScriptedAI(creature) {
-};;
-
-struct npc_quest_43520 : public ScriptedAI
-{
-    npc_quest_43520(Creature* creature) : ScriptedAI(creature) { }
-bool OnQuestReward(Player* player, Creature* creature, const Quest *_Quest, uint32 /*slot*/) override
-{
-{
-    if (_Quest->GetQuestId() == 43520)
-    {
-        if (AchievementEntry const *ForgedforBattle = sAchievementStore.LookupEntry(11144))
+        void Register()
         {
-            player->CompletedAchievement(ForgedforBattle);
+            OnEffectHitTarget += SpellEffectFn(spell_word_of_versatility_SpellScript::HandleDummy, EFFECT_0, SPELL_EFFECT_APPLY_AURA);
         }
+    };
+
+    SpellScript* GetSpellScript() const
+    {
+        return new spell_word_of_versatility_SpellScript();
     }
+};
 
-    return true;
-}
+class npc_quest_43521 : public CreatureScript
+{
+public:
+    npc_quest_43521() : CreatureScript("npc_quest_43521") { }
 
-    npc_quest_43520(Creature* creature) : ScriptedAI(creature) {
-};;
+    struct npc_quest_43521AI : public ScriptedAI
+    {
+        npc_quest_43521AI(Creature* creature) : ScriptedAI(creature) { }
+
+        void OnQuestReward(Player* player, Quest const* quest, LootItemType /*loot*/, uint32 /*bonusId*/) override
+        {
+            if (quest->GetQuestId() == 43521)
+            {
+                if (AchievementEntry const* ForgedforBattle = sAchievementStore.LookupEntry(10746))
+                    player->CompletedAchievement(ForgedforBattle);
+            }
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_quest_43521AI(creature);
+    }
+};
+
+class npc_quest_43520 : public CreatureScript
+{
+public:
+    npc_quest_43520() : CreatureScript("npc_quest_43520") { }
+
+    struct npc_quest_43520AI : public ScriptedAI
+    {
+        npc_quest_43520AI(Creature* creature) : ScriptedAI(creature) { }
+
+        void OnQuestReward(Player* player, Quest const* quest, LootItemType /*loot*/, uint32 /*bonusId*/) override
+        {
+            if (quest->GetQuestId() == 43520)
+            {
+                if (AchievementEntry const* ForgedforBattle = sAchievementStore.LookupEntry(11144))
+                    player->CompletedAchievement(ForgedforBattle);
+            }
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_quest_43520AI(creature);
+    }
+};
 
 // quest local
 // 210543 - Rally the Nightwatchers
@@ -791,192 +859,200 @@ public:
 };
 */
 //QQQ
-struct merayl_q42159 : public ScriptedAI
+class merayl_q42159 : public CreatureScript
 {
-    merayl_q42159(Creature* creature) : ScriptedAI(creature) { }
-
 public:
-merayl_q42159(const std::string str) : CreatureScript(str.c_str()) { }
+    merayl_q42159(const std::string str) : CreatureScript(str.c_str()) { }
 
-bool OnGossipSelect(Player* player, me* me, uint32 /*sender*/, uint32 action) override
-{
-    ClearGossipMenuFor(player);
-    if (action == GOSSIP_ACTION_INFO_DEF)
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        CloseGossipMenuFor(player);
-        if (player->IsInCombat() || me->IsInCombat())
-            return true;
+        return new merayl_q42159AI(creature);
+    }
 
-        if (merayl_q42159AI* pInitiateAI = CAST_AI(merayl_q42159::merayl_q42159AI, me->AI()))
+    struct merayl_q42159AI : public CombatAI
+    {
+        merayl_q42159AI(Creature* creature) : CombatAI(creature)
         {
-            if (pInitiateAI->m_bIsDuelInProgress)
-                return true;
+            m_bIsDuelInProgress = false;
         }
-        me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
-        me->RemoveUnitFlag(UNIT_FLAG_UNK_15);
 
-        player->CastSpell(me, SPELL_DUEL, false);
-        player->CastSpell(player, SPELL_DUEL_FLAG, true);
-    }
-    return true;
-}
+        bool lose;
+        ObjectGuid m_uiDuelerGUID;
+        uint32 m_uiDuelTimer;
+        bool m_bIsDuelInProgress;
+        uint32 spelltimer;
 
-bool bool GossipHello(Player* player) override
-{
-    if ((player->GetQuestStatus(QUEST_42159) == QUEST_STATUS_INCOMPLETE ||
-        player->GetQuestStatus(QUEST_42159) == QUEST_STATUS_INCOMPLETE)
-        && me->IsFullHealth())
-    {
-        if (player->HealthBelowPct(10))
-            return true;
-
-        if (player->IsInCombat() || me->IsInCombat())
-            return true;
-
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, GOSSIP_ACCEPT_DUEL, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
-        SendGossipMenuFor(player, player->GetGossipTextId(me), me->GetGUID());
-    }
-    return true;
-}
-
-struct merayl_q42159AI : public CombatAI
-{
-    merayl_q42159AI(me* me) : CombatAI(me)
-    {
-        m_bIsDuelInProgress = false;
-    }
-
-    bool lose;
-    ObjectGuid m_uiDuelerGUID;
-    uint32 m_uiDuelTimer;
-    bool m_bIsDuelInProgress;
-    uint32 spelltimer;
-
-    void Reset() override
-    {
-        lose = false;
-        me->RestoreFaction();
-        CombatAI::Reset();
-
-        me->AddUnitFlag(UNIT_FLAG_UNK_15);
-
-        m_uiDuelerGUID.Clear();
-        m_uiDuelTimer = 5000;
-        spelltimer = 2000;
-        m_bIsDuelInProgress = false;
-    }
-
-    void SpellHit(Unit* pCaster, const SpellInfo* spell) override
-    {
-        if (!m_bIsDuelInProgress && spell->Id == SPELL_DUEL)
+        void Reset() override
         {
-            m_uiDuelerGUID = pCaster->GetGUID();
-            m_bIsDuelInProgress = true;
+            lose = false;
+            me->RestoreFaction();
+            CombatAI::Reset();
+
+            me->SetUnitFlag(UNIT_FLAG_CAN_SWIM);
+
+            m_uiDuelerGUID.Clear();
+            m_uiDuelTimer = 5000;
+            spelltimer = 2000;
+            m_bIsDuelInProgress = false;
         }
-    }
 
-    void DamageTaken(Unit* pDoneBy, uint32 &uiDamage/*, DamageEffectType dmgType*/) override
-    {
-        if (m_bIsDuelInProgress && pDoneBy->IsControlledByPlayer())
+        bool OnGossipHello(Player* player) override
         {
-            if (pDoneBy->GetGUID() != m_uiDuelerGUID && pDoneBy->GetOwnerGUID() != m_uiDuelerGUID) // other players cannot help
-                uiDamage = 0;
-            else if (uiDamage >= me->GetHealth())
+            uint32 gossipMenuId = player->GetGossipMenuForSource(me);
+            InitGossipMenuFor(player, gossipMenuId);
+            if ((player->GetQuestStatus(QUEST_42159) == QUEST_STATUS_INCOMPLETE ||
+                player->GetQuestStatus(QUEST_42159) == QUEST_STATUS_INCOMPLETE)
+                && me->IsFullHealth())
             {
-                uiDamage = 0;
+                if (player->HealthBelowPct(10))
+                    return true;
 
-                if (!lose)
+                if (player->IsInCombat() || me->IsInCombat())
+                    return true;
+
+                AddGossipItemFor(player, player->GetGossipMenuForSource(me), 0, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+                SendGossipMenuFor(player, player->GetGossipTextId(me), me->GetGUID());
+            }
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
+        {
+            uint32 const action = player->PlayerTalkClass->GetGossipOptionAction(gossipListId);
+            ClearGossipMenuFor(player);
+            if (action == GOSSIP_ACTION_INFO_DEF)
+            {
+                CloseGossipMenuFor(player);
+                if (player->IsInCombat() || me->IsInCombat())
+                    return true;
+
+                if (m_bIsDuelInProgress)
+                    return true;
+
+                me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                me->RemoveUnitFlag(UNIT_FLAG_CAN_SWIM);
+
+                player->CastSpell(me, SPELL_DUEL, false);
+                player->CastSpell(player, SPELL_DUEL_FLAG, true);
+            }
+            return true;
+        }
+
+        void SpellHit(WorldObject* caster, SpellInfo const* spell) override
+        {
+            Unit* pCaster = caster->ToUnit();
+            if (!pCaster)
+                return;
+
+            if (!m_bIsDuelInProgress && spell->Id == SPELL_DUEL)
+            {
+                m_uiDuelerGUID = pCaster->GetGUID();
+                m_bIsDuelInProgress = true;
+            }
+        }
+
+        void DamageTaken(Unit* pDoneBy, uint32& uiDamage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
+        {
+            if (m_bIsDuelInProgress && pDoneBy->IsControlledByPlayer())
+            {
+                if (pDoneBy->GetGUID() != m_uiDuelerGUID && pDoneBy->GetOwnerGUID() != m_uiDuelerGUID) // other players cannot help
+                    uiDamage = 0;
+                else if (uiDamage >= me->GetHealth())
                 {
-                    if (Player* plr = pDoneBy->ToPlayer())
-                        plr->KilledMonsterCredit(106552);
+                    uiDamage = 0;
 
-                    pDoneBy->RemoveGameObject(SPELL_DUEL_FLAG, true);
-                    pDoneBy->AttackStop();
-                    me->CastSpell(pDoneBy, SPELL_DUEL_VICTORY, true);
-                    lose = true;
-                    me->CastSpell(me, 7267, true);
-                    me->RestoreFaction();
+                    if (!lose)
+                    {
+                        if (Player* plr = pDoneBy->ToPlayer())
+                            plr->KilledMonsterCredit(106552);
+
+                        pDoneBy->RemoveGameObject(SPELL_DUEL_FLAG, true);
+                        pDoneBy->AttackStop();
+                        me->CastSpell(pDoneBy, SPELL_DUEL_VICTORY, true);
+                        lose = true;
+                        me->CastSpell(me, 7267, true);
+                        me->RestoreFaction();
+                    }
                 }
             }
         }
-    }
 
-    void UpdateAI(uint32 uiDiff) override
-    {
-        if (!UpdateVictim())
+        void UpdateAI(uint32 uiDiff) override
         {
+            if (!UpdateVictim())
+            {
+                if (m_bIsDuelInProgress)
+                {
+                    if (m_uiDuelTimer <= uiDiff)
+                    {
+                        me->SetFaction(FACTION_HOSTILE);
+
+                        if (Unit* unit = ObjectAccessor::GetUnit(*me, m_uiDuelerGUID))
+                            AttackStart(unit);
+                    }
+                    else
+                        m_uiDuelTimer -= uiDiff;
+                }
+                return;
+            }
+
             if (m_bIsDuelInProgress)
             {
-                if (m_uiDuelTimer <= uiDiff)
+                if (lose)
                 {
-                    me->SetFaction(FACTION_HOSTILE);
+                    if (!me->HasAura(7267))
+                        EnterEvadeMode(EvadeReason::Other);
+                    return;
+                }
+                else if (me->GetVictim() && me->GetVictim()->GetTypeId() == TYPEID_PLAYER && me->GetVictim()->HealthBelowPct(10))
+                {
+                    me->GetVictim()->CastSpell(me->GetVictim(), 7267, true); // beg
+                    me->GetVictim()->RemoveGameObject(SPELL_DUEL_FLAG, true);
+                    EnterEvadeMode(EvadeReason::Other);
+                    return;
+                }
 
-                    if (Unit* unit = ObjectAccessor::GetUnit(*me, m_uiDuelerGUID))
-                        AttackStart(unit);
+                if (!UpdateVictim() || me->HasUnitState(UNIT_STATE_CASTING))
+                    return;
+
+                if (spelltimer <= uiDiff)
+                {
+                    uint32 spell = 0;
+                    switch (me->GetEntry())
+                    {
+                    case 108752:
+                        spell = 172673;
+                        spelltimer = 2000;
+                        break;
+                    case 108765:
+                        spell = 198623;
+                        spelltimer = 2000;
+                        break;
+                    case 108767:
+                    case 108750:
+                        spell = 172757;
+                        spelltimer = 11000;
+                        break;
+                    case 108723:
+                        spell = 171777;
+                        spelltimer = 5500;
+                        break;
+                    default:
+                        break;
+                    }
+                    if (spell > 0)
+                        DoCast(spell);
                 }
                 else
-                    m_uiDuelTimer -= uiDiff;
+                    spelltimer -= uiDiff;
             }
-            return;
+
+            // TODO: spells
+
+            CombatAI::UpdateAI(uiDiff);
         }
-
-        if (m_bIsDuelInProgress)
-        {
-            if (lose)
-            {
-                if (!me->HasAura(7267))
-                    EnterEvadeMode(EvadeReason::EVADE_REASON_OTHER);
-                return;
-            }
-            else if (me->GetVictim() && me->GetVictim()->GetTypeId() == TYPEID_PLAYER && me->GetVictim()->HealthBelowPct(10))
-            {
-                me->GetVictim()->CastSpell(me->GetVictim(), 7267, true); // beg
-                me->GetVictim()->RemoveGameObject(SPELL_DUEL_FLAG, true);
-                EnterEvadeMode(EvadeReason::EVADE_REASON_OTHER);
-                return;
-            }
-
-            if (!UpdateVictim() || me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (spelltimer <= uiDiff)
-            {
-                uint32 spell = 0;
-                switch (me->GetEntry())
-                {
-                case 108752:
-                    spell = 172673;
-                    spelltimer = 2000;
-                    break;
-                case 108765:
-                    spell = 198623;
-                    spelltimer = 2000;
-                    break;
-                case 108767:
-                case 108750:
-                    spell = 172757;
-                    spelltimer = 11000;
-                    break;
-                case 108723:
-                    spell = 171777;
-                    spelltimer = 5500;
-                    break;
-                default:
-                    break;
-                }
-                if (spell > 0)
-                    DoCast(spell);
-            }
-            else
-                spelltimer -= uiDiff;
-        }
-
-        // TODO: spells
-
-        CombatAI::UpdateAI(uiDiff);
-    }
-}
-};;
+    };
+};
 
 class npc_q44281 : public merayl_q42159
 {
@@ -985,38 +1061,46 @@ public:
 };
 
 // quest 37538
-struct npc_kimmruder_88911 : public ScriptedAI
+class npc_kimmruder_88911 : public CreatureScript
 {
-    npc_kimmruder_88911(Creature* creature) : ScriptedAI(creature) { }
-
-    npc_kimmruder_88911(Creature* creature) : ScriptedAI(creature) { }
-    void MoveInLineOfSight(Unit* who) override
+public:
+    npc_kimmruder_88911() : CreatureScript("npc_kimmruder_88911") { }
+    struct npc_kimmruder_88911AI : public ScriptedAI
     {
-        if (Player* player = who->ToPlayer())
+        npc_kimmruder_88911AI(Creature* creature) : ScriptedAI(creature) { }
+        void MoveInLineOfSight(Unit* who) override
         {
-            if (player->GetQuestStatus(37538) == QUEST_STATUS_INCOMPLETE)
+            if (Player* player = who->ToPlayer())
             {
-                if (player->IsInDist(me, 28.0f))
+                if (player->GetQuestStatus(37538) == QUEST_STATUS_INCOMPLETE)
                 {
-                    if (!me->FindNearestCreature(89056, 50.0f, true))
+                    if (player->IsInDist(me, 28.0f))
                     {
-                        if (!me->FindNearestCreature(89050, 50.0f, true))
-
+                        if (!me->FindNearestCreature(89056, 50.0f, true))
                         {
-                            me->SummonCreature(89056, Position(-356.077f, 6655.04f, 0.539664f, 0.215275f), TEMPSUMMON_MANUAL_DESPAWN);
+                            if (!me->FindNearestCreature(89050, 50.0f, true))
+
+                            {
+                                me->SummonCreature(89056, Position(-356.077f, 6655.04f, 0.539664f, 0.215275f), TEMPSUMMON_MANUAL_DESPAWN);
+                            }
                         }
                     }
                 }
             }
         }
-};;
+    };
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_kimmruder_88911AI(creature);
+    }
+};
 
 // quest 38015
 struct cedonu_107962 : public ScriptedAI
 {
     cedonu_107962(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*result*/)
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -1033,7 +1117,7 @@ struct kharmeera_107963 : public ScriptedAI
 {
     kharmeera_107963(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*result*/)
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -1050,7 +1134,7 @@ struct emmigosa_107961 : public ScriptedAI
 {
     emmigosa_107961(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*result*/)
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -1067,7 +1151,7 @@ struct berazus_107964 : public ScriptedAI
 {
     berazus_107964(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*result*/)
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -1081,32 +1165,40 @@ struct berazus_107964 : public ScriptedAI
 };
 
 // quest 42756
-struct npc_summon_91155 : public ScriptedAI
+class npc_summon_91155 : public CreatureScript
 {
-    npc_summon_91155(Creature* creature) : ScriptedAI(creature) { }
-
-    npc_summon_91155(Creature* creature) : ScriptedAI(creature) { }
-    void MoveInLineOfSight(Unit* who) override
+public:
+    npc_summon_91155() : CreatureScript("npc_summon_91155") { }
+    struct npc_summon_91155AI : public ScriptedAI
     {
-        if (Player* player = who->ToPlayer())
+        npc_summon_91155AI(Creature* creature) : ScriptedAI(creature) { }
+        void MoveInLineOfSight(Unit* who) override
         {
-            if (player->GetQuestStatus(42756) == QUEST_STATUS_INCOMPLETE)
+            if (Player* player = who->ToPlayer())
             {
-                if (player->IsInDist(me, 28.0f))
+                if (player->GetQuestStatus(42756) == QUEST_STATUS_INCOMPLETE)
                 {
-                    if (!me->FindNearestCreature(91155, 40.0f, true))
-
+                    if (player->IsInDist(me, 28.0f))
                     {
-                        if (!me->FindNearestCreature(108721, 40.0f, true))
+                        if (!me->FindNearestCreature(91155, 40.0f, true))
 
                         {
-                            me->SummonCreature(91155, Position(620.386f, 6650.63f, 60.0061f, 1.01631f), TEMPSUMMON_MANUAL_DESPAWN);
+                            if (!me->FindNearestCreature(108721, 40.0f, true))
+
+                            {
+                                me->SummonCreature(91155, Position(620.386f, 6650.63f, 60.0061f, 1.01631f), TEMPSUMMON_MANUAL_DESPAWN);
+                            }
                         }
                     }
                 }
             }
         }
-};;
+    };
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_summon_91155AI(creature);
+    }
+};
 
 //212782
 class spell_Wand_Practice : public SpellScript
@@ -1158,119 +1250,172 @@ public:
 }; */
 
 // 89978
-struct npc_senegosa_89978 : public ScriptedAI
+class npc_senegosa_89978 : public CreatureScript
 {
-    npc_senegosa_89978(Creature* creature) : ScriptedAI(creature) { }
-
-    npc_senegosa_89978(Creature* creature) : ScriptedAI(creature) { }
-    void MoveInLineOfSight(Unit* who) override
+public:
+    npc_senegosa_89978() : CreatureScript("npc_senegosa_89978") { }
+    struct npc_senegosa_89978AI : public ScriptedAI
     {
-        if (Player* player = who->ToPlayer())
+        npc_senegosa_89978AI(Creature* creature) : ScriptedAI(creature) { }
+        void MoveInLineOfSight(Unit* who) override
         {
-            if (player->GetQuestStatus(37957) == QUEST_STATUS_INCOMPLETE)
+            if (Player* player = who->ToPlayer())
             {
-                if (player->IsInDist(me, 15.0f))
+                if (player->GetQuestStatus(37957) == QUEST_STATUS_INCOMPLETE)
                 {
-                    player->KilledMonsterCredit(90479);
+                    if (player->IsInDist(me, 15.0f))
+                    {
+                        player->KilledMonsterCredit(90479);
+                    }
                 }
             }
         }
-};;
-
-struct go_pylon_mana245572 : public GameObjectAI
-{
-    go_pylon_mana245572(GameObject* go) : GameObjectAI(go) { }
-
-public:
-go_pylon_mana245572() : GameObjectScript("go_pylon_mana245572") { }
-
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+    };
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        player->KilledMonsterCredit(100383);
-        go->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
-        return true;
+        return new npc_senegosa_89978AI(creature);
     }
-    return false
-};;
+};
 
-struct go_pylon_mana245573 : public GameObjectAI
+class go_pylon_mana245572 : public GameObjectScript
 {
-    go_pylon_mana245573(GameObject* go) : GameObjectAI(go) { }
-
 public:
-go_pylon_mana245573() : GameObjectScript("go_pylon_mana245573") { }
+    go_pylon_mana245572() : GameObjectScript("go_pylon_mana245572") { }
 
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+    struct go_pylon_mana245572AI : public GameObjectAI
     {
-        player->KilledMonsterCredit(100384);
-        go->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
-        return true;
+        go_pylon_mana245572AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(100383);
+                me->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_pylon_mana245572AI(go);
     }
-    return false
-};;
+};
 
-struct go_pylon_mana239959 : public GameObjectAI
+class go_pylon_mana245573 : public GameObjectScript
 {
-    go_pylon_mana239959(GameObject* go) : GameObjectAI(go) { }
-
 public:
-go_pylon_mana239959() : GameObjectScript("go_pylon_mana239959") { }
+    go_pylon_mana245573() : GameObjectScript("go_pylon_mana245573") { }
 
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+    struct go_pylon_mana245573AI : public GameObjectAI
     {
-        player->KilledMonsterCredit(90263);
-        go->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
-        return true;
+        go_pylon_mana245573AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(100384);
+                me->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_pylon_mana245573AI(go);
     }
-    return false
-};;
+};
 
-struct go_pylon_mana245574 : public GameObjectAI
+class go_pylon_mana239959 : public GameObjectScript
 {
-    go_pylon_mana245574(GameObject* go) : GameObjectAI(go) { }
-
 public:
-go_pylon_mana245574() : GameObjectScript("go_pylon_mana245574") { }
+    go_pylon_mana239959() : GameObjectScript("go_pylon_mana239959") { }
 
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+    struct go_pylon_mana239959AI : public GameObjectAI
     {
-        player->KilledMonsterCredit(100385);
-        go->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
-        return true;
+        go_pylon_mana239959AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(90263);
+                me->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_pylon_mana239959AI(go);
     }
-    return false
-};;
+};
 
-struct go_fel_power_run244706 : public GameObjectAI
+class go_pylon_mana245574 : public GameObjectScript
 {
-    go_fel_power_run244706(GameObject* go) : GameObjectAI(go) { }
-
 public:
-go_fel_power_run244706() : GameObjectScript("go_fel_power_run244706") { }
+    go_pylon_mana245574() : GameObjectScript("go_pylon_mana245574") { }
 
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(39940) == QUEST_STATUS_INCOMPLETE)
+    struct go_pylon_mana245574AI : public GameObjectAI
     {
-        player->KilledMonsterCredit(244706);
-        go->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
-        return true;
+        go_pylon_mana245574AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(37860) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(100385);
+                me->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_pylon_mana245574AI(go);
     }
-    return false
-};;
+};
+
+class go_fel_power_run244706 : public GameObjectScript
+{
+public:
+    go_fel_power_run244706() : GameObjectScript("go_fel_power_run244706") { }
+
+    struct go_fel_power_run244706AI : public GameObjectAI
+    {
+        go_fel_power_run244706AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(39940) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(244706);
+                me->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_fel_power_run244706AI(go);
+    }
+};
 
 // 211441 - drop-stone
 class spell_drop_stone : public SpellScript
@@ -1294,72 +1439,84 @@ class spell_drop_stone : public SpellScript
 
 
 // quest 37991
-struct npc_agapant_90543 : public ScriptedAI
+class npc_agapant_90543 : public CreatureScript
 {
-    npc_agapant_90543(Creature* creature) : ScriptedAI(creature) { }
-
-    npc_agapant_90543(Creature* creature) : ScriptedAI(creature) { }
-    void Reset()
+public:
+    npc_agapant_90543() : CreatureScript("npc_agapant_90543") { }
+    struct npc_agapant_90543AI : public ScriptedAI
     {
-        say = false;
-    }
-    void MoveInLineOfSight(Unit* who) override
-    {
-        if (Player* player = who->ToPlayer())
+        npc_agapant_90543AI(Creature* creature) : ScriptedAI(creature) { }
+        void Reset()
         {
-            if (player->GetQuestStatus(37991) == QUEST_STATUS_INCOMPLETE)
-            {
-                if (player->IsInDist(me, 15.0f))
-                {
-                    player->KilledMonsterCredit(90543);
-                }
-            }
+            say = false;
         }
-        if (Player* player = who->ToPlayer())
+        void MoveInLineOfSight(Unit* who) override
         {
-            if (player->GetQuestObjectiveData(42271, 4))
-                if (Creature* Agapant = me->FindNearestCreature(NPC_AGAPANT, 20.0f, true))
+            if (Player* player = who->ToPlayer())
+            {
+                if (player->GetQuestStatus(37991) == QUEST_STATUS_INCOMPLETE)
                 {
-                    if (!say)
+                    if (player->IsInDist(me, 15.0f))
                     {
-                        say = true;
-                        Agapant->GetScheduler().Schedule(2s, [Agapant](TaskContext context)
-                        {
-                            Agapant->AI()->Talk(0);
-                        });
+                        player->KilledMonsterCredit(90543);
                     }
                 }
+            }
+            if (Player* player = who->ToPlayer())
+            {
+                if (player->GetQuestObjectiveData(42271, 4))
+                    if (Creature* Agapant = me->FindNearestCreature(NPC_AGAPANT, 20.0f, true))
+                    {
+                        if (!say)
+                        {
+                            say = true;
+                            Agapant->AI()->Talk(0);
+                        }
+                    }
+            }
         }
+    private:
+        bool say;
+    };
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_agapant_90543AI(creature);
     }
-private:
-    bool say
-};;
+};
 
 // quest 43519
-struct npc_lucid_strength_89939 : public ScriptedAI
+class npc_lucid_strength_89939 : public CreatureScript
 {
-    npc_lucid_strength_89939(Creature* creature) : ScriptedAI(creature) { }
-
-    npc_lucid_strength_89939(Creature* creature) : ScriptedAI(creature) { }
-    void MoveInLineOfSight(Unit* who) override
+public:
+    npc_lucid_strength_89939() : CreatureScript("npc_lucid_strength_89939") { }
+    struct npc_lucid_strength_89939AI : public ScriptedAI
     {
-        if (Player* player = who->ToPlayer())
+        npc_lucid_strength_89939AI(Creature* creature) : ScriptedAI(creature) { }
+        void MoveInLineOfSight(Unit* who) override
         {
-            if (player->GetQuestStatus(43519) == QUEST_STATUS_INCOMPLETE)
+            if (Player* player = who->ToPlayer())
             {
-                if (player->IsInDist(me, 15.0f))
+                if (player->GetQuestStatus(43519) == QUEST_STATUS_INCOMPLETE)
                 {
-                    player->KilledMonsterCredit(111223);
+                    if (player->IsInDist(me, 15.0f))
+                    {
+                        player->KilledMonsterCredit(111223);
+                    }
                 }
             }
         }
-};;
+    };
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_lucid_strength_89939AI(creature);
+    }
+};
 
 struct mana_drained_90880 : public ScriptedAI
 {
     mana_drained_90880(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*result*/)
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -1371,7 +1528,7 @@ struct mana_drained_90880 : public ScriptedAI
                     me->SetAIAnimKitId(4061);
                     player->KilledMonsterCredit(90880);
                     me->SetStandState(UnitStandStateType::UNIT_STAND_STATE_STAND);
-                    me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 }
             }
         }
@@ -1399,7 +1556,7 @@ struct mana_drained_90880 : public ScriptedAI
             {
                 if (player->GetQuestObjectiveData(42271, 3))
                 {
-                    me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                    me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
                 }
             }
         }
@@ -1410,7 +1567,7 @@ struct mana_drained_900880 : public ScriptedAI
 {
     mana_drained_900880(Creature* creature) : ScriptedAI(creature) { me->SetAIAnimKitId(0); }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/)
+    void OnSpellClick(Unit* clicker, bool /*result*/)
     {
         if (Player* player = clicker->ToPlayer())
         {
@@ -1422,7 +1579,7 @@ struct mana_drained_900880 : public ScriptedAI
                     me->SetAIAnimKitId(4061);
                     player->KilledMonsterCredit(122292);
                     me->SetStandState(UnitStandStateType::UNIT_STAND_STATE_STAND);
-                    me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 }
             }
         }
@@ -1436,7 +1593,7 @@ struct mana_drained_900880 : public ScriptedAI
                 if (player->GetQuestObjectiveData(42271, 4))
                 {
                     {
-                        me->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                        me->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
                     }
                 }
             }
@@ -1468,172 +1625,245 @@ struct npc_quest_1970196 : public ScriptedAI
     }
 };
 
-struct npc_demon_86963 : public WorldBossAI
+class npc_demon_86963 : public CreatureScript
 {
-    npc_demon_86963(Creature* creature) : WorldBossAI(creature) { }
-
-    npc_demon_86963(Creature* creature) : WorldBossAI(creature) { }
-    void JustDied(Unit* who/*killer*/) override
-    {
-        if (Player* player = who->ToPlayer())
-        {
-            if (player->GetQuestStatus(37653) == QUEST_STATUS_INCOMPLETE)
-            {
-                if (me->FindNearestCreature(86963, 15.0f))
-                {
-                    player->KilledMonsterCredit(90298);
-                }
-            }
-        }
-};;
-
-struct npc_demon_89398 : public ScriptedAI
-{
-    npc_demon_89398(Creature* creature) : ScriptedAI(creature) { }
-
 public:
-npc_demon_89398() : CreatureScript("npc_demon_89398") { }
+    npc_demon_86963() : CreatureScript("npc_demon_86963") { }
 
-bool bool GossipHello(Player* player) override
-{
-    if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+    struct npc_demon_86963AI : public WorldBossAI
     {
-        player->SummonCreature(90401, Position(-91.4928977f, 6978.054199f, 12.537963f, 3.945533f), TEMPSUMMON_MANUAL_DESPAWN);
-        return true;
-    }
-    return false
-};;
-
-struct npc_demon_90402 : public WorldBossAI
-{
-    npc_demon_90402(Creature* creature) : WorldBossAI(creature) { }
-
-    npc_demon_90402(Creature* creature) : WorldBossAI(creature) { }
-    void JustDied(Unit* who/*killer*/) override
-    {
-        if (Player* player = who->ToPlayer())
+        npc_demon_86963AI(Creature* creature) : WorldBossAI(creature) { }
+        void JustDied(Unit* who/*killer*/) override
         {
-            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+            if (Player* player = who->ToPlayer())
             {
-                player->SummonGameObject(239332, -163.918f, 6917.27f, 12.6521f, 5.33958f, QuaternionData(), 0);
-            }
-        }
-};;
-
-struct npc_demon_89276 : public WorldBossAI
-{
-    npc_demon_89276(Creature* creature) : WorldBossAI(creature) { }
-
-    npc_demon_89276(Creature* creature) : WorldBossAI(creature) { }
-    void JustDied(Unit* who/*killer*/) override
-    {
-        if (Player* player = who->ToPlayer())
-        {
-            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
-            {
-                player->SummonGameObject(237017, -157.634f, 6904.87f, 13.3225f, 5.30559f, QuaternionData(), 0);
-            }
-        }
-    }
-    void MoveInLineOfSight(Unit* who) override
-    {
-        if (Player* player = who->ToPlayer())
-        {
-            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
-            {
-                if (player->IsInDist(me, 35.0f))
+                if (player->GetQuestStatus(37653) == QUEST_STATUS_INCOMPLETE)
                 {
+                    if (me->FindNearestCreature(86963, 15.0f))
                     {
-                        player->KilledMonsterCredit(239332);
+                        player->KilledMonsterCredit(90298);
                     }
                 }
             }
         }
-};;
-
-struct go_soul_gem239338 : public GameObjectAI
-{
-    go_soul_gem239338(GameObject* go) : GameObjectAI(go) { }
-
-public:
-go_soul_gem239338() : GameObjectScript("go_soul_gem239338") { }
-
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+    };
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        player->KilledMonsterCredit(239338);
-        player->SummonCreature(90402, Position(-154.604f, 6893.52f, 14.6885f, 1.85288f), TEMPSUMMON_MANUAL_DESPAWN);
-        return true;
+        return new npc_demon_86963AI(creature);
     }
-    return false
-};;
+};
 
-struct go_soul_gem239332 : public GameObjectAI
+class npc_demon_89398 : public CreatureScript
 {
-    go_soul_gem239332(GameObject* go) : GameObjectAI(go) { }
-
 public:
-go_soul_gem239332() : GameObjectScript("go_soul_gem239332") { }
+    npc_demon_89398() : CreatureScript("npc_demon_89398") { }
 
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+    struct npc_demon_89398AI : public ScriptedAI
     {
-        player->KilledMonsterCredit(239332);
-        player->SummonCreature(89276, Position(-166.148f, 6914.08f, 11.6642f, 6.21969f), TEMPSUMMON_MANUAL_DESPAWN);
-        go->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
-        return true;
+        npc_demon_89398AI(Creature* creature) : ScriptedAI(creature) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            InitGossipMenuFor(player, player->GetGossipTextId(me));
+            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->SummonCreature(90401, Position(-91.4928977f, 6978.054199f, 12.537963f, 3.945533f), TEMPSUMMON_MANUAL_DESPAWN);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_demon_89398AI(creature);
     }
-    return false
-};;
+};
 
-struct go_soul_gem237017 : public GameObjectAI
+class npc_demon_90402 : public CreatureScript
 {
-    go_soul_gem237017(GameObject* go) : GameObjectAI(go) { }
-
 public:
-go_soul_gem237017() : GameObjectScript("go_soul_gem237017") { }
+    npc_demon_90402() : CreatureScript("npc_demon_90402") { }
 
-bool bool GossipHello(Player* player) override
-{
-    go->UseDoorOrButton();
-    if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+    struct npc_demon_90402AI : public WorldBossAI
     {
-        player->KilledMonsterCredit(237017);
-        player->SummonCreature(89673, Position(-161.554f, 6903.05f, 13.3184f, 0.476697f), TEMPSUMMON_MANUAL_DESPAWN);
-        go->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
-        return true;
+        npc_demon_90402AI(Creature* creature) : WorldBossAI(creature) { }
+        void JustDied(Unit* who/*killer*/) override
+        {
+            if (Player* player = who->ToPlayer())
+            {
+                if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+                {
+                    player->SummonGameObject(239332, -163.918f, 6917.27f, 12.6521f, 5.33958f, QuaternionData(), 0s);
+                }
+            }
+        }
+    };
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_demon_90402AI(creature);
     }
-    return false
-};;
+};
+
+class npc_demon_89276 : public CreatureScript
+{
+public:
+    npc_demon_89276() : CreatureScript("npc_demon_89276") { }
+
+    struct npc_demon_89276AI : public WorldBossAI
+    {
+        npc_demon_89276AI(Creature* creature) : WorldBossAI(creature) { }
+        void JustDied(Unit* who/*killer*/) override
+        {
+            if (Player* player = who->ToPlayer())
+            {
+                if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+                {
+                    player->SummonGameObject(237017, -157.634f, 6904.87f, 13.3225f, 5.30559f, QuaternionData(), 0s);
+                }
+            }
+        }
+        void MoveInLineOfSight(Unit* who) override
+        {
+            if (Player* player = who->ToPlayer())
+            {
+                if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+                {
+                    if (player->IsInDist(me, 35.0f))
+                    {
+                        {
+                            player->KilledMonsterCredit(239332);
+                        }
+                    }
+                }
+            }
+        }
+    };
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_demon_89276AI(creature);
+    }
+};
+
+class go_soul_gem239338 : public GameObjectScript
+{
+public:
+    go_soul_gem239338() : GameObjectScript("go_soul_gem239338") { }
+
+    struct go_soul_gem239338AI : public GameObjectAI
+    {
+        go_soul_gem239338AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(239338);
+                player->SummonCreature(90402, Position(-154.604f, 6893.52f, 14.6885f, 1.85288f), TEMPSUMMON_MANUAL_DESPAWN);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_soul_gem239338AI(go);
+    }
+};
+
+class go_soul_gem239332 : public GameObjectScript
+{
+public:
+    go_soul_gem239332() : GameObjectScript("go_soul_gem239332") { }
+
+    struct go_soul_gem239332AI : public GameObjectAI
+    {
+        go_soul_gem239332AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(239332);
+                player->SummonCreature(89276, Position(-166.148f, 6914.08f, 11.6642f, 6.21969f), TEMPSUMMON_MANUAL_DESPAWN);
+                me->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_soul_gem239332AI(go);
+    }
+};
+
+class go_soul_gem237017 : public GameObjectScript
+{
+public:
+    go_soul_gem237017() : GameObjectScript("go_soul_gem237017") { }
+
+    struct go_soul_gem237017AI : public GameObjectAI
+    {
+        go_soul_gem237017AI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            me->UseDoorOrButton();
+            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->KilledMonsterCredit(237017);
+                player->SummonCreature(89673, Position(-161.554f, 6903.05f, 13.3184f, 0.476697f), TEMPSUMMON_MANUAL_DESPAWN);
+                me->GetPhaseShift().AddPhase(-169, PhaseFlags::None, nullptr);
+                return true;
+            }
+            return false;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_soul_gem237017AI(go);
+    }
+};
 
 const Position AllariWaypoints[45] =
 {
     { -139.941f, 6418.82f, 27.5658f, 4.11514f },
 };
 
-struct npc_demon_89673 : public WorldBossAI
+class npc_demon_89673 : public CreatureScript
 {
-    npc_demon_89673(Creature* creature) : WorldBossAI(creature) { }
+public:
+    npc_demon_89673() : CreatureScript("npc_demon_89673") { }
 
-    npc_demon_89673(Creature* creature) : WorldBossAI(creature) { }
-    void JustDied(Unit* who/*killer*/) override
+    struct npc_demon_89673AI : public WorldBossAI
     {
-        if (Player* player = who->ToPlayer())
+        npc_demon_89673AI(Creature* creature) : WorldBossAI(creature) { }
+        void JustDied(Unit* who/*killer*/) override
         {
-            if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+            if (Player* player = who->ToPlayer())
             {
-                player->KilledMonsterCredit(240012);
-            }
-            if (Creature* Allari = me->FindNearestCreature(ALLARI_SOUL, 65.0f, true))
-            {
-                Allari->GetMotionMaster()->MovePoint(POINT_HOME, Position(-90.0801f, 6978.73f, 12.4473f, 1.90998f), true);
+                if (player->GetQuestStatus(37660) == QUEST_STATUS_INCOMPLETE)
+                {
+                    player->KilledMonsterCredit(240012);
+                }
+                if (Creature* Allari = me->FindNearestCreature(ALLARI_SOUL, 65.0f, true))
+                {
+                    Allari->GetMotionMaster()->MovePoint(POINT_HOME, Position(-90.0801f, 6978.73f, 12.4473f, 1.90998f), true);
+                }
             }
         }
-};;
+    };
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_demon_89673AI(creature);
+    }
+};
 
 struct npc_quest_1970197 : public ScriptedAI
 {
@@ -1711,311 +1941,323 @@ struct npc_quest_107243 : public ScriptedAI
 };
 
 // 119453
-struct npc_invasion_azsuna_acstris : public ScriptedAI
+class npc_invasion_azsuna_acstris : public CreatureScript
 {
-    npc_invasion_azsuna_acstris(Creature* creature) : ScriptedAI(creature) { }
-
 public:
-npc_invasion_azsuna_acstris() : CreatureScript("npc_invasion_azsuna_acstris") { }
+    npc_invasion_azsuna_acstris() : CreatureScript("npc_invasion_azsuna_acstris") { }
 
-struct npc_invasion_azsuna_acstrisAI : ScriptedAI
-{
-    npc_invasion_azsuna_acstrisAI(me* me) : ScriptedAI(me)
+    struct npc_invasion_azsuna_acstrisAI : ScriptedAI
     {
-        ResummonAdds = true;
-        TimerAdds = urand(1000, 3000);
-    }
-
-    EventMap events;
-    bool ResummonAdds;
-    uint32 TimerAdds;
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* who) override
-    {
-        ResummonAdds = false;
-        events.RescheduleEvent(1, 3000); // 234497
-    }
-
-    void JustDied(Unit* who) override
-    {
-       // if (Player* pl = me->FindNearestPlayer(50.0f))
+        npc_invasion_azsuna_acstrisAI(Creature* creature) : ScriptedAI(creature)
         {
-           // pl->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56893);
-          //  pl->CreateConversation(4591);
+            ResummonAdds = true;
+            TimerAdds = urand(1000, 3000);
         }
-    }
 
-    void UpdateAI(uint32 diff) override
-    {
-        if (ResummonAdds)
+        EventMap events;
+        bool ResummonAdds;
+        uint32 TimerAdds;
+
+        void Reset() override
         {
-            if (TimerAdds <= diff)
-            {
-                me->SummonCreature(119633, 1444.47f + irand(-2, 2), 6090.65f + irand(-2, 2), 480.33f);
-                TimerAdds = urand(1000, 3000);
-            }
-            else
-                TimerAdds -= diff;
+            events.Reset();
         }
-        if (me->HasUnitState(UNIT_STATE_STUNNED)) // need for this
-            return;
 
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        if (uint32 eventId = events.ExecuteEvent())
+        void JustEngagedWith(Unit* who) override
         {
-            switch (eventId)
+            ResummonAdds = false;
+            events.RescheduleEvent(1, Milliseconds(3000)); // 234497
+        }
+
+        void JustDied(Unit* who) override
+        {
+           // if (Player* pl = me->FindNearestPlayer(50.0f))
             {
-            case 1:
-                DoCast(234497);
-                events.RescheduleEvent(1, 3000);
-                break;
+               // pl->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56893);
+              //  pl->CreateConversation(4591);
             }
         }
-        DoMeleeAttackIfReady();
-    }
 
-}
-};;
+        void UpdateAI(uint32 diff) override
+        {
+            if (ResummonAdds)
+            {
+                if (TimerAdds <= diff)
+                {
+                    me->SummonCreature(119633, 1444.47f + irand(-2, 2), 6090.65f + irand(-2, 2), 480.33f);
+                    TimerAdds = urand(1000, 3000);
+                }
+                else
+                    TimerAdds -= diff;
+            }
+            if (me->HasUnitState(UNIT_STATE_STUNNED)) // need for this
+                return;
+
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                return;
+
+            if (uint32 eventId = events.ExecuteEvent())
+            {
+                switch (eventId)
+                {
+                case 1:
+                    DoCast(234497);
+                    events.RescheduleEvent(1, Milliseconds(3000));
+                    break;
+                }
+            }
+            me->DoMeleeAttackIfReady();
+        }
+
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_invasion_azsuna_acstrisAI(creature);
+    }
+};
 
 
 // 119633
-struct npc_invasion_azsuna_bes : public ScriptedAI
+class npc_invasion_azsuna_bes : public CreatureScript
 {
-    npc_invasion_azsuna_bes(Creature* creature) : ScriptedAI(creature) { }
-
 public:
-npc_invasion_azsuna_bes() : CreatureScript("npc_invasion_azsuna_bes") { }
+    npc_invasion_azsuna_bes() : CreatureScript("npc_invasion_azsuna_bes") { }
 
-struct npc_invasion_azsuna_besAI : ScriptedAI
-{
-    npc_invasion_azsuna_besAI(me* me) : ScriptedAI(me)
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        _introDone = false;
-        me->SetReactState(REACT_PASSIVE);
+        return new npc_invasion_azsuna_besAI(creature);
     }
 
-    bool _introDone;
-
-  /*  void IsSummonedBy(Unit* summoner) override
+    struct npc_invasion_azsuna_besAI : ScriptedAI
     {
-       // SetFlyMode(true);
-       // me->AddDelayedEvent(3000, [this]() -> void
+        npc_invasion_azsuna_besAI(Creature* creature) : ScriptedAI(creature)
         {
+            _introDone = false;
             me->SetReactState(REACT_PASSIVE);
-            me->GetMotionMaster()->MovePoint(1, 1436.24f + irand(-2, 2), 6172.45f + irand(-2, 2), 1.71f);
-            me->CastSpell(me, 237720);
-       // });
-    }*/
-
-    void JustEngagedWith(Unit* who) override
-    {
-        _introDone = true;
-        DoCast(237716);
-        me->Kill(me);
-    }
-
-    void MoveInLineOfSight(Unit* who) override
-    {
-        if (who->GetTypeId() != TYPEID_PLAYER)
-            return;
-
-        if (!_introDone && me->IsWithinDistInMap(who, 4.0f))
-        {
-            _introDone = true;
-            DoCast(237716);
-            me->Kill(me);
         }
-    }
 
-    void MovementInform(uint32 moveType, uint32 pointId) override
-    {
-        if (moveType != POINT_MOTION_TYPE)
-            return;
+        bool _introDone;
 
-        if (pointId == 1)
+      /*  void IsSummonedBy(WorldObject* summoner) override
         {
-            _introDone = true;
-            DoCast(237716);
-            me->Kill(me);
-        }
-    }
-
-}
-};;
-/*
-// 119454 119483
-struct npc_invasion_azsuna_misc : public ScriptedAI
-{
-    npc_invasion_azsuna_misc(Creature* creature) : ScriptedAI(creature) { }
-
-public:
-npc_invasion_azsuna_misc() : CreatureScript("npc_invasion_azsuna_misc") { }
-
-struct npc_invasion_azsuna_miscAI : ScriptedAI
-{
-    npc_invasion_azsuna_miscAI(me* me) : ScriptedAI(me) {}
-
-  /*  void OnSpellClick(Unit* clicker) //override
-    {
-        if (!clicker->IsPlayer())
-            return;
-
-        me->RemoveUnitFlag(UnitFlags(UNIT_NPC_FLAG_SPELLCLICK));
-
-        uint32 criteria = 0;
-
-        switch (me->GetEntry())
-        {
-        case 119483:
-            criteria = 56889;
-            break;
-        case 119454:
-            criteria = 56895;
-            break;
-        }
-        if (criteria)
-           // clicker->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56889);
-        me->DespawnOrUnsummon(10);
-
- //   }
-   // }
-};;
-*/
-// 119456 119459
-struct npc_invasion_azsuna_dragons : public ScriptedAI
-{
-    npc_invasion_azsuna_dragons(Creature* creature) : ScriptedAI(creature) { }
-
-public:
-npc_invasion_azsuna_dragons() : CreatureScript("npc_invasion_azsuna_dragons") {}
-
-struct npc_invasion_azsuna_dragonsAI : ScriptedAI
-{
-    npc_invasion_azsuna_dragonsAI(me* me) : ScriptedAI(me)
-    {
-        me->AddUnitFlag(UnitFlags(UNIT_NPC_FLAG_SPELLCLICK));
-        _introDone = false;
-    }
-
-    bool _introDone;
-
-    void Reset() override
-    {
-        me->AddUnitFlag(UnitFlags(UNIT_NPC_FLAG_SPELLCLICK));
-    }
-
-   /* void OnSpellClick(Unit* clicker) //override
-    {
-        if (me->GetEntry() == 119459)
-       //     clicker->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56885);
-      //  else
-            clicker->CastSpell(me, 52391, true); //Ride Veh
-    }
-    */
-    void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
-    {
-       // SetFlyMode(true);
-        if (who->IsPlayer())
-        {
-            me->GetMotionMaster()->MovePath(10993803, false);
-         //   who->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56891);
-        }
-    }
-
-    void MoveInLineOfSight(Unit* who) override
-    {
-        if (who->GetTypeId() != TYPEID_PLAYER)
-            return;
-
-        if (!_introDone)
-            if (InstanceScript *script = me->GetInstanceScript())
-              //  if (script->GetScenarionStep() == 1)
-                    if (me->IsWithinDistInMap(who, 5.0f) && !who->IsOnVehicle(who))
-                    {
-                        _introDone = true;
-                        who->ToPlayer()->CastSpell(me, 52391, true); //Ride Veh
-                    }
-    }
-
-    void MovementInform(uint32 moveType, uint32 pointId) override
-    {
-        if (moveType != WAYPOINT_MOTION_TYPE)
-            return;
-
-        if (me->GetVehicleKit())
-        {
-           // if (Unit* passenger = me->GetVehicleKit()->GetPassenger(0))
+           // SetFlyMode(true);
+           // me->AddDelayedEvent(3000, [this]() -> void
             {
-               // passenger->CreateConversation(4590);
-               // passenger->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56892);
-               // passenger->AddAura(55001, passenger);
-                //me->GetVehicleKit()->RemoveAllPassengers();
-                me->DespawnOrUnsummon(500);
+                me->SetReactState(REACT_PASSIVE);
+                me->GetMotionMaster()->MovePoint(1, 1436.24f + irand(-2, 2), 6172.45f + irand(-2, 2), 1.71f);
+                me->CastSpell(me, 237720);
+           // });
+        }*/
+
+        void JustEngagedWith(Unit* who) override
+        {
+            _introDone = true;
+            DoCast(237716);
+            me->KillSelf();
+        }
+
+        void MoveInLineOfSight(Unit* who) override
+        {
+            if (who->GetTypeId() != TYPEID_PLAYER)
+                return;
+
+            if (!_introDone && me->IsWithinDistInMap(who, 4.0f))
+            {
+                _introDone = true;
+                DoCast(237716);
+                me->KillSelf();
             }
         }
+
+        void MovementInform(uint32 moveType, uint32 pointId) override
+        {
+            if (moveType != POINT_MOTION_TYPE)
+                return;
+
+            if (pointId == 1)
+            {
+                _introDone = true;
+                DoCast(237716);
+                me->KillSelf();
+            }
+        }
+
+    };
+};
+/*
+// 119454 119483
+class npc_invasion_azsuna_misc : public CreatureScript
+{
+public:
+    npc_invasion_azsuna_misc() : CreatureScript("npc_invasion_azsuna_misc") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_invasion_azsuna_miscAI(creature);
     }
-}
-};;
+
+    struct npc_invasion_azsuna_miscAI : ScriptedAI
+    {
+        npc_invasion_azsuna_miscAI(Creature* creature) : ScriptedAI(creature) {}
+
+      /*  void OnSpellClick(Unit* clicker) //override
+        {
+            if (!clicker->IsPlayer())
+                return;
+
+            me->RemoveUnitFlag(UnitFlags(UNIT_NPC_FLAG_SPELLCLICK));
+
+            uint32 criteria = 0;
+
+            switch (me->GetEntry())
+            {
+            case 119483:
+                criteria = 56889;
+                break;
+            case 119454:
+                criteria = 56895;
+                break;
+            }
+            if (criteria)
+               // clicker->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56889);
+            me->DespawnOrUnsummon(10);
+
+     //   }
+   // };
+};
+*/
+// 119456 119459
+class npc_invasion_azsuna_dragons : public CreatureScript
+{
+public:
+    npc_invasion_azsuna_dragons() : CreatureScript("npc_invasion_azsuna_dragons") {}
+
+    struct npc_invasion_azsuna_dragonsAI : ScriptedAI
+    {
+        npc_invasion_azsuna_dragonsAI(Creature* creature) : ScriptedAI(creature)
+        {
+            me->SetUnitFlag(UnitFlags(UNIT_NPC_FLAG_SPELLCLICK));
+            _introDone = false;
+        }
+
+        bool _introDone;
+
+        void Reset() override
+        {
+            me->SetUnitFlag(UnitFlags(UNIT_NPC_FLAG_SPELLCLICK));
+        }
+
+       /* void OnSpellClick(Unit* clicker) //override
+        {
+            if (me->GetEntry() == 119459)
+           //     clicker->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56885);
+          //  else
+                clicker->CastSpell(me, 52391, true); //Ride Veh
+        }
+        */
+        void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
+        {
+           // SetFlyMode(true);
+            if (who->IsPlayer())
+            {
+                me->GetMotionMaster()->MovePath(10993803, false);
+             //   who->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56891);
+            }
+        }
+
+        void MoveInLineOfSight(Unit* who) override
+        {
+            if (who->GetTypeId() != TYPEID_PLAYER)
+                return;
+
+            if (!_introDone)
+                if (InstanceScript *script = me->GetInstanceScript())
+                  //  if (script->GetScenarionStep() == 1)
+                        if (me->IsWithinDistInMap(who, 5.0f) && !who->IsOnVehicle(who))
+                        {
+                            _introDone = true;
+                            who->ToPlayer()->CastSpell(me, 52391, true); //Ride Veh
+                        }
+        }
+
+        void MovementInform(uint32 moveType, uint32 pointId) override
+        {
+            if (moveType != WAYPOINT_MOTION_TYPE)
+                return;
+
+            if (me->GetVehicleKit())
+            {
+               // if (Unit* passenger = me->GetVehicleKit()->GetPassenger(0))
+                {
+                   // passenger->CreateConversation(4590);
+                   // passenger->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 56892);
+                   // passenger->AddAura(55001, passenger);
+                    //me->GetVehicleKit()->RemoveAllPassengers();
+                    me->DespawnOrUnsummon(500ms);
+                }
+            }
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_invasion_azsuna_dragonsAI(creature);
+    }
+};
 
 void AddSC_azsuna()
 {
-    RegisterCreatureAI(npc_invasion_azsuna_bes);
-    //RegisterCreatureAI(npc_invasion_azsuna_misc);
-    RegisterCreatureAI(npc_invasion_azsuna_dragons);
-    RegisterCreatureAI(npc_invasion_azsuna_acstris);
-    RegisterCreatureAI(scene_azsuna_runes);
+    new npc_invasion_azsuna_bes();
+    //new npc_invasion_azsuna_misc();
+    new npc_invasion_azsuna_dragons();
+    new npc_invasion_azsuna_acstris();
+    new scene_azsuna_runes();
     RegisterCreatureAI(questnpc_soul_gem);
     RegisterCreatureAI(questnpc_mana_drained_whelpling);
-    RegisterCreatureAI(npc_prince_farondis);
-    RegisterCreatureAI(npc_prince_farondis_escort);
-    RegisterSpellScript(spell_word_of_versatility_SpellScript);
-    RegisterGameObjectAI(go_sabotaged_portal_stabilizer);
-    RegisterSpellScript(spell_gen_radiant_ley_crystal_SpellScript);
-    RegisterCreatureAI(npc_quest_43521);
-    RegisterCreatureAI(npc_quest_43520);
-    RegisterCreatureAI(npc_archmage_khadgar_93337);
+    new npc_prince_farondis();
+    new npc_prince_farondis_escort();
+    new spell_word_of_versatility();
+    new go_sabotaged_portal_stabilizer();
+    new spell_gen_radiant_ley_crystal();
+    new npc_quest_43521();
+    new npc_quest_43520();
+    new npc_archmage_khadgar_93337();
     RegisterSpellScript(spell_rally_the_nightwatchers);
-   // RegisterCreatureAI(ps_quest_rally_the_nightwatchers);
+   // new ps_quest_rally_the_nightwatchers();
     new merayl_q42159("merayl_q42159");
-    RegisterCreatureAI(npc_kimmruder_88911);
-    RegisterCreatureAI(npc_summon_91155);
+    new npc_kimmruder_88911();
+    new npc_summon_91155();
     RegisterCreatureAI(cedonu_107962);
     RegisterCreatureAI(kharmeera_107963);
     RegisterCreatureAI(emmigosa_107961);
     RegisterCreatureAI(berazus_107964);
     RegisterSpellScript(spell_Wand_Practice);
-  //  RegisterCreatureAI(ps_quest_Wandering);
-    RegisterCreatureAI(npc_senegosa_89978);
-    RegisterGameObjectAI(go_pylon_mana245572);
-    RegisterGameObjectAI(go_pylon_mana245573);
-    RegisterGameObjectAI(go_pylon_mana239959);
-    RegisterGameObjectAI(go_pylon_mana245574);
-    RegisterGameObjectAI(go_fel_power_run244706);
+  //  new ps_quest_Wandering();
+    new npc_senegosa_89978();
+    new go_pylon_mana245572();
+    new go_pylon_mana245573();
+    new go_pylon_mana239959();
+    new go_pylon_mana245574();
+    new go_fel_power_run244706();
     RegisterSpellScript(spell_drop_stone);
-    RegisterCreatureAI(npc_agapant_90543);
-    RegisterCreatureAI(npc_lucid_strength_89939);
+    new npc_agapant_90543();
+    new npc_lucid_strength_89939();
     RegisterCreatureAI(mana_drained_90880);
     RegisterCreatureAI(mana_drained_900880);
     RegisterCreatureAI(npc_quest_1970196);
-    RegisterCreatureAI(npc_demon_86963);
-    RegisterCreatureAI(npc_demon_90402);
-    RegisterCreatureAI(npc_demon_89276);
-    RegisterGameObjectAI(go_soul_gem239338);
-    RegisterGameObjectAI(go_soul_gem239332);
-    RegisterGameObjectAI(go_soul_gem237017);
-    RegisterCreatureAI(npc_demon_89673);
+    new npc_demon_86963();
+    new npc_demon_90402();
+    new npc_demon_89276();
+    new go_soul_gem239338();
+    new go_soul_gem239332();
+    new go_soul_gem237017();
+    new npc_demon_89673();
     RegisterCreatureAI(npc_quest_1970197);
     RegisterCreatureAI(npc_quest_107242);
     RegisterCreatureAI(npc_quest_107241);

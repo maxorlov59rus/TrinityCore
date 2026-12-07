@@ -17,6 +17,11 @@
 #ifndef DEF_HALLS_OF_VALOR_H
 #define DEF_HALLS_OF_VALOR_H
 
+#include "CreatureAIImpl.h"
+
+#define DataHeader "HallsOfValor"
+#define HOVScriptName "instance_halls_of_valor"
+
 enum DataTypes
 {
     DATA_HYMDALL,
@@ -80,7 +85,7 @@ enum Actions
     ACTION_CAN_JOIN_COMBAT,
 };
 
-enum SpellVisualKit
+enum HallsOfValorSpellVisualKits
 {
     SPELL_VISUAL_KIT_VALHALLA_ENTRANCE_FIELD_ETERNAL_HUNT = 62761,
     SPELL_VISUAL_KIT_VALHALLA_EXIT_FIELD_ETERNAL_HUNT     = 82068,

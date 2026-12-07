@@ -60,12 +60,12 @@ struct boss_the_manastorms : public BossAI
         }
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         switch (me->GetEntry())
         {
         case NPC_MILLHOUSE_MANASTORM:
-            _EnterCombat();
+            _JustEngagedWith(who);
             events.ScheduleEvent(SPELL_FROSTBOLT, 1s);
             events.ScheduleEvent(SPELL_SUMMON_POWER_CRYSTAL, 3s);
             events.ScheduleEvent(SPELL_ECHO_FINGER_LASER_MARK, 5s);
@@ -75,7 +75,7 @@ struct boss_the_manastorms : public BossAI
             break;
 
         case NPC_MILLIFICENT_MANASTORM:
-            _EnterCombat();
+            _JustEngagedWith(who);
             events.ScheduleEvent(SPELL_THROW_BUZZ_SAW, 3s);
             events.ScheduleEvent(SPELL_SUMMON_EXPERIMENTAL_SQUIRREL_BOMB, 5s);
             if (Creature* millhouse = me->FindNearestCreature(NPC_MILLHOUSE_MANASTORM, 100.0f, true))
@@ -89,7 +89,7 @@ struct boss_the_manastorms : public BossAI
         switch (eventId)
         {
         case SPELL_FROSTBOLT:
-            DoCastRandom(SPELL_FROSTBOLT, 100.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_FROSTBOLT, false);
             events.Repeat(3s);
             break;
 
@@ -123,12 +123,12 @@ struct boss_the_manastorms : public BossAI
             break;
 
         case SPELL_THROW_BUZZ_SAW:
-            DoCastRandom(SPELL_THROW_BUZZ_SAW, 100.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_THROW_BUZZ_SAW, false);
             events.Repeat(18s, 20s);
             break;
 
         case SPELL_SHADOWFURY:
-            DoCastRandom(SPELL_SHADOWFURY, 100.0f, false);
+            me->CastSpell(SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true), SPELL_SHADOWFURY, false);
             events.Repeat(35s);
             break;
         }

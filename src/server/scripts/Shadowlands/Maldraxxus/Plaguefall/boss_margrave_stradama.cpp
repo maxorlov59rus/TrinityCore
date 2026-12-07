@@ -42,8 +42,8 @@ struct boss_margrave_stradama : public BossAI
     boss_margrave_stradama(Creature* creature) : BossAI(creature, DATA_MARGRAGE_STRADAMA) { }
 
 private:
-    bool hp66;
-    bool hp33;
+    bool hp66 = false;
+    bool hp33 = false;
 
     void Reset() override
     {
@@ -53,9 +53,9 @@ private:
         me->SetMaxPower(POWER_MANA, 100);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         me->SummonCreature(NPC_MALIGNANT_SPAWN, me->GetRandomNearPosition(15.0f), TEMPSUMMON_MANUAL_DESPAWN);
         events.ScheduleEvent(SPELL_INFECTION_RAIN, 15s);
@@ -71,7 +71,7 @@ private:
             break;
 
         case EVENT_PLAGUE_CRASH_END:            
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+            me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE));
             me->SetReactState(REACT_AGGRESSIVE);
             me->SummonCreature(NPC_MALIGNANT_SPAWN, me->GetRandomNearPosition(15.0f), TEMPSUMMON_MANUAL_DESPAWN);
             events.ScheduleEvent(SPELL_INFECTION_RAIN, 15s);
@@ -79,14 +79,14 @@ private:
         }
     }
 
-    void DamageTaken(Unit* done_by, uint32& damage) override
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType damageType, SpellInfo const* spellInfo = nullptr) override
     {
         if (me->HealthBelowPct(66) && !hp66)
         {
             hp66 = true;
             me->SetReactState(REACT_PASSIVE);
             events.Reset();
-            me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+            me->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE));
 
             std::list<Creature*> teleportStalkerList;
             me->GetCreatureListWithEntryInGrid(teleportStalkerList, NPC_TELEPORT_STALKER, 50.0f);
@@ -102,10 +102,10 @@ private:
         }
         if (me->HealthBelowPct(33) && !hp33)
         {
-            hp66 = true;
+            hp33 = true;
             me->SetReactState(REACT_PASSIVE);
             events.Reset();
-            me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+            me->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE));
 
             std::list<Creature*> teleportStalkerList;
             me->GetCreatureListWithEntryInGrid(teleportStalkerList, NPC_TELEPORT_STALKER, 50.0f);

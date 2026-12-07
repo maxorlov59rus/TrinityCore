@@ -47,9 +47,9 @@ struct boss_domina_venomblade : public BossAI
         BossAI::Reset();
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         Talk(0);
         events.ScheduleEvent(SPELL_BROOD_ASSASINS, 1s);
         events.ScheduleEvent(SPELL_SHADOW_AMBUSH_MARK, 5s);
@@ -62,7 +62,7 @@ struct boss_domina_venomblade : public BossAI
         case NPC_BROOD_ASSASIN:
             summon->SetFaction(14);
             summon->SetLevel(60);
-            summon->AddAura(SPELL_SHROUD_WEB_DECREASE_SPEED);
+            summon->AddAura(SPELL_SHROUD_WEB_DECREASE_SPEED, summon);
             SetCombatMovement(false);
             break;
         }
@@ -89,14 +89,13 @@ struct boss_domina_venomblade : public BossAI
                 me->AddAura(SPELL_SHADOW_AMBUSH_MARK, target);
                 me->m_Events.AddEventAtOffset([this, target]()
                 {
-                {
                     if (!target)
                         return;
 
                     Position targetPos = target->GetPosition();
                     me->NearTeleportTo(targetPos);
                     me->CastSpell(targetPos, SPELL_SHADOW_AMBUSH_DAMAGE, true);
-                }, Milliseconds(5100));
+                }, 5100ms);
             }
             events.Repeat(20s, 25s);
             break;

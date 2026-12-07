@@ -78,12 +78,12 @@ public:
             Talk(SAY_AGGRO);
             _EnterCombat();
 
-            events.RescheduleEvent(EVENT_VENOM_SPRAY, 3000);
-            events.RescheduleEvent(EVENT_WEB_GRAB, 14000);
-            events.RescheduleEvent(EVENT_PHASE_SPIDER, 15000);
+            events.RescheduleEvent(EVENT_VENOM_SPRAY, 3000ms);
+            events.RescheduleEvent(EVENT_WEB_GRAB, 14000ms);
+            events.RescheduleEvent(EVENT_PHASE_SPIDER, 15000ms);
 
             if (GetDifficultyID() != DIFFICULTY_NORMAL)
-                events.RescheduleEvent(EVENT_TOXIC_BLOOD, 10000);
+                events.RescheduleEvent(EVENT_TOXIC_BLOOD, 10000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -126,21 +126,21 @@ public:
                 switch (eventId)
                 {
                     case EVENT_VENOM_SPRAY:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 35.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 35.0f, true))
                             DoCast(target, SPELL_VENOM_SPRAY);
-                        events.RescheduleEvent(EVENT_VENOM_SPRAY, 27000);
+                        events.RescheduleEvent(EVENT_VENOM_SPRAY, 27000ms);
                         break;
                     case EVENT_WEB_GRAB:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_FARTHEST, 0, 50.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Farthest, 0, 50.0f, true))
                             DoCast(target, SPELL_WEB_GRAB);
-                        events.RescheduleEvent(EVENT_WEB_GRAB, 27000);
-                        events.RescheduleEvent(EVENT_FEL_DETONATION, 500);
+                        events.RescheduleEvent(EVENT_WEB_GRAB, 27000ms);
+                        events.RescheduleEvent(EVENT_FEL_DETONATION, 500ms);
                         break;
                     case EVENT_FEL_DETONATION:
                         DoCast(SPELL_FEL_DETONATION);
                         break;
                     case EVENT_PHASE_SPIDER:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 60.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 60.0f, true))
                         {
                             Position pos;
                             target->GetRandomNearPosition(pos, 5.0f);
@@ -148,13 +148,13 @@ public:
                         }
                         break;
                     case EVENT_TOXIC_BLOOD:
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 40.0f, true))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 40.0f, true))
                             DoCast(target, SPELL_TOXIC_BLOOD);
-                        events.RescheduleEvent(EVENT_TOXIC_BLOOD, 10000);
+                        events.RescheduleEvent(EVENT_TOXIC_BLOOD, 10000ms);
                         break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -175,7 +175,7 @@ public:
         npc_saelorn_phase_spiderAI(Creature* creature) : ScriptedAI(creature)
         {
             me->SetReactState(REACT_PASSIVE);
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetSpeed(MOVE_RUN, 0.8f);
             me->SetSpeed(MOVE_WALK, 0.8f);
         }
@@ -186,13 +186,13 @@ public:
 
         void IsSummonedBy(Unit* summoner) override
         {
-            events.RescheduleEvent(EVENT_1, 2000);
-            events.RescheduleEvent(EVENT_2, 2500);
+            events.RescheduleEvent(EVENT_1, 2000ms);
+            events.RescheduleEvent(EVENT_2, 2500ms);
         }
 
         bool checkPlayers()
         {
-            std::list<HostileReference*> threatList = me->getThreatManager().getThreatList();
+            std::list<HostileReference*> threatList = me->GetThreatManager().getThreatList();
             if (threatList.size() > 1)
                 return true;
 
@@ -201,7 +201,7 @@ public:
 
         void UpdateAI(uint32 diff) override
         {
-            if (!UpdateVictim() && me->isInCombat())
+            if (!UpdateVictim() && me->IsInCombat())
                 return;
 
             events.Update(diff);
@@ -216,22 +216,22 @@ public:
                             if (Unit* summoner = me->GetAnyOwner())
                             {
                                 me->StopAttack();
-                                if (Unit* target = summoner->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, checkPlayers(), 60.0f, true, -SPELL_CREEPING_SLAUGHTER))
+                                if (Unit* target = summoner->GetAI()->SelectTarget(SelectTargetMethod::Random, checkPlayers(), 60.0f, true, -SPELL_CREEPING_SLAUGHTER))
                                 {
                                     DoCast(target, SPELL_CREEPING_SLAUGHTER, true);
                                     AttackStart(target);
                                 }
-                                else if (Unit* target2 = summoner->GetAI()->SelectTarget(SELECT_TARGET_RANDOM, checkPlayers(), 60.0f, true))
+                                else if (Unit* target2 = summoner->GetAI()->SelectTarget(SelectTargetMethod::Random, checkPlayers(), 60.0f, true))
                                     AttackStart(target2);
                             }
-                        events.RescheduleEvent(EVENT_1, 16000);
+                        events.RescheduleEvent(EVENT_1, 16000ms);
                         break;
                     }
                     case EVENT_2:
                     {
                         if (me->HasUnitState(UNIT_STATE_CASTING))
                             me->ClearUnitState(UNIT_STATE_CASTING);
-                        if (Unit* target = me->getVictim())
+                        if (Unit* target = me->GetVictim())
                         {
                             if (target->isInFront(me))
                             {
@@ -244,14 +244,14 @@ public:
                                     me->ClearUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED);
                             }
                         }
-                        else if (!me->getVictim() || !me->getVictim()->isAlive())
-                            events.RescheduleEvent(EVENT_1, 1000);
-                        events.RescheduleEvent(EVENT_2, 500);
+                        else if (!me->GetVictim() || !me->GetVictim()->IsAlive())
+                            events.RescheduleEvent(EVENT_1, 1000ms);
+                        events.RescheduleEvent(EVENT_2, 500ms);
                         break;
                     }
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

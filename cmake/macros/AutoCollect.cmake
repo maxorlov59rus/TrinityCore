@@ -31,8 +31,22 @@ function(CollectAndAddSourceFiles target_name current_dir)
   list(FIND arg_EXCLUDE "${current_dir}" IS_EXCLUDED)
   if(IS_EXCLUDED EQUAL -1)
     cmake_path(RELATIVE_PATH current_dir BASE_DIRECTORY "${arg_BASE_DIR}" OUTPUT_VARIABLE fileset_name)
-    # normalize file set name
-    string(REGEX REPLACE "[./\\]" "_" fileset_name "${fileset_name}")
+    # normalize file set name: letters, digits and underscores only,
+    # must not start with a capital letter or with an underscore
+    string(REGEX REPLACE "[^A-Za-z0-9]+" "_" fileset_name "${fileset_name}")
+    string(REGEX REPLACE "^_+" "" fileset_name "${fileset_name}")
+    string(REGEX REPLACE "_+$" "" fileset_name "${fileset_name}")
+    if(fileset_name STREQUAL "")
+      set(fileset_name "root")
+    endif()
+    string(SUBSTRING "${fileset_name}" 0 1 fileset_first)
+    string(TOUPPER "${fileset_first}" fileset_first_upper)
+    if(fileset_first STREQUAL fileset_first_upper)
+      string(TOLOWER "${fileset_first}" fileset_first)
+      string(SUBSTRING "${fileset_name}" 1 -1 fileset_rest)
+      string(APPEND fileset_first "${fileset_rest}")
+      set(fileset_name "${fileset_first}")
+    endif()
 
     file(GLOB private_source_files
       ${current_dir}/*.c

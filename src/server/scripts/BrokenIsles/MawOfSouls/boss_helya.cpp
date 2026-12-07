@@ -14,7 +14,23 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "Containers.h"
+#include "CreatureAI.h"
+#include "CreatureAIImpl.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "ScriptedCreature.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "SpellScript.h"
+#include "SharedDefines.h"
+#include "TemporarySummon.h"
 #include "maw_of_souls.h"
+#include <cmath>
 
 enum Says
 {
@@ -95,6 +111,16 @@ enum eEvents
     EVENT_BIND                      = 5,
 };
 
+enum eComponentEvents
+{
+    EVENT_1                         = 1,
+    EVENT_2                         = 2,
+    EVENT_3                         = 3,
+    EVENT_4                         = 4,
+    EVENT_5                         = 5,
+    EVENT_6                         = 6,
+};
+
 enum eVisualKits
 {
     VISUAL_KIT_1                    = 60920, //30:14 - visual spawn
@@ -117,6 +143,62 @@ enum eMisk
 {
     DATA_POOL_ACTIVE                = 0,
     DATA_POOL_IDX
+};
+
+// Local-only extension of the encounter types (not present in maw_of_souls.h)
+enum eMawDataTypes
+{
+    DATA_SKJAL                      = 10, // TODO verify id, discrete value not colliding with 0,1,2
+};
+
+enum eShipData
+{
+    DATA_SHIP                       = 3, // TODO verify id
+};
+
+enum eActions
+{
+    ACTION_1                        = 1,
+    ACTION_2                        = 2,
+    ACTION_3                        = 3,
+};
+
+enum eShipStates
+{
+    STATE_REBUILDING                = 0,
+    STATE_DESTROY                   = 1,
+};
+
+enum eHelyaNpcIds
+{
+    NPC_GRASPING_TENTACLE_1         = 98363,
+    NPC_GRASPING_TENTACLE_2         = 100362,
+    NPC_GRASPING_TENTACLE_3         = 100360,
+    NPC_GRASPING_TENTACLE_4         = 100354,
+    NPC_DESTRUCTOR_TENTACLE         = 99801,
+    NPC_PIERCING_TENTACLE           = 98696,  // TODO verify id
+    NPC_SWIRLING_POOL_VEH           = 97099,
+    NPC_SWIRLING_POOL_TRIG          = 97098,  // TODO verify id
+    NPC_HELARJAR_CHAMPION           = 97097,
+    NPC_SEACURSED_SWIFTBLADE        = 98919,
+    NPC_HELARJAR_MISTCALLER         = 99033,
+    NPC_SEACURSED_MISTMENDER        = 97365,
+    NPC_SEACURSED_SOULKEEPER        = 97200,
+};
+
+enum eHelyaGoIds
+{
+    GO_SWIRLING_POOL_1              = 254471, // TODO verify id
+    GO_SWIRLING_POOL_2              = 254472, // TODO verify id
+    GO_SWIRLING_POOL_3              = 254473, // TODO verify id
+    GO_SWIRLING_POOL_4              = 254474, // TODO verify id
+    GO_SWIRLING_POOL_5              = 254475, // TODO verify id
+    GO_SWIRLING_POOL_6              = 254476, // TODO verify id
+    GO_SWIRLING_POOL_7              = 254477, // TODO verify id
+    GO_SWIRLING_POOL_8              = 254478, // TODO verify id
+    GO_SWIRLING_POOL_9              = 254479, // TODO verify id
+    GO_SWIRLING_POOL_10             = 254480, // TODO verify id
+    GO_SWIRLING_POOL_11             = 254481, // TODO verify id
 };
 
 std::vector<std::pair<uint32, Position>> graspingPos =
@@ -290,7 +372,8 @@ struct boss_helya : public BossAI
         healthSay = healthSwitch + 3;
         piercingTentacleTimer = 8000;
         UpdateShipState(STATE_REBUILDING);
-        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
         me->SetReactState(REACT_AGGRESSIVE);
 
         std::list<Creature*> poolList;
@@ -302,7 +385,12 @@ struct boss_helya : public BossAI
 
         graspingRand = {0, 1, 2, 3, 4, 5};
         poolRandList = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-        Trinity::Containers::RandomResizeList(poolRandList, 3);
+        {
+            std::vector<uint8> tmp(poolRandList.begin(), poolRandList.end());
+            Trinity::Containers::RandomShuffle(tmp);
+            tmp.resize(3);
+            poolRandList.assign(tmp.begin(), tmp.end());
+        }
         poolSaveMap.clear();
         poolGUID.clear();
 
@@ -321,52 +409,49 @@ struct boss_helya : public BossAI
         }
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         Talk(SAY_AGGRO);
-        _EnterCombat();
-        events.RescheduleEvent(EVENT_TAINT_SEA, 0);
-        events.RescheduleEvent(EVENT_SUM_DESTRUCTOR_TENTACLE, 26000);
-        events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, piercingTentacleTimer);
+        _JustEngagedWith(who);
+        events.RescheduleEvent(EVENT_TAINT_SEA, 0ms);
+        events.RescheduleEvent(EVENT_SUM_DESTRUCTOR_TENTACLE, 26000ms);
+        events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, Milliseconds(piercingTentacleTimer));
 
-        if (GetDifficultyID() != DIFFICULTY_NORMAL)
-            events.RescheduleEvent(EVENT_BRACKWATER_BARRAGE, 15000);
+        if (!IsNormal())
+            events.RescheduleEvent(EVENT_BRACKWATER_BARRAGE, 15000ms);
         else
-            events.RescheduleEvent(EVENT_TORRENT, 3000);
+            events.RescheduleEvent(EVENT_TORRENT, 3000ms);
 
         std::list<Creature*> tentacleList;
         GetCreatureListWithEntryInGrid(tentacleList, me, 99801, 200.0f); //DESTRUCTOR_TENTACLE
         GetCreatureListWithEntryInGrid(tentacleList, me, 98363, 200.0f); //NPC_GRASPING_TENTACLE_1
         GetCreatureListWithEntryInGrid(tentacleList, me, 100362, 200.0f); //NPC_GRASPING_TENTACLE_2
         for (auto tentacle : tentacleList)
-            if (!tentacle->isInCombat())
-                tentacle->AI()->DoZoneInCombat(tentacle, 150.0f);
+            if (!tentacle->IsInCombat())
+                tentacle->AI()->DoZoneInCombat();
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
         me->NearTeleportTo(me->GetHomePosition());
     }
 
     void MoveInLineOfSight(Unit* who) override
     {
-        if (!who->IsPlayer() || who->ToPlayer()->isGameMaster())
+        if (!who->IsPlayer() || who->ToPlayer()->IsGameMaster())
             return;
 
-        if (!sWorld->getBoolConfig(CONFIG_IS_TEST_SERVER))
-        {
-            if (instance->GetBossState(DATA_YMIRON) != DONE || instance->GetBossState(DATA_HARBARON) != DONE || instance->GetBossState(DATA_SKJAL) != DONE)
-                return;
-        }
+        if (instance->GetBossState(DATA_YMIRON) != DONE || instance->GetBossState(DATA_HARBARON) != DONE || instance->GetBossState(DATA_SKJAL) != DONE)
+            return;
 
         if (me->GetDistance(who) < 140.0f && !introSpawn)
         {
             introSpawn = true;
             eventDelay = true;
-            me->RemoveStandStateFlags(UNIT_STAND_STATE_SUBMERGED);
-            me->SendPlaySpellVisualKit(0, VISUAL_KIT_1);
-            AddDelayedEvent(5000, [=]() -> void { eventDelay = false; });
+            me->SetStandState(UNIT_STAND_STATE_STAND);
+            me->SendPlaySpellVisualKit(VISUAL_KIT_1, 4, 2000);
+            scheduler.Schedule(5s, [this](TaskContext const& /*task*/) { eventDelay = false; });
             return;
         }
 
@@ -374,8 +459,8 @@ struct boss_helya : public BossAI
         {
             introEvent = true;
             Talk(SAY_INTRO); //You ALL will regret trespassing in my realm.
-            me->SendPlaySpellVisualKit(0, VISUAL_KIT_2);
-            events.RescheduleEvent(EVENT_INTRO, 5000);
+            me->SendPlaySpellVisualKit(VISUAL_KIT_2, 4, 2000);
+            events.RescheduleEvent(EVENT_INTRO, 5000ms);
         }
     }
 
@@ -436,7 +521,7 @@ struct boss_helya : public BossAI
                     for (uint32 entry : {NPC_DESTRUCTOR_TENTACLE, NPC_GRASPING_TENTACLE_1, NPC_GRASPING_TENTACLE_2, NPC_GRASPING_TENTACLE_3, NPC_GRASPING_TENTACLE_4})
                         summons.DespawnEntry(entry);
                     events.Reset();
-                    events.RescheduleEvent(EVENT_P1_SUBMERGED_START, 1000);
+                    events.RescheduleEvent(EVENT_P1_SUBMERGED_START, 1000ms);
                     Talk(SAY_87);
                 }
                 else if (tentacleDiedCound < 6)
@@ -448,7 +533,7 @@ struct boss_helya : public BossAI
                         poolSaveMap.erase(summon->GetGUID());
                     }
                     else
-                        me->AddDelayedCombat(5000, [this]() -> void { SummonGrasping(); });
+                        scheduler.Schedule(5s, [this](TaskContext const& /*task*/) { SummonGrasping(); });
                 }
                 break;
             }
@@ -487,37 +572,32 @@ struct boss_helya : public BossAI
                 pGo->SetDestructibleState(GO_DESTRUCTIBLE_REBUILDING, nullptr, true);
             }
 
-            instance->instance->ApplyOnEveryPlayer([&](Player* player)
+            instance->instance->DoOnPlayers([&](Player* player)
             {
-                if (player->CanContact())
-                    pGo->SendUpdateToPlayer(player);
+                pGo->SendUpdateToPlayer(player);
             });
         }
     }
 
     bool CheckAura()
     {
-        auto const& players = me->GetMap()->GetPlayers();
         uint32 size = 0;
-        if (!players.isEmpty())
+        bool allHaveAura = true;
+        for (auto const& ref : me->GetMap()->GetPlayers())
         {
-            size = players.getSize();
-            if (size < 5)
-                return false;
-
-            for (auto const& itr : players)
+            ++size;
+            if (Player* player = ref.GetSource())
             {
-                if (auto player = itr.getSource())
-                {
-                    if (!player->HasAura(213413))
-                        return false;
-                }
+                if (!player->HasAura(213413))
+                    allHaveAura = false;
             }
         }
-        return true;
+        if (size < 5)
+            return false;
+        return allHaveAura;
     }
 
-    bool GetObjectData(ObjectGuid const& guid) override
+    bool GetObjectData(ObjectGuid const& guid)
     {
         bool find = false;
 
@@ -531,32 +611,32 @@ struct boss_helya : public BossAI
         return find;
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (me->HealthBelowPct(71) && !encounterComplete)
         {
             encounterComplete = true;
-            me->StopAttack();
+            me->AttackStop();
             Talk(SAY_DEATH);
             _JustDied();
-            instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, 1824);
+            instance->DoUpdateCriteria(CriteriaType::DefeatDungeonEncounter, 1824);
 
             // for quest need "kill"
-            instance->instance->ApplyOnEveryPlayer([&](Player* player)
+            instance->instance->DoOnPlayers([&](Player* player)
             {
                 player->KilledMonsterCredit(me->GetEntry());
 
                 if (CheckAura())
                 {
-                    if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
-                        instance->DoUpdateAchievementCriteria(CRITERIA_TYPE_BE_SPELL_TARGET, 213415);
+                    if (IsMythic() || IsMythicPlus())
+                        instance->DoUpdateCriteria(CriteriaType::BeSpellTarget, 213415, 0, player);
                 }
             });
-            me->DespawnOrUnsummon(100);
+            me->DespawnOrUnsummon(100ms);
         }
     }
 
-    void SpellHit(Unit* caster, const SpellInfo* spell) override
+    void SpellHit(WorldObject* caster, const SpellInfo* spell) override
     {
         if (spell->Id == SPELL_BRACKWATER_BARRAGE)
         {
@@ -567,13 +647,13 @@ struct boss_helya : public BossAI
             {
                 ++count;
             
-                AddDelayedEvent(50 * count, [this, pos]() -> void
+                scheduler.Schedule(Milliseconds(50 * count), [this, pos](TaskContext const& /*task*/)
                 {
                     if (me)
-                        me->SendSpellCreateVisual(sSpellMgr->GetSpellInfo(SPELL_BRACKWATER_BARRAGE_DMG), &pos, nullptr, 1, !BWrand ? VISUAL_BW_MIS_LEFT : VISUAL_BW_MIS_RIGHT);
+                        me->SendPlaySpellVisual(pos, !BWrand ? VISUAL_BW_MIS_LEFT : VISUAL_BW_MIS_RIGHT, 0, 0, 1.0f);
                 });
             
-                AddDelayedEvent(50 * count + 1200, [this, pos]() -> void
+                scheduler.Schedule(Milliseconds(50 * count + 1200), [this, pos](TaskContext const& /*task*/)
                 {
                     if (me)
                         me->CastSpell(pos, SPELL_BRACKWATER_BARRAGE_DMG, true);
@@ -582,10 +662,11 @@ struct boss_helya : public BossAI
         }
     }
 
-    void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+    void SpellHitTarget(WorldObject* target, const SpellInfo* spell) override
     {
         if (spell->Id == SPELL_SMASH)
-            target->GetMotionMaster()->MoveJump(smashPos[urand(0,4)], 30.0f, 10.0f);
+            if (Unit* targetUnit = target->ToUnit())
+                targetUnit->GetMotionMaster()->MoveJump(EVENT_JUMP, smashPos[urand(0, 4)], 30.0f, 10.0f);
     }
 
     void ChangePoolState(GOState state)
@@ -595,7 +676,7 @@ struct boss_helya : public BossAI
             {
                 go->SetGoState(state);
                 if (i > 0 && i < 5)
-                    go->SetAnimKitId(0);
+                    go->SetAnimKitId(0, false);
             }
     }
 
@@ -605,14 +686,14 @@ struct boss_helya : public BossAI
 
         for (auto guid : poolGUID)
         {
-            if (auto pool = Creature::GetCreature(*me, guid))
+            if (auto pool = ObjectAccessor::GetCreature(*me, guid))
             {
                 if (pool->AI()->GetData(DATA_POOL_IDX) < 4)
                 {
                     if (closeOldPull)
                     {
-                        if (auto pool = Creature::GetCreature(*me, guid))
-                            pool->AI()->DoAction(ACTION_3);
+                        if (auto pool2 = ObjectAccessor::GetCreature(*me, guid))
+                            pool2->AI()->DoAction(ACTION_3);
                     }
                     continue;
                 }
@@ -627,10 +708,16 @@ struct boss_helya : public BossAI
         if (tempGuid.empty())
             return;
 
-        Trinity::Containers::RandomResizeList(tempGuid, 1);
+        {
+            std::vector<ObjectGuid> tmp(tempGuid.begin(), tempGuid.end());
+            Trinity::Containers::RandomShuffle(tmp);
+            tmp.resize(1);
+            tempGuid.assign(tmp.begin(), tmp.end());
+        }
 
-        if (auto guid = tempGuid.front())
-            if (auto pool = Creature::GetCreature(*me, guid))
+        ObjectGuid guid = tempGuid.front();
+        if (!guid.IsEmpty())
+            if (auto pool = ObjectAccessor::GetCreature(*me, guid))
                 pool->AI()->DoAction(ACTION_1);
     }
 
@@ -640,7 +727,7 @@ struct boss_helya : public BossAI
 
         for (auto guid : poolGUID)
         {
-            if (auto pool = Creature::GetCreature(*me, guid))
+            if (auto pool = ObjectAccessor::GetCreature(*me, guid))
             {
                 if (!pool->AI()->GetData(DATA_POOL_ACTIVE))
                     continue;
@@ -649,12 +736,12 @@ struct boss_helya : public BossAI
                 if (pool->AI()->GetData(DATA_POOL_IDX) > 3)
                     poolRandList.push_back(index);
             }
-        };
+        }
     }
 
     void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim() && me->isInCombat())
+        if (!UpdateVictim() && me->IsInCombat())
             return;
 
         events.Update(diff);
@@ -667,28 +754,28 @@ struct boss_helya : public BossAI
             switch (eventId)
             {
                 case EVENT_INTRO:
-                    me->SendPlaySpellVisualKit(0, VISUAL_KIT_3);
-                    DoCast(me, SPELL_SOULLESS_SCREAM, true);
-                    DoCast(me, SPELL_INTERFERE_TARGETTING, true);
+                    me->SendPlaySpellVisualKit(VISUAL_KIT_3, 4, 2000);
+                    DoCastSelf(SPELL_SOULLESS_SCREAM, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
+                    DoCastSelf(SPELL_INTERFERE_TARGETTING, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
                     SummonGrasping(true);
                     SummonDestructor(true);
                     break;
                 case EVENT_TAINT_SEA:
                     DoCast(SPELL_TAINT_OF_THE_SEA);
-                    events.RescheduleEvent(EVENT_TAINT_SEA, 12000);
+                    events.RescheduleEvent(EVENT_TAINT_SEA, 12000ms);
                     Talk(SAY_TAINT_SEA);
                     break;
                 case EVENT_TORRENT:
                     DoCast(SPELL_TORRENT);
-                    events.RescheduleEvent(EVENT_TORRENT, 5000);
+                    events.RescheduleEvent(EVENT_TORRENT, 5000ms);
                     break;
                 case EVENT_TORRENT_2: //Second Phase
                     DoCast(SPELL_TORRENT_2);
-                    events.RescheduleEvent(EVENT_TORRENT_2, 8000);
+                    events.RescheduleEvent(EVENT_TORRENT_2, 8000ms);
                     break;
                 case EVENT_SUM_DESTRUCTOR_TENTACLE:
                     SummonDestructor();
-                    events.RescheduleEvent(EVENT_SUM_DESTRUCTOR_TENTACLE, 26000);
+                    events.RescheduleEvent(EVENT_SUM_DESTRUCTOR_TENTACLE, 26000ms);
                     break;
                 case EVENT_SUM_PIERCING_TENTACLE:
                 {
@@ -703,10 +790,10 @@ struct boss_helya : public BossAI
                             poolRandList.pop_front();
                             poolRandList.push_back(idx);
                         }
-                        if (auto pool = Creature::GetCreature(*me, poolGUID[idx]))
-                            pool->AI()->DoAction(ACTION_1);
+                        if (ObjectAccessor::GetCreature(*me, poolGUID[idx]))
+                            ObjectAccessor::GetCreature(*me, poolGUID[idx])->AI()->DoAction(ACTION_1);
                     }
-                    events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, piercingTentacleTimer);
+                    events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, Milliseconds(piercingTentacleTimer));
                     break;
                 }
                 case EVENT_P1_SUBMERGED_START:
@@ -714,52 +801,67 @@ struct boss_helya : public BossAI
                     me->InterruptNonMeleeSpells(false);
                     me->CastSpell(me, SPELL_SUBMERGED, true);
                     Talk(SAY_PHASE2);
-                    events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, piercingTentacleTimer = 2000);
-                    events.RescheduleEvent(EVENT_P1_SUBMERGED_END, 15000);
+                    piercingTentacleTimer = 2000;
+                    events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, Milliseconds(piercingTentacleTimer));
+                    events.RescheduleEvent(EVENT_P1_SUBMERGED_END, 15000ms);
                     break;
                 case EVENT_P1_SUBMERGED_END:
                     submerged = false;
                     OpenNewPool(true);
-                    DoTeleportTo(2933.5f, 961.79f, 512.38f, 4.71f);
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                    me->RemoveFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_PREVENT_SELECT_NPC);
-                    DoCast(me, SPELL_TRANSFORM, true);
-                    DoCast(me, SPELL_SMASH, true);
+                    me->NearTeleportTo(2933.5f, 961.79f, 512.38f, 4.71f);
+                    me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                    me->RemoveUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->RemoveUnitFlag2(UNIT_FLAG2_UNTARGETABLE_BY_CLIENT);
+                    DoCastSelf(SPELL_TRANSFORM, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
+                    DoCastSelf(SPELL_SMASH, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
                     UpdateShipState(STATE_DESTROY);
                     events.CancelEvent(EVENT_SUM_PIERCING_TENTACLE);
-                    events.RescheduleEvent(EVENT_ACTION_SWIRLING_POOL, 1000);
-                    events.RescheduleEvent(EVENT_WING_BUFFET, 10000);
-                    events.RescheduleEvent(EVENT_TORRENT_2, 16000);
-                    events.RescheduleEvent(EVENT_CORRUPTED_BELLOW, 15000);
-                    events.RescheduleEvent(EVENT_P2_SUBMERGED_START, 70000);
+                    events.RescheduleEvent(EVENT_ACTION_SWIRLING_POOL, 1000ms);
+                    events.RescheduleEvent(EVENT_WING_BUFFET, 10000ms);
+                    events.RescheduleEvent(EVENT_TORRENT_2, 16000ms);
+                    events.RescheduleEvent(EVENT_CORRUPTED_BELLOW, 15000ms);
+                    events.RescheduleEvent(EVENT_P2_SUBMERGED_START, 70000ms);
                     break;
                 case EVENT_P2_SUBMERGED_START: //In Phase 2
                     submerged = true;
                     me->InterruptNonMeleeSpells(false);
                     me->CastSpell(me, SPELL_SUBMERGED, true);
-                    me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                    me->SetFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_PREVENT_SELECT_NPC);
+                    me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                    me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->SetUnitFlag2(UNIT_FLAG2_UNTARGETABLE_BY_CLIENT);
                     OpenNewPool();
                     CheckActivePool();
-                    Trinity::Containers::RandomShuffleList(poolRandList);
+                    {
+                        std::vector<uint8> tmp(poolRandList.begin(), poolRandList.end());
+                        Trinity::Containers::RandomShuffle(tmp);
+                        poolRandList.assign(tmp.begin(), tmp.end());
+                    }
                     Talk(SAY_SUBMERGED_2);
                     events.Reset();
-                    events.RescheduleEvent(EVENT_P2_SUBMERGED_END, 15000);
-                    events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, piercingTentacleTimer);
+                    events.RescheduleEvent(EVENT_P2_SUBMERGED_END, 15000ms);
+                    events.RescheduleEvent(EVENT_SUM_PIERCING_TENTACLE, Milliseconds(piercingTentacleTimer));
                     break;
                 case EVENT_P2_SUBMERGED_END: //In Phase 2
                     submerged = false;
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                    me->RemoveFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_PREVENT_SELECT_NPC);
+                    me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                    me->RemoveUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->RemoveUnitFlag2(UNIT_FLAG2_UNTARGETABLE_BY_CLIENT);
                     events.CancelEvent(EVENT_SUM_PIERCING_TENTACLE);
-                    events.RescheduleEvent(EVENT_ACTION_SWIRLING_POOL, 1000);
-                    events.RescheduleEvent(EVENT_WING_BUFFET, 10000);
-                    events.RescheduleEvent(EVENT_TORRENT_2, 14000);
-                    events.RescheduleEvent(EVENT_CORRUPTED_BELLOW, 16000);
-                    events.RescheduleEvent(EVENT_P2_SUBMERGED_START, 70000);
+                    events.RescheduleEvent(EVENT_ACTION_SWIRLING_POOL, 1000ms);
+                    events.RescheduleEvent(EVENT_WING_BUFFET, 10000ms);
+                    events.RescheduleEvent(EVENT_TORRENT_2, 14000ms);
+                    events.RescheduleEvent(EVENT_CORRUPTED_BELLOW, 16000ms);
+                    events.RescheduleEvent(EVENT_P2_SUBMERGED_START, 70000ms);
                     break;
                 case EVENT_WING_BUFFET:
-                    if (auto target = me->FindNearestPlayer(50))
+                {
+                    std::list<Player*> players;
+                    GetPlayerListInGrid(players, me, 50.0f);
+                    Player* target = nullptr;
+                    for (Player* p : players)
+                        if (!target || me->GetDistance(p) < me->GetDistance(target))
+                            target = p;
+                    if (target)
                     {
                         if (!me->IsWithinMeleeRange(target))
                         {
@@ -767,8 +869,9 @@ struct boss_helya : public BossAI
                             me->CastSpell(me, SPELL_WING_BUFFET);
                         }
                     }
-                    events.RescheduleEvent(EVENT_WING_BUFFET, 2000);
+                    events.RescheduleEvent(EVENT_WING_BUFFET, 2000ms);
                     break;
+                }
                 case EVENT_ACTION_SWIRLING_POOL:
                 {
                     std::list<Creature*> poolList;
@@ -786,32 +889,35 @@ struct boss_helya : public BossAI
                     Position pos = {2934.49f, 1055.94f, 510.51f, 0.0f};
                     BWrand = urand(0, 1);
                     uint32 visualBrackwater = 0;
-                    if (GetDifficultyID() == DIFFICULTY_HEROIC)
+                    if (IsHeroic())
                         visualBrackwater = VISUAL_H_BRACKWATER_LEFT + BWrand;
-                    else if (GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE)
+                    else if (IsMythic() || IsMythicPlus())
                         visualBrackwater = VISUAL_M_BRACKWATER_LEFT + BWrand;
-                    me->SendSpellCreateVisual(sSpellMgr->GetSpellInfo(SPELL_BRACKWATER_BARRAGE), &pos, nullptr, 1, visualBrackwater);
+                    me->SendPlaySpellVisual(pos, visualBrackwater, 0, 0, 1.0f);
                     DoCast(SPELL_BRACKWATER_BARRAGE);
-                    events.RescheduleEvent(EVENT_BRACKWATER_BARRAGE, 22000);
+                    events.RescheduleEvent(EVENT_BRACKWATER_BARRAGE, 22000ms);
                     break;
                 }
                 case EVENT_CORRUPTED_BELLOW:
                 {
-                    me->StopAttack();
+                    me->AttackStop();
                     float facing[3] = {4.26f, 4.71f, 5.16f};
                     me->SetFacingTo(facing[urand(0, 2)]);
                     me->CastSpell(me, SPELL_CORRUPTED_BELLOW);
-                    events.RescheduleEvent(EVENT_CORRUPTED_BELLOW, 21000);
-                    me->AddDelayedCombat(8000, [this]() -> void
+                    events.RescheduleEvent(EVENT_CORRUPTED_BELLOW, 21000ms);
+                    scheduler.Schedule(8s, [this](TaskContext const& /*task*/)
                     {
-                        me->SetFacingTo(4.71f);
-                        me->SetReactState(REACT_AGGRESSIVE);
+                        if (me)
+                        {
+                            me->SetFacingTo(4.71f);
+                            me->SetReactState(REACT_AGGRESSIVE);
+                        }
                     });
                     break;
                 }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -830,20 +936,20 @@ struct npc_helya_tentacle : public ScriptedAI
     InstanceScript* instance;
     EventMap events;
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         switch (me->GetEntry())
         {
             case 100360: //On NPC_GRASPING_TENTACLE_3
             case 100362: //On NPC_GRASPING_TENTACLE_2
-                events.RescheduleEvent(EVENT_1, 1000);
+                events.RescheduleEvent(EVENT_1, 1000ms);
                 break;
             case 98363:  //On NPC_GRASPING_TENTACLE_1
             case 100354: //On NPC_GRASPING_TENTACLE_4
-                events.RescheduleEvent(EVENT_2, 1000);
+                events.RescheduleEvent(EVENT_2, 1000ms);
                 break;
             case NPC_PIERCING_TENTACLE:
-                events.RescheduleEvent(EVENT_3, 1000);
+                events.RescheduleEvent(EVENT_3, 1000ms);
                 return;
             default:
                 break;
@@ -851,24 +957,24 @@ struct npc_helya_tentacle : public ScriptedAI
         if (instance->GetBossState(DATA_HELYA) == IN_PROGRESS)
         {
             me->SetReactState(REACT_AGGRESSIVE);
-            DoZoneInCombat(me, 100.0f);
+            DoZoneInCombat();
         }
     }
 
-    void Reset() override {}
+    void Reset() override { }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
         if (instance && instance->GetBossState(DATA_HELYA) != IN_PROGRESS)
             if (auto helya = instance->instance->GetCreature(instance->GetGuidData(DATA_HELYA)))
-                helya->SetInCombatWithZone();
+                helya->AI()->DoZoneInCombat();
 
         switch (me->GetEntry())
         {
             case 99801: //DESTRUCTOR_TENTACLE
                 Talk(0);
-                events.RescheduleEvent(EVENT_5, 2000);
-                events.RescheduleEvent(EVENT_6, 2000);
+                events.RescheduleEvent(EVENT_5, 2000ms);
+                events.RescheduleEvent(EVENT_6, 2000ms);
                 break;
             default:
                 break;
@@ -877,13 +983,13 @@ struct npc_helya_tentacle : public ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
-        if (auto summoner = me->GetAnyOwner())
-            summoner->Kill(summoner);
+        if (auto summoner = me->GetOwner())
+            Unit::Kill(summoner, summoner);
     }
 
     void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim() && me->isInCombat())
+        if (!UpdateVictim() && me->IsInCombat())
             return;
 
         events.Update(diff);
@@ -896,49 +1002,59 @@ struct npc_helya_tentacle : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_1:
-                    DoCast(me, SPELL_GRASPING_STUN_LEFT, true);
+                    DoCastSelf(SPELL_GRASPING_STUN_LEFT, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
                     break;
                 case EVENT_2:
-                    DoCast(me, SPELL_GRASPING_STUN_RIGHT, true);
+                    DoCastSelf(SPELL_GRASPING_STUN_RIGHT, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
                     break;
                 case EVENT_3:
-                    me->CastSpell(me, SPELL_PIERCING_TENTACLE, TriggerCastFlags(TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE));
-                    events.RescheduleEvent(EVENT_4, 4000);
+                    me->CastSpell(me, SPELL_PIERCING_TENTACLE, TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE);
+                    events.RescheduleEvent(EVENT_4, 4000ms);
                     break;
                 case EVENT_4:
                     me->SetDisplayId(11686);
                     break;
                 case EVENT_5:
                 {
-                    auto target = me->FindNearestPlayer(20.0f);
+                    std::list<Player*> players;
+                    GetPlayerListInGrid(players, me, 20.0f);
+                    Player* target = nullptr;
+                    for (Player* p : players)
+                        if (!target || me->GetDistance(p) < me->GetDistance(target))
+                            target = p;
                     if (target && me->IsWithinMeleeRange(target))
-                        me->CastSpell(target, 185539, TriggerCastFlags(TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE));
+                        me->CastSpell(target, 185539, TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE);
                     else
                     {
-                        events.RescheduleEvent(EVENT_5, 3000);
+                        events.RescheduleEvent(EVENT_5, 3000ms);
                         break;
                     }
-                    events.RescheduleEvent(EVENT_5, 12000);
+                    events.RescheduleEvent(EVENT_5, 12000ms);
                     break;
                 }
                 case EVENT_6:
                 {
-                    auto target = me->FindNearestPlayer(60.0f);
+                    std::list<Player*> players;
+                    GetPlayerListInGrid(players, me, 60.0f);
+                    Player* target = nullptr;
+                    for (Player* p : players)
+                        if (!target || me->GetDistance(p) < me->GetDistance(target))
+                            target = p;
                     if (!target || !me->IsWithinMeleeRange(target))
                     {
                         if (me->GetReactState() != REACT_PASSIVE)
-                            me->StopAttack();
-                        me->CastSpell(me, 196534, TriggerCastFlags(TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE | TRIGGERED_IGNORE_CASTER_AURASTATE));
+                            me->AttackStop();
+                        me->CastSpell(me, 196534, TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE | TRIGGERED_IGNORE_CASTER_AURASTATE);
                     }
                     else
                         me->SetReactState(REACT_AGGRESSIVE);
-                    events.RescheduleEvent(EVENT_6, 2000);
+                    events.RescheduleEvent(EVENT_6, 2000ms);
                     break;
                 }
             }
         }
         if (me->GetEntry() == 99801)
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
     }
 };
 
@@ -948,14 +1064,17 @@ struct npc_helya_tentacle_veh : public ScriptedAI
     npc_helya_tentacle_veh(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
-        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+        me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
     }
 
     ObjectGuid poolGUID;
     bool createAT = false;
     uint8 index = 0;
 
-    void Reset() override {}
+    void Reset() override { }
 
     void SetData(uint32 id, uint32 value) override
     {
@@ -981,7 +1100,7 @@ struct npc_helya_tentacle_veh : public ScriptedAI
             if (auto go = me->FindNearestGameObject(swirlingGO[i], 1.0f))
             {
                 if (anim)
-                    go->SetAnimKitId(9647);
+                    go->SetAnimKitId(9647, false);
                 else
                     go->SetGoState(GO_STATE_ACTIVE);
             }
@@ -993,7 +1112,7 @@ struct npc_helya_tentacle_veh : public ScriptedAI
         {
             ActivateGo(true);
             me->RemoveAllAuras();
-            if (auto pool = Creature::GetCreature(*me, poolGUID))
+            if (auto pool = ObjectAccessor::GetCreature(*me, poolGUID))
                 pool->DespawnOrUnsummon();
             return;
         }
@@ -1001,21 +1120,21 @@ struct npc_helya_tentacle_veh : public ScriptedAI
         if (!createAT)
         {
             createAT = true;
-            DoCast(me, SPELL_SWIRLING_POOL_AT, true);
+            DoCastSelf(SPELL_SWIRLING_POOL_AT, CastSpellExtraArgs(TRIGGERED_FULL_MASK));
             ActivateGo();
         }
 
-        if (auto owner = me->GetAnyOwner())
+        if (auto owner = me->GetOwner())
         {
             if (action == ACTION_1)
-                owner->SummonCreature(NPC_PIERCING_TENTACLE, me->GetPosition(), TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 6 * IN_MILLISECONDS);
+                owner->SummonCreature(NPC_PIERCING_TENTACLE, me->GetPosition(), TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 6s);
 
             if (auto pool = owner->SummonCreature(NPC_SWIRLING_POOL_TRIG, me->GetPosition()))
                 poolGUID = pool->GetGUID();
         }
     }
 
-    void UpdateAI(uint32 diff) override {}
+    void UpdateAI(uint32 diff) override { }
 };
 
 //99803
@@ -1026,15 +1145,15 @@ struct npc_helya_destructor_tentacle_veh : public ScriptedAI
         me->SetReactState(REACT_PASSIVE);
     }
 
-    void Reset() override {}
+    void Reset() override { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         if (auto pool = me->FindNearestCreature(NPC_SWIRLING_POOL_VEH, 3.0f))
             pool->AI()->DoAction(ACTION_2);
     }
 
-    void UpdateAI(uint32 diff) override {}
+    void UpdateAI(uint32 diff) override { }
 };
 
 //99307
@@ -1051,7 +1170,9 @@ struct npc_skyal : public ScriptedAI
 
         if (instance->GetBossState(DATA_HARBARON) != DONE)
         {
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+            me->SetUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetReactState(REACT_PASSIVE);
             me->SetVisible(false);
         }
@@ -1062,9 +1183,11 @@ struct npc_skyal : public ScriptedAI
         if (action == ACTION_1)
         {
             me->SetVisible(true);
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_NPC);
+            me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+            me->RemoveUnitFlag(UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetReactState(REACT_AGGRESSIVE);
-            ZoneTalk(0);
+            Talk(0);
 
             for (uint8 i = 2; i < 18; ++i)
             {
@@ -1112,13 +1235,13 @@ struct npc_skyal : public ScriptedAI
         }
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        events.RescheduleEvent(EVENT_SUMMON_1, 1000);
-        events.RescheduleEvent(EVENT_SUMMON_2, 10000);
-        events.RescheduleEvent(EVENT_GIVE_NO, 7000);
-        events.RescheduleEvent(EVENT_DEBILITATING, 13000);
-        events.RescheduleEvent(EVENT_BIND, 17000);
+        events.RescheduleEvent(EVENT_SUMMON_1, 1000ms);
+        events.RescheduleEvent(EVENT_SUMMON_2, 10000ms);
+        events.RescheduleEvent(EVENT_GIVE_NO, 7000ms);
+        events.RescheduleEvent(EVENT_DEBILITATING, 13000ms);
+        events.RescheduleEvent(EVENT_BIND, 17000ms);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -1144,38 +1267,38 @@ struct npc_skyal : public ScriptedAI
                 case EVENT_SUMMON_1:
                     for (uint8 i = 0; i < 2; ++i)
                     {
-                        if (auto sum = me->SummonCreature(98973, addsPos[i], TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 4000))
-                            sum->AI()->DoZoneInCombat(sum, 90.0f);
+                        if (auto sum = me->SummonCreature(98973, addsPos[i], TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 4000ms))
+                            sum->AI()->DoZoneInCombat();
                     }
                     Talk(1);
-                    events.RescheduleEvent(EVENT_SUMMON_1, 18000);
+                    events.RescheduleEvent(EVENT_SUMMON_1, 18000ms);
                     break;
                 case EVENT_SUMMON_2:
                     for (uint8 i = 0; i < 2; ++i)
                     {
-                        if (auto sum = me->SummonCreature(99447, addsPos[i], TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 4000))
-                            sum->AI()->DoZoneInCombat(sum, 90.0f);
+                        if (auto sum = me->SummonCreature(99447, addsPos[i], TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 4000ms))
+                            sum->AI()->DoZoneInCombat();
                     }
                     Talk(1);
-                    events.RescheduleEvent(EVENT_SUMMON_2, 18000);
+                    events.RescheduleEvent(EVENT_SUMMON_2, 18000ms);
                     break;
                 case EVENT_GIVE_NO:
-                    if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0))
+                    if (auto target = SelectTarget(SelectTargetMethod::Random, 0))
                         me->CastSpell(target, SPELL_GIVE_NO);
-                    events.RescheduleEvent(EVENT_GIVE_NO, 13000);
+                    events.RescheduleEvent(EVENT_GIVE_NO, 13000ms);
                     break;
                 case EVENT_DEBILITATING:
                     DoCast(SPELL_DEBILITATING);
-                    events.RescheduleEvent(EVENT_DEBILITATING, 13000);
+                    events.RescheduleEvent(EVENT_DEBILITATING, 13000ms);
                     break;
                 case EVENT_BIND:
                     DoCast(SPELL_BIND);
-                    events.RescheduleEvent(EVENT_BIND, 13000);
+                    events.RescheduleEvent(EVENT_BIND, 13000ms);
                     break;
             }
             
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
     private:
         EventMap events;
@@ -1194,10 +1317,10 @@ struct npc_mos_seacursed_mistmender : public ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        events.RescheduleEvent(EVENT_1, urandms(1, 2));
-        events.RescheduleEvent(EVENT_2, 1000);
+        events.RescheduleEvent(EVENT_1, Milliseconds(urandms(1, 2)));
+        events.RescheduleEvent(EVENT_2, 1000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -1216,7 +1339,7 @@ struct npc_mos_seacursed_mistmender : public ScriptedAI
             {
                 case EVENT_1:
                     DoCastVictim(194610);
-                    events.RescheduleEvent(EVENT_1, urandms(6, 7));
+                    events.RescheduleEvent(EVENT_1, Milliseconds(urandms(6, 7)));
                     break;
                 case EVENT_2:
                 {
@@ -1232,21 +1355,21 @@ struct npc_mos_seacursed_mistmender : public ScriptedAI
                     {
                         for (auto creature : creatureList)
                         {
-                            if (creature->isInCombat() && creature->HealthBelowPct(80))
+                            if (creature->IsInCombat() && creature->HealthBelowPct(80))
                             {
                                 me->CastSpell(creature, 199514);
-                                events.RescheduleEvent(EVENT_2, urandms(17, 19));
+                                events.RescheduleEvent(EVENT_2, Milliseconds(urandms(17, 19)));
                                 break;
                             }
                             else
-                                events.RescheduleEvent(EVENT_2, 1000);
+                                events.RescheduleEvent(EVENT_2, 1000ms);
                         }
                     }
                     break;
                 }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -1262,11 +1385,11 @@ struct npc_mos_helarjar_mistcaller : public ScriptedAI
         events.Reset();
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        events.RescheduleEvent(EVENT_1, urandms(1, 2));
-        events.RescheduleEvent(EVENT_2, urandms(5, 6));
-        events.RescheduleEvent(EVENT_3, 1000);
+        events.RescheduleEvent(EVENT_1, Milliseconds(urandms(1, 2)));
+        events.RescheduleEvent(EVENT_2, Milliseconds(urandms(5, 6)));
+        events.RescheduleEvent(EVENT_3, 1000ms);
     }
 
     void UpdateAI(uint32 diff) override
@@ -1285,11 +1408,11 @@ struct npc_mos_helarjar_mistcaller : public ScriptedAI
             {
                 case EVENT_1:
                     DoCastVictim(194610);
-                    events.RescheduleEvent(EVENT_1, urandms(6, 7));
+                    events.RescheduleEvent(EVENT_1, Milliseconds(urandms(6, 7)));
                     break;
                 case EVENT_2:
                     DoCast(199589);
-                    events.RescheduleEvent(EVENT_2, urandms(17, 19));
+                    events.RescheduleEvent(EVENT_2, Milliseconds(urandms(17, 19)));
                     break;
                 case EVENT_3:
                 {
@@ -1305,14 +1428,14 @@ struct npc_mos_helarjar_mistcaller : public ScriptedAI
                     {
                         for (auto creature : creatureList)
                         {
-                            if (creature->isInCombat() && creature->HealthBelowPct(40))
+                            if (creature->IsInCombat() && creature->HealthBelowPct(40))
                             {
                                 me->CastSpell(creature, 216197);
-                                events.RescheduleEvent(EVENT_3, urandms(24, 25));
+                                events.RescheduleEvent(EVENT_3, Milliseconds(urandms(24, 25)));
                                 break;
                             }
                             else
-                                events.RescheduleEvent(EVENT_3, 1000);
+                                events.RescheduleEvent(EVENT_3, 1000ms);
                         }
                     }
 
@@ -1320,8 +1443,48 @@ struct npc_mos_helarjar_mistcaller : public ScriptedAI
                 }
             }
         }
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
+};
+
+class PlayerSwirlingJumpEvent : public BasicEvent
+{
+public:
+    explicit PlayerSwirlingJumpEvent(Player* player) : _player(player) { }
+
+    bool Execute(uint64 /*time*/, uint32 /*diff*/) override
+    {
+        if (!_player || !_player->IsAlive() || _player->GetPositionZ() >= 512.0f)
+            return true;
+
+        Position dest;
+        _player->GetClosePoint(dest.m_positionX, dest.m_positionY, dest.m_positionZ, _player->GetCombatReach(), 5.0f, frand(0.0f, 6.28f));
+        dest.m_positionZ += 10.0f;
+        _player->GetMotionMaster()->MoveJump(EVENT_JUMP, dest, 15.0f, 15.0f);
+        return true;
+    }
+
+private:
+    Player* _player;
+};
+
+class TorrentOfSoulsDelayedCast : public BasicEvent
+{
+public:
+    explicit TorrentOfSoulsDelayedCast(Unit* caster, Unit* target) : _caster(caster), _target(target) { }
+
+    bool Execute(uint64 /*time*/, uint32 /*diff*/) override
+    {
+        if (!_caster || !_target)
+            return true;
+
+        _caster->CastSpell(_target, 199516, true);
+        return true;
+    }
+
+private:
+    Unit* _caster;
+    Unit* _target;
 };
 
 //195309
@@ -1335,15 +1498,7 @@ class spell_helya_swirling_water : public SpellScript
         {
             caster->AddAura(SPELL_SWIRLING_POOL_JUMP, caster);
 
-            caster->AddDelayedEvent(100, [caster]() -> void
-            {
-                if (caster && caster->isAlive() && caster->GetPositionZ() < 512.0f)
-                {
-                    float x, y, z;
-                    caster->GetClosePoint(x, y, z, caster->GetObjectSize(), 5.0f, frand(0.0f, 6.28f));
-                    caster->GetMotionMaster()->MoveJump(x, y, z + 10.0f, 15.0f, 15.0f);
-                }
-            });
+            caster->m_Events.AddEventAtOffset(new PlayerSwirlingJumpEvent(caster), 100ms);
         }
     }
 
@@ -1385,8 +1540,7 @@ class spell_helya_turbulent_waters : public SpellScript
         if (!GetCaster())
             return;
 
-        Position pos;
-        GetCaster()->GetRandomNearPosition(pos, 30.0f);
+        Position pos = GetCaster()->GetRandomNearPosition(30.0f);
         WorldLocation* dest = const_cast<WorldLocation*>(GetExplTargetDest());
         dest->Relocate(pos);
     }
@@ -1407,7 +1561,7 @@ class spell_helya_taint_of_the_sea : public AuraScript
         if (!GetCaster() || !GetTarget())
             return;
 
-        if (GetCaster()->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL && GetCaster()->isInCombat())
+        if (GetCaster()->GetMap()->GetDifficultyID() != DIFFICULTY_NORMAL && GetCaster()->IsInCombat())
             GetCaster()->CastSpell(GetTarget(), SPELL_TAINTED_ESSENCE, true);
     }
 
@@ -1423,7 +1577,6 @@ class spell_helya_corrupted_bellow_visual : public AuraScript
     PrepareAuraScript(spell_helya_corrupted_bellow_visual);
 
     Position centrPos;
-    Position pos;
     float dist = 0;
     float distAngle = 0.f;
 
@@ -1435,22 +1588,26 @@ class spell_helya_corrupted_bellow_visual : public AuraScript
         {
             if (!(i % 3))
             {
-                GetTarget()->GetNearPoint2D(centrPos, dist, 0.f);
+                centrPos = Position(GetTarget()->GetPositionX() + dist * std::cos(0.0f), GetTarget()->GetPositionY() + dist * std::sin(0.0f), GetTarget()->GetPositionZ());
                 dist += 8.f;
                 distAngle = 1.5f;
             }
 
-            centrPos.SimplePosXYRelocationByAngle(pos, distAngle, GetTarget()->GetAngle(centrPos.GetPositionX(), centrPos.GetPositionY()) - 1.57f);
-            GetTarget()->PlaySpellVisual(pos, 61273, 95.0f, ObjectGuid::Empty, false);
+            Position pos(centrPos.GetPositionX() + distAngle * std::cos(GetTarget()->GetAbsoluteAngle(centrPos.GetPositionX(), centrPos.GetPositionY()) - 1.57f),
+                         centrPos.GetPositionY() + distAngle * std::sin(GetTarget()->GetAbsoluteAngle(centrPos.GetPositionX(), centrPos.GetPositionY()) - 1.57f),
+                         centrPos.GetPositionZ());
+            GetTarget()->SendPlaySpellVisual(pos, 61273, 0, 0, 95.0f);
 
-            centrPos.SimplePosXYRelocationByAngle(pos, distAngle, GetTarget()->GetAngle(centrPos.GetPositionX(), centrPos.GetPositionY()) + 1.57f);
-            GetTarget()->PlaySpellVisual(pos, 61273, 95.0f, ObjectGuid::Empty, false);
+            Position pos2(centrPos.GetPositionX() + distAngle * std::cos(GetTarget()->GetAbsoluteAngle(centrPos.GetPositionX(), centrPos.GetPositionY()) + 1.57f),
+                          centrPos.GetPositionY() + distAngle * std::sin(GetTarget()->GetAbsoluteAngle(centrPos.GetPositionX(), centrPos.GetPositionY()) + 1.57f),
+                          centrPos.GetPositionZ());
+            GetTarget()->SendPlaySpellVisual(pos2, 61273, 0, 0, 95.0f);
 
             distAngle += 1.5f + float(i / 2.5f);
         }
     }
 
-    void Register()
+    void Register() override
     {
         OnEffectPeriodic += AuraEffectPeriodicFn(spell_helya_corrupted_bellow_visual::HandlePeriodicTick, EFFECT_1, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
     }
@@ -1468,8 +1625,13 @@ class spell_helya_brackwater_barrage_filter : public SpellScript
 
         targets.remove_if([this](WorldObject* object) -> bool
         {
-            if (object == nullptr || GetCaster()->GetAI()->GetObjectData(object->GetGUID()))
+            if (object == nullptr)
                 return true;
+
+            if (Creature* c = GetCaster()->ToCreature())
+                if (boss_helya* ai = static_cast<boss_helya*>(c->GetAI()))
+                    if (ai->GetObjectData(object->GetGUID()))
+                        return true;
 
             return false;
         });
@@ -1484,7 +1646,7 @@ class spell_helya_brackwater_barrage_filter : public SpellScript
 //trash 199589
 class spell_whirpool_of_souls : public AuraScript
 {
-    PrepareAuraScript(spell_whirpool_of_souls)
+    PrepareAuraScript(spell_whirpool_of_souls);
 
     Position pos;
 
@@ -1496,7 +1658,7 @@ class spell_whirpool_of_souls : public AuraScript
         PreventDefaultAction();
         for (uint8 itr = 0; itr < 3; ++itr)
         {
-            GetCaster()->GetNearPosition(pos, 2.0f, frand(0.0f, 360.0f));
+            pos = GetCaster()->GetNearPosition(2.0f, frand(0.0f, 6.28f));
             GetCaster()->CastSpell(pos, 199516, true);
         }
     }
@@ -1510,15 +1672,16 @@ class spell_whirpool_of_souls : public AuraScript
 //trash 199514
 class spell_torrent_of_souls : public AuraScript
 {
-    PrepareAuraScript(spell_torrent_of_souls)
+    PrepareAuraScript(spell_torrent_of_souls);
 
     void OnPereodic(AuraEffect const* aurEff)
     {
         if (!GetCaster() || !GetTarget())
             return;
 
+        Unit* target = GetTarget();
         for (uint8 itr = 0; itr < 3; ++itr)
-            GetCaster()->CastSpellDelay(GetTarget(), 199516, true, itr * 50);
+            GetCaster()->m_Events.AddEventAtOffset(new TorrentOfSoulsDelayedCast(GetCaster(), target), Milliseconds(itr * 50));
     }
 
     void Register() override
@@ -1537,11 +1700,11 @@ void AddSC_boss_helya()
     RegisterCreatureAI(npc_mos_seacursed_mistmender);
     RegisterCreatureAI(npc_mos_helarjar_mistcaller);
     RegisterSpellScript(spell_helya_swirling_water);
-    RegisterAuraScript(spell_brackwater);
+    RegisterSpellScript(spell_brackwater);
     RegisterSpellScript(spell_helya_turbulent_waters);
-    RegisterAuraScript(spell_helya_taint_of_the_sea);
-    RegisterAuraScript(spell_helya_corrupted_bellow_visual);
+    RegisterSpellScript(spell_helya_taint_of_the_sea);
+    RegisterSpellScript(spell_helya_corrupted_bellow_visual);
     RegisterSpellScript(spell_helya_brackwater_barrage_filter);
-    RegisterAuraScript(spell_whirpool_of_souls);
-    RegisterAuraScript(spell_torrent_of_souls);
+    RegisterSpellScript(spell_whirpool_of_souls);
+    RegisterSpellScript(spell_torrent_of_souls);
 }

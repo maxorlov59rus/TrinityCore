@@ -226,7 +226,7 @@ public:
                     me->SetObjectScale(0.1f);
                     me->GetMotionMaster()->Clear();
                     me->GetMotionMaster()->MoveRandom(30.0f);
-                    me->SetUnitFlags(UNIT_FLAG_NON_ATTACKABLE);
+                    me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                     me->AddAura(167209, me);
                     break;
                 case EVENT_EMERGE:
@@ -249,7 +249,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -311,7 +311,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 

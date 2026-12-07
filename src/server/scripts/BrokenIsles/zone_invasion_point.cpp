@@ -16,6 +16,7 @@
 
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
+#include "ObjectAccessor.h"
 #include "Player.h"
 
 /*
@@ -65,6 +66,12 @@ struct InvasionPointTransport : public ScriptedAI
 {
     InvasionPointTransport(Creature* creature) : ScriptedAI(creature) { }
 
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+        ScriptedAI::UpdateAI(diff);
+    }
+
     void MoveInLineOfSight(Unit* who) override
     {
         if (!who || !who->IsInWorld())
@@ -84,7 +91,7 @@ struct InvasionPointTransport : public ScriptedAI
         }
     }
 
-    void OnSpellClick(Unit* clicker, bool& /*result*/) override
+    void OnSpellClick(Unit* clicker, bool /*spellClickHandled*/) override
     {
         if (!clicker || !clicker->IsInWorld())
             return;
@@ -184,13 +191,20 @@ struct InvasionPointTransport : public ScriptedAI
     }
 
 private:
-    static void ScheduleTeleport(Player* player, uint16 map, float x, float y, float z, float orientation)
+    void ScheduleTeleport(Player* player, uint16 map, float x, float y, float z, float orientation)
     {
-        player->GetScheduler().Schedule(1s, [player, map, x, y, z, orientation](TaskContext /*context*/)
+        ObjectGuid playerGuid = player->GetGUID();
+        _scheduler.Schedule(1s, [playerGuid, map, x, y, z, orientation](TaskContext /*context*/)
         {
-            player->TeleportTo(map, x, y, z, orientation);
+            Player* teleportee = ObjectAccessor::FindConnectedPlayer(playerGuid);
+            if (!teleportee || !teleportee->IsInWorld() || teleportee->IsBeingTeleported())
+                return;
+
+            teleportee->TeleportTo(map, x, y, z, orientation);
         });
     }
+
+    TaskScheduler _scheduler;
 };
 
 void AddSC_zone_invasion_point()

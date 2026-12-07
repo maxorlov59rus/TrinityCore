@@ -73,8 +73,8 @@ struct boss_shriekwing : public BossAI
     boss_shriekwing(Creature* creature) : BossAI(creature, DATA_SHRIEKWING) { }
 
 private:
-    uint8 earSpitting;
-    uint8 echoingSonar;
+    uint8 earSpitting = 0;
+    uint8 echoingSonar = 0;
 
     void Reset() override
     {
@@ -82,13 +82,12 @@ private:
         me->SetPowerType(POWER_ENERGY);
         me->SetMaxPower(POWER_ENERGY, 100);
         me->SetPower(POWER_ENERGY, 0);
-        me->AddAura(AURA_OVERRIDE_POWER_COLOR_RAGE);
         me->SetReactState(REACT_AGGRESSIVE);
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
         events.ScheduleEvent(EVENT_GAIN_ENERGY, 1s);
         events.ScheduleEvent(SPELL_EXSANGUINATING_BITE, 5s);
         events.ScheduleEvent(SPELL_ECHOLOCATION_MARK, 13s);
@@ -137,20 +136,19 @@ private:
 
         case SPELL_ECHOLOCATION_MARK:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
             {
                 me->CastSpell(targets, SPELL_ECHOLOCATION_MARK, true);
-                targets->m_Events.AddEventAtOffset([this, targets]()
-                {
+                me->m_Events.AddEventAtOffset([this, targets]()
                 {
                     if (!targets)
                         return;
 
                     me->CastSpell(targets, SPELL_DESCENT, true);
                     me->CastSpell(targets, SPELL_SANGUINE_ICHOR_CREATE_AT, true);
-                }, Milliseconds(8000));
+                }, 8000ms);
             }
             events.Repeat(25s);
             break;
@@ -164,23 +162,7 @@ private:
                 if (Aura* exsanguinated = target->GetAura(SPELL_EXSANGUINATED_DEBUFF))
                 {
                     exsanguinated->SetStackAmount(10);
-                    target->m_Events.AddEventAtOffset([this, target, exsanguinated, target]()
-                    {
-                        auto context = std::make_shared<EventContext>();
-                    {
-                        if (!target || !me)
-                            return;
-
-                        if (Aura* exsanguinated = target->GetAura(SPELL_EXSANGUINATED_DEBUFF))
-                            if (exsanguinated->GetStackAmount() > 1)
-                                exsanguinated->SetStackAmount(exsanguinated->GetStackAmount() - 1);
-
-                        if (exsanguinated->GetStackAmount() == 1)
-                            target->RemoveAura(SPELL_EXSANGUINATED_DEBUFF);
-
-                        if (exsanguinated->GetStackAmount() > 1)
-                            Reschedule();
-                    }, Milliseconds(1500));
+                    DecayExsanguinated(target);
                 }
             }
             events.Repeat(20s);
@@ -197,8 +179,8 @@ private:
 
         case SPELL_WAVE_OF_BLOOD:
         {
-            UnitList targetList;
-            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 100.0f, true);
+            std::list<Unit*> targetList;
+            SelectTargetList(targetList, 3, SelectTargetMethod::Random, 0, 100.0f, true);
             for (Unit* targets : targetList)
                 me->CastSpell(targets, SPELL_WAVE_OF_BLOOD, false);
             events.Repeat(36s);
@@ -253,8 +235,8 @@ private:
         if (summon->GetEntry() == NPC_BLOOD_LANTERN)
         {
             summon->SetObjectScale(2.0f);
-            summon->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);            
-            summon->AddAura(SPELL_BLOOD_LANTER_APPLY_AT_2);
+            summon->SetUnitFlag(UnitFlags(UNIT_FLAG_UNINTERACTIBLE));            
+            summon->AddAura(SPELL_BLOOD_LANTER_APPLY_AT_2, summon);
         }
     }
 
@@ -265,16 +247,38 @@ private:
 
     void EnterEvadeMode(EvadeReason /*why*/) override
     {
-        me->DespawnCreaturesInArea(NPC_BLOOD_LANTERN, 100.0f);
+        summons.DespawnEntry(NPC_BLOOD_LANTERN);
         me->RemoveAllAreaTriggers();       
         _DespawnAtEvade();
     }
 
     void JustDied(Unit* /*who*/) override 
     { 
-        me->DespawnCreaturesInArea(NPC_BLOOD_LANTERN, 100.0f);
+        summons.DespawnEntry(NPC_BLOOD_LANTERN);
         me->RemoveAllAreaTriggers();
         _JustDied();
+    }
+
+private:
+    void DecayExsanguinated(Unit* target)
+    {
+        scheduler.Schedule(1500ms, [this, target](TaskContext const&)
+        {
+            if (!target)
+                return;
+
+            Aura* exsanguinated = target->GetAura(SPELL_EXSANGUINATED_DEBUFF);
+            if (!exsanguinated)
+                return;
+
+            if (exsanguinated->GetStackAmount() > 1)
+                exsanguinated->SetStackAmount(exsanguinated->GetStackAmount() - 1);
+
+            if (exsanguinated->GetStackAmount() == 1)
+                target->RemoveAura(SPELL_EXSANGUINATED_DEBUFF);
+            else if (exsanguinated->GetStackAmount() > 1)
+                DecayExsanguinated(target);
+        });
     }
 };
 
@@ -283,7 +287,7 @@ struct at_sanguine_ichor : public AreaTriggerAI
 {
     at_sanguine_ichor(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(360000);
     }
@@ -297,7 +301,7 @@ struct at_sanguine_ichor : public AreaTriggerAI
             at->GetCaster()->CastSpell(unit, SPELL_SANGUINE_ICHOR_AT_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (!unit->IsPlayer())
             return;
@@ -314,13 +318,19 @@ class spell_blood_shroud : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        if (!GetHitUnit()->IsWithinLOS(GetCaster()->GetPositionX(), GetCaster()->GetPositionY(), GetCaster()->GetPositionZ()))
-            targets.remove(GetHitUnit());
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        targets.remove_if([caster](WorldObject* target) -> bool
+        {
+            return target != caster && !target->IsWithinLOS(caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ());
+        });
     }
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_blood_shroud::FilterTargets, EFFECT_0, SPELL_AURA_DUMMY);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_blood_shroud::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
     }
 };
 
@@ -329,25 +339,27 @@ struct at_echoing_sonar : public AreaTriggerAI
 {
     at_echoing_sonar(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(30000);
-        at->SetPeriodicProcTimer(1000);
     }
 
     void OnInitialize() override
     {
-        VALIDATE_CASTER();
-        Position GetRandomPos = at->GetRandomNearPosition(urand(20,30));
-        at->MovePositionToFirstCollision(GetRandomPos, urand(30,45), 0.0f);
-        at->SetDestination(GetRandomPos, 3000);
+        if (!at->GetCaster())
+            return;
+
+        Position randomPos = at->GetCaster()->GetRandomNearPosition(urand(20, 30));
+        MoveTo(randomPos);
     }
 
-    void OnDestinationReached()
+    void OnDestinationReached() override
     {
-        Position randomPos = at->GetCaster()->GetRandomNearPosition(urand(20,30));
-        at->MovePositionToFirstCollision(randomPos, urand(30,45), 0.0f);
-        at->SetDestination(randomPos, 3000);
+        if (!at->GetCaster())
+            return;
+
+        Position randomPos = at->GetCaster()->GetRandomNearPosition(urand(20, 30));
+        MoveTo(randomPos);
     }
 
     void OnUnitEnter(Unit* unit) override
@@ -355,7 +367,17 @@ struct at_echoing_sonar : public AreaTriggerAI
         if (!unit->IsPlayer())
             return;
 
-        at->GetCaster()->Kill(unit, true);
+        Unit::Kill(at->GetCaster(), unit, true);
+    }
+
+private:
+    void MoveTo(Position randomPos)
+    {
+        at->MovePositionToFirstCollision(randomPos, urand(30, 45), 0.0f);
+        std::vector<G3D::Vector3> points;
+        points.emplace_back(at->GetPositionX(), at->GetPositionY(), at->GetPositionZ());
+        points.emplace_back(randomPos.GetPositionX(), randomPos.GetPositionY(), randomPos.GetPositionZ());
+        at->InitSplines(points, 3000);
     }
 };
 
@@ -364,25 +386,25 @@ struct at_echoing_screech : public AreaTriggerAI
 {
     at_echoing_screech(AreaTrigger* at) : AreaTriggerAI(at) { }
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         at->SetDuration(15000);
-        at->SetPeriodicProcTimer(1000);
     }
 
     void OnInitialize() override
     {
-        VALIDATE_CASTER();
-        Position randomPos = at->GetCaster()->GetRandomNearPosition(urand(10,15));
-        at->MovePositionToFirstCollision(randomPos, urand(20,30), 0.0f);
-        at->SetDestination(randomPos, 3000);
+        if (!at->GetCaster())
+            return;
+
+        MoveTo();
     }
 
-    void OnDestinationReached()
+    void OnDestinationReached() override
     {
-        Position randomPos = at->GetCaster()->GetRandomNearPosition(urand(10,15));
-        at->MovePositionToFirstCollision(randomPos, urand(20,30), 0.0f);
-        at->SetDestination(randomPos, 3000);
+        if (!at->GetCaster())
+            return;
+
+        MoveTo();
     }
 
     void OnUnitEnter(Unit* unit) override
@@ -390,16 +412,27 @@ struct at_echoing_screech : public AreaTriggerAI
         if (!unit->IsPlayer())
             return;
 
-        at->GetCaster()->AddAura(SPELL_HORRIFIED, unit);
-        Position deadlyDescent = unit->GetPosition();
-        unit->m_Events.AddEventAtOffset([this, unit]()
+        at->m_Events.AddEventAtOffset([this, unit]()
         {
-        {
-            if (!unit)
+            Unit* caster = at->GetCaster();
+            if (!unit || !caster)
                 return;
 
-            at->GetCaster()->CastSpell(unit, SPELL_DEADLY_DESCENT, true);
-        }, Milliseconds(5000));
+            caster->CastSpell(unit, SPELL_DEADLY_DESCENT, true);
+        }, 5000ms);
+
+        at->GetCaster()->AddAura(SPELL_HORRIFIED, unit);
+    }
+
+private:
+    void MoveTo()
+    {
+        Position randomPos = at->GetCaster()->GetRandomNearPosition(urand(10, 15));
+        at->MovePositionToFirstCollision(randomPos, urand(20, 30), 0.0f);
+        std::vector<G3D::Vector3> points;
+        points.emplace_back(at->GetPositionX(), at->GetPositionY(), at->GetPositionZ());
+        points.emplace_back(randomPos.GetPositionX(), randomPos.GetPositionY(), randomPos.GetPositionZ());
+        at->InitSplines(points, 3000);
     }
 };
 
@@ -409,9 +442,9 @@ struct at_blood_lantern : public AreaTriggerAI
     at_blood_lantern(AreaTrigger* at) : AreaTriggerAI(at) { }
 
 private:
-    bool hasOwner;
+    bool hasOwner = false;
 
-    void OnCreate() override
+    void OnCreate(Spell const* /*creatingSpell*/) override
     {
         hasOwner = false;
     }

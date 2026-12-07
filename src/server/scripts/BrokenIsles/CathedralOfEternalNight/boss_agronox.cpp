@@ -40,7 +40,7 @@ struct boss_agronox : public BossAI
     void Reset() override
     {
         _Reset();
-        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
+        me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_PC);
     }
 
     void JustEngagedWith(Unit* who) override
@@ -83,7 +83,7 @@ struct boss_agronox : public BossAI
             events.Repeat(5s, 10s);
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 

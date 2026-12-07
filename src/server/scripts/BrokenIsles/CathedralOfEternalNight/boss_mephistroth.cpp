@@ -64,7 +64,7 @@ struct boss_mephistroth : public BossAI
         Talk(SAY_MEPHISTROTH_DEATH);
 
         if (instance)
-            instance->DoOnPlayers([&](Player* player)
+            me->GetMap()->DoOnPlayers([this](Player* player)
             {
                 player->ModifyCurrency(CURRENCY_MEPHISTROTH_REWARD, 1);
             });
@@ -86,7 +86,7 @@ struct boss_mephistroth : public BossAI
             events.Repeat(5s);
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 

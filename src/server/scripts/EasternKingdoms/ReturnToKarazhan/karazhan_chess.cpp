@@ -56,7 +56,7 @@ public:
         {
             if (spell->Id != 229468)
                 return;
-            if (!me->isAlive())
+            if (!me->IsAlive())
                 return;
             switch(me->GetEntry())
             {
@@ -387,7 +387,7 @@ public:
         {
             me->CastSpell(me, 229572);
             me->CastSpell(me, 229470);
-            // events.RescheduleEvent(EVENT_1, 13000);
+            // events.RescheduleEvent(EVENT_1, 13000ms);
         }
         
         void JustDied(Unit* who) override
@@ -424,7 +424,7 @@ public:
                                 }
                             }
                         DoCast(229429);
-                        events.RescheduleEvent(EVENT_1, 13000);
+                        events.RescheduleEvent(EVENT_1, 13000ms);
                         break;
 
                 }

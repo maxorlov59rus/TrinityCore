@@ -122,7 +122,7 @@ class boss_blood_princess_thalena : public CreatureScript
                     case EVENT_VAMPIRIC_KISS:
                     {
                         Talk(SAY_KISS);
-                        if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, HealerSelector(me, true)))
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, HealerSelector(me, true)))
                             DoCast(target, SPELL_VAMPIRIC_KISS);
                         else
                             DoCastVictim(SPELL_VAMPIRIC_KISS);

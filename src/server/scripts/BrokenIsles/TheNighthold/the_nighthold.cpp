@@ -83,18 +83,20 @@ public:
             _instance = creature->GetInstanceScript();
         }
 
+        EventMap events;
+
         void Reset() override
         {
             events.SetPhase(1);
-            events.ScheduleEvent(EVENT_TORM_CRASH_DOOR, urand(10000, 25000), 0, 1);
+            events.ScheduleEvent(EVENT_TORM_CRASH_DOOR, Milliseconds(urand(10000, 25000)), 0, 1);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             events.SetPhase(2);
-            events.ScheduleEvent(EVENT_DEVASTATING_STRIKE, 6000);
-            events.ScheduleEvent(EVENT_BOULDER_STRIKE, 13000);
-            events.ScheduleEvent(EVENT_RUMBLING_BLOW, 17000);
+            events.ScheduleEvent(EVENT_DEVASTATING_STRIKE, 6000ms);
+            events.ScheduleEvent(EVENT_BOULDER_STRIKE, 13000ms);
+            events.ScheduleEvent(EVENT_RUMBLING_BLOW, 17000ms);
         }
 
         void EnterEvadeMode(EvadeReason why) override
@@ -102,7 +104,7 @@ public:
             events.Reset();
             events.SetPhase(1);
             ScriptedAI::EnterEvadeMode(why);
-            events.ScheduleEvent(EVENT_TORM_CRASH_DOOR, urand(10000, 25000), 0, 1);
+            events.ScheduleEvent(EVENT_TORM_CRASH_DOOR, Milliseconds(urand(10000, 25000)), 0, 1);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -126,26 +128,26 @@ public:
                 {
                 case EVENT_TORM_CRASH_DOOR:
                     DoCastSelf(RAND(SPELL_CRASH_DOOR_VISUAL_FIRST, SPELL_CRASH_DOOR_VISUAL_SECOND));
-                    events.ScheduleEvent(EVENT_TORM_CRASH_DOOR, urand(5000, 15000), 0, 1);
+                    events.ScheduleEvent(EVENT_TORM_CRASH_DOOR, Milliseconds(urand(5000, 15000)), 0, 1);
                     break;
                 case EVENT_DEVASTATING_STRIKE:
                     DoCastVictim(SPELL_DEVASTATING_STRIKE);
-                    events.ScheduleEvent(EVENT_DEVASTATING_STRIKE, 22000);
+                    events.ScheduleEvent(EVENT_DEVASTATING_STRIKE, 22000ms);
                     break;
                 case EVENT_BOULDER_STRIKE:
-                    if (auto target = SelectTarget(SELECT_TARGET_RANDOM, 0, NonTankTargetSelector(me)))
+                    if (auto target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
                         DoCast(target, SPELL_BOULDER_STRIKE);
-                    events.ScheduleEvent(EVENT_BOULDER_STRIKE, 11000);
+                    events.ScheduleEvent(EVENT_BOULDER_STRIKE, 11000ms);
                     break;
                 case EVENT_RUMBLING_BLOW:
                     DoCastSelf(SPELL_RUMBLING_BLOW);
-                    events.ScheduleEvent(EVENT_RUMBLING_BLOW, 18000);
+                    events.ScheduleEvent(EVENT_RUMBLING_BLOW, 18000ms);
                     break;
                 default:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
 
     private:
@@ -168,6 +170,8 @@ public:
     {
         npc_fulminantAI(Creature* creature) : ScriptedAI(creature) { }
 
+        EventMap events;
+
         void Reset() override
         {
             me->SetPowerType(POWER_ENERGY);
@@ -175,10 +179,10 @@ public:
             me->SetPower(POWER_ENERGY, 100);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.ScheduleEvent(EVENT_SCATTER, 10000);
-            events.ScheduleEvent(EVENT_FULMINATE, 25000);
+            events.ScheduleEvent(EVENT_SCATTER, 10000ms);
+            events.ScheduleEvent(EVENT_FULMINATE, 25000ms);
         }
 
         void EnterEvadeMode(EvadeReason why) override
@@ -206,7 +210,7 @@ public:
                 {
                 case EVENT_SCATTER:
                     DoCastVictim(SPELL_SCATTER);
-                    events.ScheduleEvent(EVENT_SCATTER, 6000);
+                    events.ScheduleEvent(EVENT_SCATTER, 6000ms);
                     break;
                 case EVENT_FULMINATE:
                     DoCastSelf(SPELL_FULMINATE);
@@ -216,7 +220,7 @@ public:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -236,16 +240,18 @@ public:
     {
         npc_pulsauronAI(Creature* creature) : ScriptedAI(creature) { }
 
+        EventMap events;
+
         void Reset()
         {
             me->SetReactState(REACT_PASSIVE);
             DoCastSelf(SPELL_SHIELD);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            me->GetMotionMaster()->MoveRotate(180000, urand(0, 1) ? ROTATE_DIRECTION_LEFT : ROTATE_DIRECTION_RIGHT);
-            events.ScheduleEvent(EVENT_PULSAURON_BEAM, 5000);
+            me->GetMotionMaster()->MoveRotate(0, urand(0, 1) ? ROTATE_DIRECTION_LEFT : ROTATE_DIRECTION_RIGHT, Milliseconds(180000));
+            events.ScheduleEvent(EVENT_PULSAURON_BEAM, 5000ms);
         }
 
         void EnterEvadeMode(EvadeReason why) override
@@ -277,7 +283,7 @@ public:
                 {
                 case EVENT_PULSAURON_BEAM:
                     DoCastSelf(SPELL_BEAM);
-                    events.ScheduleEvent(EVENT_PULSAURON_BEAM, urand(15000, 30000));
+                    events.ScheduleEvent(EVENT_PULSAURON_BEAM, Milliseconds(urand(15000, 30000)));
                     break;
                 default:
                     break;
@@ -302,10 +308,12 @@ public:
     {
         npc_chaotoidAI(Creature* creature) : ScriptedAI(creature) { }
 
-        void EnterCombat(Unit* /*who*/) override
+        EventMap events;
+
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            events.ScheduleEvent(EVENT_RELEASE_THE_VOID, urand(10000, 20000));
-            events.ScheduleEvent(EVENT_COMPRESS_THE_VOID_GRIP, urand(15000, 25000));
+            events.ScheduleEvent(EVENT_RELEASE_THE_VOID, Milliseconds(urand(10000, 20000)));
+            events.ScheduleEvent(EVENT_COMPRESS_THE_VOID_GRIP, Milliseconds(urand(15000, 25000)));
         }
 
         void EnterEvadeMode(EvadeReason why) override
@@ -330,17 +338,17 @@ public:
                 {
                 case EVENT_RELEASE_THE_VOID:
                     DoCastSelf(SPELL_RELEASE_THE_VOID);
-                    events.ScheduleEvent(EVENT_RELEASE_THE_VOID, urand(15000, 25000));
+                    events.ScheduleEvent(EVENT_RELEASE_THE_VOID, Milliseconds(urand(15000, 25000)));
                     break;
                 case EVENT_COMPRESS_THE_VOID_GRIP:
                     DoCastSelf(SPELL_COMPRESS_THE_VOID_GRIP);
-                    events.ScheduleEvent(EVENT_COMPRESS_THE_VOID_GRIP, urand(20000, 35000));
+                    events.ScheduleEvent(EVENT_COMPRESS_THE_VOID_GRIP, Milliseconds(urand(20000, 35000)));
                     break;
                 default:
                     break;
                 }
             }
-            DoMeleeAttackIfReady();
+            me->DoMeleeAttackIfReady();
         }
     };
 
@@ -352,92 +360,80 @@ public:
 
 // 221189 - Scatter
 // 7.1.5
+class spell_fulminant_scatter_area_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_fulminant_scatter_area_SpellScript);
 
-    class spell_fulminant_scatter_area_SpellScript : public SpellScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareSpellScript(spell_fulminant_scatter_area_SpellScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo
-            ({
-                SPELL_SCATTER_DAMAGE,
-                SPELL_SCATTER_VISUAL,
-                SPELL_SCATTER_ENERGIZE
-            });
-        }
-
-        void HandleAreaSelect(std::list<WorldObject*>& targets)
-        {
-            targetsCount = targets.size();
-        }
-
-        void HandleHitTarget(SpellEffIndex effIndex)
-        {
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
-
-            uint32 damage = GetEffectValue() / targetsCount;
-            caster->CastCustomSpell(SPELL_SCATTER_DAMAGE, SPELLVALUE_BASE_POINT0, damage, target, TRIGGERED_FULL_MASK);
-            caster->CastSpell(target, SPELL_SCATTER_VISUAL, true);
-            caster->CastSpell(caster, SPELL_SCATTER_ENERGIZE, true);
-        }
-
-        uint8 targetsCount;
-
-        void Register() override
-        {
-            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_fulminant_scatter_area_SpellScript::HandleAreaSelect, EFFECT_1, TARGET_UNIT_DEST_AREA_ENEMY);
-            OnEffectHitTarget += SpellEffectFn(spell_fulminant_scatter_area_SpellScript::HandleHitTarget, EFFECT_1, SPELL_EFFECT_DUMMY);
-        }
-    };
-
-    {
+        return ValidateSpellInfo
+        ({
+            SPELL_SCATTER_DAMAGE,
+            SPELL_SCATTER_VISUAL,
+            SPELL_SCATTER_ENERGIZE
+        });
     }
+
+    void HandleAreaSelect(std::list<WorldObject*>& targets)
+    {
+        targetsCount = targets.size();
+    }
+
+    void HandleHitTarget(SpellEffIndex effIndex)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
+
+        uint32 damage = GetEffectValue() / targetsCount;
+        caster->CastSpell(target, SPELL_SCATTER_DAMAGE, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellMod(SPELLVALUE_BASE_POINT0, damage));
+        caster->CastSpell(target, SPELL_SCATTER_VISUAL, true);
+        caster->CastSpell(caster, SPELL_SCATTER_ENERGIZE, true);
+    }
+
+    uint8 targetsCount = 0;
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_fulminant_scatter_area_SpellScript::HandleAreaSelect, EFFECT_1, TARGET_UNIT_DEST_AREA_ENEMY);
+        OnEffectHitTarget += SpellEffectFn(spell_fulminant_scatter_area_SpellScript::HandleHitTarget, EFFECT_1, SPELL_EFFECT_DUMMY);
+    }
+};
 
 // 221160 - Compress the Void
 // 7.1.5
+class spell_chaotoid_compress_the_void_SpellScript : public SpellScript
 {
-public:
+    PrepareSpellScript(spell_chaotoid_compress_the_void_SpellScript);
 
-    class spell_chaotoid_compress_the_void_SpellScript : public SpellScript
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        PrepareSpellScript(spell_chaotoid_compress_the_void_SpellScript);
-
-        bool Validate(SpellInfo const* /*spellInfo*/) override
-        {
-            return ValidateSpellInfo({ SPELL_COMPRESS_THE_VOID_JUMP });
-        }
-
-        void HandleHitTarget(SpellEffIndex effIndex)
-        {
-            if (effIndex == 1)
-            {
-                PreventHitDefaultEffect(effIndex);
-                return;
-            }
-
-            Unit* caster = GetCaster();
-            Unit* target = GetHitUnit();
-            if (!caster || !target)
-                return;
-
-            target->CastSpell(caster, SPELL_COMPRESS_THE_VOID_JUMP, true);
-        }
-
-        void Register() override
-        {
-            OnEffectHitTarget += SpellEffectFn(spell_chaotoid_compress_the_void_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
-            OnEffectHitTarget += SpellEffectFn(spell_chaotoid_compress_the_void_SpellScript::HandleHitTarget, EFFECT_1, SPELL_EFFECT_FORCE_CAST_2);
-        }
-    };
-
-    {
+        return ValidateSpellInfo({ SPELL_COMPRESS_THE_VOID_JUMP });
     }
+
+    void HandleHitTarget(SpellEffIndex effIndex)
+    {
+        if (effIndex == 1)
+        {
+            PreventHitDefaultEffect(effIndex);
+            return;
+        }
+
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
+
+        target->CastSpell(caster, SPELL_COMPRESS_THE_VOID_JUMP, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_chaotoid_compress_the_void_SpellScript::HandleHitTarget, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+        OnEffectHitTarget += SpellEffectFn(spell_chaotoid_compress_the_void_SpellScript::HandleHitTarget, EFFECT_1, SPELL_EFFECT_FORCE_CAST_2);
+    }
+};
 
 void AddSC_the_nighthold()
 {

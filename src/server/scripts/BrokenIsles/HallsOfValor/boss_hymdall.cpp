@@ -17,6 +17,7 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "GameObject.h"
+#include "ObjectAccessor.h"
 #include "ScriptMgr.h"
 #include "halls_of_valor.h"
 
@@ -92,13 +93,13 @@ struct boss_hymdall : public BossAI
         selectedPosition = false;
     }
 
-    void EnterCombat(Unit* /*who*/) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
 
-        events.ScheduleEvent(EVENT_DANCING_BLADE, 16 * IN_MILLISECONDS); // 22
-        events.ScheduleEvent(EVENT_BLOODLETTING_SWEEP, 24 * IN_MILLISECONDS);
-        events.ScheduleEvent(EVENT_HORN_VALOR, 15 * IN_MILLISECONDS);
+        events.ScheduleEvent(EVENT_DANCING_BLADE, 16s); // 22
+        events.ScheduleEvent(EVENT_BLOODLETTING_SWEEP, 24s);
+        events.ScheduleEvent(EVENT_HORN_VALOR, 15s);
     }
 
     void JustSummoned(Creature* summon) override
@@ -107,19 +108,19 @@ struct boss_hymdall : public BossAI
 
         if (summon->GetEntry() == NPC_DANCING_BLADE)
         {
-            summon->setFaction(me->getFaction());
+            summon->SetFaction(me->GetFaction());
             summon->SetReactState(REACT_PASSIVE);
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo*/) override
     {
         if (uint64(damage) > me->GetHealth())
         {
             _JustDied();
 
             me->SetHealth(me->GetMaxHealth());
-            me->setFaction(35);
+            me->SetFaction(35);
             me->GetMotionMaster()->MoveTargetedHome();
 
             if (GameObject* go = instance->GetGameObject(GOB_HYMDALLS_CACHE))
@@ -142,18 +143,18 @@ struct boss_hymdall : public BossAI
             switch (eventId)
             {
                 case EVENT_DANCING_BLADE:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
                         me->CastSpell(target, SPELL_DANCING_BLADE, false);
 
-                    events.ScheduleEvent(EVENT_DANCING_BLADE, 18 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_DANCING_BLADE, 18s);
                     break;
                 case EVENT_BLOODLETTING_SWEEP:
-                    if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0))
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
                         me->CastSpell(target, SPELL_BLOODLETTING_SWEEP, false);
 
                     Talk(SAY_WEEKNESS);
 
-                    events.ScheduleEvent(EVENT_BLOODLETTING_SWEEP, 24 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_BLOODLETTING_SWEEP, 24s);
                     break;
                 case EVENT_HORN_VALOR:
                     me->CastSpell(me, SPELL_HORN_VALOR, true);
@@ -167,9 +168,9 @@ struct boss_hymdall : public BossAI
 
                     spawn = urand(0, 7);
 
-                    if (Creature* drake = me->SummonCreature(97788, stormDrakeSpawn[spawn], TEMPSUMMON_TIMED_DESPAWN, 20000))
+                    if (Creature* drake = me->SummonCreature(97788, stormDrakeSpawn[spawn], TEMPSUMMON_TIMED_DESPAWN, 20000ms))
                     {
-                        if (Creature* rider = me->SummonCreature(94968, stormDrakeSpawn[spawn], TEMPSUMMON_TIMED_DESPAWN, 20000))
+                        if (Creature* rider = me->SummonCreature(94968, stormDrakeSpawn[spawn], TEMPSUMMON_TIMED_DESPAWN, 20000ms))
                             rider->CastSpell(drake, 46598, true);
 
                         drakeGUID = drake->GetGUID();
@@ -177,8 +178,8 @@ struct boss_hymdall : public BossAI
                         drake->SetWalk(false);
                     }
 
-                    events.ScheduleEvent(EVENT_DRAKES, 5 * IN_MILLISECONDS);
-                    events.ScheduleEvent(EVENT_HORN_VALOR, 32 * IN_MILLISECONDS);
+                    events.ScheduleEvent(EVENT_DRAKES, 5s);
+                    events.ScheduleEvent(EVENT_HORN_VALOR, 32s);
                     break;
 
                 case EVENT_DRAKES:
@@ -198,7 +199,7 @@ struct boss_hymdall : public BossAI
             }
         }
 
-        DoMeleeAttackIfReady();
+        me->DoMeleeAttackIfReady();
     }
 };
 
@@ -214,7 +215,7 @@ struct areatrigger_storm_breath : AreaTriggerAI
                 caster->CastSpell(unit, SPELL_STATIC_FIELD, true);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         unit->RemoveAurasDueToSpell(SPELL_STATIC_FIELD);
     }
@@ -238,7 +239,7 @@ struct areatrigger_dancing_blade : AreaTriggerAI
                 caster->CastSpell(unit, SPELL_DANCING_BLADE_DAMAGE, true);
     }
 
-    void OnUnitExit(Unit* unit) override
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         unit->RemoveAurasDueToSpell(SPELL_DANCING_BLADE_DAMAGE);
     }
