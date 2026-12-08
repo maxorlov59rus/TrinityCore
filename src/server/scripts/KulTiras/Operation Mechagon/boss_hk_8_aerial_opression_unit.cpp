@@ -144,7 +144,7 @@ struct npc_tank_buster_mk1 : public ScriptedAI
         }
     }
 
-    void DamageTaken(Unit* u, uint32& dmg)
+    void DamageTaken(Unit* u, uint32& dmg, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/)
     {
         if (me->HealthBelowPct(2) && !init_stage_two)
         {
@@ -153,7 +153,7 @@ struct npc_tank_buster_mk1 : public ScriptedAI
             init_stage_two = true;
             me->AttackStop();
             me->SetReactState(REACT_PASSIVE);
-            me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             me->SetHealth(me->GetMaxHealth());
             me->SetFaction(35);
           ////  instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
@@ -161,7 +161,7 @@ struct npc_tank_buster_mk1 : public ScriptedAI
             if (Creature* hk8 = me->FindNearestCreature(NPC_HK_8_AERIAL_OPPRESION_UNIT, 100.0f, true))
             {                
                 hk8->AI()->Talk(SAY_STAGE_TWO);
-                hk8->SetInCombatWithZone();
+                hk8->AI()->DoZoneInCombat();
                 hk8->SetReactState(REACT_PASSIVE);
                 if (Creature* center_stalker = me->FindNearestCreature(NPC_HK8_CENTER_ARENA_STALKER, 100.0f, true))
                 {
@@ -172,7 +172,7 @@ struct npc_tank_buster_mk1 : public ScriptedAI
                 if (Creature* station = me->FindNearestCreature(NPC_OVERCHARGE_STATION, 250.0f, true))
                 {
                  //   instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, station);
-                    station->AddNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
+                    station->SetNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
                 }
             }
         }
@@ -261,7 +261,7 @@ struct npc_walkie_shockie_x1 : public ScriptedAI
         }//);
     }
 
-    void IsSummonedBy(Unit* unit) override
+    void IsSummonedBy(WorldObject* unit) override
     {
       //  me->GetScheduler().Schedule(1500ms, [this] (TaskContext context)
         {
@@ -297,7 +297,7 @@ struct npc_overcharge_station : public ScriptedAI
         me->SetFaction(35);
     }
 
-    void OnSpellClick(Unit* clicker, bool& result) override
+    void OnSpellClick(Unit* clicker, bool /*repeatClick*/) override
     {
         if (!overcharged)
         {
@@ -328,14 +328,14 @@ struct npc_overcharge_station : public ScriptedAI
              //   hk8->SetFlying(false);
                 hk8->GetMotionMaster()->MoveFall();
                 hk8->AddAura(SPELL_HAYWIRE, hk8);
-                if (hk8->HasUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC)))
-                    hk8->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
+                if (hk8->HasUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC))
+                    hk8->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
 
              //    hk8->GetScheduler().Schedule(31s, [hk8, this] (TaskContext context)
                  {
                  //   events.CancelEvent(EVENT_ANNIHILATION_EXPLOSION);
                     hk8->AI()->DoCast(SPELL_LIFT_OFF);
-                    //hk8->AddUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
+                    //hk8->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
                     hk8->SetCanFly(true);
                  //   hk8->SetFlying(true);
                     hk8->GetMotionMaster()->MoveTargetedHome();

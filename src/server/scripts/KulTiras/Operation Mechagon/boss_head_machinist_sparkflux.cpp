@@ -44,7 +44,7 @@ struct boss_head_machinist_sparkflux : public BossAI
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        _JustEngagedWith();
+        _JustEngagedWith(me);
         DoCastSelf(SPELL_PERIODIC_ENERGY_GAIN);
     }
 

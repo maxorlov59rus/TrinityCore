@@ -84,12 +84,12 @@ struct boss_trixie_naeno : public BossAI
 
         case NPC_NAENO:
             _Reset();
-            me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
             break;
 
         case NPC_MECHACYCLE:
             _Reset();
-            me->AddUnitFlag(UnitFlags(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_NPC));
+            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_IMMUNE_TO_NPC);
             vehicle = me->GetVehicleKit();
             me->SetReactState(REACT_PASSIVE);
             break;
@@ -101,7 +101,7 @@ struct boss_trixie_naeno : public BossAI
         switch (me->GetEntry())
         {
         case NPC_TRIXIE:
-            _JustEngagedWith();
+            _JustEngagedWith(me);
             events.ScheduleEvent(EVENT_TAZE, 3s);
             events.ScheduleEvent(EVENT_ELECTRIC_SLIDE, 10s);
             events.ScheduleEvent(EVENT_MEGA_TAZE, 15s);
@@ -114,7 +114,7 @@ struct boss_trixie_naeno : public BossAI
             break;
 
         case NPC_NAENO:            
-            _JustEngagedWith();
+            _JustEngagedWith(me);
             Talk(SAY_NAENO_AGGRO);
             if (Creature* mechacycle = me->FindNearestCreature(NPC_MECHACYCLE, 100.f, true))
             {                 
@@ -128,7 +128,7 @@ struct boss_trixie_naeno : public BossAI
             break;
 
         case NPC_MECHACYCLE:
-            _JustEngagedWith();
+            _JustEngagedWith(me);
             events.ScheduleEvent(EVENT_RANDOM_MOVE, 3s);
             break;
         }
@@ -212,7 +212,7 @@ struct boss_trixie_naeno : public BossAI
         case EVENT_ENTER_VEHICLE:            
             if (Creature* mechacycle = me->FindNearestCreature(NPC_MECHACYCLE, 100.f, true))
             {
-                me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                 events.CancelEvent(EVENT_BOLT_BUSTER);
                 events.CancelEvent(EVENT_ROADKILL);
                 events.ScheduleEvent(EVENT_PEDAL_TO_THE_METAL, 5s);

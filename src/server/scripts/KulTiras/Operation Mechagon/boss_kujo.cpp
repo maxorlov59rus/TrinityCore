@@ -51,7 +51,7 @@ struct boss_kujo : public BossAI
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        _JustEngagedWith();
+        _JustEngagedWith(me);
         if (Creature* wendy = me->FindNearestCreature(NPC_WENDY_COGSWORTH, 300.0f, true))
             wendy->AI()->Talk(SAY_AGGRO);
         events.ScheduleEvent(EVENT_BLAZING_CHOMP, 3s);

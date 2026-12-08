@@ -63,14 +63,14 @@ struct boss_gunker : public BossAI
             if (me->HasAura(SPELL_GUNKER_VISUAL))
                 me->RemoveAura(SPELL_GUNKER_VISUAL);
 
-            if (me->HasUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC)))
-                me->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC));
+            if (me->HasUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC))
+                me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
         }
     }
 
     void JustEngagedWith(Unit* who) override
     {
-        _JustEngagedWith();
+        _JustEngagedWith(me);
         DoCastSelf(SPELL_PERIODIC_ENERGY_GAIN);        
         events.ScheduleEvent(EVENT_SLUDGE_BOLT, 1s);
         events.ScheduleEvent(EVENT_SPLATTER, 8s);

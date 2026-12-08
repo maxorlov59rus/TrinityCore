@@ -60,7 +60,7 @@ struct boss_king_mechagon : public BossAI
     {
         BossAI::Reset();
         me->SetReactState(REACT_PASSIVE);
-        me->AddUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
     }
 
     void EnterEvadeMode(EvadeReason /*why*/) override
@@ -104,7 +104,7 @@ struct npc_aeriel_unit : public BossAI
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        _JustEngagedWith();
+        _JustEngagedWith(me);
         if (Creature* king = me->FindNearestCreature(NPC_KING_MECHAGON, 100.0f, true))
         {
             king->EnterVehicle(me);
@@ -221,10 +221,10 @@ struct npc_aeriel_unit : public BossAI
             king->AI()->Talk(SAY_STAGE_TWO);
             if (Creature* omega = me->FindNearestCreature(NPC_OMEGA_BUSTER, 100.0f, true))
             {                
-                if (omega->HasUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE)))
+                if (omega->HasUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE))
                 {
-                    omega->RemoveUnitFlag(UnitFlags(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE));
-                    king->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    omega->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE);
+                    king->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
                     king->AI()->DoCastAOE(SPELL_OBNOXIOUS_MONOLOQUE);
                     king->EnterVehicle(omega);
                     omega->AI()->DoZoneInCombat(nullptr);
@@ -250,7 +250,7 @@ struct npc_omega_buster : public BossAI
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        _JustEngagedWith();        
+        _JustEngagedWith(me);        
         events.ScheduleEvent(EVENT_GIGA_ZAP, 5s);
         events.ScheduleEvent(EVENT_PLASMA_ORBS, 10s);
         events.ScheduleEvent(EVENT_RECALIBRATE, 15s);
@@ -384,7 +384,7 @@ struct npc_plasma_orb : public ScriptedAI
         ScriptedAI::Reset();
         me->SetReactState(REACT_PASSIVE);
         me->CastSpell(nullptr, SPELL_PLASMA_ORB_APPLY_AT_VISUAL);
-        me->AddUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
     }
 };
 

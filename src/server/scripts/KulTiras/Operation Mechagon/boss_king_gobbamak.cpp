@@ -52,7 +52,7 @@ struct boss_king_gobbamak : public BossAI
     void JustEngagedWith(Unit* /*who*/) override
     {
         this->pack_counter = 0;
-        _JustEngagedWith();
+        _JustEngagedWith(me);
         Talk(SAY_AGGRO);
         me->SetPower(POWER_ENERGY, 33);
         DoCastSelf(SPELL_PERIODIC_ENERGY_GAIN);
