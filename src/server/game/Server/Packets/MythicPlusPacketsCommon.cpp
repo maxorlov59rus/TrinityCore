@@ -72,6 +72,7 @@ ByteBuffer& operator<<(ByteBuffer& data, MythicPlusRun const& mythicPlusRun)
     data.append(mythicPlusRun.KeystoneAffixIDs.data(), mythicPlusRun.KeystoneAffixIDs.size());
     data << Size<uint32>(mythicPlusRun.Members);
     data << float(mythicPlusRun.RunScore);
+    data << int32(mythicPlusRun.Unknown_1120);
     for (MythicPlusMember const& member : mythicPlusRun.Members)
         data << member;
 
@@ -84,8 +85,8 @@ ByteBuffer& operator<<(ByteBuffer& data, MythicPlusRun const& mythicPlusRun)
 ByteBuffer& operator<<(ByteBuffer& data, DungeonScoreBestRunForAffix const& dungeonScoreBestRunForAffix)
 {
     data << int32(dungeonScoreBestRunForAffix.KeystoneAffixID);
-    data << float(dungeonScoreBestRunForAffix.Score);
     data << dungeonScoreBestRunForAffix.Run;
+    data << float(dungeonScoreBestRunForAffix.Score);
 
     return data;
 }

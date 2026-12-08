@@ -38,6 +38,7 @@ namespace WorldPackets
             uint32 SpecID = 0;
             std::vector<uint16> TalentIDs;
             std::vector<PvPTalent> PvPTalents;
+            std::vector<uint32> GlyphIDs;
         };
 
         struct TalentInfoUpdate
@@ -45,6 +46,30 @@ namespace WorldPackets
             uint8 ActiveGroup = 0;
             uint32 PrimarySpecialization = 0;
             std::vector<TalentGroupInfo> TalentGroups;
+        };
+
+        struct ClassicTalentEntry
+        {
+            int32 TalentID = 0;
+            int32 Rank = 0;
+        };
+
+        struct ClassicTalentGroupInfo
+        {
+            uint8 NumTalents = 0;
+            std::vector<ClassicTalentEntry> Talents;
+            uint8 NumGlyphs = 0;
+            std::vector<uint16> GlyphIDs;
+            int8 Role = 0;
+            int32 PrimarySpecialization = 0;
+        };
+
+        struct ClassicTalentInfoUpdate
+        {
+            int32 UnspentTalentPoints = 0;
+            uint8 ActiveGroup = 0;
+            bool IsPetTalents = false;
+            std::vector<ClassicTalentGroupInfo> Talents;
         };
 
         class UpdateTalentData final : public ServerPacket
@@ -87,6 +112,16 @@ namespace WorldPackets
 
             ObjectGuid RespecMaster;
             uint8 RespecType = 0;
+        };
+
+        class TalentsInvoluntarilyReset final : public ServerPacket
+        {
+        public:
+            explicit TalentsInvoluntarilyReset(bool isPetTalents) : ServerPacket(SMSG_TALENTS_INVOLUNTARILY_RESET, 1), IsPetTalents(isPetTalents) { }
+
+            WorldPacket const* Write() override;
+
+            bool IsPetTalents = false;
         };
 
         class LearnTalentFailed final : public ServerPacket
@@ -141,6 +176,8 @@ namespace WorldPackets
             int32 SpellID = 0;
             std::vector<PvPTalent> Talents;
         };
+
+        ByteBuffer& operator<<(ByteBuffer& data, ClassicTalentInfoUpdate const& talentInfoInfo);
     }
 }
 

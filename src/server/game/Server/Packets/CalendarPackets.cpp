@@ -40,10 +40,10 @@ ByteBuffer& operator<<(ByteBuffer& data, CalendarSendCalendarEventInfo const& ev
 
 ByteBuffer& operator<<(ByteBuffer& data, CalendarSendCalendarRaidLockoutInfo const& lockoutInfo)
 {
-    data << uint64(lockoutInfo.InstanceID);
     data << int32(lockoutInfo.MapID);
-    data << uint32(lockoutInfo.DifficultyID);
+    data << int16(lockoutInfo.DifficultyID);
     data << int32(lockoutInfo.ExpireTime);
+    data << uint64(lockoutInfo.InstanceID);
 
     return data;
 }
@@ -124,11 +124,11 @@ ByteBuffer& operator>>(ByteBuffer& buffer, CalendarAddEventInfo& addEventInfo)
     buffer >> addEventInfo.Flags;
     buffer >> Size<uint32>(addEventInfo.Invites);
 
-    buffer >> SizedString::BitsSize<8>(addEventInfo.Title);
-    buffer >> SizedString::BitsSize<11>(addEventInfo.Description);
-
     for (CalendarAddEventInviteInfo& invite : addEventInfo.Invites)
         buffer >> invite;
+
+    buffer >> SizedString::BitsSize<8>(addEventInfo.Title);
+    buffer >> SizedString::BitsSize<11>(addEventInfo.Description);
 
     buffer >> SizedString::Data(addEventInfo.Title);
     buffer >> SizedString::Data(addEventInfo.Description);
@@ -265,14 +265,14 @@ WorldPacket const* CalendarSendCalendar::Write()
     _worldPacket << Size<uint32>(Events);
     _worldPacket << Size<uint32>(RaidLockouts);
 
-    for (CalendarSendCalendarRaidLockoutInfo const& lockout : RaidLockouts)
-        _worldPacket << lockout;
-
     for (CalendarSendCalendarInviteInfo const& invite : Invites)
         _worldPacket << invite;
 
     for (CalendarSendCalendarEventInfo const& event : Events)
         _worldPacket << event;
+
+    for (CalendarSendCalendarRaidLockoutInfo const& lockout : RaidLockouts)
+        _worldPacket << lockout;
 
     return &_worldPacket;
 }
@@ -289,12 +289,13 @@ WorldPacket const* CalendarSendEvent::Write()
     _worldPacket << LockDate;
     _worldPacket << uint64(EventClubID);
     _worldPacket << Size<uint32>(Invites);
-    _worldPacket << SizedString::BitsSize<8>(EventName);
-    _worldPacket << SizedString::BitsSize<11>(Description);
-    _worldPacket.FlushBits();
 
     for (CalendarEventInviteInfo const& invite : Invites)
         _worldPacket << invite;
+
+    _worldPacket << SizedString::BitsSize<8>(EventName);
+    _worldPacket << SizedString::BitsSize<11>(Description);
+    _worldPacket.FlushBits();
 
     _worldPacket << SizedString::Data(EventName);
     _worldPacket << SizedString::Data(Description);
@@ -332,7 +333,7 @@ WorldPacket const* CalendarInviteStatus::Write()
     _worldPacket << InviteGuid;
     _worldPacket << uint64(EventID);
     _worldPacket << Date;
-    _worldPacket << uint32(Flags);
+    _worldPacket << uint16(Flags);
     _worldPacket << uint8(Status);
     _worldPacket << ResponseTime;
     _worldPacket << Bits<1>(ClearPending);
@@ -345,7 +346,7 @@ WorldPacket const* CalendarInviteRemoved::Write()
 {
     _worldPacket << InviteGuid;
     _worldPacket << uint64(EventID);
-    _worldPacket << uint32(Flags);
+    _worldPacket << uint16(Flags);
     _worldPacket << Bits<1>(ClearPending);
     _worldPacket.FlushBits();
 
@@ -367,7 +368,7 @@ WorldPacket const* CalendarInviteRemovedAlert::Write()
 {
     _worldPacket << uint64(EventID);
     _worldPacket << Date;
-    _worldPacket << uint32(Flags);
+    _worldPacket << uint16(Flags);
     _worldPacket << uint8(Status);
 
     return &_worldPacket;
@@ -427,20 +428,20 @@ WorldPacket const* CalendarCommandResult::Write()
 
 WorldPacket const* CalendarRaidLockoutAdded::Write()
 {
-    _worldPacket << uint64(InstanceID);
     _worldPacket << ServerTime;
     _worldPacket << int32(MapID);
-    _worldPacket << uint32(DifficultyID);
+    _worldPacket << int16(DifficultyID);
     _worldPacket << int32(TimeRemaining);
+    _worldPacket << uint64(InstanceID);
 
     return &_worldPacket;
 }
 
 WorldPacket const* CalendarRaidLockoutRemoved::Write()
 {
-    _worldPacket << uint64(InstanceID);
     _worldPacket << int32(MapID);
-    _worldPacket << uint32(DifficultyID);
+    _worldPacket << int16(DifficultyID);
+    _worldPacket << uint64(InstanceID);
 
     return &_worldPacket;
 }
@@ -449,7 +450,7 @@ WorldPacket const* CalendarRaidLockoutUpdated::Write()
 {
     _worldPacket << ServerTime;
     _worldPacket << int32(MapID);
-    _worldPacket << uint32(DifficultyID);
+    _worldPacket << int16(DifficultyID);
     _worldPacket << int32(OldTimeRemaining);
     _worldPacket << int32(NewTimeRemaining);
 
@@ -472,7 +473,7 @@ WorldPacket const* CalendarInviteStatusAlert::Write()
 {
     _worldPacket << uint64(EventID);
     _worldPacket << Date;
-    _worldPacket << uint32(Flags);
+    _worldPacket << uint16(Flags);
     _worldPacket << uint8(Status);
 
     return &_worldPacket;

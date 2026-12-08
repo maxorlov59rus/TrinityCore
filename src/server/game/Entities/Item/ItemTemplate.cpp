@@ -20,7 +20,7 @@
 #include "Player.h"
 #include "World.h"
 
-int32 const SocketColorToGemTypeMask[30] =
+int32 const SocketColorToGemTypeMask[31] =
 {
     0,
     SOCKET_COLOR_META,
@@ -51,7 +51,8 @@ int32 const SocketColorToGemTypeMask[30] =
     SOCKET_COLOR_FRAGRANCE,
     SOCKET_COLOR_SINGING_THUNDER,
     SOCKET_COLOR_SINGING_SEA,
-    SOCKET_COLOR_SINGING_WIND
+    SOCKET_COLOR_SINGING_WIND,
+    SOCKET_COLOR_FIBER
 };
 
 char const* ItemTemplate::GetName(LocaleConstant locale) const
@@ -106,7 +107,7 @@ uint32 ItemTemplate::GetSkill() const
 
     static constexpr uint32 ItemArmorSkills[MAX_ITEM_SUBCLASS_ARMOR] =
     {
-        0, SKILL_CLOTH, SKILL_LEATHER, SKILL_MAIL, SKILL_PLATE_MAIL, 0, SKILL_SHIELD, 0, 0, 0, 0
+        0, SKILL_CLOTH, SKILL_LEATHER, SKILL_MAIL, SKILL_PLATE_MAIL, 0, SKILL_SHIELD, 0, 0, 0, 0, 0
     };
 
     static constexpr uint32 ItemProfessionSkills[MAX_ITEM_SUBCLASS_PROFESSION] =
@@ -295,4 +296,50 @@ bool ItemTemplate::IsUsableByLootSpecialization(Player const* player, bool alway
 std::size_t ItemTemplate::CalculateItemSpecBit(ChrSpecializationEntry const* spec)
 {
     return (spec->ClassID - 1) * MAX_SPECIALIZATIONS + spec->OrderIndex;
+}
+
+TransmogOutfitSlotOption ItemTemplate::GetWeaponTransmogOutfitSlotOption() const
+{
+    switch (GetClass())
+    {
+        case ITEM_CLASS_WEAPON:
+            switch (GetSubClass())
+            {
+                case ITEM_SUBCLASS_WEAPON_AXE2:
+                case ITEM_SUBCLASS_WEAPON_MACE2:
+                case ITEM_SUBCLASS_WEAPON_SWORD2:
+                case ITEM_SUBCLASS_WEAPON_STAFF:
+                case ITEM_SUBCLASS_WEAPON_POLEARM:
+                    return TransmogOutfitSlotOption::TwoHandedWeapon;
+                case ITEM_SUBCLASS_WEAPON_BOW:
+                case ITEM_SUBCLASS_WEAPON_GUN:
+                case ITEM_SUBCLASS_WEAPON_CROSSBOW:
+                    return TransmogOutfitSlotOption::RangedWeapon;
+                case ITEM_SUBCLASS_WEAPON_AXE:
+                case ITEM_SUBCLASS_WEAPON_MACE:
+                case ITEM_SUBCLASS_WEAPON_SWORD:
+                case ITEM_SUBCLASS_WEAPON_WARGLAIVES:
+                case ITEM_SUBCLASS_WEAPON_FIST_WEAPON:
+                case ITEM_SUBCLASS_WEAPON_DAGGER:
+                    return TransmogOutfitSlotOption::OneHandedWeapon;
+                default:
+                    break;
+            }
+            break;
+        case ITEM_CLASS_ARMOR:
+            switch (GetInventoryType())
+            {
+                case INVTYPE_SHIELD:
+                    return TransmogOutfitSlotOption::Shield;
+                case INVTYPE_HOLDABLE:
+                    return TransmogOutfitSlotOption::OffHand;
+                default:
+                    break;
+            }
+            break;
+        default:
+            break;
+    }
+
+    return TransmogOutfitSlotOption::None;
 }

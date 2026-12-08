@@ -20,7 +20,7 @@
 
 #include "ByteBuffer.h"
 #include "Duration.h"
-#include "Tuples.h"
+#include "Types.h"
 #include <short_alloc/short_alloc.h>
 #include <string_view>
 #include <ctime>
@@ -30,7 +30,7 @@ namespace WorldPackets
     class InvalidStringValueException : public ByteBufferInvalidValueException
     {
     public:
-        InvalidStringValueException(std::string_view value);
+        explicit InvalidStringValueException(char const* type, std::string_view value);
 
         std::string const& GetInvalidValue() const { return _value; }
 
@@ -41,51 +41,52 @@ namespace WorldPackets
     class InvalidUtf8ValueException : public InvalidStringValueException
     {
     public:
-        InvalidUtf8ValueException(std::string_view value);
+        explicit InvalidUtf8ValueException(std::string_view value);
     };
 
     class InvalidHyperlinkException : public InvalidStringValueException
     {
     public:
-        InvalidHyperlinkException(std::string_view value);
-    };
+        enum Reason : uint8
+        {
+            Malformed,
+            NotAllowed
+        };
 
-    class IllegalHyperlinkException : public InvalidStringValueException
-    {
-    public:
-        IllegalHyperlinkException(std::string_view value);
+        explicit InvalidHyperlinkException(std::string_view value, Reason reason);
+
+        Reason GetReason() const { return _reason; }
+
+    private:
+        static char const* GetReasonText(Reason reason);
+
+        Reason _reason;
     };
 
     namespace Strings
     {
-        struct RawBytes { static bool Validate(std::string_view /*value*/) { return true; } };
-        template<std::size_t MaxBytesWithoutNullTerminator>
-        struct ByteSize { static bool Validate(std::string_view value) { return value.size() <= MaxBytesWithoutNullTerminator; } };
-        struct Utf8 { static bool Validate(std::string_view value); };
-        struct Hyperlinks { static bool Validate(std::string_view value); };
-        struct NoHyperlinks { static bool Validate(std::string_view value); };
+        struct RawBytes { static void Validate(std::string_view /*value*/) { } };
+        struct ByteSize { static void Validate(std::string_view value, std::size_t maxSize); };
+        struct Utf8 { static void Validate(std::string_view value); };
+        struct Hyperlinks { static void Validate(std::string_view value); };
+        struct NoHyperlinks { static void Validate(std::string_view value); };
     }
 
     /**
      * Utility class for automated prevention of invalid strings in client packets
      */
-    template<std::size_t MaxBytesWithoutNullTerminator, typename... Validators>
+    template <std::size_t MaxBytesWithoutNullTerminator, typename... Validators>
     class String
     {
-        using ValidatorList = std::conditional_t<!Trinity::has_type<Strings::RawBytes, std::tuple<Validators...>>::value,
-            std::tuple<Strings::ByteSize<MaxBytesWithoutNullTerminator>, Strings::Utf8, Validators...>,
-            std::tuple<Strings::ByteSize<MaxBytesWithoutNullTerminator>, Validators...>>;
-
     public:
         bool empty() const { return _storage.empty(); }
         std::size_t length() const { return _storage.length(); }
         char const* c_str() const { return _storage.c_str(); }
 
         operator std::string_view() const { return _storage; }
-        operator std::string&() { return _storage; }
-        operator std::string const&() const { return _storage; }
-
-        std::string&& Move() { return std::move(_storage); }
+        operator std::string&() & { return _storage; }
+        operator std::string const&() const & { return _storage; }
+        operator std::string&&() && { return std::move(_storage); }
 
         friend ByteBuffer& operator>>(ByteBuffer& data, String& value)
         {
@@ -125,15 +126,14 @@ namespace WorldPackets
         }
 
     private:
-        static bool Validate(std::string_view value)
+        static void Validate(std::string_view value)
         {
-            return ValidateNth(value, std::make_index_sequence<std::tuple_size_v<ValidatorList>>{});
-        }
+            Strings::ByteSize::Validate(value, MaxBytesWithoutNullTerminator);
 
-        template<std::size_t... indexes>
-        static bool ValidateNth(std::string_view value, std::index_sequence<indexes...>)
-        {
-            return (std::tuple_element_t<indexes, ValidatorList>::Validate(value) && ...);
+            if constexpr (!Trinity::has_type_in_list_v<Strings::RawBytes, Validators...> && !Trinity::has_type_in_list_v<Strings::Utf8, Validators...>)
+                Strings::Utf8::Validate(value);
+
+            (Validators::Validate(value), ...);
         }
 
         std::string _storage;
@@ -147,6 +147,42 @@ namespace WorldPackets
 
     [[noreturn]] void OnInvalidArraySize(std::size_t requestedSize, std::size_t sizeLimit);
 
+    template <typename T, std::size_t N, bool IsLarge>
+    struct ArrayAllocatorTraits
+    {
+        static constexpr std::size_t Align = alignof(std::max_align_t);
+        static constexpr std::size_t Bytes = (N * sizeof(T) + (Align - 1)) & ~(Align - 1);
+        struct allocator_type : public short_alloc::short_alloc<T, Bytes, Align>
+        {
+            using short_alloc::short_alloc<T, Bytes, Align>::short_alloc;
+
+            template <typename Other>
+            struct rebind
+            {
+                // this is intended for debug mode msvc container proxy
+                struct rebound_allocator : public std::allocator<Other>
+                {
+                    using std::allocator<Other>::allocator;
+
+                    rebound_allocator(allocator_type const&) { }
+                };
+
+                using other = std::conditional_t<std::is_same_v<T, Other>, allocator_type, rebound_allocator>;
+            };
+        };
+        using resource_type = typename allocator_type::arena_type;
+        using reserve_max_capacity = std::true_type;
+    };
+
+    // don't store elements inline when size is large
+    template <typename T, std::size_t N>
+    struct ArrayAllocatorTraits<T, N, true>
+    {
+        using allocator_type = std::allocator<T>;
+        using resource_type = std::allocator<T>;
+        using reserve_max_capacity = std::false_type;
+    };
+
     /**
      * Utility class for automated prevention of loop counter spoofing in client packets
      */
@@ -154,8 +190,10 @@ namespace WorldPackets
     class Array
     {
     public:
-        using allocator_type = short_alloc::short_alloc<T, (N * sizeof(T) + (alignof(std::max_align_t) - 1)) & ~(alignof(std::max_align_t) - 1)>;
-        using arena_type = typename allocator_type::arena_type;
+        using allocator_traits = ArrayAllocatorTraits<T, N, (sizeof(T) * N > 0x1000)>;
+        using allocator_type = typename allocator_traits::allocator_type;
+        using allocator_resource_type = typename allocator_traits::resource_type;
+        using reserve_max_capacity = typename allocator_traits::reserve_max_capacity;
 
         using storage_type = std::vector<T, allocator_type>;
 
@@ -170,10 +208,17 @@ namespace WorldPackets
         using iterator = typename storage_type::iterator;
         using const_iterator = typename storage_type::const_iterator;
 
-        Array() : _storage(_data) { }
+        Array() : _storage(_allocatorResource)
+        {
+            if constexpr (reserve_max_capacity())
+                _storage.reserve(max_capacity());
+        }
 
         Array(Array const& other) : Array()
         {
+            if constexpr (reserve_max_capacity())
+                _storage.reserve(max_capacity());
+
             for (T const& element : other)
                 _storage.push_back(element);
         }
@@ -253,7 +298,7 @@ namespace WorldPackets
         }
 
     private:
-        arena_type _data;
+        allocator_resource_type _allocatorResource;
         storage_type _storage;
     };
 

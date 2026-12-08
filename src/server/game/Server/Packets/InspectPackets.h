@@ -25,6 +25,7 @@
 #include "ObjectGuid.h"
 #include "RaceMask.h"
 #include "SharedDefines.h"
+#include "TalentPackets.h"
 #include "TraitPacketsCommon.h"
 
 class Item;
@@ -74,16 +75,21 @@ namespace WorldPackets
             std::vector<AzeriteEssenceData> AzeriteEssences;
         };
 
-        struct PlayerModelDisplayInfo
+        struct CharDisplayInfo
         {
-            ObjectGuid GUID;
-            std::vector<InspectItemData> Items;
             std::string Name;
-            int32 SpecializationID = 0;
             uint8 GenderID = GENDER_NONE;
             uint8 Race = RACE_NONE;
             uint8 ClassID = CLASS_NONE;
             std::vector<Character::ChrCustomizationChoice> Customizations;
+        };
+
+        struct PlayerModelDisplayInfo
+        {
+            ObjectGuid GUID;
+            int32 SpecializationID = 0;
+            CharDisplayInfo DisplayInfo;
+            std::vector<InspectItemData> Items;
 
             void Initialize(Player const* player);
         };
@@ -120,9 +126,9 @@ namespace WorldPackets
 
         struct TraitInspectInfo
         {
-            int32 Level = 0;
-            int32 ChrSpecializationID = 0;
-            Traits::TraitConfig Config;
+            int32 PlayerLevel = 0;
+            int32 SpecID = 0;
+            Traits::TraitConfig ActiveCombatTraits;
         };
 
         class InspectResult final : public ServerPacket
@@ -145,7 +151,8 @@ namespace WorldPackets
             uint16 TodayHK = 0;
             uint16 YesterdayHK = 0;
             uint8 LifetimeMaxRank = 0;
-            TraitInspectInfo TalentTraits;
+            Talent::ClassicTalentInfoUpdate TalentInfo;
+            TraitInspectInfo TraitsInfo;
         };
 
         class QueryInspectAchievements final : public ClientPacket

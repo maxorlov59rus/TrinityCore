@@ -20,9 +20,10 @@
 
 #include <boost/asio/associated_executor.hpp>
 #include <boost/asio/async_result.hpp>
-#include <boost/asio/detail/handler_cont_helpers.hpp>
-#include <boost/outcome/result.hpp>
+#include <boost/asio/handler_continuation_hook.hpp>
+#include <boost/preprocessor/comma.hpp>
 #include <boost/preprocessor/empty.hpp>
+#include <expected>
 #include <type_traits>
 
 namespace Trinity::Asio
@@ -128,34 +129,34 @@ public:
     template <CompletionTokenError Error>
     inline void operator()(Error&& e)
     {
-        using return_type = boost::outcome_v2::result<void, std::remove_cvref_t<Error>>;
+        using return_type = std::expected<void, std::remove_cvref_t<Error>>;
 
         if (e)
-            static_cast<Handler&&>(handler_)(return_type(boost::outcome_v2::failure(std::forward<Error>(e))));
+            static_cast<Handler&&>(handler_)(return_type(std::unexpect, std::forward<Error>(e)));
         else
-            static_cast<Handler&&>(handler_)(return_type(boost::outcome_v2::success()));
+            static_cast<Handler&&>(handler_)(return_type());
     }
 
     template <CompletionTokenError Error, typename Arg>
     inline void operator()(Error&& e, Arg&& value)
     {
-        using return_type = boost::outcome_v2::result<std::decay_t<Arg>, std::remove_cvref_t<Error>>;
+        using return_type = std::expected<std::decay_t<Arg>, std::remove_cvref_t<Error>>;
 
         if (e)
-            static_cast<Handler&&>(handler_)(return_type(boost::outcome_v2::failure(std::forward<Error>(e))));
+            static_cast<Handler&&>(handler_)(return_type(std::unexpect, std::forward<Error>(e)));
         else
-            static_cast<Handler&&>(handler_)(return_type(boost::outcome_v2::success(std::forward<Arg>(value))));
+            static_cast<Handler&&>(handler_)(return_type(std::in_place, std::forward<Arg>(value)));
     }
 
     template <CompletionTokenError Error, typename Arg, typename... Args>
     inline void operator()(Error&& e, Arg&& first, Args&&... rest)
     {
-        using return_type = boost::outcome_v2::result<std::tuple<std::decay_t<Arg>, std::decay_t<Args>...>, std::remove_cvref_t<Error>>;
+        using return_type = std::expected<std::tuple<std::decay_t<Arg>, std::decay_t<Args>...>, std::remove_cvref_t<Error>>;
 
         if (e)
-            static_cast<Handler&&>(handler_)(return_type(boost::outcome_v2::failure(std::forward<Error>(e))));
+            static_cast<Handler&&>(handler_)(return_type(std::unexpect, std::forward<Error>(e)));
         else
-            static_cast<Handler&&>(handler_)(return_type(boost::outcome_v2::success(std::make_tuple(std::forward<Arg>(first), std::forward<Args>(rest)...))));
+            static_cast<Handler&&>(handler_)(return_type(std::in_place, std::forward<Arg>(first), std::forward<Args>(rest)...));
     }
 
     Handler handler_;
@@ -164,7 +165,8 @@ public:
 template <typename Handler>
 inline bool asio_handler_is_continuation(AsExpectedHandler<Handler>* this_handler)
 {
-    return boost_asio_handler_cont_helpers::is_continuation(this_handler->handler_);
+    using boost::asio::asio_handler_is_continuation;
+    return asio_handler_is_continuation(std::addressof(this_handler->handler_));
 }
 
 template <typename Signature>
@@ -174,17 +176,17 @@ struct AsExpectedSignature;
     template <typename R, CompletionTokenError Error> \
     struct AsExpectedSignature<R(Error) qualifier> \
     { \
-        using type = R(boost::outcome_v2::result<void, std::remove_cvref_t<Error>>) qualifier; \
+        using type = R(std::expected<void, std::remove_cvref_t<Error>>) qualifier; \
     }; \
     template <typename R, CompletionTokenError Error, typename Arg> \
     struct AsExpectedSignature<R(Error, Arg) qualifier> \
     { \
-        using type = R(boost::outcome_v2::result<std::decay_t<Arg>, std::remove_cvref_t<Error>>) qualifier; \
+        using type = R(std::expected<std::decay_t<Arg>, std::remove_cvref_t<Error>>) qualifier; \
     }; \
     template <typename R, CompletionTokenError Error, typename Arg, typename... Args> \
     struct AsExpectedSignature<R(Error, Arg, Args...) qualifier> \
     { \
-        using type = R(boost::outcome_v2::result<std::tuple<std::decay_t<Arg>, std::decay_t<Args>...>, std::remove_cvref_t<Error>>) qualifier; \
+        using type = R(std::expected<std::tuple<std::decay_t<Arg>, std::decay_t<Args>...>, std::remove_cvref_t<Error>>) qualifier; \
     };
 
 STAMP_AS_EXPECTED_SIGNATURE(BOOST_PP_EMPTY());
@@ -193,6 +195,8 @@ STAMP_AS_EXPECTED_SIGNATURE(&&);
 STAMP_AS_EXPECTED_SIGNATURE(noexcept);
 STAMP_AS_EXPECTED_SIGNATURE(& noexcept);
 STAMP_AS_EXPECTED_SIGNATURE(&& noexcept);
+
+#undef STAMP_AS_EXPECTED_SIGNATURE
 
 } // namespace Impl
 }
@@ -229,8 +233,8 @@ public:
     static inline auto initiate(Initiation&& initiation, RawCompletionToken&& token, Args&&... args)
     {
         return async_initiate<
-            conditional_t<
-            is_const<remove_reference_t<RawCompletionToken>>::value,
+            std::conditional_t<
+            std::is_const_v<std::remove_reference_t<RawCompletionToken>>,
             CompletionToken const, CompletionToken>,
             typename Trinity::Asio::Impl::AsExpectedSignature<Signatures>::type...>(
                 init_wrapper<std::decay_t<Initiation>>(
@@ -239,11 +243,17 @@ public:
     }
 };
 
-template <template <typename, typename> class Associator, typename Handler, typename DefaultCandidate, typename _>
+#if BOOST_VERSION >= 108600
+#define TRINITY_BOOST_ASIO_ASSOCIATOR_SFINAE_PARAM(param) param
+#else
+#define TRINITY_BOOST_ASIO_ASSOCIATOR_SFINAE_PARAM(param)
+#endif
+
+template <template <typename, typename> class Associator, typename Handler, typename DefaultCandidate TRINITY_BOOST_ASIO_ASSOCIATOR_SFINAE_PARAM(BOOST_PP_COMMA() typename _)>
 struct associator;
 
 template <template <typename, typename> class Associator, typename Handler, typename DefaultCandidate>
-struct associator<Associator, Trinity::Asio::Impl::AsExpectedHandler<Handler>, DefaultCandidate, void> : Associator<Handler, DefaultCandidate>
+struct associator<Associator, Trinity::Asio::Impl::AsExpectedHandler<Handler>, DefaultCandidate TRINITY_BOOST_ASIO_ASSOCIATOR_SFINAE_PARAM(BOOST_PP_COMMA() void)> : Associator<Handler, DefaultCandidate>
 {
     static inline auto get(Trinity::Asio::Impl::AsExpectedHandler<Handler> const& h) noexcept
     {
@@ -255,6 +265,8 @@ struct associator<Associator, Trinity::Asio::Impl::AsExpectedHandler<Handler>, D
         return Associator<Handler, DefaultCandidate>::get(h.handler_, c);
     }
 };
+
+#undef TRINITY_BOOST_ASIO_ASSOCIATOR_SFINAE_PARAM
 
 template <typename... Signatures>
 class async_result<Trinity::Asio::AsExpectedFn, Signatures...>
@@ -300,8 +312,8 @@ public:
     static inline auto initiate(Initiation&& initiation, RawCompletionToken&& token, Args&&... args)
     {
         return async_initiate<
-            conditional_t<
-            is_const<remove_reference_t<RawCompletionToken>>::value,
+            std::conditional_t<
+            std::is_const_v<std::remove_reference_t<RawCompletionToken>>,
             CompletionToken const, CompletionToken>,
             typename Trinity::Asio::Impl::AsExpectedSignature<Signature>::type>(
                 init_wrapper<std::decay_t<Initiation>>(

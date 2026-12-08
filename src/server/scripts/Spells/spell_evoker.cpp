@@ -25,6 +25,7 @@
 #include "AreaTriggerAI.h"
 #include "Containers.h"
 #include "DB2Stores.h"
+#include "G3DPosition.hpp"
 #include "Player.h"
 #include "ScriptMgr.h"
 #include "Spell.h"
@@ -65,6 +66,8 @@ enum EvokerSpells
     SPELL_EVOKER_FIRE_BREATH_DAMAGE             = 357209,
     SPELL_EVOKER_GLIDE_KNOCKBACK                = 358736,
     SPELL_EVOKER_HOVER                          = 358267,
+    SPELL_EVOKER_LANDSLIDE_AREATRIGGER          = 363800,
+    SPELL_EVOKER_LANDSLIDE_ROOT                 = 355689,
     SPELL_EVOKER_LIVING_FLAME                   = 361469,
     SPELL_EVOKER_LIVING_FLAME_DAMAGE            = 361500,
     SPELL_EVOKER_LIVING_FLAME_HEAL              = 361509,
@@ -97,7 +100,7 @@ class spell_evo_azure_strike : public SpellScript
     void FilterTargets(std::list<WorldObject*>& targets)
     {
         targets.remove(GetExplTargetUnit());
-        Trinity::Containers::RandomResize(targets, GetEffectInfo(EFFECT_0).CalcValue(GetCaster()) - 1);
+        Trinity::Containers::RandomResize(targets, GetEffectInfo(EFFECT_0).CalcValueAsInt(GetCaster()) - 1);
         targets.push_back(GetExplTargetUnit());
     }
 
@@ -166,12 +169,12 @@ class spell_evo_burnout : public AuraScript
         return ValidateSpellInfo({ SPELL_EVOKER_BURNOUT });
     }
 
-    static bool CheckProc(AuraEffect const* aurEff, ProcEventInfo const& /*eventInfo*/)
+    static bool CheckProc(AuraScript const&, AuraEffect const* aurEff, ProcEventInfo const& /*eventInfo*/)
     {
-        return roll_chance_i(aurEff->GetAmount());
+        return roll_chance(aurEff->GetAmount());
     }
 
-    static void HandleProc(AuraEffect const* /*aurEff*/, ProcEventInfo const& eventInfo)
+    static void HandleProc(AuraScript const&, AuraEffect const* /*aurEff*/, ProcEventInfo const& eventInfo)
     {
         eventInfo.GetActor()->CastSpell(eventInfo.GetActor(), SPELL_EVOKER_BURNOUT, TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
     }
@@ -229,7 +232,7 @@ class spell_evo_causality_disintegrate : public AuraScript
     {
         if (AuraEffect const* causality = GetCaster()->GetAuraEffect(SPELL_EVOKER_CAUSALITY, EFFECT_0))
             for (uint32 spell : CausalityAffectedEmpowerSpells)
-                GetCaster()->GetSpellHistory()->ModifyCooldown(spell, Milliseconds(causality->GetAmount()));
+                GetCaster()->GetSpellHistory()->ModifyCooldown(spell, Milliseconds(causality->GetAmountAsInt()));
     }
 
     void Register() override
@@ -259,7 +262,7 @@ class spell_evo_causality_pyre : public SpellScript
         if (!causality)
             return;
 
-        Milliseconds cooldownReduction = Milliseconds(std::min(GetUnitTargetCountForEffect(EFFECT_0), TargetLimit) * causality->GetAmount());
+        Milliseconds cooldownReduction = Milliseconds(std::min(GetUnitTargetCountForEffect(EFFECT_0), TargetLimit) * causality->GetAmountAsInt());
         for (uint32 spell : CausalityAffectedEmpowerSpells)
             GetCaster()->GetSpellHistory()->ModifyCooldown(spell, cooldownReduction);
     }
@@ -307,7 +310,7 @@ class spell_evo_emerald_blossom_heal : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets) const
     {
-        uint32 const maxTargets = uint32(GetSpellInfo()->GetEffect(EFFECT_1).CalcValue(GetCaster()));
+        uint32 const maxTargets = uint32(GetSpellInfo()->GetEffect(EFFECT_1).CalcValueAsInt(GetCaster()));
         Trinity::SelectRandomInjuredTargets(targets, maxTargets, true);
     }
 
@@ -332,7 +335,7 @@ public:
     bool Load() override
     {
         AuraEffect const* aurEff = GetCaster()->GetAuraEffect(_talentAuraId, EFFECT_0);
-        return aurEff && roll_chance_i(aurEff->GetAmount());
+        return aurEff && roll_chance(aurEff->GetAmount());
     }
 
     void HandleEssenceBurst() const
@@ -368,7 +371,7 @@ public:
 
     void OnComplete(int32 completedStageCount) const
     {
-        int32 dotTicks = 10 - (completedStageCount - 1) * 3;
+        SpellEffectValue dotTicks = 10 - (completedStageCount - 1) * 3;
         if (AuraEffect const* blastFurnace = GetCaster()->GetAuraEffect(SPELL_EVOKER_BLAST_FURNACE, EFFECT_0))
             dotTicks += blastFurnace->GetAmount() / 2;
 
@@ -439,7 +442,7 @@ struct at_evo_firestorm : AreaTriggerAI
     {
         _damageSpellCustomArg = creatingSpell->m_customArg;
 
-        _scheduler.Schedule(0ms, [this](TaskContext task)
+        _scheduler.Schedule(0ms, [this](TaskContext& task)
         {
             FloatMilliseconds period = 2s; // 2s, affected by haste
             if (Unit* caster = at->GetCaster())
@@ -500,6 +503,82 @@ class spell_evo_glide : public SpellScript
         OnCheckCast += SpellCheckCastFn(spell_evo_glide::CheckCast);
         OnCast += SpellCastFn(spell_evo_glide::HandleCast);
     }
+};
+
+// 358385 - Landslide (Black)
+class spell_evo_landslide : public SpellScript
+{
+public:
+    struct Data
+    {
+        Position Dest;
+    };
+
+private:
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_EVOKER_LANDSLIDE_AREATRIGGER });
+    }
+
+    void HandleLandslide(SpellEffIndex /*effIndex*/) const
+    {
+        GetCaster()->CastSpell(GetCaster(), SPELL_EVOKER_LANDSLIDE_AREATRIGGER, CastSpellExtraArgsInit{
+            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
+            .TriggeringSpell = GetSpell(),
+            .CustomArg = Data{ .Dest = static_cast<Position>(*GetHitDest()) }
+        });
+    }
+
+    void Register() override
+    {
+        OnEffectHit += SpellEffectFn(spell_evo_landslide::HandleLandslide, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 363800 - Landslide (Black)
+struct at_evo_landslide : AreaTriggerAI
+{
+    using AreaTriggerAI::AreaTriggerAI;
+
+    void OnCreate(Spell const* creatingSpell) override
+    {
+        if (!creatingSpell)
+            return;
+
+        spell_evo_landslide::Data const* data = std::any_cast<spell_evo_landslide::Data>(&creatingSpell->m_customArg);
+        if (!data)
+            return;
+
+        std::array<G3D::Vector3, 2> path =
+        {
+            PositionToVector3(*at),
+            PositionToVector3(data->Dest)
+        };
+        at->InitSplines(path);
+
+        _scheduler.Schedule(0ms, [this](TaskContext& context)
+        {
+            if (Unit* caster = at->GetCaster())
+                caster->CastSpell(at->GetPosition(), SPELL_EVOKER_LANDSLIDE_ROOT, CastSpellExtraArgsInit{
+                    .TriggerFlags = TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR
+                });
+
+            context.Repeat(142ms);
+        });
+    }
+
+    void OnDestinationReached() override
+    {
+        at->Remove();
+    }
+
+    void OnUpdate(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
 };
 
 // 361469 - Living Flame (Red)
@@ -634,7 +713,7 @@ class spell_evo_ruby_embers : public SpellScript
         return !GetCaster()->HasAura(SPELL_EVOKER_RUBY_EMBERS);
     }
 
-    static void PreventPeriodic(WorldObject*& target)
+    static void PreventPeriodic(SpellScript const&, WorldObject*& target)
     {
         target = nullptr;
     }
@@ -782,6 +861,8 @@ void AddSC_evoker_spell_scripts()
     RegisterSpellScript(spell_evo_fire_breath);
     RegisterSpellScript(spell_evo_fire_breath_damage);
     RegisterSpellScript(spell_evo_glide);
+    RegisterSpellScript(spell_evo_landslide);
+    RegisterAreaTriggerAI(at_evo_landslide);
     RegisterSpellScript(spell_evo_living_flame);
     RegisterSpellScript(spell_evo_panacea);
     RegisterSpellScript(spell_evo_permeating_chill);
