@@ -466,14 +466,14 @@ public:
 			AddTempestCallerRelicCheck();
 
 			if(Creature* voidRelic = me->SummonCreature(NPC_VOID_RELIC, 3485.75f, -1112.34f, -384.44f, TEMPSUMMON_MANUAL_DESPAWN))
-				voidRelic->SetNpcFlags(UNIT_NPC_FLAG_GOSSIP);
+				voidRelic->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 			if (Creature* tempestRelic = me->SummonCreature(NPC_TEMPEST_RELIC, 3495.06f, -1112.90f, -384.60f, TEMPSUMMON_MANUAL_DESPAWN))
-				tempestRelic->SetNpcFlags(UNIT_NPC_FLAG_GOSSIP);
+				tempestRelic->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 			if (Creature* tridentRelic = me->SummonCreature(NPC_TRIDENT_RELIC, 3475.72f, -1111.14f, -384.46f, TEMPSUMMON_MANUAL_DESPAWN))
-				tridentRelic->SetNpcFlags(UNIT_NPC_FLAG_GOSSIP);
+				tridentRelic->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 		}
 
-		void DamageTaken(Unit* t, uint32& damage) override
+		void DamageTaken(Unit* t, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
 		{
 			if (me->HealthBelowPct(70) && !phase2)
 			{
@@ -611,18 +611,18 @@ public:
 				obscurity = 0;
 				me->GetMotionMaster()->MovePoint(POINT_VOID_SHIELD, 3486.29f, -1041.76f, -383.98f);
 
-				events.ScheduleEvent(EVENT_ENERGY_REGEN, TIMER_ENERGY_REGEN);
-				events.ScheduleEvent(EVENT_OBLIVION_TEAR, TIMER_OBLIVION_TEAR);
-				events.ScheduleEvent(EVENT_MADDENING_EYE, TIMER_MADDENING_EYE);
-				events.ScheduleEvent(EVENT_PIERCING_GAZE, TIMER_PIERCING_GAZE);
-				events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, TIMER_TOUCH_OF_THE_END);
+				events.ScheduleEvent(EVENT_ENERGY_REGEN, Milliseconds(TIMER_ENERGY_REGEN));
+				events.ScheduleEvent(EVENT_OBLIVION_TEAR, Milliseconds(TIMER_OBLIVION_TEAR));
+				events.ScheduleEvent(EVENT_MADDENING_EYE, Milliseconds(TIMER_MADDENING_EYE));
+				events.ScheduleEvent(EVENT_PIERCING_GAZE, Milliseconds(TIMER_PIERCING_GAZE));
+				events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, Milliseconds(TIMER_TOUCH_OF_THE_END));
 				
 				if (me->GetMap()->IsHeroic())
-					events.ScheduleEvent(EVENT_VOID_CRASH, TIMER_VOID_CRASH);
+					events.ScheduleEvent(EVENT_VOID_CRASH, Milliseconds(TIMER_VOID_CRASH));
 				if (me->GetMap()->IsMythic())
-					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, TIMER_UNSTABLE_RESONANCE);
+					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, Milliseconds(TIMER_UNSTABLE_RESONANCE));
 
-				events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, TIMER_SUMMON_GUARDIANS);
+				events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, Milliseconds(TIMER_SUMMON_GUARDIANS));
 				break;
 			case 2:
 				events.Reset();
@@ -631,16 +631,16 @@ public:
 				me->SetPower(POWER_ENERGY, 0);
 				me->GetMotionMaster()->MovePoint(POINT_VOID_SHIELD, 3486.29f, -1041.76f, -383.98f);
 
-				events.ScheduleEvent(EVENT_ENERGY_REGEN, TIMER_ENERGY_REGEN);
-				events.ScheduleEvent(EVENT_OBLIVION_TEAR, TIMER_OBLIVION_TEAR);
-				events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, TIMER_TOUCH_OF_THE_END);
-				events.ScheduleEvent(EVENT_UNKNOWABLE_TERROR, TIMER_UNKNOWABLE_TERROR);
+				events.ScheduleEvent(EVENT_ENERGY_REGEN, Milliseconds(TIMER_ENERGY_REGEN));
+				events.ScheduleEvent(EVENT_OBLIVION_TEAR, Milliseconds(TIMER_OBLIVION_TEAR));
+				events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, Milliseconds(TIMER_TOUCH_OF_THE_END));
+				events.ScheduleEvent(EVENT_UNKNOWABLE_TERROR, Milliseconds(TIMER_UNKNOWABLE_TERROR));
 
 				if (me->GetMap()->IsMythic())
-					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, TIMER_UNSTABLE_RESONANCE);
+					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, Milliseconds(TIMER_UNSTABLE_RESONANCE));
 
-				events.ScheduleEvent(EVENT_SUMMON_PRIMORDIAL_MINDBENDER, TIMER_SUMMON_PRIMORDIAL_MINDBENDER);
-				events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, TIMER_SUMMON_GUARDIANS);
+				events.ScheduleEvent(EVENT_SUMMON_PRIMORDIAL_MINDBENDER, Milliseconds(TIMER_SUMMON_PRIMORDIAL_MINDBENDER));
+				events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, Milliseconds(TIMER_SUMMON_GUARDIANS));
 				break;
 			case 3:
 				events.Reset();
@@ -648,17 +648,17 @@ public:
 				me->SetPower(POWER_ENERGY, 0);
 				SelectSoundAndText(me, 7);
 				me->GetMotionMaster()->MovePoint(POINT_VOID_SHIELD, 3486.29f, -1041.76f, -383.98f);
-				events.ScheduleEvent(EVENT_ENERGY_REGEN, TIMER_ENERGY_REGEN);
-				events.ScheduleEvent(EVENT_OBLIVION_TEAR, TIMER_OBLIVION_TEAR);
-				events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, TIMER_TOUCH_OF_THE_END);
-				events.ScheduleEvent(EVENT_INSATIABLE_TORMENT, TIMER_INSATIABLE_TORMENT);
+				events.ScheduleEvent(EVENT_ENERGY_REGEN, Milliseconds(TIMER_ENERGY_REGEN));
+				events.ScheduleEvent(EVENT_OBLIVION_TEAR, Milliseconds(TIMER_OBLIVION_TEAR));
+				events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, Milliseconds(TIMER_TOUCH_OF_THE_END));
+				events.ScheduleEvent(EVENT_INSATIABLE_TORMENT, Milliseconds(TIMER_INSATIABLE_TORMENT));
 
 				if(me->GetMap()->IsHeroic())
-					events.ScheduleEvent(EVENT_PIERCING_GAZE, TIMER_PIERCING_GAZE);
+					events.ScheduleEvent(EVENT_PIERCING_GAZE, Milliseconds(TIMER_PIERCING_GAZE));
 				if (me->GetMap()->IsMythic())
-					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, TIMER_UNSTABLE_RESONANCE);
+					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, Milliseconds(TIMER_UNSTABLE_RESONANCE));
 
-				events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, TIMER_SUMMON_GUARDIANS);
+				events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, Milliseconds(TIMER_SUMMON_GUARDIANS));
 				break;
 			}
 		}
@@ -937,7 +937,7 @@ public:
 						else if (phase3)
 							events.ScheduleEvent(EVENT_GIFT_OF_NZOTH_LUNACY, 1000ms);
 					}
-					events.ScheduleEvent(EVENT_ENERGY_REGEN, TIMER_ENERGY_REGEN);
+					events.ScheduleEvent(EVENT_ENERGY_REGEN, Milliseconds(TIMER_ENERGY_REGEN));
 					break;
 				}
 				case EVENT_GIFT_OF_NZOTH_LUNACY:
@@ -976,11 +976,11 @@ public:
 					break;
 				case EVENT_PIERCING_GAZE:
 					HandlePiercingGaze();
-					events.ScheduleEvent(EVENT_PIERCING_GAZE, TIMER_PIERCING_GAZE);
+					events.ScheduleEvent(EVENT_PIERCING_GAZE, Milliseconds(TIMER_PIERCING_GAZE));
 					break;
 				case EVENT_TOUCH_OF_THE_END:
 					me->CastSpell(me->GetVictim(), SPELL_TOUCH_OF_THE_END);
-					events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, TIMER_TOUCH_OF_THE_END);
+					events.ScheduleEvent(EVENT_TOUCH_OF_THE_END, Milliseconds(TIMER_TOUCH_OF_THE_END));
 					break;
 				case EVENT_VOID_CRASH:
 				{
@@ -994,7 +994,7 @@ public:
 					{
 						me->CastSpell(crashTarget, SPELL_VOID_CRASH_BIG);
 					}
-					events.ScheduleEvent(EVENT_VOID_CRASH, TIMER_VOID_CRASH);
+					events.ScheduleEvent(EVENT_VOID_CRASH, Milliseconds(TIMER_VOID_CRASH));
 					break;
 				}
 				case EVENT_OBLIVION_TEAR:
@@ -1012,7 +1012,7 @@ public:
 						me->CastSpell(player, SPELL_OBLIVION_TEAR_MISSILE_PLAYER);
 					}
 
-					events.ScheduleEvent(EVENT_OBLIVION_TEAR, TIMER_OBLIVION_TEAR);
+					events.ScheduleEvent(EVENT_OBLIVION_TEAR, Milliseconds(TIMER_OBLIVION_TEAR));
 					break;
 				}
 				case EVENT_MADDENING_EYE:
@@ -1020,7 +1020,7 @@ public:
 				case EVENT_SUMMON_GUARDIANS:
 					for (uint8 i = 0; i < 1; ++i)
 						me->SummonCreature(NPC_UNDYING_GUARDIAN, addsSummonPos[i], TEMPSUMMON_CORPSE_DESPAWN);
-					events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, TIMER_SUMMON_GUARDIANS);
+					events.ScheduleEvent(EVENT_SUMMON_GUARDIANS, Milliseconds(TIMER_SUMMON_GUARDIANS));
 					break;
 				case EVENT_SUMMON_PRIMORDIAL_MINDBENDER:
 					if (me->GetMap()->IsHeroic() || me->GetMap()->IsMythic())
@@ -1034,11 +1034,11 @@ public:
 							me->SummonCreature(NPC_PRIMORDIAL_MINDBENDER, addsSummonPos[i], TEMPSUMMON_CORPSE_DESPAWN);
 					}
 
-					events.ScheduleEvent(EVENT_SUMMON_PRIMORDIAL_MINDBENDER, TIMER_SUMMON_PRIMORDIAL_MINDBENDER);
+					events.ScheduleEvent(EVENT_SUMMON_PRIMORDIAL_MINDBENDER, Milliseconds(TIMER_SUMMON_PRIMORDIAL_MINDBENDER));
 					break;
 				case EVENT_UNSTABLE_RESONANCE:
 					me->CastSpell(me, SPELL_UNSTABLE_RESONANCE_CAST);
-					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, TIMER_UNSTABLE_RESONANCE);
+					events.ScheduleEvent(EVENT_UNSTABLE_RESONANCE, Milliseconds(TIMER_UNSTABLE_RESONANCE));
 					break;
 				case EVENT_INSATIABLE_TORMENT:
 				{
@@ -1052,12 +1052,12 @@ public:
 					{
 						me->CastSpell(target, SPELL_INSATIABLE_TORMENT);
 					}
-					events.ScheduleEvent(EVENT_INSATIABLE_TORMENT, TIMER_INSATIABLE_TORMENT);
+					events.ScheduleEvent(EVENT_INSATIABLE_TORMENT, Milliseconds(TIMER_INSATIABLE_TORMENT));
 					break;
 				}
 				case EVENT_UNKNOWABLE_TERROR:
 					//me->CastSpell(3506.11f, -1167.28f, -375.83f, SPELL_UNKNOWABLE_TERROR_CAST);
-					events.ScheduleEvent(EVENT_UNKNOWABLE_TERROR, TIMER_UNKNOWABLE_TERROR);
+					events.ScheduleEvent(EVENT_UNKNOWABLE_TERROR, Milliseconds(TIMER_UNKNOWABLE_TERROR));
 					break;
 				}
 			}
@@ -1131,7 +1131,7 @@ public:
             events.Reset();
         }
 
-        void DamageTaken(Unit* at, uint32& damage) override
+        void DamageTaken(Unit* at, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (damage >= me->GetHealth() && !regen)
             {
@@ -1145,7 +1145,7 @@ public:
             if (me->GetMap()->IsMythic())
         	{
         		me->CastSpell(me, SPELL_HUNGER_FOR_THE_END, true);
-        		events.ScheduleEvent(EVENT_ENERGY_REGEN, TIMER_ENERGY_REGEN);
+        		events.ScheduleEvent(EVENT_ENERGY_REGEN, Milliseconds(TIMER_ENERGY_REGEN));
         	}
 
             events.ScheduleEvent(EVENT_FIXATE_TANK, 2000ms);
@@ -1294,7 +1294,7 @@ public:
 
 		}
 
-		void OnSpellCastInterrupt(SpellInfo const* spell) override
+		void OnSpellCastInterrupt(SpellInfo const* spell)
 		{
 			if (me->HasAura(42716))
 			{
@@ -1354,18 +1354,18 @@ public:
 		{
 			if (me->GetMap()->IsMythic())
 			{
-				events.ScheduleEvent(EVENT_VOIDSTEP, TIMER_VOIDSTEP);
+				events.ScheduleEvent(EVENT_VOIDSTEP, Milliseconds(TIMER_VOIDSTEP));
 				me->CastSpell(me, SPELL_HUNGER_FOR_THE_END, true);
 			}
 		}
 
-		void DamageTaken(Unit* at, uint32& damage) override
+		void DamageTaken(Unit* at, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
 		{
 			if (damage >= me->GetHealth())
 			{
 				damage = 0;
 				me->CastSpell(me, SPELL_VOID_ERUPTION, true);
-				me->DespawnOrUnsummon(1000);
+				me->DespawnOrUnsummon(1000ms);
 			}
 		}
 
@@ -1395,7 +1395,7 @@ public:
 						me->NearTeleportTo(player->GetPosition(), false);
 						me->CastSpell(player, SPELL_VOIDSTEP, true);
 					}
-					events.ScheduleEvent(EVENT_VOIDSTEP, TIMER_VOIDSTEP);
+					events.ScheduleEvent(EVENT_VOIDSTEP, Milliseconds(TIMER_VOIDSTEP));
 					break;
 				}
 				}
@@ -1487,8 +1487,8 @@ public:
 				obj->GetPositionZ() + heightDiff < std::min(source.GetPositionZ(), destination.GetPositionZ()))
 				return false;
 
-			float angleSourceDest = source.GetAngle(&destination);
-			float angleSourcePoint = source.GetAngle(obj);
+			float angleSourceDest = source.GetAbsoluteAngle(&destination);
+			float angleSourcePoint = source.GetAbsoluteAngle(obj->GetPositionX(), obj->GetPositionY());
 
 			float angle = fabs(angleSourceDest - angleSourcePoint);
 			return fabs(sin(angle)) * source.GetExactDist2d(obj->GetPositionX(), obj->GetPositionY()) < beamWidth;
@@ -1599,7 +1599,7 @@ public:
 				switch (eventId)
 				{
 				case EVENT_RELIC_REGEN:
-					me->SetNpcFlags(UNIT_NPC_FLAG_GOSSIP);
+					me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 					break;
 				}
 			}
@@ -1704,7 +1704,7 @@ public:
 				switch (eventId)
 				{
 				case EVENT_RELIC_REGEN:
-					me->SetNpcFlags(UNIT_NPC_FLAG_GOSSIP);
+					me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 					break;
 				}
 			}
@@ -1810,7 +1810,7 @@ public:
 				switch (eventId)
 				{
 				case EVENT_RELIC_REGEN:
-					me->SetNpcFlags(UNIT_NPC_FLAG_GOSSIP);
+					me->SetNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 					break;
 				}
 			}
@@ -1934,7 +1934,7 @@ public:
 				case EVENT_ABYSSAL_COLLAPSE:
 					me->CastSpell(me, SPELL_ABYSSAL_COLLAPSE, true);
 					events.ScheduleEvent(EVENT_REMOVE_FRAME, 500ms);
-					me->DespawnOrUnsummon(1000);
+					me->DespawnOrUnsummon(1000ms);
 					break;
 				}
 			}
@@ -1971,7 +1971,7 @@ public:
 		damageToRune = absorbAmount / 0.75f; // 75% of absorbed damage is dealt  to rune
 
 		if (Creature* oceanRune = target->FindNearestCreature(NPC_OCEAN_RUNE, 50.0f, true))
-			target->DealDamage(oceanRune, damageToRune);
+			Unit::DealDamage(target, oceanRune, damageToRune);
 	}
 
 	void Register()
