@@ -214,9 +214,14 @@ void AddSC_boss_the_curator_rtk();
 void AddSC_boss_mana_devourer();
 void AddSC_boss_shade_of_medivh();
 
+// Twilight Highlands
+void AddSC_worldboss_julak_doom();
+
 // Vashjir
 void AddSC_vashjir();
 void AddSC_abyssal_depths();
+void AddSC_worldboss_mobus();
+void AddSC_vashjir_chapter_1_defense_of_the_briny_cutter();
 
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
@@ -420,7 +425,12 @@ void AddEasternKingdomsScripts()
     AddSC_boss_mana_devourer();
     AddSC_boss_shade_of_medivh();
 
+    // Twilight Highlands
+    AddSC_worldboss_julak_doom();
+
     // Vashjir
     AddSC_vashjir();
     AddSC_abyssal_depths();
+    AddSC_worldboss_mobus();
+    AddSC_vashjir_chapter_1_defense_of_the_briny_cutter();
 }
