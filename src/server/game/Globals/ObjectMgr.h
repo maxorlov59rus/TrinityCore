@@ -51,6 +51,8 @@ class Vehicle;
 class Map;
 enum class GossipOptionFlags : int32;
 enum class GossipOptionNpc : uint8;
+enum class GossipOptionDefaultAction : uint8;
+enum class SummonPropertiesEffectValueType : uint8;
 struct AccessRequirement;
 struct DeclinedName;
 struct FactionEntry;
@@ -521,6 +523,7 @@ typedef std::unordered_map<uint32, PageTextLocale> PageTextLocaleContainer;
 typedef std::unordered_map<uint32, std::vector<uint32>> UiMapQuestLinesMap;
 typedef std::unordered_map<uint32, std::vector<uint32>> UiMapQuestsMap;
 typedef std::unordered_map<uint32, VehicleSeatAddon> VehicleSeatAddonContainer;
+typedef std::unordered_map<uint32, SummonPropertiesEffectValueType> SummonPropertiesAddonContainer;
 
 struct GossipMenuItemsLocale
 {
@@ -635,11 +638,11 @@ typedef std::vector<uint32> PlayerCreateInfoSpells;
 
 struct PlayerCreateInfoAction
 {
-    PlayerCreateInfoAction(uint8 _button, uint32 _action, uint8 _type) : button(_button), type(_type), action(_action) { }
+    PlayerCreateInfoAction(uint16 _button, uint64 _action, uint8 _type) : button(_button), type(_type), action(_action) { }
 
-    uint8 button = 0;
+    uint16 button = 0;
     uint8 type = 0;
-    uint32 action = 0;
+    uint64 action = 0;
 };
 
 typedef std::vector<PlayerCreateInfoAction> PlayerCreateInfoActions;
@@ -759,6 +762,13 @@ struct GossipMenuItems
     ConditionsReference Conditions;
 };
 
+struct GossipMenuItemsAddon
+{
+    uint32                      MenuID;
+    uint32                      OrderIndex;
+    GossipOptionDefaultAction   DefaultAction;
+};
+
 struct GossipMenus
 {
     uint32              MenuID;
@@ -776,6 +786,7 @@ typedef std::multimap<uint32, GossipMenus> GossipMenusContainer;
 typedef std::pair<GossipMenusContainer::const_iterator, GossipMenusContainer::const_iterator> GossipMenusMapBounds;
 typedef std::pair<GossipMenusContainer::iterator, GossipMenusContainer::iterator> GossipMenusMapBoundsNonConst;
 typedef std::multimap<uint32, GossipMenuItems> GossipMenuItemsContainer;
+typedef std::multimap<uint32, GossipMenuItemsAddon> GossipMenuItemsAddonContainer;
 typedef std::unordered_map<uint32, GossipMenuAddon> GossipMenuAddonContainer;
 
 struct QuestPOIBlobPoint
@@ -983,7 +994,7 @@ class TC_GAME_API ObjectMgr
 
         typedef std::unordered_map<uint32, uint32> AreaTriggerScriptContainer;
 
-        typedef std::unordered_map<uint64, AccessRequirement> AccessRequirementContainer;
+        typedef std::unordered_map<std::pair<uint32, Difficulty>, AccessRequirement> AccessRequirementContainer;
 
         typedef std::set<uint32> EventContainer;
         typedef std::unordered_map<uint32, uint32> EventScriptContainer;
@@ -1066,17 +1077,11 @@ class TC_GAME_API ObjectMgr
 
         void GetPlayerLevelInfo(uint32 race, uint32 class_, uint8 level, PlayerLevelInfo* info) const;
 
-        std::vector<uint32> const* GetGameObjectQuestItemList(uint32 id) const
-        {
-            GameObjectQuestItemMap::const_iterator itr = _gameObjectQuestItemStore.find(id);
-            if (itr != _gameObjectQuestItemStore.end())
-                return &itr->second;
-            return nullptr;
-        }
+        std::span<uint32 const> GetGameObjectQuestItemList(uint32 id) const;
         GameObjectQuestItemMap const* GetGameObjectQuestItemMap() const { return &_gameObjectQuestItemStore; }
 
-        std::vector<uint32> const* GetCreatureQuestItemList(uint32 creatureEntry, Difficulty difficulty) const;
-        std::vector<int32> const* GetCreatureQuestCurrencyList(uint32 creatureId) const;
+        std::span<uint32 const> GetCreatureQuestItemList(uint32 creatureEntry, Difficulty difficulty) const;
+        std::span<int32 const> GetCreatureQuestCurrencyList(uint32 creatureId) const;
 
         uint32 GetNearestTaxiNode(float x, float y, float z, uint32 mapid, uint32 team);
         void GetTaxiPath(uint32 source, uint32 destination, uint32 &path, uint32 &cost);
@@ -1263,6 +1268,7 @@ class TC_GAME_API ObjectMgr
         void LoadVehicleTemplate();
         void LoadVehicleAccessories();
         void LoadVehicleSeatAddon();
+        void LoadSummonPropertiesAddon();
 
         void LoadNPCText();
 
@@ -1300,6 +1306,7 @@ class TC_GAME_API ObjectMgr
         void LoadGossipMenu();
         void LoadGossipMenuItems();
         void LoadGossipMenuAddon();
+        void LoadGossipMenuItemsAddon();
 
         void LoadVendors();
         void LoadTrainers();
@@ -1601,6 +1608,8 @@ class TC_GAME_API ObjectMgr
             return nullptr;
         }
 
+        GossipMenuItemsAddon const* GetGossipMenuItemAddon(uint32 menuId, uint32 orderIndex);
+
         // for wintergrasp only
         GraveyardContainer GraveyardStore;
 
@@ -1649,6 +1658,8 @@ class TC_GAME_API ObjectMgr
 
             return &itr->second;
         }
+
+        SummonPropertiesEffectValueType GetSummonPropertiesEffectValueType(uint32 summonPropertiesId) const;
 
         void LoadRaceAndClassExpansionRequirements();
 
@@ -1718,6 +1729,7 @@ class TC_GAME_API ObjectMgr
         GossipMenusContainer _gossipMenusStore;
         GossipMenuItemsContainer _gossipMenuItemsStore;
         GossipMenuAddonContainer _gossipMenuAddonStore;
+        GossipMenuItemsAddonContainer _gossipMenuItemsAddonStore;
         PointOfInterestContainer _pointsOfInterestStore;
 
         QuestPOIContainer _questPOIStore;
@@ -1868,6 +1880,9 @@ class TC_GAME_API ObjectMgr
 
         std::set<uint32> _transportMaps; // Helper container storing map ids that are for transports only, loaded from gameobject_template
         VehicleSeatAddonContainer _vehicleSeatAddonStore;
+
+        SummonPropertiesAddonContainer _summonPropertiesAddonStore;
+
 };
 
 #define sObjectMgr ObjectMgr::instance()

@@ -130,6 +130,14 @@ enum class GossipOptionFlags : int32
     PlayMovieLabelPrepend   = 0x4
 };
 
+enum class GossipOptionDefaultAction : uint8
+{
+    PlayerCastSpellOnThemselves = 0, // The player will cast the SpellID of the option onto himself as instant cast
+    PlayerUpdatesInteractions   = 1, // NYI
+    NpcCastsSpell               = 2, // The gossip sender npc will cast the SpellID on the player
+    GossipBeginsPetBattle       = 4  // NYI - Initiates a pet battle
+};
+
 struct GossipMenuItem
 {
     int32               GossipOptionID;
@@ -186,15 +194,8 @@ class TC_GAME_API GossipMenu
         void SetLocale(LocaleConstant locale) { _locale = locale; }
         LocaleConstant GetLocale() const { return _locale; }
 
-        uint32 GetMenuItemCount() const
-        {
-            return _menuItems.size();
-        }
-
-        bool Empty() const
-        {
-            return _menuItems.empty();
-        }
+        uint32 GetMenuItemCount() const { return uint32(_menuItems.size()); }
+        bool Empty() const { return _menuItems.empty(); }
 
         GossipMenuItem const* GetItem(int32 gossipOptionId) const;
         GossipMenuItem const* GetItemByIndex(uint32 orderIndex) const;
