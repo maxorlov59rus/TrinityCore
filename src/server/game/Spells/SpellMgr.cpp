@@ -4967,6 +4967,22 @@ void SpellMgr::LoadSpellInfoCorrections()
     //
 
     //
+    // PLAGUEFALL SPELLS
+    //
+
+    // Slime Wave
+    ApplySpellFix({ 332865 }, [](SpellInfo* spellInfo)
+    {
+        ApplySpellEffectFix(spellInfo, EFFECT_1, [](SpellEffectInfo* spellEffectInfo)
+        {
+            spellEffectInfo->Effect = SPELL_EFFECT_NONE;
+        });
+    });
+
+    // ENDOF PLAGUEFALL SPELLS
+    //
+
+    //
     // SHRINE OF THE STORM SPELLS
     //
 
@@ -5045,6 +5061,19 @@ void SpellMgr::LoadSpellInfoCorrections()
     });
 
     // ENDOF ATAL DAZAR SPELLS
+    //
+
+    //
+    // TERRACE OF ENDLESS SPRING SPELLS
+    //
+
+    // Lightning Storm
+    ApplySpellFix({ 118077 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->ChannelInterruptFlags = SpellAuraInterruptFlags::Moving;
+    });
+
+    // END OF TERRACE OF ENDLESS SPRING SPELLS
     //
 
     //
@@ -5144,6 +5173,21 @@ void SpellMgr::LoadSpellInfoCorrections()
         ApplySpellEffectFix(spellInfo, EFFECT_2, [](SpellEffectInfo* spellEffectInfo)
         {
             spellEffectInfo->TargetB = SpellImplicitTargetInfo();
+        });
+    });
+
+    // Fel Rush
+    ApplySpellFix({ 199737, 346123 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx12 |= SPELL_ATTR12_IGNORE_CASTING_DISABLED;
+    });
+
+    // Fel Rush
+    ApplySpellFix({ 197923 }, [](SpellInfo* spellInfo)
+    {
+        ApplySpellEffectFix(spellInfo, EFFECT_6, [](SpellEffectInfo* spellEffectInfo)
+        {
+            spellEffectInfo->Effect = SPELL_EFFECT_NONE;
         });
     });
 
@@ -5588,6 +5632,12 @@ void SpellMgr::LoadSpellInfoTargetCaps()
     ApplySpellFix({ 1239127 }, [](SpellInfo* spellInfo)
     {
         spellInfo->_LoadSqrtTargetLimit(8, 0, 1239123, EFFECT_1, {}, {});
+    });
+
+    // Ravager
+    ApplySpellFix({ 156287 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_LoadSqrtTargetLimit(8, 0, {}, EFFECT_3, {}, {});
     });
 
     TC_LOG_INFO("server.loading", ">> Loaded SpellInfo target caps in {} ms", GetMSTimeDiffToNow(oldMSTime));

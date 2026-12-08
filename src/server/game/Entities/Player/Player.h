@@ -49,6 +49,7 @@ struct BattlegroundTemplate;
 struct BonusData;
 struct CharTitlesEntry;
 struct ChatChannelsEntry;
+struct ChrCustomizationOptionEntry;
 struct ChrSpecializationEntry;
 struct CreatureTemplate;
 struct CurrencyTypesEntry;
@@ -1996,6 +1997,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SetActiveTalentGroup(uint8 group){ _specializationInfo.ActiveGroup = group; }
         uint32 GetDefaultSpecId() const;
         ChrSpecializationEntry const* GetPrimarySpecializationEntry() const;
+        void CallMasteryHealingDoneScripts(Unit* victim, SpellInfo const* spellInfo, SpellEffectInfo const& spellEffectInfo, int32& healing, int32& flatMod, float& pctMod) const;
 
         bool ResetTalents(bool noCost = false);
         void ResetPvpTalents();
@@ -2111,6 +2113,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void UpdatePvP(bool state, bool override = false);
         void UpdateZone(uint32 newZone, uint32 newArea);
         void UpdateArea(uint32 newArea);
+        void UpdateCityRestFlag();
         void UpdateHostileAreaState(AreaTableEntry const* area);
         void UpdateZoneDependentAuras(uint32 zone_id);    // zones
         void UpdateAreaDependentAuras(uint32 area_id);    // subzones
@@ -2240,6 +2243,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void ApplyHealthRegenBonus(int32 amount, bool apply);
         void UpdatePowerRegen(Powers power);
         float GetPowerRegen(Powers power) const;
+
+        void UpdateLeech();
 
         void SetPetSpellPower(uint32 spellPower) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::PetSpellPower), spellPower); }
 

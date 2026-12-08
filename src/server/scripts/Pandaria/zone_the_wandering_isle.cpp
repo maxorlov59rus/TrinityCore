@@ -60,6 +60,12 @@ namespace Spells
     static constexpr uint32 FlyingShadowKickJump = 108943;
     static constexpr uint32 FeetOfFury = 108958;
     static constexpr uint32 FeetOfFuryDamage = 108957;
+
+    // The Challenger's Flames
+    static constexpr uint32 SeeQuestInvis19 = 108694;
+    static constexpr uint32 SeeQuestInvis16 = 105160;
+    static constexpr uint32 SeeQuestInvis17 = 105161;
+    static constexpr uint32 SeeQuestInvis18 = 105162;
 }
 
 namespace Quests
@@ -69,6 +75,15 @@ namespace Quests
     static constexpr uint32 TheSpiritAndBodyOfShenzinsu = 29775;
     static constexpr uint32 NewAllies = 29800;
 }
+
+namespace QuestObjectives
+{
+    // The Challenger's Flames
+    static constexpr uint32 ChallengerTorchLit = 255751;
+    static constexpr uint32 RedBrazierLit      = 255752;
+    static constexpr uint32 BlueBrazierLit     = 255753;
+    static constexpr uint32 VioletBrazierLit   = 255754;
+};
 
 namespace Creatures
 {
@@ -1638,7 +1653,132 @@ private:
     EventMap _events;
     CartData _data;
 };
+// Quest 29664 - The Challenger's Fires
+struct quest_the_challengers_fires : public QuestScript
+{
+public:
+    quest_the_challengers_fires() : QuestScript("quest_the_challengers_fires") { }
+
+    void OnQuestObjectiveChange(Player* player, Quest const* /*quest*/, QuestObjective const& objective, int32 /*oldAmount*/, int32 /*newAmount*/) override
+    {
+        if (objective.ID == QuestObjectives::ChallengerTorchLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis19);
+        else if (objective.ID == QuestObjectives::RedBrazierLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis16);
+        else if (objective.ID == QuestObjectives::BlueBrazierLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis17);
+        else if (objective.ID == QuestObjectives::VioletBrazierLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis18);
+    }
+};
 }
+
+namespace Scripts::WanderingIsle::Quest_29422
+{
+    namespace Spells
+    {
+        static constexpr uint32 spell_fan_the_flames_throw_wood = 109090;
+        static constexpr uint32 spell_fan_the_flames_blow_air = 109095;
+        static constexpr uint32 spell_fan_the_flames_blow_air_big = 109105;
+        static constexpr uint32 spell_fan_the_flames_blow_air_bigger = 109109;
+    }
+
+    static constexpr uint32 npc_huo = 57779;
+
+     // 29422
+ class quest_29422_huo_the_spirit_of_fire : public QuestScript
+ {
+ public:
+     quest_29422_huo_the_spirit_of_fire() : QuestScript("quest_29422_huo_the_spirit_of_fire") {}
+
+     void OnQuestStatusChange(Player* player, Quest const* /*quest*/, QuestStatus /*oldStatus*/, QuestStatus newStatus) override
+     {
+         switch (newStatus)
+         {
+         case QUEST_STATUS_NONE:
+         case QUEST_STATUS_INCOMPLETE:
+         case QUEST_STATUS_COMPLETE:
+             PhasingHandler::OnConditionChange(player);
+             break;
+         default:
+             break;
+         }
+     }
+ };
+
+     // 102522
+ class spell_fan_the_flames : public AuraScript
+ {
+     bool Validate(SpellInfo const* /*spellInfo*/) override
+     {
+         return ValidateSpellInfo({ Spells::spell_fan_the_flames_throw_wood, Spells::spell_fan_the_flames_blow_air,
+             Spells::spell_fan_the_flames_blow_air_big, Spells::spell_fan_the_flames_blow_air_bigger });
+     }
+
+     uint32 tick = 0;
+
+     void HandlePeriodic(AuraEffect const* /*aurEff*/)
+     {
+         if (!GetCaster())
+            return;
+
+         tick++;
+
+         if (Unit* target = GetTarget()->FindNearestCreature(npc_huo, GetSpellInfo()->GetMaxRange(), true))
+         {
+             switch (tick)
+             {
+             case 1: case 4: case 6:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_throw_wood);
+                 break;
+
+             case 8: case 10: case 13: case 15:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_blow_air);
+                 break;
+
+             case 12: case 14:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_blow_air_big);
+                 break;
+
+             case 16:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_blow_air_bigger);
+                 break;
+
+             default:
+                 break;
+            }
+         }
+     }
+
+     void Register() override
+     {
+         OnEffectPeriodic += AuraEffectPeriodicFn(spell_fan_the_flames::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+     }
+ };
+
+    // 109090, 109095, 109105, 109109
+    class spell_fan_the_flames_throw_wood_and_all_blow_air : public SpellScript
+    {
+        void SelectTarget(WorldObject*& target)
+        {
+            Player* caster = GetCaster()->ToPlayer();
+            if (!caster)
+                return;
+
+            Creature* huo = caster->FindNearestCreatureWithOptions(10.0f, { .StringId = "Huo_Pre_Ignition" });
+
+            if (!huo)
+                return;
+
+            target = huo;
+        }
+
+        void Register() override
+        {
+            OnObjectTargetSelect += SpellObjectTargetSelectFn(spell_fan_the_flames_throw_wood_and_all_blow_air::SelectTarget, EFFECT_0, TARGET_UNIT_NEARBY_ENTRY);
+        }
+    };
+};
 
 void AddSC_zone_the_wandering_isle()
 {
@@ -1679,4 +1819,10 @@ void AddSC_zone_the_wandering_isle()
     RegisterSpellScript(spell_flying_shadow_kick);
 
     RegisterCreatureAI(npc_delivery_cart);
+    new quest_the_challengers_fires();
+
+    using namespace Scripts::WanderingIsle::Quest_29422;
+    new quest_29422_huo_the_spirit_of_fire();
+    RegisterSpellScript(spell_fan_the_flames);
+    RegisterSpellScript(spell_fan_the_flames_throw_wood_and_all_blow_air);
 }

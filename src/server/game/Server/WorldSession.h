@@ -539,6 +539,8 @@ namespace WorldPackets
         class RequestLatestSplashScreen;
         class QueryCountdownTimer;
         class SetCurrencyFlags;
+        class RequestMythicPlusSeasonData;
+        class RequestScheduledPvpInfo;
     }
 
     namespace Movement
@@ -556,6 +558,7 @@ namespace WorldPackets
         class SummonResponse;
         class MoveSplineDone;
         class SuspendTokenResponse;
+        class MoveAddImpulseAck;
         class MoveApplyMovementForceAck;
         class MoveRemoveMovementForceAck;
         class MoveApplyInertiaAck;
@@ -1308,6 +1311,7 @@ class TC_GAME_API WorldSession
         void HandleSetCollisionHeightAck(WorldPackets::Movement::MoveSetCollisionHeightAck& setCollisionHeightAck);
 
         // Movement forces
+        void HandleMoveAddImpulseAck(WorldPackets::Movement::MoveAddImpulseAck& moveAddImpulseAck);
         void HandleMoveApplyMovementForceAck(WorldPackets::Movement::MoveApplyMovementForceAck& moveApplyMovementForceAck);
         void HandleMoveRemoveMovementForceAck(WorldPackets::Movement::MoveRemoveMovementForceAck& moveRemoveMovementForceAck);
         void HandleMoveSetModMovementForceMagnitudeAck(WorldPackets::Movement::MovementSpeedAck& setModMovementForceMagnitudeAck);
@@ -1834,6 +1838,8 @@ class TC_GAME_API WorldSession
         void HandleKeyboundOverride(WorldPackets::Spells::KeyboundOverride& keyboundOverride);
         void HandleQueryCountdownTimer(WorldPackets::Misc::QueryCountdownTimer& queryCountdownTimer);
         void HandleSetCurrencyFlags(WorldPackets::Misc::SetCurrencyFlags const& setCurrenctFlags);
+        void HandleRequestMythicPlusSeasonData(WorldPackets::Misc::RequestMythicPlusSeasonData& requestMythicPlusSeasonData);
+        void HandleRequestScheduledPvpInfo(WorldPackets::Misc::RequestScheduledPvpInfo const& requestScheduledPvpInfo);
 
         // Adventure Journal
         void HandleAdventureJournalOpenQuest(WorldPackets::AdventureJournal::AdventureJournalOpenQuest& openQuest);

@@ -81,6 +81,7 @@ enum PriestSpells
     SPELL_PRIEST_DARK_REPRIMAND_HEALING             = 400187,
     SPELL_PRIEST_DAZZLING_LIGHT                     = 196810,
     SPELL_PRIEST_DEVOURING_PLAGUE                   = 335467,
+    SPELL_PRIEST_DISCIPLINE_PRIEST                  = 137032,
     SPELL_PRIEST_DISPERSING_LIGHT                   = 1215265,
     SPELL_PRIEST_DISPERSING_LIGHT_HEAL              = 1215266,
     SPELL_PRIEST_DIVINE_AEGIS                       = 47515,
@@ -125,7 +126,6 @@ enum PriestSpells
     SPELL_PRIEST_FLASH_HEAL                         = 2061,
     SPELL_PRIEST_FROM_DARKNESS_COMES_LIGHT_AURA     = 390617,
     SPELL_PRIEST_GREATER_HEAL                       = 289666,
-    SPELL_PRIEST_FOCUSED_MENDING                    = 372354,
     SPELL_PRIEST_GUARDIAN_SPIRIT_HEAL               = 48153,
     SPELL_PRIEST_HALO_HOLY                          = 120517,
     SPELL_PRIEST_HALO_SHADOW                        = 120644,
@@ -165,7 +165,6 @@ enum PriestSpells
     SPELL_PRIEST_MASOCHISM_PERIODIC_HEAL            = 193065,
     SPELL_PRIEST_MASTER_THE_DARKNESS                = 1253590,
     SPELL_PRIEST_MASTER_THE_DARKNESS_AURA           = 1253591,
-    SPELL_PRIEST_MASTERY_GRACE                      = 271534,
     SPELL_PRIEST_MIND_BLAST                         = 8092,
     SPELL_PRIEST_MIND_DEVOURER                      = 373202,
     SPELL_PRIEST_MIND_DEVOURER_AURA                 = 373204,
@@ -2082,31 +2081,6 @@ class spell_pri_expiation : public SpellScript
     }
 };
 
-// 33110 - Prayer of Mending (Heal)
-class spell_pri_focused_mending : public SpellScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellEffect({ { SPELL_PRIEST_FOCUSED_MENDING, EFFECT_0 } });
-    }
-
-    void CalculateHealingBonus(SpellEffectInfo const& /*spellEffectInfo*/, Unit* /*victim*/, int32& /*healing*/, int32& /*flatMod*/, float& pctMod) const
-    {
-        if (AuraEffect const* focusedMendingEffect = GetCaster()->GetAuraEffect(SPELL_PRIEST_FOCUSED_MENDING, EFFECT_0))
-        {
-            bool const* isEmpoweredByFocusedMending = std::any_cast<bool>(&GetSpell()->m_customArg);
-
-            if (isEmpoweredByFocusedMending && *isEmpoweredByFocusedMending)
-                AddPct(pctMod, focusedMendingEffect->GetAmount());
-        }
-    }
-
-    void Register() override
-    {
-        CalcHealing += SpellCalcHealingFn(spell_pri_focused_mending::CalculateHealingBonus);
-    }
-};
-
 // 390615 - From Darkness Comes Light (Talent)
 class spell_pri_from_darkness_comes_light : public AuraScript
 {
@@ -2840,6 +2814,41 @@ class spell_pri_master_the_darkness : public AuraScript
     }
 };
 
+// 271534 - Mastery: Grace
+class spell_pri_mastery_grace : public AuraScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_PRIEST_ATONEMENT_EFFECT })
+            && ValidateSpellEffect({ { SPELL_PRIEST_DISCIPLINE_PRIEST, EFFECT_2 } })
+            && sSpellMgr->AssertSpellInfo(SPELL_PRIEST_DISCIPLINE_PRIEST, DIFFICULTY_NONE)->GetEffect(EFFECT_0).IsAura(SPELL_AURA_ADD_PCT_MODIFIER)
+            && sSpellMgr->AssertSpellInfo(SPELL_PRIEST_DISCIPLINE_PRIEST, DIFFICULTY_NONE)->GetEffect(EFFECT_2).IsAura(SPELL_AURA_ADD_PCT_MODIFIER);
+    }
+
+    void CalcHealingDone(AuraEffect const* aurEff, Unit* victim, SpellInfo const* spellInfo, SpellEffectInfo const& /*spellEffectInfo*/, int32& /*healing*/, int32& /*flatMod*/, float& pctMod) const
+    {
+        if (!IsAffectedSpell(spellInfo) || !victim->HasAura(SPELL_PRIEST_ATONEMENT_EFFECT, GetUnitOwner()->GetGUID()))
+            return;
+
+        AddPct(pctMod, aurEff->GetAmount());
+    }
+
+    void Register() override
+    {
+        DoEffectCalcHealingDone += AuraEffectCalcHealingDoneFn(spell_pri_mastery_grace::CalcHealingDone, EFFECT_0, SPELL_AURA_DUMMY);
+    }
+
+    static constexpr flag128 AtonementHealClassMask = { 0x0, 0x0, 0x400, 0x0 };
+
+    static bool IsAffectedSpell(SpellInfo const* spellInfo)
+    {
+        SpellInfo const* disciplinePriest = sSpellMgr->AssertSpellInfo(SPELL_PRIEST_DISCIPLINE_PRIEST, DIFFICULTY_NONE);
+        return spellInfo->IsAffected(SPELLFAMILY_PRIEST, disciplinePriest->GetEffect(EFFECT_0).SpellClassMask)
+            || spellInfo->IsAffected(SPELLFAMILY_PRIEST, disciplinePriest->GetEffect(EFFECT_2).SpellClassMask)
+            || spellInfo->IsAffected(SPELLFAMILY_PRIEST, AtonementHealClassMask);
+    }
+};
+
 // 375994 - Mental Decay
 class spell_pri_mental_decay : public AuraScript
 {
@@ -3453,23 +3462,15 @@ class spell_pri_power_word_shield : public AuraScript
         ({
             SPELL_PRIEST_STRENGTH_OF_SOUL,
             SPELL_PRIEST_STRENGTH_OF_SOUL_EFFECT,
-            SPELL_PRIEST_ATONEMENT_EFFECT,
             SPELL_PRIEST_SHIELD_DISCIPLINE,
             SPELL_PRIEST_SHIELD_DISCIPLINE_EFFECT,
             SPELL_PVP_RULES_ENABLED_HARDCODED
-        }) && ValidateSpellEffect({
-            { SPELL_PRIEST_MASTERY_GRACE, EFFECT_0 }
         });
     }
 
     void CalculateAbsorb(AuraEffect const* aurEff, Unit* /*victim*/, int32& /*absorb*/, int32& /*flatMod*/, float& pctMod)
     {
         Unit* caster = GetCaster();
-
-        // Mastery: Grace (TBD: move into DoEffectCalcDamageAndHealing hook with a new SpellScript and AuraScript).
-        if (AuraEffect const* masteryGraceEffect = caster->GetAuraEffect(SPELL_PRIEST_MASTERY_GRACE, EFFECT_0))
-            if (GetUnitOwner()->HasAura(SPELL_PRIEST_ATONEMENT_EFFECT))
-                AddPct(pctMod, masteryGraceEffect->GetAmount());
 
         float critChanceDone = caster->SpellCritChanceDone(nullptr, aurEff, GetSpellInfo()->GetSchoolMask(), GetSpellInfo()->GetAttackType());
         float critChanceTaken = GetUnitOwner()->SpellCritChanceTaken(caster, nullptr, aurEff, GetSpellInfo()->GetSchoolMask(), critChanceDone, GetSpellInfo()->GetAttackType());
@@ -3637,7 +3638,7 @@ public:
         return true;
     }
 
-    void CastPrayerOfMendingAura(Unit* caster, Unit* target, Unit* visualSender, int32 stack, bool firstCast) const
+    void CastPrayerOfMendingAura(Unit* caster, Unit* target, Unit* visualSender, int32 stack) const
     {
         CastSpellExtraArgs args;
         args.TriggerFlags = TRIGGERED_FULL_MASK;
@@ -3647,9 +3648,6 @@ public:
         SpellEffectInfo const* healEffectDummy = &_spellInfoHeal->GetEffect(EFFECT_0);
         uint32 basePoints = caster->SpellHealingBonusDone(target, _spellInfoHeal, healEffectDummy->CalcValueAsInt(caster), HEAL, *healEffectDummy);
         args.AddSpellMod(SPELLVALUE_BASE_POINT0, basePoints);
-
-        // Note: Focused Mending talent.
-        args.SetCustomArg(firstCast);
 
         caster->CastSpell(target, SPELL_PRIEST_PRAYER_OF_MENDING_AURA, args);
 
@@ -3682,7 +3680,7 @@ class spell_pri_prayer_of_mending_dummy : public spell_pri_prayer_of_mending_Spe
         // Note: we need to increase BasePoints by 1 since it's 4 as default. Also HACKFIX, we shouldn't reduce it by 1 if the target has the aura already.
         uint8 stackAmount = target->HasAura(SPELL_PRIEST_PRAYER_OF_MENDING_AURA, caster->GetGUID()) ? GetEffectValueAsInt() : GetEffectValueAsInt() + 1;
 
-        CastPrayerOfMendingAura(caster, target, caster, stackAmount, true);
+        CastPrayerOfMendingAura(caster, target, caster, stackAmount);
 
         // Note: Epiphany talent.
         if (caster->HasAura(SPELL_PRIEST_EPIPHANY))
@@ -3696,7 +3694,7 @@ class spell_pri_prayer_of_mending_dummy : public spell_pri_prayer_of_mending_Spe
 };
 
 // 41635 - Prayer of Mending (Aura)
-class spell_pri_prayer_of_mending_aura : public AuraScript
+class spell_pri_prayer_of_mending : public AuraScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
@@ -3712,8 +3710,6 @@ class spell_pri_prayer_of_mending_aura : public AuraScript
         if (Unit* caster = GetCaster())
         {
             CastSpellExtraArgs args(aurEff);
-            args.SetCustomArg(_isEmpoweredByFocusedMending);
-
             caster->CastSpell(target, SPELL_PRIEST_PRAYER_OF_MENDING_HEAL, args);
 
             // Note: jump is only executed if higher than 1 stack.
@@ -3738,38 +3734,7 @@ class spell_pri_prayer_of_mending_aura : public AuraScript
 
     void Register() override
     {
-        OnEffectProc += AuraEffectProcFn(spell_pri_prayer_of_mending_aura::HandleHeal, EFFECT_0, SPELL_AURA_DUMMY);
-    }
-
-public:
-    void SetEmpoweredByFocusedMending(bool isEmpowered)
-    {
-        _isEmpoweredByFocusedMending = isEmpowered;
-    }
-
-private:
-    bool _isEmpoweredByFocusedMending = false;
-};
-
-class spell_pri_prayer_of_mending : public SpellScript
-{
-    void HandleEffectDummy(SpellEffIndex /*effIndex*/) const
-    {
-        Aura* aura = GetHitAura();
-        if (!aura)
-            return;
-
-        spell_pri_prayer_of_mending_aura* script = aura->GetScript<spell_pri_prayer_of_mending_aura>();
-        if (!script)
-            return;
-
-        if (bool const* isEmpoweredByFocusedMending = std::any_cast<bool>(&GetSpell()->m_customArg))
-            script->SetEmpoweredByFocusedMending(isEmpoweredByFocusedMending);
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_pri_prayer_of_mending::HandleEffectDummy, EFFECT_0, SPELL_EFFECT_APPLY_AURA);
+        OnEffectProc += AuraEffectProcFn(spell_pri_prayer_of_mending::HandleHeal, EFFECT_0, SPELL_AURA_DUMMY);
     }
 };
 
@@ -3784,7 +3749,7 @@ class spell_pri_prayer_of_mending_jump : public spell_pri_prayer_of_mending_Spel
     void HandleJump(SpellEffIndex /*effIndex*/) const
     {
         if (Unit* origCaster = GetOriginalCaster())
-            CastPrayerOfMendingAura(origCaster, GetHitUnit(), GetCaster(), GetEffectValueAsInt(), false);
+            CastPrayerOfMendingAura(origCaster, GetHitUnit(), GetCaster(), GetEffectValueAsInt());
     }
 
     void Register() override
@@ -3891,7 +3856,7 @@ class spell_pri_holy_10_1_class_set_2pc_chooser : public spell_pri_prayer_of_men
         // Note: we need to increase BasePoints by 1 since it's 4 as default. Also HACKFIX, we shouldn't reduce it by 1 if the target has the aura already.
         uint8 stackAmount = target->HasAura(SPELL_PRIEST_PRAYER_OF_MENDING_AURA, caster->GetGUID()) ? GetEffectValueAsInt() : GetEffectValueAsInt() + 1;
 
-        CastPrayerOfMendingAura(caster, target, caster, stackAmount, true);
+        CastPrayerOfMendingAura(caster, target, caster, stackAmount);
     }
 
     void Register() override
@@ -3962,7 +3927,7 @@ class spell_pri_assured_safety : public spell_pri_prayer_of_mending_SpellScriptB
     {
         Unit* caster = GetCaster();
         if (AuraEffect const* effect = caster->GetAuraEffect(SPELL_PRIEST_ASSURED_SAFETY, EFFECT_0))
-            CastPrayerOfMendingAura(caster, GetHitUnit(), caster, effect->GetAmountAsInt(), false);
+            CastPrayerOfMendingAura(caster, GetHitUnit(), caster, effect->GetAmountAsInt());
     }
 
     void Register() override
@@ -5501,7 +5466,6 @@ void AddSC_priest_spell_scripts()
     RegisterSpellScript(spell_pri_eternal_sanctity);
     RegisterSpellScript(spell_pri_evangelism);
     RegisterSpellScript(spell_pri_expiation);
-    RegisterSpellScript(spell_pri_focused_mending);
     RegisterSpellScript(spell_pri_from_darkness_comes_light);
     RegisterSpellScript(spell_pri_guardian_spirit);
     RegisterSpellScript(spell_pri_halo_effect_selector);
@@ -5525,6 +5489,7 @@ void AddSC_priest_spell_scripts()
     RegisterSpellScript(spell_pri_levitate);
     RegisterSpellScript(spell_pri_lights_wrath);
     RegisterSpellScript(spell_pri_master_the_darkness);
+    RegisterSpellScript(spell_pri_mastery_grace);
     RegisterSpellScript(spell_pri_mental_decay);
     RegisterSpellScript(spell_pri_mind_bomb);
     RegisterSpellScript(spell_pri_mind_devourer);
@@ -5547,7 +5512,7 @@ void AddSC_priest_spell_scripts()
     RegisterSpellScript(spell_pri_power_word_shield);
     RegisterSpellScript(spell_pri_power_word_solace);
     RegisterSpellScript(spell_pri_prayer_of_mending_dummy);
-    RegisterSpellAndAuraScriptPair(spell_pri_prayer_of_mending, spell_pri_prayer_of_mending_aura);
+    RegisterSpellScript(spell_pri_prayer_of_mending);
     RegisterSpellScript(spell_pri_prayer_of_mending_jump);
     RegisterSpellScript(spell_pri_prayerful_litany);
     RegisterSpellScript(spell_pri_protective_light);

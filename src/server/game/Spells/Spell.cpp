@@ -2884,6 +2884,7 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
 
             healInfo = std::make_unique<HealInfo>(caster, spell->unitTarget, addhealth, spell->m_spellInfo, spell->m_spellInfo->GetSchoolMask());
             caster->HealBySpell(*healInfo, IsCrit);
+            caster->LeechLife(healInfo->GetHeal(), spell->m_spellInfo);
             spell->unitTarget->GetThreatManager().ForwardThreatForAssistingMe(caster, float(healInfo->GetEffectiveHeal()) * 0.5f, spell->m_spellInfo);
             spell->m_healing = healInfo->GetEffectiveHeal();
 
@@ -2926,6 +2927,7 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
                 spell->m_damage = damageInfo.damage;
 
                 caster->DealSpellDamage(&damageInfo, true);
+                caster->LeechLife(damageInfo.damage, spell->m_spellInfo);
 
                 // Send log damage message to client
                 caster->SendSpellNonMeleeDamageLog(&damageInfo);
@@ -3532,6 +3534,16 @@ SpellCastResult Spell::prepare(SpellCastTargets const& targets, AuraEffect const
             m_caster->ToCreature()->SetSpellFocus(this, m_targets.GetObjectTarget());
         else
             m_caster->ToCreature()->SetSpellFocus(this, nullptr);
+    }
+
+    if (Creature* creatureCaster = m_caster->ToCreature())
+    {
+        if (m_spellInfo->HasAttribute(SPELL_ATTR12_FACE_DESTINATION) && m_targets.HasDst() && !creatureCaster->CannotTurn())
+            if (creatureCaster->GetExactDist2d(m_targets.GetDstPos()) > 0.01f)
+                creatureCaster->SetFacingTo(creatureCaster->GetAbsoluteAngle(m_targets.GetDstPos()));
+
+        if (m_casttime && m_spellInfo->HasAttribute(SPELL_ATTR11_LOCK_CASTER_MOVEMENT_AND_FACING_WHILE_CASTING))
+            creatureCaster->StopMoving();
     }
 
     if (movementResult != SPELL_CAST_OK)
@@ -6073,6 +6085,11 @@ SpellCastResult Spell::CheckCast(bool strict, int32* param1 /*= nullptr*/, int32
         }
     }
 
+    if (m_spellInfo->MinFactionID && !IsTriggered())
+        if (Player const* playerCaster = m_caster->ToPlayer())
+            if (playerCaster->GetReputationRank(m_spellInfo->MinFactionID) < ReputationRank(m_spellInfo->MinReputation))
+                return SPELL_FAILED_REPUTATION;
+
     SpellCastResult castResult = SPELL_CAST_OK;
 
     // always (except passive spells) check items (only player related checks)
@@ -6538,6 +6555,10 @@ SpellCastResult Spell::CheckCast(bool strict, int32* param1 /*= nullptr*/, int32
 
                 if (target->HasSummonPending())
                     return SPELL_FAILED_SUMMON_PENDING;
+
+                for (AreaTableEntry const* area = sAreaTableStore.LookupEntry(m_caster->GetAreaId()); area; area = sAreaTableStore.LookupEntry(area->ParentAreaID))
+                    if (area->GetFlags().HasFlag(AreaFlags::NoPlayerSummoning))
+                        return SPELL_FAILED_NOT_HERE;
 
                 // check if our map is dungeon
                 if (InstanceMap const* map = m_caster->GetMap()->ToInstanceMap())
@@ -8024,7 +8045,7 @@ void Spell::DelayedChannel()
     if (m_spellState != SPELL_STATE_CHANNELING)
         return;
 
-    if (IsDelayableNoMore())                                    // Spells may only be delayed twice
+    if (IsDelayableNoMore())                                    // Spells like Ray of Frost could be delayed up to five times
         return;
 
     //check pushback reduce

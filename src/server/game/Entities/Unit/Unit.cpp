@@ -595,6 +595,10 @@ void Unit::AtEndOfEncounter(EncounterType type)
 
         return false;
     }, true);
+
+    for (SpellCategoryEntry const* category : sSpellCategoryStore)
+        if (category->GetFlags().HasFlag(SpellCategoryFlags::ResetChargesUponEndingEncounter))
+            GetSpellHistory()->ResetCharges(category->ID);
 }
 
 void Unit::UpdateSplineMovement(uint32 t_diff)
@@ -2335,6 +2339,8 @@ void Unit::AttackerStateUpdate(Unit* victim, WeaponAttackType attType, bool extr
 
             DealMeleeDamage(&damageInfo, true);
 
+            LeechLife(damageInfo.Damage);
+
             DamageInfo dmgInfo(damageInfo);
             Unit::ProcSkillsAndAuras(damageInfo.Attacker, damageInfo.Target, damageInfo.ProcAttacker, damageInfo.ProcVictim, PROC_SPELL_TYPE_NONE, PROC_SPELL_PHASE_NONE, dmgInfo.GetHitMask(), nullptr, &dmgInfo, nullptr);
 
@@ -2411,7 +2417,7 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(Unit const* victim, WeaponAttackTy
     bool canDodge = victim->GetTypeId() != TYPEID_PLAYER || canParryOrBlock;
 
     // if victim is casting or cc'd it can't avoid attacks
-    if (victim->IsNonMeleeSpellCast(false, false, true) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
+    if ((victim->IsNonMeleeSpellCast(false, false, true) && !victim->CanDefendWhileCasting()) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
     {
         canDodge = false;
         canParryOrBlock = false;
@@ -2646,7 +2652,7 @@ SpellMissInfo Unit::MeleeSpellHitResult(Unit* victim, SpellInfo const* spellInfo
     bool canBlock = !spellInfo->HasAttribute(SPELL_ATTR8_NO_ATTACK_BLOCK);
 
     // if victim is casting or cc'd it can't avoid attacks
-    if (victim->IsNonMeleeSpellCast(false, false, true) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
+    if ((victim->IsNonMeleeSpellCast(false, false, true) && !victim->CanDefendWhileCasting()) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
     {
         canDodge = false;
         canParry = false;
@@ -3253,6 +3259,20 @@ bool Unit::IsNonMeleeSpellCast(bool withDelayed, bool skipChanneled /*= false*/,
     return false;
 }
 
+bool Unit::CanDefendWhileCasting() const
+{
+    if (Spell const* spell = m_currentSpells[CURRENT_GENERIC_SPELL])
+        if (spell->getState() != SPELL_STATE_FINISHED && spell->getState() != SPELL_STATE_LAUNCHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING))
+            return false;
+
+    if (Spell const* spell = m_currentSpells[CURRENT_CHANNELED_SPELL])
+        if (spell->getState() != SPELL_STATE_FINISHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING)
+            && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING))
+            return false;
+
+    return true;
+}
+
 void Unit::InterruptNonMeleeSpells(bool withDelayed, uint32 spell_id, bool withInstant)
 {
     // generic spells are interrupted if they are not finished or delayed
@@ -3287,13 +3307,15 @@ bool Unit::IsMovementPreventedByCasting() const
 {
     if (Spell* spell = m_currentSpells[CURRENT_GENERIC_SPELL])
         if (!CanCastSpellWhileMoving(spell->GetSpellInfo())
-            && spell->getState() == SPELL_STATE_PREPARING && spell->m_spellInfo->InterruptFlags.HasFlag(SpellInterruptFlags::Movement))
+            && spell->getState() == SPELL_STATE_PREPARING && (spell->m_spellInfo->InterruptFlags.HasFlag(SpellInterruptFlags::Movement)
+                || spell->m_spellInfo->HasAttribute(SPELL_ATTR11_LOCK_CASTER_MOVEMENT_AND_FACING_WHILE_CASTING)))
             return true;
 
     // channeled spells during channel stage (after the initial cast timer) allow movement without Moving channel interrupt flag
     if (Spell* spell = m_currentSpells[CURRENT_CHANNELED_SPELL])
         if (!CanCastSpellWhileMoving(spell->GetSpellInfo())
-            && ((spell->getState() == SPELL_STATE_PREPARING && spell->m_spellInfo->InterruptFlags.HasFlag(SpellInterruptFlags::Movement))
+            && ((spell->getState() == SPELL_STATE_PREPARING && (spell->m_spellInfo->InterruptFlags.HasFlag(SpellInterruptFlags::Movement)
+                || spell->m_spellInfo->HasAttribute(SPELL_ATTR11_LOCK_CASTER_MOVEMENT_AND_FACING_WHILE_CASTING)))
                 || (spell->getState() == SPELL_STATE_CHANNELING && !spell->GetSpellInfo()->IsMoveAllowedChannel())))
             return true;
 
@@ -6358,7 +6380,7 @@ void Unit::SetMinion(Minion *minion, bool apply)
         minion->ReplaceAllPvpFlags(GetPvpFlags());
 
         // FIXME: hack, speed must be set only at follow
-        if (GetTypeId() == TYPEID_PLAYER && minion->IsPet())
+        if (GetTypeId() == TYPEID_PLAYER && (minion->IsPet() || minion->GetGUID() == GetCritterGUID()))
             for (uint8 i = 0; i < MAX_MOVE_TYPE; ++i)
                 minion->SetSpeedRate(UnitMoveType(i), m_speed_rate[i]);
 
@@ -6834,8 +6856,12 @@ void Unit::EnergizeBySpell(Unit* victim, SpellInfo const* spellInfo, int32 damag
             if (powerTypeEntry->GetFlags().HasFlag(PowerTypeFlags::UseRegenInterrupt))
                 player->InterruptPowerRegen(powerType);
 
+    int32 generated = damage;
+    if (generated > 0)
+        generated *= victim->GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_GAIN_PCT, powerType);
+
     int32 gain = victim->ModifyPower(powerType, damage, false);
-    int32 overEnergize = damage - gain;
+    int32 overEnergize = std::max(generated - gain, 0);
     victim->GetThreatManager().ForwardThreatForAssistingMe(this, float(damage) / 2, spellInfo, true);
     SendEnergizeSpellLog(victim, spellInfo->Id, gain, overEnergize, powerType);
 }
@@ -7463,6 +7489,10 @@ int32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, int
     else if (aurEff)
         aurEff->GetBase()->CallScriptCalcDamageAndHealingHandlers(aurEff, aurEff->GetBase()->GetApplicationOfTarget(victim->GetGUID()), victim, healamount, DoneTotal, DoneTotalMod);
 
+    if (!spellProto->HasAttribute(SPELL_ATTR3_IGNORE_CASTER_MODIFIERS))
+        if (Player const* healer = ToPlayer())
+            healer->CallMasteryHealingDoneScripts(victim, spellProto, spellEffectInfo, healamount, DoneTotal, DoneTotalMod);
+
     float heal = float(healamount + DoneTotal) * DoneTotalMod;
 
     // apply spellmod to Done amount
@@ -7722,6 +7752,9 @@ int32 Unit::SpellAbsorbBonusDone(Unit* victim, SpellInfo const* spellProto, int3
 
     if (aurEff)
         aurEff->GetBase()->CallScriptCalcDamageAndHealingHandlers(aurEff, aurEff->GetBase()->GetApplicationOfTarget(victim->GetGUID()), victim, absorbamount, doneTotal, doneTotalMod);
+
+    if (Player const* healer = ToPlayer())
+        healer->CallMasteryHealingDoneScripts(victim, spellProto, spellEffectInfo, absorbamount, doneTotal, doneTotalMod);
 
     float absorbAmount = float(absorbamount + doneTotal) * doneTotalMod;
 
@@ -9022,8 +9055,14 @@ void Unit::SetSpeedRate(UnitMoveType mtype, float rate)
         ++ToPlayer()->m_forced_speed_changes[mtype];
 
         if (!IsInCombat())
+        {
             if (Pet* pet = ToPlayer()->GetPet())
                 pet->SetSpeedRate(mtype, m_speed_rate[mtype]);
+
+            // companions (critters, battle pets) keep up with their owner as well
+            if (Creature* companion = ObjectAccessor::GetCreatureOrPetOrVehicle(*this, GetCritterGUID()))
+                companion->SetSpeedRate(mtype, m_speed_rate[mtype]);
+        }
     }
 
     if (Player* playerMover = Unit::ToPlayer(GetUnitBeingMoved())) // unit controlled by a player.
@@ -9385,8 +9424,12 @@ DiminishingLevels Unit::GetDiminishing(DiminishingGroup group) const
     if (!diminish.hitCount)
         return DIMINISHING_LEVEL_1;
 
-    // If last spell was cast more than 18 seconds ago - reset level.
-    if (!diminish.stack && GetMSTimeDiffToNow(diminish.hitTime) > 18 * IN_MILLISECONDS)
+    // If the last aura of the group was removed more than the group's reset time ago - reset level.
+    uint32 resetTime = 18 * IN_MILLISECONDS;
+    if (SpellDiminishEntry const* spellDiminish = SpellInfo::GetSpellDiminishEntry(group))
+        resetTime = spellDiminish->Duration;
+
+    if (!diminish.stack && GetMSTimeDiffToNow(diminish.hitTime) > resetTime)
         return DIMINISHING_LEVEL_1;
 
     return DiminishingLevels(diminish.hitCount);
@@ -9424,63 +9467,35 @@ bool Unit::ApplyDiminishingToDuration(SpellInfo const* auraSpellInfo, int32& dur
             duration = limitDuration;
     }
 
-    float mod = 1.0f;
-    switch (group)
+    SpellDiminishEntry const* spellDiminish = SpellInfo::GetSpellDiminishEntry(group);
+    if (!spellDiminish || previousLevel == DIMINISHING_LEVEL_1)
+        return duration != 0;
+
+    bool const affectedTarget = targetOwner ? targetOwner->IsAffectedByDiminishingReturns() : IsAffectedByDiminishingReturns();
+    if (group == DIMINISHING_TAUNT)
     {
-        case DIMINISHING_TAUNT:
-        {
-            if (GetTypeId() == TYPEID_UNIT && (ToCreature()->GetCreatureTemplate()->flags_extra & CREATURE_FLAG_EXTRA_OBEYS_TAUNT_DIMINISHING_RETURNS))
-            {
-                DiminishingLevels diminish = previousLevel;
-                switch (diminish)
-                {
-                    case DIMINISHING_LEVEL_1: break;
-                    case DIMINISHING_LEVEL_2: mod = 0.65f; break;
-                    case DIMINISHING_LEVEL_3: mod = 0.4225f; break;
-                    case DIMINISHING_LEVEL_4: mod = 0.274625f; break;
-                    case DIMINISHING_LEVEL_TAUNT_IMMUNE: mod = 0.0f; break;
-                    default: break;
-                }
-            }
-            break;
-        }
-        case DIMINISHING_AOE_KNOCKBACK:
-        {
-            if (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_ALL ||
-                (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_PLAYER &&
-                    (targetOwner ? targetOwner->IsAffectedByDiminishingReturns() : IsAffectedByDiminishingReturns())))
-            {
-                DiminishingLevels diminish = previousLevel;
-                switch (diminish)
-                {
-                    case DIMINISHING_LEVEL_1: break;
-                    case DIMINISHING_LEVEL_2: mod = 0.0f; break;
-                    default: break;
-                }
-            }
-            break;
-        }
-        default:
-        {
-            if (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_ALL ||
-                (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_PLAYER &&
-                    (targetOwner ? targetOwner->IsAffectedByDiminishingReturns() : IsAffectedByDiminishingReturns())))
-            {
-                DiminishingLevels diminish = previousLevel;
-                switch (diminish)
-                {
-                    case DIMINISHING_LEVEL_1: break;
-                    case DIMINISHING_LEVEL_2: mod = 0.5f; break;
-                    case DIMINISHING_LEVEL_3: mod = 0.25f; break;
-                    case DIMINISHING_LEVEL_IMMUNE: mod = 0.0f; break;
-                    default: break;
-                }
-            }
-            break;
-        }
+        if (GetTypeId() != TYPEID_UNIT || !(ToCreature()->GetCreatureTemplate()->flags_extra & CREATURE_FLAG_EXTRA_OBEYS_TAUNT_DIMINISHING_RETURNS))
+            return duration != 0;
+    }
+    else
+    {
+        DiminishingReturnsType const type = auraSpellInfo->GetDiminishingReturnsGroupType();
+        if (type != DRTYPE_ALL && (type != DRTYPE_PLAYER || !affectedTarget))
+            return duration != 0;
     }
 
-    duration = int32(duration * mod);
+    // players and units diminished like players become immune after ImmunityStacks, the others keep diminishing up to MaxStacks
+    if (affectedTarget && previousLevel >= spellDiminish->ImmunityStacks)
+        duration = 0;
+    else
+    {
+        int32 stacks = previousLevel;
+        if (spellDiminish->MaxStacks)
+            stacks = std::min(stacks, spellDiminish->MaxStacks);
+
+        duration = int32(duration * std::pow(spellDiminish->Multiplier, stacks));
+    }
+
     return (duration != 0);
 }
 
@@ -12616,6 +12631,16 @@ void Unit::SendMoveKnockBack(Player* player, float speedXY, float speedZ, float 
     player->GetSession()->SendPacket(moveKnockBack.Write());
 }
 
+// SMSG_MOVE_ADD_IMPULSE. x/y/z is the impulse vector, not a facing.
+void Unit::SendMoveAddImpulse(Player* player, float x, float y, float z)
+{
+    WorldPackets::Movement::MoveAddImpulse moveAddImpulse;
+    moveAddImpulse.MoverGUID = GetGUID();
+    moveAddImpulse.SequenceIndex = m_movementCounter++;
+    moveAddImpulse.Direction = Position(x, y, z);
+    player->GetSession()->SendPacket(moveAddImpulse.Write());
+}
+
 void Unit::KnockbackFrom(Position const& origin, float speedXY, float speedZ, float angle /*= M_PI*/, Movement::SpellEffectExtraData const* spellEffectExtraData /*= nullptr*/)
 {
     Player* player = ToPlayer();
@@ -14765,6 +14790,31 @@ void Unit::SetVignette(uint32 vignetteId)
 
     if (VignetteEntry const* vignette = sVignetteStore.LookupEntry(vignetteId))
         m_vignette = Vignettes::Create(vignette, this);
+}
+
+int32 Unit::LeechLife(uint32 amount, SpellInfo const* spellInfo)
+{
+    if (spellInfo && spellInfo->HasAttribute(SPELL_ATTR13_CANNOT_LIFESTEAL_LEECH))
+        return 0;
+
+    SpellInfo const* leechSpell = sSpellMgr->AssertSpellInfo(SPELL_LEECH, DIFFICULTY_NONE);
+    if (!IsAlive())
+        return 0;
+
+    float tmpMod = 0.0f;
+
+    if (Player* player = ToPlayer())
+        tmpMod += player->m_unitData->Lifesteal;
+    else
+        tmpMod += GetTotalAuraModifier(SPELL_AURA_MOD_LEECH);
+
+    ApplyPct(amount, tmpMod);
+
+    HealInfo healInfo(this, this, amount, leechSpell, leechSpell->GetSchoolMask());
+    if (healInfo.GetHeal() > 0)
+        return HealBySpell(healInfo, false);
+
+    return 0;
 }
 
 std::string Unit::GetDebugInfo() const
