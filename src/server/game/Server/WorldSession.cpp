@@ -1194,7 +1194,7 @@ bool WorldSession::IsAddonRegistered(std::string_view prefix) const
     if (!_filterAddonMessages) // if we have hit the softcap (64) nothing should be filtered
         return true;
 
-    return advstd::ranges::contains(_registeredAddonPrefixes, prefix);
+    return std::ranges::contains(_registeredAddonPrefixes, prefix);
 }
 
 void WorldSession::HandleUnregisterAllAddonPrefixesOpcode(WorldPackets::Chat::ChatUnregisterAllAddonPrefixes& /*packet*/) // empty packet
@@ -1652,6 +1652,7 @@ uint32 WorldSession::DosProtection::GetMaxPacketCounterAllowed(uint32 opcode) co
         case CMSG_MOVE_FORCE_WALK_SPEED_CHANGE_ACK:     // not profiled
         case CMSG_MOVE_FORCE_TURN_RATE_CHANGE_ACK:      // not profiled
         case CMSG_MOVE_FORCE_PITCH_RATE_CHANGE_ACK:     // not profiled
+        case CMSG_MOVE_FORCE_GRAVITY_MODIFIER_CHANGE_ACK:// not profiled
         {
             // "0" is a magic number meaning there's no limit for the opcode.
             // All the opcodes above must cause little CPU usage and no sync/async database queries at all
