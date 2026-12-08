@@ -92,5 +92,5 @@ public:
 void AddSC_instance_siege_of_boralus()
 {
     new instance_siege_of_boralus();
-	RegisterPlayerScript(blood_in_the_water);
+	new blood_in_the_water();
 }

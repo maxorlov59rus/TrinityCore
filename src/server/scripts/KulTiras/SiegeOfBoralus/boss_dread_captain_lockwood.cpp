@@ -93,7 +93,7 @@ struct boss_dread_captain_lockwood : public BossAI
 
 	void JustEngagedWith(Unit* u) override
 	{
-		_JustEngagedWith();
+		_JustEngagedWith(me);
 		Talk(SAY_AGGRO);
 		events.ScheduleEvent(EVENT_RANGE, 500ms);
 		events.ScheduleEvent(EVENT_SHOOT, 1s);
@@ -267,7 +267,7 @@ struct npc_unstable_ordnace : public ScriptedAI
 		ScriptedAI::Reset();		
 	}
 
-	bool GossipHello(Player* player) override 
+	bool OnGossipHello(Player* player) override 
 	{ 
 		me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
 		CloseGossipMenuFor(player);
@@ -324,7 +324,7 @@ struct npc_dread_cannon_bunny : public ScriptedAI
 		me->SetDisplayId(16925, 1.0f);
 	}
 
-	void DamageTaken(Unit* done_by, uint32& damage) override
+	void DamageTaken(Unit* done_by, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
 	{
 		damage = 0;
 		if (me->HealthBelowPct(99))

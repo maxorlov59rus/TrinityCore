@@ -59,7 +59,7 @@ struct boss_hadal_darkfathom : public BossAI
 
 	void JustEngagedWith(Unit* u) override
 	{
-		_JustEngagedWith();
+		_JustEngagedWith(me);
 		Talk(SAY_AGGRO);
 		events.ScheduleEvent(EVENT_BREAK_WATER, 5s);
 	}

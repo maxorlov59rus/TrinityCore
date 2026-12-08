@@ -69,16 +69,16 @@ struct boss_knight_captain_valyri : public BossAI
         BossAI::JustEngagedWith(who);
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
         if (spell->Id == SPELL_CINDER_FLAME || spell->Id == SPELL_IGNITION_AREAEFFECT)
         {
-            if (target->HasAura(SPELL_CARRYING_MUNITIONS))
+            if (target->ToUnit()->HasAura(SPELL_CARRYING_MUNITIONS))
             {
                // target->CastSpell(nullptr,  256578);
-                target->RemoveAura(SPELL_CARRYING_MUNITIONS);
+                target->ToUnit()->RemoveAura(SPELL_CARRYING_MUNITIONS);
 
-                if (Unit* barrel = me->SummonCreature(NPC_MUNITIONS_BARREL, target->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 60000))
+                if (Unit* barrel = me->SummonCreature(NPC_MUNITIONS_BARREL, target->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 60000ms))
                     barrel->CastSpell(nullptr,  SPELL_BURNING_ARSENAL);
             }
         }
@@ -164,7 +164,7 @@ struct npc_tol_dagor_munitions_barrel : public ScriptedAI
      //   events.Reset();
     }
 
-    void SpellHit(Unit* caster, SpellInfo const* spell) override
+    void SpellHit(WorldObject* caster, SpellInfo const* spell) override
     {
         if (spell->Id == 256963 || spell->Id == 256978 || spell->Id == 256931 || spell->Id == 256931) //256931?
         {
@@ -179,11 +179,11 @@ struct npc_tol_dagor_munitions_barrel : public ScriptedAI
         {
             if (!me->HasUnitState(UNIT_STATE_CASTING))
             {
-                if (!caster->HasAura(SPELL_CARRYING_MUNITIONS))
+                if (!caster->ToUnit()->HasAura(SPELL_CARRYING_MUNITIONS))
                 {
                     if (me->IsAlive())
                     {
-                        me->ForcedDespawn();
+                        me->DespawnOrUnsummon();
                     }
                     caster->CastSpell(nullptr, SPELL_CARRYING_MUNITIONS);
                 }
@@ -214,7 +214,7 @@ struct npc_tol_dagor_munitions_barrel : public ScriptedAI
             {
           //  case EVENT_DESPAWN:
                 me->KillSelf();
-                me->ForcedDespawn();
+                me->DespawnOrUnsummon();
             }
       //  }
  //   }

@@ -57,7 +57,7 @@ struct boss_chopper_redhook : public BossAI
 
 	void JustEngagedWith(Unit* u) override
 	{
-		_JustEngagedWith();
+		_JustEngagedWith(me);
 		events.ScheduleEvent(EVENT_GORE_CRASH, 1s);
 		events.ScheduleEvent(EVENT_ON_THE_HOOK, 3s);
 		events.ScheduleEvent(EVENT_BARRAGE, 6s);

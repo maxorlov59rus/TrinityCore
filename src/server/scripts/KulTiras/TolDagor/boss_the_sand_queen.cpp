@@ -135,7 +135,7 @@ class spell_sand_trap : public SpellScript
             return;
 
         caster->CastSpell(target, SPELL_SAND_TRAP_AREATRIGGER);
-        caster->SummonCreature(NPC_BUZZING_DRONE, target->GetPosition(), TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 5000);
+        caster->SummonCreature(NPC_BUZZING_DRONE, target->GetPosition(), TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 5000ms);
     }
 
     void Register() override

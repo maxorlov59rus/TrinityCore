@@ -53,7 +53,7 @@ struct boss_jes_howlis : public BossAI
         BossAI::JustEngagedWith(who);
     }
 
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
     {
     }
 

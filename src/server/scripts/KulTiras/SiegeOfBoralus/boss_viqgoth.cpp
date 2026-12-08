@@ -68,14 +68,14 @@ struct boss_viqgoth : public BossAI
 
 	void EnterEvadeMode(EvadeReason why) override
 	{
-		if (me->GetThreatManager().isThreatListEmpty() && this->encountered == 1 && me->HealthAbovePct(1) && instance->GetBossState(DATA_VIQGOTH == IN_PROGRESS))
+		if (me->GetThreatManager().IsThreatListEmpty() && this->encountered == 1 && me->HealthAbovePct(1) && instance->GetBossState(DATA_VIQGOTH == IN_PROGRESS))
 		{
 			if (Creature* viqgoth = me->FindNearestCreature(NPC_VIQGOTH, 100.0f, true))
 			{
 				//viqgoth->GetScheduler().Schedule(1s, [viqgoth] (TaskContext context)
 				{
 					viqgoth->AI()->JustReachedHome();
-					viqgoth->ForcedDespawn(1, 5s);
+					viqgoth->DespawnOrUnsummon(5s);
 					std::list<Creature*> c_list;
 					viqgoth->GetCreatureListWithEntryInGrid(c_list, NPC_DEMOLISHING_TERROR, 250.0f);
 					viqgoth->GetCreatureListWithEntryInGrid(c_list, NPC_GRIPPING_TERROR, 250.0f);
@@ -96,7 +96,7 @@ struct boss_viqgoth : public BossAI
 
 	void JustEngagedWith(Unit* u) override
 	{
-		_JustEngagedWith();
+		_JustEngagedWith(me);
 		//events.ScheduleEvent(EVENT_ERADICATION, 3s);
 		events.ScheduleEvent(EVENT_PUTRID_WATERS, 6s);
 		instance->SetBossState(DATA_VIQGOTH, IN_PROGRESS);
@@ -176,7 +176,7 @@ struct npc_demolishing_terror : public ScriptedAI
 				if (viqgoth->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE) && !viqgoth->IsInCombat())
 				{
 					viqgoth->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-					viqgoth->AI()->DoZoneInCombat(nullptr, 250.0f);
+					viqgoth->AI()->DoZoneInCombat(nullptr);
 				}
 				if (Creature* gripping_terror = me->FindNearestCreature(NPC_GRIPPING_TERROR, 100.0f, true))
 				{
@@ -230,7 +230,7 @@ struct npc_cannon_viq : public ScriptedAI
 
 	}
 
-	bool GossipHello(Player* player) override
+	bool OnGossipHello(Player* player) override
 	{	
 		CloseGossipMenuFor(player);
 		//me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
@@ -329,7 +329,7 @@ struct npc_jaina_sob_outro_ali : public ScriptedAI
 		me->SetVisible(false);
 	}
 
-	bool GossipSelect(Player* player, uint32 /*menuId*/, uint32 /*gossipListId*/) override
+	bool OnGossipSelect(Player* player, uint32 menuId, uint32 gossipListId) override
 	{
 		if (player->GetTeam() != HORDE)
 		{			
