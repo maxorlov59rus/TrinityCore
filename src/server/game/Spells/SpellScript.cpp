@@ -221,7 +221,7 @@ bool SpellScript::TargetHook::CheckEffect(SpellInfo const* spellInfo, uint8 effI
         case TARGET_SELECT_CATEGORY_NEARBY: // BOTH
             return true;
         case TARGET_SELECT_CATEGORY_CONE: // AREA
-        case TARGET_SELECT_CATEGORY_LINE: // AREA
+        case TARGET_SELECT_CATEGORY_RECT: // AREA
             return _area;
         case TARGET_SELECT_CATEGORY_AREA: // AREA
             if (targetInfo.GetObjectType() == TARGET_OBJECT_TYPE_UNIT_AND_DEST)
@@ -719,7 +719,12 @@ SpellEffectInfo const& SpellScript::GetEffectInfo() const
     return *m_spell->effectInfo;
 }
 
-int32 SpellScript::GetEffectValue() const
+int32 SpellScript::GetEffectValueAsInt() const
+{
+    return static_cast<int32>(GetEffectValue());
+}
+
+SpellEffectValue SpellScript::GetEffectValue() const
 {
     if (!IsInEffectHook())
     {
@@ -727,10 +732,10 @@ int32 SpellScript::GetEffectValue() const
         return 0;
     }
 
-    return m_spell->damage;
+    return m_spell->effectValue;
 }
 
-void SpellScript::SetEffectValue(int32 value)
+void SpellScript::SetEffectValue(SpellEffectValue value)
 {
     if (!IsInEffectHook())
     {
@@ -738,7 +743,7 @@ void SpellScript::SetEffectValue(int32 value)
         return;
     }
 
-    m_spell->damage = value;
+    m_spell->effectValue = std::clamp(value, SpellEffectInfo::MinValue, SpellEffectInfo::MaxValue);
 }
 
 float SpellScript::GetEffectVariance() const
