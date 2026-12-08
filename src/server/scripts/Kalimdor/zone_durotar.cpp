@@ -29,6 +29,8 @@
 #include "ScriptedGossip.h"
 #include "PassiveAI.h"
 #include "ObjectAccessor.h"
+#include "Vehicle.h"
+#include "WaypointManager.h"
 
 namespace Scripts::Kalimdor::Durotar
 {
@@ -1454,6 +1456,11 @@ void AddSC_durotar()
     new npc_lazy_peon();
     RegisterSpellScript(spell_voodoo);
     RegisterCreatureAI(npc_mithaka);
+
+    // Northwatch Caravan
+    RegisterCreatureAI(npc_northwatch_caravan);
+    RegisterCreatureAI(npc_northwatch_caravan_passenger);
+    RegisterSpellScript(spell_despawn_passengers_2_3_4);
 
     // Echo Isles
     RegisterSpellScript(spell_durotar_summon_zuni);
