@@ -187,7 +187,7 @@ enum class SpellModOp : uint8
     PointsIndex4                = 33,
     PowerCost1                  = 34, // Used when SpellPowerEntry::PowerIndex == 1
     ChainJumpDistance           = 35,
-    AreaTriggerMaxSummons       = 36, // NYI
+    AreaTriggerMaxSummons       = 36,
     MaxAuraStacks               = 37,
     ProcCooldown                = 38,
     PowerCost2                  = 39, // Used when SpellPowerEntry::PowerIndex == 2
@@ -437,7 +437,7 @@ public:
     float GetSpeedZ() const { return m_speed * std::sin(m_pitch); }
 
     void Update(WorldObject* caster);
-    std::string GetTargetString() const { return m_strTarget; }
+    std::string const& GetTargetString() const { return m_strTarget; }
 
 private:
     uint32 m_targetMask;

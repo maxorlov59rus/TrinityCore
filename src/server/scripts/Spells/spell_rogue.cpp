@@ -33,7 +33,6 @@
 
 enum RogueSpells
 {
-    SPELL_ROGUE_ACROBATIC_STRIKES_PROC              = 455144,
     SPELL_ROGUE_ADRENALINE_RUSH                     = 13750,
     SPELL_ROGUE_AIRBORNE_IRRITANT                   = 200733,
     SPELL_ROGUE_AMPLIFYING_POISON                   = 381664,
@@ -158,28 +157,6 @@ static constexpr bool IsLethalPoison(uint32 spellId)
     }
 }
 
-// 455143 - Acrobatic Strikes
-class spell_rog_acrobatic_strikes : public AuraScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_ROGUE_ACROBATIC_STRIKES_PROC });
-    }
-
-    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& /*eventInfo*/) const
-    {
-        GetTarget()->CastSpell(GetTarget(), SPELL_ROGUE_ACROBATIC_STRIKES_PROC, CastSpellExtraArgsInit{
-            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-            .TriggeringAura = aurEff
-        });
-    }
-
-    void Register() override
-    {
-        OnEffectProc += AuraEffectProcFn(spell_rog_acrobatic_strikes::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
-    }
-};
-
 // Called by 2094 - Blind
 class spell_rog_airborne_irritant : public SpellScript
 {
@@ -282,7 +259,7 @@ class spell_rog_blade_flurry : public AuraScript
 
     bool CheckProc(ProcEventInfo& eventInfo)
     {
-        _procTarget = GetTarget()->SelectNearbyTarget(eventInfo.GetProcTarget());
+        _procTarget = GetTarget()->SelectNearbyTarget(eventInfo.GetActionTarget());
         return _procTarget && eventInfo.GetDamageInfo();
     }
 
@@ -1368,6 +1345,31 @@ class spell_rog_stealth : public AuraScript
     }
 };
 
+// 381988 - Swift Slasher
+class spell_rog_swift_slasher : public AuraScript
+{
+    void CalcAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool const& /*canBeRecalculated*/) const
+    {
+        if (AuraEffect const* amountHolder = GetEffect(EFFECT_1))
+            amount = CalculatePct((1.0f / GetUnitOwner()->m_unitData->ModHaste - 1.0f) * 100.0f, amountHolder->GetAmount());
+    }
+
+    void UpdatePeriodic(AuraEffect const* aurEff) const
+    {
+        if (AuraEffect* bonus = GetEffect(EFFECT_0))
+            bonus->RecalculateAmount(aurEff);
+
+        if (AuraEffect* sliceAndDice = GetUnitOwner()->GetAuraEffect(SPELL_ROGUE_SLICE_AND_DICE, EFFECT_0))
+            sliceAndDice->RecalculateAmount(aurEff);
+    }
+
+    void Register() override
+    {
+        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_rog_swift_slasher::CalcAmount, EFFECT_0, SPELL_AURA_ADD_FLAT_MODIFIER);
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_rog_swift_slasher::UpdatePeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
+
 // 212283 - Symbols of Death
 class spell_rog_symbols_of_death : public SpellScript
 {
@@ -1564,7 +1566,6 @@ class spell_rog_venomous_wounds : public AuraScript
 
 void AddSC_rogue_spell_scripts()
 {
-    RegisterSpellScript(spell_rog_acrobatic_strikes);
     RegisterSpellScript(spell_rog_airborne_irritant);
     RegisterSpellScript(spell_rog_airborne_irritant_target_selection);
     RegisterSpellScript(spell_rog_backstab);
@@ -1604,6 +1605,7 @@ void AddSC_rogue_spell_scripts()
     RegisterSpellScript(spell_rog_sinister_strike);
     RegisterSpellScript(spell_rog_soothing_darkness);
     RegisterSpellScript(spell_rog_stealth);
+    RegisterSpellScript(spell_rog_swift_slasher);
     RegisterSpellScript(spell_rog_symbols_of_death);
     RegisterSpellAndAuraScriptPair(spell_rog_tricks_of_the_trade, spell_rog_tricks_of_the_trade_aura);
     RegisterSpellScript(spell_rog_tricks_of_the_trade_proc);
