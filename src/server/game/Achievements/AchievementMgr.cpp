@@ -664,6 +664,7 @@ void PlayerAchievementMgr::SendAchievementEarned(AchievementEntry const* achieve
         achievementEarned.AchievementID = achievement->ID;
         achievementEarned.Time = *GameTime::GetUtcWowTime();
         achievementEarned.Time += receiver->GetSession()->GetTimezoneOffset();
+        achievementEarned.Initial = receiver->HasAtLoginFlag(AT_LOGIN_FIRST);
         receiver->SendDirectMessage(achievementEarned.Write());
     };
 
@@ -769,7 +770,7 @@ void GuildAchievementMgr::LoadFromDB(PreparedQueryResult achievementResult, Prep
             Criteria const* criteria = sCriteriaMgr->GetCriteria(id);
             if (!criteria)
             {
-                // we will remove not existed criteria for all guilds
+                // Remove non-existing achievements from all guilds
                 TC_LOG_ERROR("criteria.achievement", "Non-existing achievement criteria {} data removed from table `guild_achievement_progress`.", id);
 
                 CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_INVALID_ACHIEV_PROGRESS_CRITERIA_GUILD);
@@ -1158,7 +1159,7 @@ void AchievementGlobalMgr::LoadAchievementScripts()
         Field* fields = result->Fetch();
 
         uint32 achievementId         = fields[0].GetUInt32();
-        std::string scriptName       = fields[1].GetString();
+        std::string_view scriptName  = fields[1].GetStringView();
 
         AchievementEntry const* achievement = sAchievementStore.LookupEntry(achievementId);
         if (!achievement)

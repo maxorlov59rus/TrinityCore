@@ -147,12 +147,12 @@ namespace WorldPackets
             void Read() override;
 
             Optional<uint8> PartyIndex;
-            ObjectGuid TargetGUID;
+            Array<ObjectGuid, 40> Targets;
         };
 
         struct PartyMemberPhase
         {
-            uint32 Flags = 0u;
+            uint8 Flags = 0u;
             uint16 Id = 0u;
         };
 
@@ -185,7 +185,7 @@ namespace WorldPackets
 
         struct CTROptions
         {
-            uint32 ConditionalFlags = 0;
+            std::span<uint32 const> ConditionalFlags;
             int8 FactionGroup = 0;
             uint32 ChromieTimeExpansionMask = 0;
         };
@@ -193,7 +193,7 @@ namespace WorldPackets
         struct PartyMemberStats
         {
             uint16 Level = 0;
-            uint16 Status = 0;
+            uint32 Status = 0;
 
             int32 CurrentHealth = 0;
             int32 MaxHealth = 0;
@@ -508,15 +508,31 @@ namespace WorldPackets
             std::string Name;
         };
 
+        struct LeaverInfo
+        {
+            ObjectGuid BnetAccountGUID;
+            float LeaveScore = 0.0f;
+            uint32 SeasonID = 0;
+            uint32 TotalLeaves = 0;
+            uint32 TotalSuccesses = 0;
+            int32 ConsecutiveSuccesses = 0;
+            Timestamp<> LastPenaltyTime;
+            Timestamp<> LeaverExpirationTime;
+            int32 Flags = 0;
+            bool LeaverStatus = false;
+        };
+
         struct PartyPlayerInfo
         {
             ObjectGuid GUID;
             std::string Name;
             std::string VoiceStateID;   // same as bgs.protocol.club.v1.MemberVoiceState.id
+            LeaverInfo Leaver;
             uint8 Class = 0u;
             uint8 Subgroup = 0u;
             uint8 Flags = 0u;
             uint8 RolesAssigned = 0u;
+            uint8 RolesDesired = 0u;
             uint8 FactionGroup = 0u;
             bool FromSocialQueue = false;
             bool VoiceChatSilenced = false;
@@ -546,9 +562,23 @@ namespace WorldPackets
 
         struct PartyDifficultySettings
         {
-            uint32 DungeonDifficultyID = 0u;
-            uint32 RaidDifficultyID = 0u;
-            uint32 LegacyRaidDifficultyID = 0u;
+            int16 DungeonDifficultyID = 0u;
+            int16 RaidDifficultyID = 0u;
+            int16 LegacyRaidDifficultyID = 0u;
+        };
+
+        struct ChallengeModeData
+        {
+            int32 MapID = 0;
+            int32 InitialPlayerCount = 0;
+            uint64 InstanceID = 0;
+            Timestamp<> StartTime;
+            ObjectGuid KeystoneOwnerGUID;
+            ObjectGuid LeaverGUID;
+            Duration<Milliseconds> InstanceAbandonVoteCooldown;
+            bool IsActive = false;
+            bool HasRestrictions = false;
+            bool CanVoteAbandon = false;
         };
 
         class PartyUpdate final : public ServerPacket
@@ -573,6 +603,7 @@ namespace WorldPackets
 
             std::vector<PartyPlayerInfo> PlayerList;
 
+            Optional<ChallengeModeData> ChallengeMode;
             Optional<PartyLFGInfo> LfgInfos;
             Optional<PartyLootSettings> LootSettings;
             Optional<PartyDifficultySettings> DifficultySettings;
@@ -699,6 +730,9 @@ namespace WorldPackets
             PingSubjectType Type = { };
             uint32 PinFrameID = 0;
             Duration<Milliseconds, int32> PingDuration;
+            float Health = 1.0f; // range 0-1
+            float Mana = 1.0f; // range 0-1
+            bool IsUnitFrameStatusTextPing = false; // prints health (and mana if healer) in chat
             Optional<uint32> CreatureID;
             Optional<uint32> SpellOverrideNameID;
         };
@@ -706,7 +740,7 @@ namespace WorldPackets
         class ReceivePingUnit final : public ServerPacket
         {
         public:
-            explicit ReceivePingUnit() : ServerPacket(SMSG_RECEIVE_PING_UNIT, 16 + 16 + 1 + 4) { }
+            explicit ReceivePingUnit() : ServerPacket(SMSG_RECEIVE_PING_UNIT, 16 + 16 + 1 + 4 + 4 + 4 + 4) { }
 
             WorldPacket const* Write() override;
 
@@ -715,6 +749,9 @@ namespace WorldPackets
             PingSubjectType Type = { };
             uint32 PinFrameID = 0;
             Duration<Milliseconds, int32> PingDuration;
+            float Health = 1.0f; // range 0-1
+            float Mana = 1.0f; // range 0-1
+            bool IsUnitFrameStatusTextPing = false; // prints health (and mana if healer) in chat
             Optional<uint32> CreatureID;
             Optional<uint32> SpellOverrideNameID;
         };
@@ -749,6 +786,40 @@ namespace WorldPackets
             uint32 PinFrameID = 0;
             Duration<Milliseconds, int32> PingDuration;
             ObjectGuid Transport;
+        };
+
+        class SendPingCooldown final : public ClientPacket
+        {
+        public:
+            explicit SendPingCooldown(WorldPacket&& packet) : ClientPacket(CMSG_SEND_PING_COOLDOWN, std::move(packet)) { }
+
+            void Read() override;
+
+            ObjectGuid SenderGUID;
+            uint32 PinFrameID = 0;
+            uint32 SpellID = 0;
+            uint32 ItemID = 0;
+            WorldPackets::Duration<Milliseconds, int32> Duration;
+            WorldPackets::Duration<Milliseconds, int32> Remaining;
+            PingSubjectType Type = { };
+            uint32 SpellCategoryID = 0;
+        };
+
+        class ReceivePingCooldown final : public ServerPacket
+        {
+        public:
+            explicit ReceivePingCooldown() : ServerPacket(SMSG_RECEIVE_PING_COOLDOWN, 16 + 4 + 4 + 4 + 4 + 4 + 1 + 4) { }
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid SenderGUID;
+            uint32 PinFrameID = 0;
+            uint32 SpellID = 0;
+            uint32 ItemID = 0;
+            WorldPackets::Duration<Milliseconds, int32> Duration;
+            WorldPackets::Duration<Milliseconds, int32> Remaining;
+            PingSubjectType Type = { };
+            uint32 SpellCategoryID = 0;
         };
 
         class CancelPingPin final : public ServerPacket
