@@ -40,6 +40,7 @@
 #include "ObjectMgr.h"
 #include "PhasingHandler.h"
 #include "Player.h"
+#include "QuestMgr.h"
 #include "RBAC.h"
 #include "RealmList.h"
 #include "ReputationMgr.h"
@@ -124,7 +125,7 @@ bool CriteriaData::IsValid(Criteria const* criteria)
                     criteria->ID, criteria->Entry->Type, DataType, ClassRace.Class);
                 return false;
             }
-            if (!Trinity::RaceMask<uint64>{ RACEMASK_ALL_PLAYABLE }.HasRace(ClassRace.Race))
+            if (!RACEMASK_ALL_PLAYABLE.HasRace(ClassRace.Race))
             {
                 TC_LOG_ERROR("sql.sql", "Table `criteria_data` (Entry: {} Type: {}) for data type CRITERIA_DATA_TYPE_T_PLAYER_CLASS_RACE ({}) contains a non-existing race in value2 ({}), ignored.",
                     criteria->ID, criteria->Entry->Type, DataType, ClassRace.Race);
@@ -695,6 +696,8 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         case CriteriaType::LeaveArea:
         case CriteriaType::RecruitGarrisonFollower:
         case CriteriaType::LearnHeirloom:
+        case CriteriaType::LearnToy:
+        case CriteriaType::LearnTransmog:
         case CriteriaType::ActivelyReachLevel:
         case CriteriaType::CollectTransmogSetFromGroup:
         case CriteriaType::EnterTopLevelArea:
@@ -792,6 +795,14 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         case CriteriaType::GuildAttainedLevel:
             SetCriteriaProgress(criteria, miscValue1, referencePlayer);
             break;
+        case CriteriaType::LearnAnyToy:
+        {
+            if (miscValue1)
+                SetCriteriaProgress(criteria, 1, referencePlayer, PROGRESS_ACCUMULATE);
+            else // login
+                SetCriteriaProgress(criteria, referencePlayer->GetSession()->GetCollectionMgr()->GetAccountToys().size(), referencePlayer, PROGRESS_HIGHEST);
+            break;
+        }
         case CriteriaType::BankTabPurchased:
             switch (BankType(criteria->Entry->Asset.BankType))
             {
@@ -842,8 +853,6 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         case CriteriaType::CollectGarrisonShipment:
         case CriteriaType::ItemLevelChangedForGarrisonFollower:
         case CriteriaType::LevelChangedForGarrisonFollower:
-        case CriteriaType::LearnToy:
-        case CriteriaType::LearnAnyToy:
         case CriteriaType::FindResearchObject:
         case CriteriaType::ExhaustAnyResearchSite:
         case CriteriaType::CompleteInternalCriteria:
@@ -872,7 +881,6 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         case CriteriaType::SocketAnySoulbindConduit:
         case CriteriaType::ObtainAnyItemWithCurrencyValue:
         case CriteriaType::EarnExpansionLevel:
-        case CriteriaType::LearnTransmog:
         default:
             break;                          // Not implemented yet :(
     }
@@ -1236,6 +1244,9 @@ bool CriteriaHandler::IsCompletedCriteria(Criteria const* criteria, uint64 requi
         case CriteriaType::PlaceGarrisonBuilding:
         case CriteriaType::LearnHeirloom:
         case CriteriaType::LearnAnyHeirloom:
+        case CriteriaType::LearnToy:
+        case CriteriaType::LearnAnyToy:
+        case CriteriaType::LearnTransmog:
         case CriteriaType::EarnArtifactXP:
         case CriteriaType::AnyArtifactPowerRankPurchased:
         case CriteriaType::LearnAnyTransmogInSlot:
@@ -1363,7 +1374,7 @@ bool CriteriaHandler::CanUpdateCriteria(Criteria const* criteria, CriteriaTreeLi
     }
 
     if (criteria->Entry->EligibilityWorldStateID != 0)
-        if (sWorldStateMgr->GetValue(criteria->Entry->EligibilityWorldStateID, referencePlayer->GetMap()) != criteria->Entry->EligibilityWorldStateValue)
+        if (WorldStateMgr::GetValue(criteria->Entry->EligibilityWorldStateID, referencePlayer->GetMap()) != criteria->Entry->EligibilityWorldStateValue)
             return false;
 
     return true;
@@ -1547,8 +1558,23 @@ bool CriteriaHandler::RequirementsSatisfied(Criteria const* criteria, uint64 mis
         case CriteriaType::LootItem:
         case CriteriaType::EquipItem:
         case CriteriaType::LearnHeirloom:
-            if (!miscValue1 || uint32(criteria->Entry->Asset.ItemID )!= miscValue1)
+            if (!miscValue1 || uint32(criteria->Entry->Asset.ItemID) != miscValue1)
                 return false;
+            break;
+        case CriteriaType::LearnToy:
+            if (uint32(criteria->Entry->Asset.ItemID) != miscValue1)
+                if (miscValue1 || !referencePlayer->GetSession()->GetCollectionMgr()->HasToy(criteria->Entry->Asset.ItemID))
+                    return false;
+            break;
+        case CriteriaType::LearnTransmog:
+            if (uint32(criteria->Entry->Asset.ItemModifiedAppearanceID) != miscValue1)
+            {
+                if (miscValue1)
+                    return false;
+                auto [hasAppearance, isTemporary] = referencePlayer->GetSession()->GetCollectionMgr()->HasItemAppearance(criteria->Entry->Asset.ItemModifiedAppearanceID);
+                if (!hasAppearance || isTemporary)
+                    return false;
+            }
             break;
         case CriteriaType::RevealWorldMapOverlay:
         {
@@ -2087,7 +2113,7 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
                 return ConditionMgr::IsMeetingWorldStateExpression(referencePlayer->GetMap(), worldStateExpression);
             return false;
         case ModifierTreeType::DungeonDifficulty: // 68
-            if (referencePlayer->GetMap()->GetDifficultyID() != reqValue)
+            if (referencePlayer->GetMap()->GetDifficultyID() != int32(reqValue))
                 return false;
             break;
         case ModifierTreeType::PlayerLevelEqualOrGreaterThan: // 69
@@ -2295,7 +2321,7 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
                 return false;
             break;
         case ModifierTreeType::PlayersRealmWorldState: // 108
-            if (sWorldStateMgr->GetValue(reqValue, referencePlayer->GetMap()) != int32(secondaryAsset))
+            if (WorldStateMgr::GetValue(reqValue, referencePlayer->GetMap()) != int32(secondaryAsset))
                 return false;
             break;
         case ModifierTreeType::TimeBetween: // 109
@@ -3090,7 +3116,7 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
             Scenario const* scenario = referencePlayer->GetScenario();
             if (!scenario)
                 return false;
-            if (scenario->GetEntry()->Type != reqValue)
+            if (scenario->GetEntry()->Type != int32(reqValue))
                 return false;
             break;
         }
@@ -3226,10 +3252,9 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
                 {
                     itemSubclass = itemTemplate->GetSubClass();
 
-                    if (ItemModifiedAppearanceEntry const* itemModifiedAppearance = sDB2Manager.GetItemModifiedAppearance(visibleItem.ItemID, visibleItem.ItemAppearanceModID))
-                        if (ItemModifiedAppearanceExtraEntry const* itemModifiedAppearaceExtra = sItemModifiedAppearanceExtraStore.LookupEntry(itemModifiedAppearance->ID))
-                            if (itemModifiedAppearaceExtra->DisplayWeaponSubclassID > 0)
-                                itemSubclass = itemModifiedAppearaceExtra->DisplayWeaponSubclassID;
+                    if (ItemModifiedAppearanceExtraEntry const* itemModifiedAppearaceExtra = sItemModifiedAppearanceExtraStore.LookupEntry(visibleItem.ItemModifiedAppearanceID))
+                        if (itemModifiedAppearaceExtra->DisplayWeaponSubclassID > 0)
+                            itemSubclass = itemModifiedAppearaceExtra->DisplayWeaponSubclassID;
                 }
             }
             if (itemSubclass != reqValue)
@@ -3246,10 +3271,9 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
                 {
                     itemSubclass = itemTemplate->GetSubClass();
 
-                    if (ItemModifiedAppearanceEntry const* itemModifiedAppearance = sDB2Manager.GetItemModifiedAppearance(visibleItem.ItemID, visibleItem.ItemAppearanceModID))
-                        if (ItemModifiedAppearanceExtraEntry const* itemModifiedAppearaceExtra = sItemModifiedAppearanceExtraStore.LookupEntry(itemModifiedAppearance->ID))
-                            if (itemModifiedAppearaceExtra->DisplayWeaponSubclassID > 0)
-                                itemSubclass = itemModifiedAppearaceExtra->DisplayWeaponSubclassID;
+                    if (ItemModifiedAppearanceExtraEntry const* itemModifiedAppearaceExtra = sItemModifiedAppearanceExtraStore.LookupEntry(visibleItem.ItemModifiedAppearanceID))
+                        if (itemModifiedAppearaceExtra->DisplayWeaponSubclassID > 0)
+                            itemSubclass = itemModifiedAppearaceExtra->DisplayWeaponSubclassID;
                 }
             }
             if (itemSubclass != reqValue)
@@ -3277,15 +3301,7 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
         }
         case ModifierTreeType::PlayerIsOnQuestInQuestline: // 236
         {
-            bool isOnQuest = false;
-            if (std::vector<QuestLineXQuestEntry const*> const* questLineQuests = sDB2Manager.GetQuestsForQuestLine(reqValue))
-            {
-                isOnQuest = std::any_of(questLineQuests->begin(), questLineQuests->end(), [referencePlayer](QuestLineXQuestEntry const* questLineQuest)
-                {
-                    return referencePlayer->FindQuestSlot(questLineQuest->QuestID) < MAX_QUEST_LOG_SIZE;
-                });
-            }
-            if (!isOnQuest)
+            if (!QuestMgr::IsQuestLineQuestActiveForPlayer(reqValue, referencePlayer))
                 return false;
             break;
         }
@@ -3312,52 +3328,26 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
         }
         case ModifierTreeType::PlayerCanAcceptQuestInQuestline: // 240
         {
-            std::vector<QuestLineXQuestEntry const*> const* questLineQuests = sDB2Manager.GetQuestsForQuestLine(reqValue);
-            if (!questLineQuests)
-                return false;
-            bool canTakeQuest = std::any_of(questLineQuests->begin(), questLineQuests->end(), [referencePlayer](QuestLineXQuestEntry const* questLineQuest)
-            {
-                if (Quest const* quest = sObjectMgr->GetQuestTemplate(questLineQuest->QuestID))
-                    return referencePlayer->CanTakeQuest(quest, false);
-                return false;
-            });
-            if (!canTakeQuest)
+            if (!QuestMgr::IsQuestLineQuestAvailableForPlayer(reqValue, referencePlayer))
                 return false;
             break;
         }
         case ModifierTreeType::PlayerHasCompletedQuestline: // 241
         {
-            std::vector<QuestLineXQuestEntry const*> const* questLineQuests = sDB2Manager.GetQuestsForQuestLine(reqValue);
-            if (!questLineQuests)
+            if (!QuestMgr::IsQuestLineCompletedByPlayer(reqValue, referencePlayer))
                 return false;
-            for (QuestLineXQuestEntry const* questLineQuest : *questLineQuests)
-                if (!referencePlayer->GetQuestRewardStatus(questLineQuest->QuestID))
-                    return false;
             break;
         }
         case ModifierTreeType::PlayerHasCompletedQuestlineQuestCount: // 242
         {
-            std::vector<QuestLineXQuestEntry const*> const* questLineQuests = sDB2Manager.GetQuestsForQuestLine(reqValue);
-            if (!questLineQuests)
-                return false;
-            uint32 completedQuests = 0;
-            for (QuestLineXQuestEntry const* questLineQuest : *questLineQuests)
-                if (referencePlayer->GetQuestRewardStatus(questLineQuest->QuestID))
-                    ++completedQuests;
-            if (completedQuests < reqValue)
+            if (QuestMgr::GetQuestLineStatsForPlayer(reqValue, referencePlayer).Completed < reqValue)
                 return false;
             break;
         }
         case ModifierTreeType::PlayerHasCompletedPercentageOfQuestline: // 243
         {
-            std::vector<QuestLineXQuestEntry const*> const* questLineQuests = sDB2Manager.GetQuestsForQuestLine(reqValue);
-            if (!questLineQuests || questLineQuests->empty())
-                return false;
-            std::size_t completedQuests = 0;
-            for (QuestLineXQuestEntry const* questLineQuest : *questLineQuests)
-                if (referencePlayer->GetQuestRewardStatus(questLineQuest->QuestID))
-                    ++completedQuests;
-            if (GetPctOf(completedQuests, questLineQuests->size()) < reqValue)
+            QuestMgr::QuestLineStats questLineStats = QuestMgr::GetQuestLineStatsForPlayer(reqValue, referencePlayer);
+            if (GetPctOf(questLineStats.Completed, questLineStats.Total) < reqValue)
                 return false;
             break;
         }
@@ -4031,6 +4021,10 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
             if (referencePlayer->m_activePlayerData->TimerunningSeasonID != int32(reqValue))
                 return false;
             break;
+        case ModifierTreeType::PlayerHasCompletedCampaign: // 388
+            if (!QuestMgr::IsCampaignCompletedByPlayer(reqValue, referencePlayer))
+                return false;
+            break;
         case ModifierTreeType::TargetCreatureClassificationEqual: // 389
         {
             Creature const* targetCreature = Object::ToCreature(ref);
@@ -4061,6 +4055,14 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
             if (!referencePlayer->GetGuildId())
                 return false;
             break;
+        case ModifierTreeType::ItemHasInventoryType: // 364
+        {
+            // miscValue1 is the item id (like MinimumItemLevel)
+            ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(uint32(miscValue1));
+            if (!itemTemplate || itemTemplate->GetInventoryType() != reqValue)
+                return false;
+            break;
+        }
         case ModifierTreeType::PlayerMoneyIsRelOp: // 417
             switch (reqValue)
             {
@@ -4621,6 +4623,7 @@ inline bool IsCriteriaTypeStoredByAsset(CriteriaType type)
         case CriteriaType::LearnTradeskillSkillLine:
         case CriteriaType::DefeatDungeonEncounter:
         case CriteriaType::LearnToy:
+        case CriteriaType::LearnTransmog:
         case CriteriaType::LearnAnyTransmog:
             return true;
         default:
@@ -4634,8 +4637,8 @@ CriteriaList const& CriteriaMgr::GetPlayerCriteriaByType(CriteriaType type, uint
 {
     if (asset && IsCriteriaTypeStoredByAsset(type))
     {
-        auto itr = _criteriasByAsset[size_t(type)].find(asset);
-        if (itr != _criteriasByAsset[size_t(type)].end())
+        auto itr = _criteriasByAsset.find(std::pair<int32, int32>(int32(type), asset));
+        if (itr != _criteriasByAsset.end())
             return itr->second;
 
         return EmptyCriteriaList;
@@ -4646,7 +4649,7 @@ CriteriaList const& CriteriaMgr::GetPlayerCriteriaByType(CriteriaType type, uint
 
 CriteriaList const& CriteriaMgr::GetScenarioCriteriaByTypeAndScenario(CriteriaType type, uint32 scenarioId) const
 {
-    if (CriteriaList const* criteriaList = Trinity::Containers::MapGetValuePtr(_scenarioCriteriasByTypeAndScenarioId[size_t(type)], scenarioId))
+    if (CriteriaList const* criteriaList = Trinity::Containers::MapGetValuePtr(_scenarioCriteriasByTypeAndScenarioId, std::pair<int32, int32>(int32(type), scenarioId)))
         return *criteriaList;
 
     return EmptyCriteriaList;
@@ -4657,24 +4660,14 @@ CriteriaTreeList const* CriteriaMgr::GetCriteriaTreesByCriteria(uint32 criteriaI
     return Trinity::Containers::MapGetValuePtr(_criteriaTreeByCriteria, criteriaId);
 }
 
-std::unordered_map<int32, CriteriaList> const& CriteriaMgr::GetCriteriaByStartEvent(CriteriaStartEvent startEvent) const
-{
-    return _criteriasByStartEvent[size_t(startEvent)];
-}
-
 CriteriaList const* CriteriaMgr::GetCriteriaByStartEvent(CriteriaStartEvent startEvent, int32 asset) const
 {
-    return Trinity::Containers::MapGetValuePtr(_criteriasByStartEvent[size_t(startEvent)], asset);
-}
-
-std::unordered_map<int32, CriteriaList> const& CriteriaMgr::GetCriteriaByFailEvent(CriteriaFailEvent failEvent) const
-{
-    return _criteriasByFailEvent[size_t(failEvent)];
+    return Trinity::Containers::MapGetValuePtr(_criteriasByStartEvent, std::pair<int32, int32>(int32(startEvent), asset));
 }
 
 CriteriaList const* CriteriaMgr::GetCriteriaByFailEvent(CriteriaFailEvent failEvent, int32 asset) const
 {
-    return Trinity::Containers::MapGetValuePtr(_criteriasByFailEvent[size_t(failEvent)], asset);
+    return Trinity::Containers::MapGetValuePtr(_criteriasByFailEvent, std::pair<int32, int32>(int32(failEvent), asset));
 }
 
 CriteriaDataSet const* CriteriaMgr::GetCriteriaDataSet(Criteria const* criteria) const
@@ -4682,20 +4675,9 @@ CriteriaDataSet const* CriteriaMgr::GetCriteriaDataSet(Criteria const* criteria)
     return Trinity::Containers::MapGetValuePtr(_criteriaDataMap, criteria->ID);
 }
 
-CriteriaMgr::CriteriaMgr() = default;
-
 //==========================================================
-CriteriaMgr::~CriteriaMgr()
-{
-    for (std::pair<uint32 const, CriteriaTree*>& criteriaTree : _criteriaTrees)
-        delete criteriaTree.second;
-
-    for (std::pair<uint32 const, Criteria*>& criteria : _criteria)
-        delete criteria.second;
-
-    for (std::pair<uint32 const, ModifierTreeNode*>& criteriaModifier : _criteriaModifiers)
-        delete criteriaModifier.second;
-}
+CriteriaMgr::CriteriaMgr() = default;
+CriteriaMgr::~CriteriaMgr() = default;
 
 void CriteriaMgr::LoadCriteriaModifiersTree()
 {
@@ -4708,21 +4690,16 @@ void CriteriaMgr::LoadCriteriaModifiersTree()
     }
 
     // Load modifier tree nodes
-    for (uint32 i = 0; i < sModifierTreeStore.GetNumRows(); ++i)
+    for (ModifierTreeEntry const* tree : sModifierTreeStore)
     {
-        ModifierTreeEntry const* tree = sModifierTreeStore.LookupEntry(i);
-        if (!tree)
-            continue;
-
-        ModifierTreeNode* node = new ModifierTreeNode();
-        node->Entry = tree;
-        _criteriaModifiers[node->Entry->ID] = node;
+        ModifierTreeNode& node = _criteriaModifiers[tree->ID];
+        node.Entry = tree;
     }
 
     // Build tree
-    for (std::pair<uint32 const, ModifierTreeNode*>& criteriaModifier : _criteriaModifiers)
-        if (ModifierTreeNode* parentNode = Trinity::Containers::MapGetValuePtr(_criteriaModifiers, criteriaModifier.second->Entry->Parent))
-            parentNode->Children.push_back(criteriaModifier.second);
+    for (auto& [id, modifierTreeNode] : _criteriaModifiers)
+        if (ModifierTreeNode* parentNode = Trinity::Containers::MapGetValuePtr(_criteriaModifiers, modifierTreeNode.Entry->Parent))
+            parentNode->Children.push_back(&modifierTreeNode);
 
     TC_LOG_INFO("server.loading", ">> Loaded {} criteria modifiers in {} ms", uint32(_criteriaModifiers.size()), GetMSTimeDiffToNow(oldMSTime));
 }
@@ -4748,11 +4725,26 @@ T GetEntry(std::unordered_map<uint32, T> const& map, CriteriaTreeEntry const* tr
         return nullptr;
 
     return itr->second;
-};
+}
 
 void CriteriaMgr::LoadCriteriaList()
 {
     uint32 oldMSTime = getMSTime();
+
+    _criteriasByFailEvent.clear();
+    _criteriasByStartEvent.clear();
+    _scenarioCriteriasByTypeAndScenarioId.clear();
+    _criteriasByAsset.clear();
+    for (size_t i = 0; i < size_t(CriteriaType::Count); ++i)
+    {
+        _questObjectiveCriteriasByType[i].clear();
+        _guildCriteriasByType[i].clear();
+        _criteriasByType[i].clear();
+    }
+
+    _criteriaTreeByCriteria.clear();
+    _criteria.clear();
+    _criteriaTrees.clear();
 
     std::unordered_map<uint32 /*criteriaTreeID*/, AchievementEntry const*> achievementCriteriaTreeIds;
     for (AchievementEntry const* achievement : sAchievementStore)
@@ -4787,24 +4779,22 @@ void CriteriaMgr::LoadCriteriaList()
         if (!achievement && !scenarioStep && !questObjective)
             continue;
 
-        CriteriaTree* criteriaTree = new CriteriaTree();
-        criteriaTree->ID = tree->ID;
-        criteriaTree->Achievement = achievement;
-        criteriaTree->ScenarioStep = scenarioStep;
-        criteriaTree->QuestObjective = questObjective;
-        criteriaTree->Entry = tree;
-
-        _criteriaTrees[criteriaTree->Entry->ID] = criteriaTree;
+        CriteriaTree& criteriaTree = _criteriaTrees[tree->ID];
+        criteriaTree.ID = tree->ID;
+        criteriaTree.Achievement = achievement;
+        criteriaTree.ScenarioStep = scenarioStep;
+        criteriaTree.QuestObjective = questObjective;
+        criteriaTree.Entry = tree;
     }
 
     // Build tree
-    for (std::pair<uint32 const, CriteriaTree*> const& criteriaTree : _criteriaTrees)
+    for (auto const& [id, criteriaTree] : _criteriaTrees)
     {
-        if (CriteriaTree* parent = Trinity::Containers::MapGetValuePtr(_criteriaTrees, criteriaTree.second->Entry->Parent))
-            parent->Children.push_back(criteriaTree.second);
+        if (CriteriaTree* parent = Trinity::Containers::MapGetValuePtr(_criteriaTrees, criteriaTree.Entry->Parent))
+            parent->Children.push_back(&criteriaTree);
 
-        if (sCriteriaStore.HasRecord(criteriaTree.second->Entry->CriteriaID))
-            _criteriaTreeByCriteria[criteriaTree.second->Entry->CriteriaID].push_back(criteriaTree.second);
+        if (sCriteriaStore.HasRecord(criteriaTree.Entry->CriteriaID))
+            _criteriaTreeByCriteria[criteriaTree.Entry->CriteriaID].push_back(&criteriaTree);
     }
 
     // Load criteria
@@ -4825,45 +4815,43 @@ void CriteriaMgr::LoadCriteriaList()
         if (treeItr == _criteriaTreeByCriteria.end())
             continue;
 
-        Criteria* criteria = new Criteria();
-        criteria->ID = criteriaEntry->ID;
-        criteria->Entry = criteriaEntry;
-        criteria->Modifier = Trinity::Containers::MapGetValuePtr(_criteriaModifiers, criteriaEntry->ModifierTreeId);
-
-        _criteria[criteria->ID] = criteria;
+        Criteria& criteria = _criteria[criteriaEntry->ID];
+        criteria.ID = criteriaEntry->ID;
+        criteria.Entry = criteriaEntry;
+        criteria.Modifier = Trinity::Containers::MapGetValuePtr(_criteriaModifiers, criteriaEntry->ModifierTreeId);
 
         std::vector<uint32> scenarioIds;
 
         for (CriteriaTree const* tree : treeItr->second)
         {
-            const_cast<CriteriaTree*>(tree)->Criteria = criteria;
+            const_cast<CriteriaTree*>(tree)->Criteria = &criteria;
 
             if (AchievementEntry const* achievement = tree->Achievement)
             {
                 if (achievement->Flags & ACHIEVEMENT_FLAG_GUILD)
-                    criteria->FlagsCu |= CRITERIA_FLAG_CU_GUILD;
+                    criteria.FlagsCu |= CRITERIA_FLAG_CU_GUILD;
                 else if (achievement->Flags & ACHIEVEMENT_FLAG_ACCOUNT)
-                    criteria->FlagsCu |= CRITERIA_FLAG_CU_ACCOUNT;
+                    criteria.FlagsCu |= CRITERIA_FLAG_CU_ACCOUNT;
                 else
-                    criteria->FlagsCu |= CRITERIA_FLAG_CU_PLAYER;
+                    criteria.FlagsCu |= CRITERIA_FLAG_CU_PLAYER;
             }
             else if (tree->ScenarioStep)
             {
-                criteria->FlagsCu |= CRITERIA_FLAG_CU_SCENARIO;
+                criteria.FlagsCu |= CRITERIA_FLAG_CU_SCENARIO;
                 scenarioIds.push_back(tree->ScenarioStep->ScenarioID);
             }
             else if (tree->QuestObjective)
-                criteria->FlagsCu |= CRITERIA_FLAG_CU_QUEST_OBJECTIVE;
+                criteria.FlagsCu |= CRITERIA_FLAG_CU_QUEST_OBJECTIVE;
         }
 
-        if (criteria->FlagsCu & (CRITERIA_FLAG_CU_PLAYER | CRITERIA_FLAG_CU_ACCOUNT))
+        if (criteria.FlagsCu & (CRITERIA_FLAG_CU_PLAYER | CRITERIA_FLAG_CU_ACCOUNT))
         {
             ++criterias;
-            _criteriasByType[criteriaEntry->Type].push_back(criteria);
+            _criteriasByType[criteriaEntry->Type].push_back(&criteria);
             if (IsCriteriaTypeStoredByAsset(CriteriaType(criteriaEntry->Type)))
             {
                 if (CriteriaType(criteriaEntry->Type) != CriteriaType::RevealWorldMapOverlay)
-                    _criteriasByAsset[criteriaEntry->Type][criteriaEntry->Asset.ID].push_back(criteria);
+                    _criteriasByAsset[std::pair<int32, int32>(criteriaEntry->Type, criteriaEntry->Asset.ID)].push_back(&criteria);
                 else
                 {
                     WorldMapOverlayEntry const* worldOverlayEntry = sWorldMapOverlayStore.LookupEntry(criteriaEntry->Asset.WorldMapOverlayID);
@@ -4879,37 +4867,37 @@ void CriteriaMgr::LoadCriteriaList()
                                 if (worldOverlayEntry->AreaID[j] == worldOverlayEntry->AreaID[i])
                                     valid = false;
                             if (valid)
-                                _criteriasByAsset[criteriaEntry->Type][worldOverlayEntry->AreaID[j]].push_back(criteria);
+                                _criteriasByAsset[std::pair<int32, int32>(criteriaEntry->Type, worldOverlayEntry->AreaID[j])].push_back(&criteria);
                         }
                     }
                 }
             }
         }
 
-        if (criteria->FlagsCu & CRITERIA_FLAG_CU_GUILD)
+        if (criteria.FlagsCu & CRITERIA_FLAG_CU_GUILD)
         {
             ++guildCriterias;
-            _guildCriteriasByType[criteriaEntry->Type].push_back(criteria);
+            _guildCriteriasByType[criteriaEntry->Type].push_back(&criteria);
         }
 
-        if (criteria->FlagsCu & CRITERIA_FLAG_CU_SCENARIO)
+        if (criteria.FlagsCu & CRITERIA_FLAG_CU_SCENARIO)
         {
             ++scenarioCriterias;
             for (uint32 scenarioId : scenarioIds)
-                _scenarioCriteriasByTypeAndScenarioId[criteriaEntry->Type][scenarioId].push_back(criteria);
+                _scenarioCriteriasByTypeAndScenarioId[std::pair<int32, int32>(criteriaEntry->Type, scenarioId)].push_back(&criteria);
         }
 
-        if (criteria->FlagsCu & CRITERIA_FLAG_CU_QUEST_OBJECTIVE)
+        if (criteria.FlagsCu & CRITERIA_FLAG_CU_QUEST_OBJECTIVE)
         {
             ++questObjectiveCriterias;
-            _questObjectiveCriteriasByType[criteriaEntry->Type].push_back(criteria);
+            _questObjectiveCriteriasByType[criteriaEntry->Type].push_back(&criteria);
         }
 
         if (criteriaEntry->StartEvent)
-            _criteriasByStartEvent[criteriaEntry->StartEvent][criteriaEntry->StartAsset].push_back(criteria);
+            _criteriasByStartEvent[std::pair<int32, int32>(criteriaEntry->StartEvent, criteriaEntry->StartAsset)].push_back(&criteria);
 
         if (criteriaEntry->FailEvent)
-            _criteriasByFailEvent[criteriaEntry->FailEvent][criteriaEntry->FailAsset].push_back(criteria);
+            _criteriasByFailEvent[std::pair<int32, int32>(criteriaEntry->FailEvent, criteriaEntry->FailAsset)].push_back(&criteria);
     }
 
     TC_LOG_INFO("server.loading", ">> Loaded {} criteria, {} guild criteria, {} scenario criteria and {} quest objective criteria in {} ms.", criterias, guildCriterias, scenarioCriterias, questObjectiveCriterias, GetMSTimeDiffToNow(oldMSTime));
@@ -4982,7 +4970,7 @@ CriteriaTree const* CriteriaMgr::GetCriteriaTree(uint32 criteriaTreeId) const
     if (itr == _criteriaTrees.end())
         return nullptr;
 
-    return itr->second;
+    return &itr->second;
 }
 
 Criteria const* CriteriaMgr::GetCriteria(uint32 criteriaId) const
@@ -4991,14 +4979,14 @@ Criteria const* CriteriaMgr::GetCriteria(uint32 criteriaId) const
     if (itr == _criteria.end())
         return nullptr;
 
-    return itr->second;
+    return &itr->second;
 }
 
 ModifierTreeNode const* CriteriaMgr::GetModifierTree(uint32 modifierTreeId) const
 {
     auto itr = _criteriaModifiers.find(modifierTreeId);
     if (itr != _criteriaModifiers.end())
-        return itr->second;
+        return &itr->second;
 
     return nullptr;
 }
@@ -5043,9 +5031,9 @@ std::span<CriteriaType const> CriteriaMgr::GetRetroactivelyUpdateableCriteriaTyp
         //CriteriaType::AcquireGarrison, /*NYI*/
         //CriteriaType::LearnGarrisonBlueprint, /*NYI*/
         //CriteriaType::LearnGarrisonSpecialization, /*NYI*/
-        //CriteriaType::LearnToy, /*NYI*/ // Learn Toy "{Item}"
-        //CriteriaType::LearnAnyToy, /*NYI*/ // Learn Any Toy
-        //CriteriaType::LearnTransmog, /*NYI*/
+        CriteriaType::LearnToy,
+        CriteriaType::LearnAnyToy,
+        CriteriaType::LearnTransmog,
         CriteriaType::HonorLevelIncrease,
         //CriteriaType::AccountHonorLevelReached, /*NYI*/
         CriteriaType::ReachMaxLevel,

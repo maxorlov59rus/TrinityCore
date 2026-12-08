@@ -19,11 +19,10 @@
 #define TRINITYCORE_BOUNDING_INTERVAL_HIERARCHY_H
 
 #include "Define.h"
-#include "advstd.h"
 #include <G3D/AABox.h>
 #include <G3D/Ray.h>
 #include <G3D/Vector3.h>
-#include <algorithm>
+#include <bit>
 #include <vector>
 
 #define MAX_STACK_SIZE 64
@@ -62,13 +61,13 @@ class TC_COMMON_API BIH
                 return;
             }
 
+            objects.resize(primitives.size());
+
             buildData dat;
             dat.maxPrims = leafSize;
             dat.numPrims = uint32(primitives.size());
-            dat.indices = new uint32[dat.numPrims];
+            dat.indices = objects.data();
             dat.primBound = static_cast<G3D::AABox*>(::operator new[](dat.numPrims * sizeof(G3D::AABox)));
-            std::uninitialized_fill_n(dat.primBound, dat.numPrims, G3D::AABox::empty());
-            getBounds(primitives[0], bounds);
             for (uint32 i = 0; i < dat.numPrims; ++i)
             {
                 dat.indices[i] = i;
@@ -81,11 +80,8 @@ class TC_COMMON_API BIH
             if (printStats)
                 stats.printStats();
 
-            objects.resize(dat.numPrims);
-            std::ranges::copy_n(dat.indices, dat.numPrims, objects.begin());
             tree = tempTree;    // copy instead of move to allocate exactly tempTree.size() elements and avoid shrink_to_fit
-            delete[] dat.primBound;
-            delete[] dat.indices;
+            ::operator delete[](dat.primBound);
         }
         uint32 primCount() const { return uint32(objects.size()); }
         G3D::AABox const& bound() const { return bounds; }
@@ -130,7 +126,7 @@ class TC_COMMON_API BIH
 
             for (int i = 0; i < 3; ++i)
             {
-                offsetFront[i] = advstd::bit_cast<uint32>(dir[i]) >> 31;
+                offsetFront[i] = std::bit_cast<uint32>(dir[i]) >> 31;
                 offsetBack[i] = offsetFront[i] ^ 1;
                 offsetFront3[i] = offsetFront[i] * 3;
                 offsetBack3[i] = offsetBack[i] * 3;
@@ -157,8 +153,8 @@ class TC_COMMON_API BIH
                         if (axis < 3)
                         {
                             // "normal" interior node
-                            float tf = (advstd::bit_cast<float>(tree[node + offsetFront[axis]]) - org[axis]) * invDir[axis];
-                            float tb = (advstd::bit_cast<float>(tree[node + offsetBack[axis]]) - org[axis]) * invDir[axis];
+                            float tf = (std::bit_cast<float>(tree[node + offsetFront[axis]]) - org[axis]) * invDir[axis];
+                            float tb = (std::bit_cast<float>(tree[node + offsetBack[axis]]) - org[axis]) * invDir[axis];
                             // ray passes between clip zones
                             if (tf < intervalMin && tb > intervalMax)
                                 break;
@@ -205,8 +201,8 @@ class TC_COMMON_API BIH
                     {
                         if (axis > 2)
                             return; // should not happen
-                        float tf = (advstd::bit_cast<float>(tree[node + offsetFront[axis]]) - org[axis]) * invDir[axis];
-                        float tb = (advstd::bit_cast<float>(tree[node + offsetBack[axis]]) - org[axis]) * invDir[axis];
+                        float tf = (std::bit_cast<float>(tree[node + offsetFront[axis]]) - org[axis]) * invDir[axis];
+                        float tb = (std::bit_cast<float>(tree[node + offsetBack[axis]]) - org[axis]) * invDir[axis];
                         node = offset;
                         intervalMin = (tf >= intervalMin) ? tf : intervalMin;
                         intervalMax = (tb <= intervalMax) ? tb : intervalMax;
@@ -255,8 +251,8 @@ class TC_COMMON_API BIH
                         if (axis < 3)
                         {
                             // "normal" interior node
-                            float tl = advstd::bit_cast<float>(tree[node + 1]);
-                            float tr = advstd::bit_cast<float>(tree[node + 2]);
+                            float tl = std::bit_cast<float>(tree[node + 1]);
+                            float tr = std::bit_cast<float>(tree[node + 2]);
                             // point is between clip zones
                             if (tl < p[axis] && tr > p[axis])
                                 break;
@@ -296,8 +292,8 @@ class TC_COMMON_API BIH
                     {
                         if (axis > 2)
                             return; // should not happen
-                        float tl = advstd::bit_cast<float>(tree[node + 1]);
-                        float tr = advstd::bit_cast<float>(tree[node + 2]);
+                        float tl = std::bit_cast<float>(tree[node + 1]);
+                        float tr = std::bit_cast<float>(tree[node + 2]);
                         node = offset;
                         if (tl > p[axis] || tr < p[axis])
                             break;
