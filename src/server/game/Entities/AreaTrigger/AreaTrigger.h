@@ -21,9 +21,7 @@
 #include "Object.h"
 #include "GridObject.h"
 #include "MapObject.h"
-#include "QuaternionData.h"
 #include "AreaTriggerTemplate.h"
-#include <span>
 
 class AuraEffect;
 class AreaTriggerAI;
@@ -41,61 +39,28 @@ namespace Movement
     class Spline;
 }
 
-enum class AreaTriggerFieldFlags : uint32
-{
-    None                = 0x0000,
-    HeightIgnoresScale  = 0x0001,
-    WowLabsCircle       = 0x0002,
-    CanLoop             = 0x0004,
-    AbsoluteOrientation = 0x0008,
-    DynamicShape        = 0x0010,
-    Attached            = 0x0020,
-    FaceMovementDir     = 0x0040,   // applies when attached to unit (refers to movement direction of the unit)
-    FollowsTerrain      = 0x0080,
-    UsesUnitRawFacing   = 0x0100,   // uses GetTransOffsetO instead of GetOrientation when attached to unit on a transport/vehicle
-    AlwaysExterior      = 0x0200,
-    HasPlayers          = 0x0400,
-};
-
-DEFINE_ENUM_FLAG(AreaTriggerFieldFlags);
-
-enum class AreaTriggerPathType : int32
-{
-    Spline          = 0,
-    Orbit           = 1,
-    Stationary      = 2,
-    MovementScript  = 3
-};
-
-enum class AreaTriggerExitReason : uint8
-{
-    NotInside   = 0, // Unit leave areatrigger
-    ByExpire    = 1  // On areatrigger despawn
-};
-
-class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<AreaTrigger>, public MapObject
+class TC_GAME_API AreaTrigger : public WorldObject, public GridObject<AreaTrigger>, public MapObject
 {
     public:
         AreaTrigger();
         ~AreaTrigger();
 
     protected:
-        void BuildValuesCreate(UF::UpdateFieldFlag flags, ByteBuffer& data, Player const* target) const override;
-        void BuildValuesUpdate(UF::UpdateFieldFlag flags, ByteBuffer& data, Player const* target) const override;
-        void ClearValuesChangesMask() override;
+        void BuildValuesCreate(ByteBuffer* data, Player const* target) const override;
+        void BuildValuesUpdate(ByteBuffer* data, Player const* target) const override;
+        void ClearUpdateMask(bool remove) override;
 
     public:
         void BuildValuesUpdateForPlayerWithMask(UpdateData* data, UF::ObjectData::Mask const& requestedObjectMask,
-            UF::AreaTriggerData::Mask const& requestedAreaTriggerMask, Player const* target, bool ignoreNestedChangesMask) const;
+            UF::AreaTriggerData::Mask const& requestedAreaTriggerMask, Player const* target) const;
 
         struct ValuesUpdateForPlayerWithMaskSender // sender compatible with MessageDistDeliverer
         {
-            explicit ValuesUpdateForPlayerWithMaskSender(AreaTrigger const* owner) : Owner(owner), IgnoreNestedChangesMask(false) { }
+            explicit ValuesUpdateForPlayerWithMaskSender(AreaTrigger const* owner) : Owner(owner) { }
 
             AreaTrigger const* Owner;
             UF::ObjectData::Base ObjectMask;
             UF::AreaTriggerData::Base AreaTriggerMask;
-            bool IgnoreNestedChangesMask;
 
             void operator()(Player const* player) const;
         };
@@ -111,13 +76,16 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
         bool IsCustom() const { return _areaTriggerTemplate->Id.IsCustom; }
         bool IsServerSide() const { return _areaTriggerTemplate->Flags.HasFlag(AreaTriggerFlag::IsServerSide); }
         bool IsStaticSpawn() const { return _spawnId != 0; }
-        bool HasActionSetFlag(AreaTriggerActionSetFlag flag) const { return _areaTriggerTemplate->ActionSetFlags.HasFlag(flag); }
 
-        bool IsNeverVisibleFor(WorldObject const* seer, bool allowServersideObjects) const override;
+        bool IsNeverVisibleFor(WorldObject const* seer, bool allowServersideObjects = false) const override;
 
-        Position const& GetStationaryPosition() const override { return _stationaryPosition; }
+        void DoAction(AreaTriggerActions action, Unit* triggeringUnit, AreaTriggerActionParam const& param);
+
+        float GetStationaryX() const override { return _stationaryPosition.GetPositionX(); }
+        float GetStationaryY() const override { return _stationaryPosition.GetPositionY(); }
+        float GetStationaryZ() const override { return _stationaryPosition.GetPositionZ(); }
+        float GetStationaryO() const override { return _stationaryPosition.GetOrientation(); }
         void RelocateStationaryPosition(Position const& pos) { _stationaryPosition.Relocate(pos); }
-        void PlaySpellVisual(uint32 spellVisualId) const;
 
     private:
         bool Create(AreaTriggerCreatePropertiesId areaTriggerCreatePropertiesId, Map* map, Position const& pos, int32 duration, AreaTriggerSpawn const* spawnData = nullptr, Unit* caster = nullptr, Unit* target = nullptr, SpellCastVisual spellVisual = { 0, 0 }, SpellInfo const* spellInfo = nullptr, Spell* spell = nullptr, AuraEffect const* aurEff = nullptr);
@@ -132,15 +100,10 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
         bool IsRemoved() const { return _isRemoved; }
         uint32 GetSpellId() const { return m_areaTriggerData->SpellID; }
         AuraEffect const* GetAuraEffect() const { return _aurEff; }
-        uint32 GetTimeSinceCreated() const;
+        uint32 GetTimeSinceCreated() const { return _timeSinceCreated; }
 
-        EnumFlag<AreaTriggerFieldFlags> GetAreaTriggerFlags() const { return static_cast<AreaTriggerFieldFlags>(*m_areaTriggerData->Flags); }
-        bool HasAreaTriggerFlag(AreaTriggerFieldFlags flag) const { return GetAreaTriggerFlags().HasFlag(flag); }
-        void SetAreaTriggerFlag(AreaTriggerFieldFlags flag) { SetUpdateFieldFlagValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::Flags), uint32(flag)); }
-        void RemoveAreaTriggerFlag(AreaTriggerFieldFlags flag) { RemoveUpdateFieldFlagValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::Flags), uint32(flag)); }
-        void ReplaceAllAreaTriggerFlags(AreaTriggerFieldFlags flag) { SetUpdateFieldValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::Flags), uint32(flag)); }
+        void SetHeightIgnoresScale(bool heightIgnoresScale) { SetUpdateFieldValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::HeightIgnoresScale), heightIgnoresScale); }
 
-        float CalcCurrentScale() const;
         void SetOverrideScaleCurve(float overrideScale);
         void SetOverrideScaleCurve(std::array<DBCPosition2D, 2> const& points, Optional<uint32> startTimeOffset = {}, CurveInterpolationMode interpolation = CurveInterpolationMode::Linear);
         void ClearOverrideScaleCurve();
@@ -154,10 +117,6 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
             Optional<uint32> startTimeOffset = {}, CurveInterpolationMode interpolation = CurveInterpolationMode::Linear);
         void ClearOverrideMoveCurve();
 
-        void SetOverrideShapeCurve(float overrideShape);
-        void SetOverrideShapeCurve(std::array<DBCPosition2D, 2> const& points, Optional<uint32> startTimeOffset = {}, CurveInterpolationMode interpolation = CurveInterpolationMode::Linear);
-        void ClearOverrideShapeCurve();
-
         uint32 GetTimeToTarget() const { return m_areaTriggerData->TimeToTarget; }
         void SetTimeToTarget(uint32 timeToTarget) { SetUpdateFieldValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::TimeToTarget), timeToTarget); }
 
@@ -170,16 +129,6 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
         uint32 GetTimeToTargetPos() const { return m_areaTriggerData->TimeToTargetPos; }
         void SetTimeToTargetPos(uint32 timeToTargetPos) { SetUpdateFieldValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::TimeToTargetPos), timeToTargetPos); }
 
-        uint32 GetTimeToTargetShape() const { return m_areaTriggerData->TimeToTargetShape; }
-        void SetTimeToTargetShape(uint32 timeToTargetShape) { SetUpdateFieldValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::TimeToTargetShape), timeToTargetShape); }
-
-        void SetSpellVisual(SpellCastVisual const& visual);
-
-        void SetRollPitchYaw(float roll, float pitch, float yaw,
-            Optional<float> targetRoll = {}, Optional<float> targetPitch = {}, Optional<float> targetYaw = {});
-        void SetRollPitchYaw(TaggedPosition<Position::XYZ> const& rollPitchYaw,
-            Optional<TaggedPosition<Position::XYZ>> const& targetRollPitchYaw = {});
-
         int32 GetDuration() const { return _duration; }
         int32 GetTotalDuration() const { return _totalDuration; }
         void SetDuration(int32 newDuration);
@@ -188,7 +137,7 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
         GuidUnorderedSet const& GetInsideUnits() const { return _insideUnits; }
 
         AreaTriggerCreateProperties const* GetCreateProperties() const { return _areaTriggerCreateProperties; }
-        AreaTriggerTemplate const* GetTemplate() const { return _areaTriggerTemplate; }
+        AreaTriggerTemplate const* GetTemplate() const;
         uint32 GetScriptId() const;
 
         ObjectGuid GetCreatorGUID() const override { return GetCasterGuid(); }
@@ -199,87 +148,62 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
 
         uint32 GetFaction() const override;
 
-        void SetShape(AreaTriggerShapeInfo const& shape);
+        AreaTriggerShapeInfo const& GetShape() const { return _shape; }
         float GetMaxSearchRadius() const;
-        void InitSplineOffsets(std::span<Position const> offsets, Optional<float> overrideSpeed = {}, Optional<bool> speedIsTimeInSeconds = {});
-        void InitSplines(std::span<G3D::Vector3 const> splinePoints, Optional<float> overrideSpeed = {}, Optional<bool> speedIsTimeInSeconds = {});
-        bool HasSplines() const { return _spline != nullptr; }
-        ::Movement::Spline<float> const& GetSpline() const { return *_spline; }
-        uint32 GetElapsedTimeForMovement() const;
+        Position const& GetRollPitchYaw() const { return _rollPitchYaw; }
+        Position const& GetTargetRollPitchYaw() const { return _targetRollPitchYaw; }
+        void InitSplineOffsets(std::vector<Position> const& offsets, uint32 timeToTarget);
+        void InitSplines(std::vector<G3D::Vector3> splinePoints, uint32 timeToTarget);
+        bool HasSplines() const;
+        ::Movement::Spline<int32> const& GetSpline() const { return *_spline; }
+        uint32 GetElapsedTimeForMovement() const { return GetTimeSinceCreated(); } /// @todo: research the right value, in sniffs both timers are nearly identical
 
-        void InitOrbit(AreaTriggerOrbitInfo const& orbit, Optional<float> overrideSpeed = {}, Optional<bool> speedIsTimeInSeconds = {});
-        bool HasOrbit() const { return m_areaTriggerData->PathData.Is<UF::AreaTriggerOrbit>(); }
-        UF::AreaTriggerOrbit const& GetOrbit() const { return *m_areaTriggerData->PathData.Get<UF::AreaTriggerOrbit>(); }
-
-        void SetPathTarget(ObjectGuid pathTarget) { SetUpdateFieldValue(m_values.ModifyValue(&AreaTrigger::m_areaTriggerData).ModifyValue(&UF::AreaTriggerData::OrbitPathTarget), pathTarget); }
+        void InitOrbit(AreaTriggerOrbitInfo const& orbit, uint32 timeToTarget);
+        bool HasOrbit() const;
+        Optional<AreaTriggerOrbitInfo> const& GetOrbit() const { return _orbitInfo; }
 
         bool HasOverridePosition() const;
 
         void UpdateShape();
 
-        void HandleUnitExit(Unit* unit);
-
-        UF::UpdateField<UF::AreaTriggerData, int32(WowCS::EntityFragment::CGObject), TYPEID_AREATRIGGER> m_areaTriggerData;
+        UF::UpdateField<UF::AreaTriggerData, 0, TYPEID_AREATRIGGER> m_areaTriggerData;
 
     protected:
         void _UpdateDuration(int32 newDuration);
 
-        float GetScaleProgress() const { return GetOverrideCurveProgress(m_areaTriggerData->OverrideScaleCurve, m_areaTriggerData->TimeToTargetScale); }
-        float GetExtraScaleProgress() const { return GetOverrideCurveProgress(m_areaTriggerData->ExtraScaleCurve, m_areaTriggerData->TimeToTargetExtraScale); }
-        float GetOverridePosProgress() const { return GetOverrideCurveProgress(m_areaTriggerData->OverrideMoveCurveX, m_areaTriggerData->TimeToTargetPos); }
-        float GetShapeProgress() const { return GetOverrideCurveProgress(m_areaTriggerData->OverrideShapeCurve, m_areaTriggerData->TimeToTargetShape); }
+        float CalcCurrentScale() const;
 
-        struct OverrideCurveData
-        {
-            uint32 StartTimeOffset = 0;
-            CurveInterpolationMode Mode = CurveInterpolationMode::Linear;
+        float GetProgress() const;
 
-            using Points = std::array<DBCPosition2D, 2>;
-            std::variant<float, Points> Curve;
-        };
-
-        float GetOverrideCurveProgress(UF::OverrideCurve const& overrideCurve, uint32 timeTo) const;
-        float GetOverrideCurveValueAtProgress(UF::OverrideCurve const& overrideCurve, float x) const;
-        float GetOverrideCurveValue(UF::OverrideCurve const& overrideCurve, uint32 timeTo) const;
-        void SetOverrideCurve(UF::MutableFieldReference<UF::OverrideCurve, false> overrideCurveMutator, float constantValue);
-        void SetOverrideCurve(UF::MutableFieldReference<UF::OverrideCurve, false> overrideCurveMutator, std::array<DBCPosition2D, 2> const& points, Optional<uint32> startTimeOffset, CurveInterpolationMode interpolation);
-        void ClearOverrideCurve(UF::MutableFieldReference<UF::OverrideCurve, false> overrideCurveMutator);
-        void SetOverrideCurve(UF::MutableFieldReference<UF::OverrideCurve, false> overrideCurveMutator, Optional<OverrideCurveData> const& curve);
+        float GetScaleCurveProgress(UF::ScaleCurve const& scaleCurve, uint32 timeTo) const;
+        float GetScaleCurveValueAtProgress(UF::ScaleCurve const& scaleCurve, float x) const;
+        float GetScaleCurveValue(UF::ScaleCurve const& scaleCurve, uint32 timeTo) const;
+        void SetScaleCurve(UF::MutableFieldReference<UF::ScaleCurve, false> scaleCurveMutator, float constantValue);
+        void SetScaleCurve(UF::MutableFieldReference<UF::ScaleCurve, false> scaleCurveMutator, std::array<DBCPosition2D, 2> const& points, Optional<uint32> startTimeOffset, CurveInterpolationMode interpolation);
+        void ClearScaleCurve(UF::MutableFieldReference<UF::ScaleCurve, false> scaleCurveMutator);
+        void SetScaleCurve(UF::MutableFieldReference<UF::ScaleCurve, false> scaleCurveMutator, Optional<AreaTriggerScaleCurveTemplate> const& curve);
 
         void UpdateTargetList();
         void SearchUnits(std::vector<Unit*>& targetList, float radius, bool check3D);
-        void SearchUnitInSphere(UF::AreaTriggerSphere const& sphere, std::vector<Unit*>& targetList);
-        void SearchUnitInBox(UF::AreaTriggerBox const& box, std::vector<Unit*>& targetList);
-        void SearchUnitInPolygon(UF::AreaTriggerPolygon const& polygon, std::vector<Unit*>& targetList);
-        void SearchUnitInCylinder(UF::AreaTriggerCylinder const& cylinder, std::vector<Unit*>& targetList);
-        void SearchUnitInDisk(UF::AreaTriggerDisk const& disk, std::vector<Unit*>& targetList);
-        void SearchUnitInBoundedPlane(UF::AreaTriggerBoundedPlane const& boundedPlane, std::vector<Unit*>& targetList);
-        void HandleUnitEnterExit(std::span<Unit*> targetList, AreaTriggerExitReason exitMode = AreaTriggerExitReason::NotInside);
-        void HandleUnitEnter(Unit* unit);
-        void HandleUnitExitInternal(Unit* unit, AreaTriggerExitReason exitMode = AreaTriggerExitReason::NotInside);
+        void SearchUnitInSphere(std::vector<Unit*>& targetList);
+        void SearchUnitInBox(std::vector<Unit*>& targetList);
+        void SearchUnitInPolygon(std::vector<Unit*>& targetList);
+        void SearchUnitInCylinder(std::vector<Unit*>& targetList);
+        void SearchUnitInDisk(std::vector<Unit*>& targetList);
+        void SearchUnitInBoundedPlane(std::vector<Unit*>& targetList);
+        bool CheckIsInPolygon2D(Position const* pos) const;
+        void HandleUnitEnterExit(std::vector<Unit*> const& targetList);
 
         void DoActions(Unit* unit);
         void UndoActions(Unit* unit);
 
-        void UpdatePositionAndRotation();
-
-        struct MovementUpdateWorldResult;
-        MovementUpdateWorldResult CalculateWorldPositionAndRotation() const;
-
-        struct MovementUpdateLocalResult;
-        MovementUpdateLocalResult CalculateLocalPositionAndRotation() const;
-
-        friend struct AreaTriggerPositionAndRotationCalcVisitor;
-        MovementUpdateLocalResult CalculateLocalSplinePositionAndRotation() const;
-        MovementUpdateLocalResult CalculateLocalOrbitPositionAndRotation(UF::AreaTriggerOrbit const& orbit) const;
-        MovementUpdateLocalResult CalculateLocalStationaryPositionAndRotation() const;
-
-        Position const& GetMovementOrigin() const;
-
         void UpdatePolygonVertices();
+        void UpdateOrbitPosition(uint32 diff);
+        void UpdateSplinePosition(uint32 diff);
+        void UpdateOverridePosition();
 
-        void UpdateDynamicShapeFlag();
-        void UpdateHasPlayersFlag();
+        Position const* GetOrbitCenterPosition() const;
+        Position CalculateOrbitPosition() const;
 
         void DebugVisualizePosition(); // Debug purpose only
 
@@ -290,16 +214,23 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
         AuraEffect const* _aurEff;
 
         Position _stationaryPosition;
-        QuaternionData _rotation;
+        AreaTriggerShapeInfo _shape;
         int32 _duration;
         int32 _totalDuration;
-        QuaternionData _verticesUpdatePreviousRotation;
+        uint32 _timeSinceCreated;
+        float _verticesUpdatePreviousOrientation;
         bool _isRemoved;
 
+        Position _rollPitchYaw;
+        Position _targetRollPitchYaw;
         std::vector<Position> _polygonVertices;
-        std::unique_ptr<::Movement::Spline<float>> _spline;
+        std::unique_ptr<::Movement::Spline<int32>> _spline;
 
         bool _reachedDestination;
+        int32 _lastSplineIndex;
+        uint32 _movementTime;
+
+        Optional<AreaTriggerOrbitInfo> _orbitInfo;
 
         AreaTriggerCreateProperties const* _areaTriggerCreateProperties;
         AreaTriggerTemplate const* _areaTriggerTemplate;
