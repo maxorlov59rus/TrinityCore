@@ -16,6 +16,7 @@
 
 #include "ScriptMgr.h"
 #include "Player.h"
+#include "DB2Stores.h"
 
 enum JewelcraftingScenes
 {
@@ -30,11 +31,12 @@ public:
     void OnSceneTriggerEvent(Player* player, uint32 /*sceneInstanceID*/, SceneTemplate const* /*sceneTemplate*/, std::string const& triggerName) override
     {
         if (player && triggerName == "achievement")
-            player->CompletedAchievement(ACHIEVEMENT_JEWELCRAFTING_GAME);
+            if (AchievementEntry const* achievementEntry = sAchievementStore.LookupEntry(ACHIEVEMENT_JEWELCRAFTING_GAME))
+                player->CompletedAchievement(achievementEntry);
     }
 };
 
 void AddSC_legion_profession_jewelcrafting()
 {
-    RegisterSceneScript(scene_jewelcrafting_game);
+    new scene_jewelcrafting_game();
 }

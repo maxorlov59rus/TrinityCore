@@ -468,20 +468,31 @@ public:
         SPELL_DESTROYING_LEGION_PORTAL = 202064,
     };
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+    struct go_brokenshore_felsoul_portalAI : public GameObjectAI
     {
-        if (InstanceScript * instance = go->GetInstanceScript())
+        explicit go_brokenshore_felsoul_portalAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
         {
-            if (Creature* portalController = go->FindNearestCreature(105204, 20.0f, true)) {
-                portalController->AI()->SetData(59, 59);
-                portalController->DespawnOrUnsummon();
+            GameObject* go = me;
+            if (InstanceScript * instance = go->GetInstanceScript())
+            {
+                if (Creature* portalController = go->FindNearestCreature(105204, 20.0f, true)) {
+                    portalController->AI()->SetData(59, 59);
+                    portalController->DespawnOrUnsummon();
+                }
+                player->CastSpell(go, SPELL_DESTROYING_LEGION_PORTAL, true);
+                player->CastSpell(go, SPELL_PORTAL_EXPLOSION, true);
+                go->DestroyForPlayer(player);
+                instance->SetData(DATA_STAGE_2, DONE);
             }
-            player->CastSpell(go, SPELL_DESTROYING_LEGION_PORTAL, true);
-            player->CastSpell(go, SPELL_PORTAL_EXPLOSION, true);
-            go->DestroyForPlayer(player);
-            instance->SetData(DATA_STAGE_2, DONE);
+            return false;
         }
-        return false;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_brokenshore_felsoul_portalAI(go);
     }
 };
 
@@ -495,25 +506,36 @@ public:
         DATA_ALLARI_FREED = 56,
     };
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+    struct go_temporary_allari_cageAI : public GameObjectAI
     {
-        go->SetGoState(GO_STATE_READY);
-        if (InstanceScript * instance = go->GetInstanceScript())
+        explicit go_temporary_allari_cageAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
         {
-            if (instance->GetData(DATA_STAGE_1) == NOT_STARTED)
+            GameObject* go = me;
+            go->SetGoState(GO_STATE_READY);
+            if (InstanceScript * instance = go->GetInstanceScript())
             {
-                if (Creature* chained_allari = go->FindNearestCreature(NPC_CHAINED_ALLARI, 10.0f, true))
+                if (instance->GetData(DATA_STAGE_1) == NOT_STARTED)
                 {
-                    chained_allari->AI()->SetData(DATA_ALLARI_FREED, DATA_ALLARI_FREED);
+                    if (Creature* chained_allari = go->FindNearestCreature(NPC_CHAINED_ALLARI, 10.0f, true))
+                    {
+                        chained_allari->AI()->SetData(DATA_ALLARI_FREED, DATA_ALLARI_FREED);
 
-                    go->ResetDoorOrButton();
-                    go->DestroyForPlayer(player);
+                        go->ResetDoorOrButton();
+                        go->DestroyForPlayer(player);
 
-                    return false;
+                        return false;
+                    }
                 }
             }
+            return true;
         }
-        return true;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_temporary_allari_cageAI(go);
     }
 };
 
@@ -857,11 +879,11 @@ public:
                     break;
                 case EVENT_CREEPING_DOOM:
                     DoCastVictim(SPELL_CREEPING_DOOM);
-                    _events.ScheduleEvent(EVENT_CREEPING_DOOM, urand(6000, 9000));
+                    _events.ScheduleEvent(EVENT_CREEPING_DOOM, Milliseconds(urand(6000, 9000)));
                     break;
                 case EVENT_FEL_CLEAVE:
                     DoCastVictim(SPELL_FEL_CLEAVE);
-                    _events.ScheduleEvent(EVENT_FEL_CLEAVE, urand(15000, 18000));
+                    _events.ScheduleEvent(EVENT_FEL_CLEAVE, Milliseconds(urand(15000, 18000)));
                     break;
                 case EVENT_SUMMON_FEL_CRUSHER:
                     _events.CancelEvent(EVENT_SUMMON_FEL_CRUSHER);
@@ -1039,7 +1061,7 @@ public:
                     break;
                 case EVENT_FELSOUL_SLAM:
                     DoCastVictim(SPELL_FELSOUL_SLAM);
-                    _events.ScheduleEvent(EVENT_FELSOUL_SLAM, urand(6000, 8000));
+                    _events.ScheduleEvent(EVENT_FELSOUL_SLAM, Milliseconds(urand(6000, 8000)));
                     break;
                 case EVENT_SIGIL_OF_POWER:
                     DoCastSelf(SPELL_SIGIL_OF_POWER);
@@ -1047,7 +1069,7 @@ public:
                     break;
                 case EVENT_SIGIL_OF_POWER_2:
                     DoCastSelf(SPELL_SIGIL_OF_POWER_2);
-                    _events.ScheduleEvent(EVENT_SIGIL_OF_POWER_2, urand(10000, 12000));
+                    _events.ScheduleEvent(EVENT_SIGIL_OF_POWER_2, Milliseconds(urand(10000, 12000)));
                     break;
                 case EVENT_SOUL_CARVER:
                     DoCastVictim(SPELL_SOUL_CARVER);
@@ -1149,7 +1171,7 @@ public:
                 {
                 case EVENT_DARK_PRESENCE:
                     DoCastVictim(SPELL_DARK_PRESENCE);
-                    _events.ScheduleEvent(EVENT_DARK_PRESENCE, urand(6000, 8000));
+                    _events.ScheduleEvent(EVENT_DARK_PRESENCE, Milliseconds(urand(6000, 8000)));
                     break;
                 case EVENT_DESPAIR:
                     DoCastVictim(SPELL_DESPAIR);
@@ -1179,59 +1201,84 @@ public:
 class go_aldrachi_warblades_248785 : public GameObjectScript
 {
 public:
-    go_aldrachi_warblades_248785() : GameObjectScript("go_aldrachi_warblades_248785") {
-        isLooted = false;
-        prevState = 0;
-        playerGuid = ObjectGuid::Empty;
-    }
+    go_aldrachi_warblades_248785() : GameObjectScript("go_aldrachi_warblades_248785") { }
 
-    void OnLootStateChanged(GameObject* go, uint32 state, Unit* unit)
+    struct go_aldrachi_warblades_248785AI : public GameObjectAI
     {
-        if (state == GO_ACTIVATED && unit) {
-            if (Player* player = unit->ToPlayer())
-                playerGuid = player->GetGUID();
-        }
-        if (state == GO_JUST_DEACTIVATED && prevState == GO_ACTIVATED && playerGuid != ObjectGuid::Empty && !isLooted)
+        explicit go_aldrachi_warblades_248785AI(GameObject* go) : GameObjectAI(go)
         {
-            isLooted = true;
-            if (Player* player = ObjectAccessor::GetPlayer(*go, playerGuid)) {
-                if (!player->GetQuestObjectiveData(42430, 1))
-                    player->KilledMonsterCredit(114514);
-
-                if (InstanceScript * instance = go->GetInstanceScript())
-                    instance->SetData(DATA_STAGE_7, DONE);
-
-                go->DestroyForPlayer(player);
-            }
+            isLooted = false;
+            prevState = 0;
+            playerGuid = ObjectGuid::Empty;
         }
-        prevState = state;
+
+        void OnLootStateChanged(uint32 state, Unit* unit) override
+        {
+            if (state == GO_ACTIVATED && unit) {
+                if (Player* player = unit->ToPlayer())
+                    playerGuid = player->GetGUID();
+            }
+            if (state == GO_JUST_DEACTIVATED && prevState == GO_ACTIVATED && playerGuid != ObjectGuid::Empty && !isLooted)
+            {
+                isLooted = true;
+                if (Player* player = ObjectAccessor::GetPlayer(*me, playerGuid)) {
+                    if (!player->GetQuestObjectiveData(42430, 1))
+                        player->KilledMonsterCredit(114514);
+
+                    if (InstanceScript * instance = me->GetInstanceScript())
+                        instance->SetData(DATA_STAGE_7, DONE);
+
+                    me->DestroyForPlayer(player);
+                }
+            }
+            prevState = state;
+        }
+
+    private:
+        bool isLooted;
+        uint32 prevState;
+        ObjectGuid playerGuid;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_aldrachi_warblades_248785AI(go);
     }
-    bool isLooted;
-    uint32 prevState;
-    ObjectGuid playerGuid;
 };
 
 class go_cavern_stones_7796 : public GameObjectScript
 {
 public:
-    go_cavern_stones_7796() : GameObjectScript("go_cavern_stones_7796") { isUsed = false; }
+    go_cavern_stones_7796() : GameObjectScript("go_cavern_stones_7796") { }
 
-    bool OnGossipHello(Player* player, GameObject* go) override
+    struct go_cavern_stones_7796AI : public GameObjectAI
     {
-        if (InstanceScript * instance = go->GetInstanceScript())
-        {
-            if (!isUsed)
-            {
-                isUsed = true;
-                go->DestroyForPlayer(player);
+        explicit go_cavern_stones_7796AI(GameObject* go) : GameObjectAI(go) { isUsed = false; }
 
-                if (instance->GetData(DATA_STAGE_5) == NOT_STARTED)
-                    instance->SetData(DATA_STAGE_5, DONE);
+        bool OnGossipHello(Player* player) override
+        {
+            if (InstanceScript * instance = me->GetInstanceScript())
+            {
+                if (!isUsed)
+                {
+                    isUsed = true;
+                    me->DestroyForPlayer(player);
+
+                    if (instance->GetData(DATA_STAGE_5) == NOT_STARTED)
+                        instance->SetData(DATA_STAGE_5, DONE);
+                }
             }
+            return false;
         }
-        return false;
+
+    private:
+        bool isUsed;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_cavern_stones_7796AI(go);
     }
-    bool isUsed;
 };
 
 Position const outPath[] =

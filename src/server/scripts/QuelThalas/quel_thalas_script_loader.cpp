@@ -22,6 +22,7 @@ void AddSC_silvermoon_city_midnight();
 
 // Harandar
 void AddSC_harandar_chapter_1_of_caves_and_cradles();
+void AddSC_harandar_gossip();
 
 // Murder Row
 void AddSC_boss_kystia_manaheart();
