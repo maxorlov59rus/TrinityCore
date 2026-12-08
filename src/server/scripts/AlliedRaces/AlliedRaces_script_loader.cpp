@@ -12,6 +12,8 @@ void AddSC_AlliedRacesGossip();
 void AddSC_AlliedRacesQuests();
 void AddSC_AlliedRacesStart();
 void AddSC_AlliedRacesIntroQuests();
+void AddSC_SoloDungeon();
+void AddSC_PlayerBalance();
 
 void AddAlliedRacesScripts()
 {
@@ -20,4 +22,6 @@ void AddAlliedRacesScripts()
     AddSC_AlliedRacesQuests();
     AddSC_AlliedRacesStart();
     AddSC_AlliedRacesIntroQuests();
+    AddSC_SoloDungeon();
+    AddSC_PlayerBalance();
 }
