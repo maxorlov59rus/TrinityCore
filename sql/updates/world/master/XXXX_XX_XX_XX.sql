@@ -1,26 +1,42 @@
-SET @CGUID := 11000394;
+DELETE FROM `spell_script_names` WHERE `ScriptName` IN (
+	'spell_gen_background_filter', 
+	'spell_item_selfie_camera_mk2', 
+	'spell_gen_selfie_camera_filter', 
+	'spell_gen_take_selfie'
+);
 
-UPDATE `creature_text` SET `CreatureID`=245248 WHERE `CreatureID`=166827; -- Trall
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES 
+(258730, 'spell_gen_background_filter'),
+(181884, 'spell_item_selfie_camera_mk2'),
+(181767, 'spell_gen_selfie_camera_filter'),
+(181779, 'spell_gen_selfie_camera_filter'),
+(181773, 'spell_gen_selfie_camera_filter'),
+(181842, 'spell_gen_take_selfie');
 
-DELETE FROM `conversation_actors` WHERE `ConversationId` IN (29787, 29823);
-INSERT INTO `conversation_actors` (`ConversationId`, `ConversationActorId`, `Idx`, `CreatureId`, `CreatureDisplayInfoId`, `NoActorObject`, `ActivePlayerObject`, `VerifiedBuild`) VALUES
-(29787, 108040, 1, 245248, 99444, 0, 0, 66562), -- Full: 0x203AE50FE0EF80000117FF000044621F Creature/0 R3769/S71679 Map: 2175 (9.0 NPE (New Player Experience) - Exile's Reach) Entry: 245248 (Breka Grimaxe) Low: 4481567
-(29787, 108041, 0, 166583, 91670, 0, 0, 66562), -- Full: 0x203AE50FE0A2ADC00117FF000044EC6E Creature/0 R3769/S71679 Map: 2175 (9.0 NPE (New Player Experience) - Exile's Reach) Entry: 166583 (Grunt Throg) Low: 4516974
-(29823, 108119, 1, 245371, 92690, 0, 0, 66562), -- Full: 0x2042650FE0EF9EC000BF9200004661AA Creature/0 R4249/S49042 Map: 2175 (9.0 NPE (New Player Experience) - Exile's Reach) Entry: 245371 (Капитан Гэррик) Low: 4612522
-(29823, 73556, 0, 160664, 94939, 0, 0, 66562); -- Full: 0x2042650FE09CE60000BF9200004663AC Creature/0 R4249/S49042 Map: 2175 (9.0 NPE (New Player Experience) - Exile's Reach) Entry: 160664 (Рядовой Коул) Low: 4613036
+DELETE FROM `quest_template` WHERE `ID` IN (49760, 49761, 49762, 49763, 49764);
+INSERT INTO `quest_template` (`ID`, `QuestType`, `QuestSortID`, `QuestInfoID`, `RewardSpell`, `Flags`, `LogTitle`, `LogDescription`, `QuestDescription`, `Expansion`, `VerifiedBuild`) VALUES
+(49760, 2, 0, 0, 258750, 0x00000400, 'S.E.L.F.I.E. Camera - Frostmourne Filter', 'Take a selfie with The Lich King in Icecrown Citadel.', 'Use the S.E.L.F.I.E. Camera MkII while fighting The Lich King.', 0, 0),
+(49761, 2, 0, 0, 258749, 0x00000400, 'S.E.L.F.I.E. Camera - Firelands Filter', 'Take a selfie with Ragnaros in Firelands.', 'Use the S.E.L.F.I.E. Camera MkII while fighting Ragnaros.', 0, 0),
+(49762, 2, 0, 0, 258803, 0x00000400, 'S.E.L.F.I.E. Camera - Argus Filter', 'Take a selfie with Argus the Unmaker in Antorus.', 'Use the S.E.L.F.I.E. Camera MkII while fighting Argus.', 0, 0),
+(49763, 2, 0, 0, 258751, 0x00000400, 'S.E.L.F.I.E. Camera - Sha Filter', 'Take a selfie with the Sha of Fear.', 'Use the S.E.L.F.I.E. Camera MkII while fighting the Sha of Fear.', 0, 0),
+(49764, 2, 0, 0, 258752, 0x00000400, 'S.E.L.F.I.E. Camera - Twilight Filter', 'Take a selfie with Cho\'gall in The Bastion of Twilight.', 'Use the S.E.L.F.I.E. Camera MkII while fighting Cho\'gall.', 0, 0);
 
-DELETE FROM `conversation_line_template` WHERE `Id` IN (82300, 82299, 82390, 82389);
-INSERT INTO `conversation_line_template` (`Id`, `UiCameraID`, `ActorIdx`, `Flags`, `ChatType`, `VerifiedBuild`) VALUES
-(82300, 0, 1, 0, 0, 66562),
-(82299, 0, 0, 0, 0, 66562),
-(82390, 0, 1, 0, 0, 66562),
-(82389, 0, 0, 0, 0, 66562);
+DELETE FROM `trinity_string` WHERE `entry` = 10058;
+INSERT INTO `trinity_string` (`entry`, `content_default`) VALUES 
+(10058, "S.E.L.F.I.E. Camera captures %s!");
 
-DELETE FROM `conversation_template` WHERE `Id` IN (29787, 29823);
-INSERT INTO `conversation_template` (`Id`, `FirstLineID`, `TextureKitId`, `VerifiedBuild`) VALUES
-(29787, 82299, 0, 66562),
-(29823, 82389, 0, 66562);
+-- Create spell group for selfie camera filters (exclusive - only one can be active at a time)
+DELETE FROM `spell_group` WHERE `id` = 2000;
+INSERT INTO `spell_group` (`id`, `spell_id`) VALUES
+(2000, 181767), -- Sketch Filter
+(2000, 181779), -- Death Filter
+(2000, 181773), -- Black and White Filter
+(2000, 258750), -- Frostmourne Filter
+(2000, 258749), -- Firelands Filter
+(2000, 258803), -- Argus Filter
+(2000, 258751), -- Sha Filter
+(2000, 258752); -- Twilight Filter
 
-DELETE FROM `creature` WHERE `guid`=@CGUID+0;
-INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficulties`, `PhaseId`, `PhaseGroup`, `modelid`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `MovementType`, `npcflag`, `unit_flags`, `unit_flags2`, `unit_flags3`, `VerifiedBuild`) VALUES
-(@CGUID+0, 245371, 2261, 10424, 10639, '0', 13861, 0, 0, 1, 27.25753211975097656, 3.65452742576599121, 5.023797512054443359, 3.864473342895507812, 120, 0, 0, 0, NULL, NULL, NULL, NULL, 66562); -- Капитан Гэррик (Area: Северное море - Difficulty: 0) CreateObject1
+DELETE FROM `spell_group_stack_rules` WHERE `group_id` = 2000;
+INSERT INTO `spell_group_stack_rules` (`group_id`, `stack_rule`) VALUES
+(2000, 1); -- SPELL_GROUP_STACK_RULE_EXCLUSIVE

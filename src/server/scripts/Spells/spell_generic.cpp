@@ -41,6 +41,7 @@
 #include "NPCPackets.h"
 #include "ObjectMgr.h"
 #include "Pet.h"
+#include "PhasingHandler.h"
 #include "ReputationMgr.h"
 #include "PathGenerator.h"
 #include "SkillDiscovery.h"
@@ -439,6 +440,12 @@ class spell_gen_battleground_mercenary_shapeshift : public AuraScript
         { RACE_VULPERA, { 94999, 95001 } },
         { RACE_MAGHAR_ORC, { 88420, 88410 } },
         { RACE_MECHAGNOME, { 94998, 95000 } },
+        { RACE_DRACTHYR_ALLIANCE, { 112794, 112793 } },
+        { RACE_DRACTHYR_HORDE, { 112796, 112795 } },
+        { RACE_EARTHEN_DWARF_HORDE, { 118113, 118114 } },
+        { RACE_EARTHEN_DWARF_ALLIANCE, { 118111, 118112 } },
+        { RACE_HARANIR_ALLIANCE, { 140501, 140500 } },
+        { RACE_HARANIR_HORDE, { 140503, 140502 } },
     };
 
     inline static std::vector<uint32> RacialSkills;
@@ -3040,12 +3047,9 @@ class spell_gen_running_wild : public SpellScript
         return ValidateSpellInfo({ SPELL_ALTERED_FORM });
     }
 
-    bool Load() override
+    void OnPrecast() override
     {
-        // Definitely not a good thing, but currently the only way to do something at cast start
-        // Should be replaced as soon as possible with a new hook: BeforeCastStart
         GetCaster()->CastSpell(GetCaster(), SPELL_ALTERED_FORM, TRIGGERED_FULL_MASK);
-        return false;
     }
 
     void Register() override
@@ -4764,7 +4768,7 @@ class spell_summon_battle_pet : public SpellScript
 
     void Register() override
     {
-        OnEffectHit += SpellEffectFn(spell_summon_battle_pet::HandleSummon, EFFECT_0, SPELL_EFFECT_SUMMON);
+        OnEffectLaunch += SpellEffectFn(spell_summon_battle_pet::HandleSummon, EFFECT_0, SPELL_EFFECT_SUMMON);
     }
 };
 
@@ -4921,6 +4925,7 @@ class spell_gen_eject_passengers_3_8 : public SpellScript
 };
 
 // 83781 - Reverse Cast Ride Vehicle
+// 85299 - Reverse Cast Ride Seat 1
 // 258344 - Reverse Cast Ride Vehicle
 class spell_gen_reverse_cast_target_to_caster_triggered: public SpellScript
 {
@@ -5555,32 +5560,212 @@ struct at_gen_spatial_rift : AreaTriggerAI
     }
 };
 
-// 76143 - Low Health
-class spell_gen_low_health : public AuraScript
+class spell_gen_force_phase_update : public AuraScript
 {
-    void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    void AfterApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) const
     {
-        Unit* target = GetTarget();
-        if (Creature* creature = target->ToCreature())
-        {
-            creature->SetRegenerateHealth(false);
-            creature->SetHealth(target->CountPctFromMaxHealth(10));
-        }
+        PhasingHandler::OnConditionChange(GetTarget());
     }
 
-    void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    void AfterRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) const
     {
-        Unit* target = GetTarget();
-        if (Creature* creature = target->ToCreature())
-        {
-            creature->SetRegenerateHealth(true);
-        }
+        PhasingHandler::OnConditionChange(GetTarget());
     }
 
     void Register() override
     {
-        OnEffectApply += AuraEffectApplyFn(spell_gen_low_health::OnApply, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
-        OnEffectRemove += AuraEffectRemoveFn(spell_gen_low_health::OnRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectApply += AuraEffectApplyFn(spell_gen_force_phase_update::AfterApply, EFFECT_FIRST_FOUND, SPELL_AURA_ANY, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_gen_force_phase_update::AfterRemove, EFFECT_FIRST_FOUND, SPELL_AURA_ANY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+class spell_gen_no_npc_damage_below_override : public AuraScript
+{
+public:
+    spell_gen_no_npc_damage_below_override(float healthPct) : _healthPct(healthPct) {}
+
+    static void CalculateAmount(AuraScript const&, AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
+    {
+        amount = -1;
+    }
+
+    void HandleAbsorb(AuraEffect const* /*aurEff*/, DamageInfo const& dmgInfo, uint32& absorbAmount)
+    {
+        if (!dmgInfo.GetAttacker() || !dmgInfo.GetAttacker()->IsCreature())
+        {
+            PreventDefaultAction();
+            return;
+        }
+
+        if (GetTarget()->GetHealthPct() <= _healthPct)
+            absorbAmount = dmgInfo.GetDamage();
+        else
+            PreventDefaultAction();
+    }
+
+    void Register() override
+    {
+        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_no_npc_damage_below_override::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
+        OnEffectAbsorb += AuraEffectAbsorbFn(spell_gen_no_npc_damage_below_override::HandleAbsorb, EFFECT_0);
+    }
+
+private:
+    float _healthPct;
+};
+
+// 92678 - Abandon Vehicle
+class spell_gen_abandon_vehicle : public SpellScript
+{
+    void HandleHitTarget(SpellEffIndex /*effIndex*/) const
+    {
+        GetHitUnit()->ExitVehicle();
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_gen_abandon_vehicle::HandleHitTarget, EFFECT_FIRST_FOUND, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
+// 258730 - Background Filter
+class spell_gen_background_filter : public SpellScript
+{
+    bool Load() override
+    {
+        return GetCaster()->IsPlayer();
+    }
+
+    SpellCastResult CheckRequirement()
+    {
+        Player* caster = GetCaster()->ToPlayer();
+        if (!caster->HasBackgroundFilters())
+        {
+            SetCustomCastResultMessage(SPELL_CUSTOM_ERROR_YOU_HAVE_NOT_OBTAINED_ANY_BACKGROUND_FILTERS);
+            return SPELL_FAILED_CUSTOM_ERROR;
+        }
+        return SPELL_CAST_OK;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        Player* caster = GetCaster()->ToPlayer();
+
+        uint32 prevBackgroundFilterId = caster->GetBackgroundFilterByIndex(caster->m_backgroundFilterIndex);
+        if (prevBackgroundFilterId)
+            caster->RemoveAurasDueToSpell(prevBackgroundFilterId);
+
+        uint32 backgroundFilterId = caster->GetBackgroundFilterByIndex(++caster->m_backgroundFilterIndex);
+        if (backgroundFilterId)
+        {
+            caster->CastSpell(nullptr, backgroundFilterId, CastSpellExtraArgsInit{
+                .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
+                .TriggeringSpell = GetSpell()
+            });
+        }
+        else
+            caster->m_backgroundFilterIndex = -1; // reset cycle
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_gen_background_filter::CheckRequirement);
+        OnEffectHitTarget += SpellEffectFn(spell_gen_background_filter::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 181767 - Sketch Filter
+// 181779 - Death Filter
+// 181773 - Black and White Filter
+class spell_gen_selfie_camera_filter : public AuraScript
+{
+    bool Load() override
+    {
+        return GetOwner()->IsPlayer();
+    }
+
+    void HandleDummy(AuraEffect const* /*effect*/, AuraEffectHandleModes /*mode*/)
+    {
+        // TODO: Quest stuff?
+    }
+
+    void Register() override
+    {
+        OnEffectApply += AuraEffectApplyFn(spell_gen_selfie_camera_filter::HandleDummy, EFFECT_1, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+enum TakeSelfieQuestCompleteSpells : uint32
+{
+    SPELL_TWILIGHT_FILTER_COMPLETE_QUEST    = 258815,
+    SPELL_ARGUS_FILTER_COMPLETE_QUEST       = 258817,
+    SPELL_FROSTMOURNE_FILTER_COMPLETE_QUEST = 258818,
+    SPELL_SHA_FILTER_COMPLETE_QUEST         = 258819,
+    SPELL_FIRELANDS_FILTER_COMPLETE_QUEST   = 258820
+};
+
+enum TakeSelfieQuestCompleteEntrys : uint32
+{
+    NPC_LICH_KING   = 36597,
+    NPC_CHOGALL     = 43324,
+    NPC_RAGNAROS    = 52409,
+    NPC_SHA_OF_FEAR = 60999,
+    NPC_ARGUS       = 124828
+};
+
+// 181842 - Take Selfie
+class spell_gen_take_selfie : public SpellScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({
+            SPELL_FROSTMOURNE_FILTER_COMPLETE_QUEST,
+            SPELL_TWILIGHT_FILTER_COMPLETE_QUEST,
+            SPELL_FIRELANDS_FILTER_COMPLETE_QUEST,
+            SPELL_SHA_FILTER_COMPLETE_QUEST,
+            SPELL_ARGUS_FILTER_COMPLETE_QUEST
+        });
+    }
+
+    inline static std::unordered_map<uint32, uint32> const SelfieQuestMap =
+    {
+        { NPC_LICH_KING, SPELL_FROSTMOURNE_FILTER_COMPLETE_QUEST },
+        { NPC_CHOGALL, SPELL_TWILIGHT_FILTER_COMPLETE_QUEST },
+        { NPC_RAGNAROS, SPELL_FIRELANDS_FILTER_COMPLETE_QUEST },
+        { NPC_SHA_OF_FEAR, SPELL_SHA_FILTER_COMPLETE_QUEST },
+        { NPC_ARGUS, SPELL_ARGUS_FILTER_COMPLETE_QUEST }
+    };
+
+    static uint32 GetSpellQuestCompleteIdForEntry(uint32 entry)
+    {
+        if (uint32 const* spellId = Trinity::Containers::MapGetValuePtr(SelfieQuestMap, entry))
+            return *spellId;
+
+        return 0;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!target)
+            return;
+
+        uint32 spellId = GetSpellQuestCompleteIdForEntry(target->GetEntry());
+        if (!spellId)
+            return;
+
+        caster->CastSpell(nullptr, spellId, true);
+    }
+
+    void SetDest(SpellDestination& dest)
+    {
+        // TODO
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_gen_take_selfie::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+        OnDestinationTargetSelect += SpellDestinationTargetSelectFn(spell_gen_take_selfie::SetDest, EFFECT_1, TARGET_UNIT_CONE_CASTER_TO_DEST_ENTRY);
     }
 };
 
@@ -5769,5 +5954,10 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScript(spell_gen_saddlechute);
     RegisterSpellScript(spell_gen_spatial_rift);
     RegisterAreaTriggerAI(at_gen_spatial_rift);
-    RegisterSpellScript(spell_gen_low_health);
+    RegisterSpellScript(spell_gen_force_phase_update);
+    RegisterSpellScriptWithArgs(spell_gen_no_npc_damage_below_override, "spell_gen_no_npc_damage_below_override_70", 70.0f);
+    RegisterSpellScript(spell_gen_abandon_vehicle);
+    RegisterSpellScript(spell_gen_background_filter);
+    RegisterSpellScript(spell_gen_selfie_camera_filter);
+    RegisterSpellScript(spell_gen_take_selfie);
 }
