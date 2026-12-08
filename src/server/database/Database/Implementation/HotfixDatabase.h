@@ -727,6 +727,7 @@ enum HotfixDatabaseStatements : uint32
 
     HOTFIX_SEL_MOVIE,
     HOTFIX_SEL_MOVIE_MAX_ID,
+    HOTFIX_SEL_MOVIE_LOCALE,
 
     HOTFIX_SEL_MYTHIC_PLUS_SEASON,
     HOTFIX_SEL_MYTHIC_PLUS_SEASON_MAX_ID,
@@ -1256,7 +1257,7 @@ class TC_DATABASE_API HotfixDatabaseConnection : public MySQLConnection
 public:
     typedef HotfixDatabaseStatements Statements;
 
-    HotfixDatabaseConnection(MySQLConnectionInfo& connInfo, ConnectionFlags connectionFlags);
+    HotfixDatabaseConnection(MySQLConnectionInfo const& connInfo, ConnectionFlags connectionFlags);
     ~HotfixDatabaseConnection();
 
     //- Loads database type specific prepared statements

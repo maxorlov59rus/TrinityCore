@@ -383,6 +383,8 @@ enum CharacterDatabaseStatements : uint32
     CHAR_UPD_ACCOUNT_ONLINE,
     CHAR_INS_CHARACTER_CUSTOMIZATION,
     CHAR_DEL_CHARACTER_CUSTOMIZATIONS,
+    CHAR_INS_CHARACTER_SELECT_EQUIPMENT_CACHE_CUSTOMIZATIONS,
+    CHAR_DEL_CHARACTER_SELECT_EQUIPMENT_CACHE_CUSTOMIZATIONS,
     CHAR_INS_GROUP,
     CHAR_INS_GROUP_MEMBER,
     CHAR_DEL_GROUP_MEMBER,
@@ -679,7 +681,7 @@ class TC_DATABASE_API CharacterDatabaseConnection : public MySQLConnection
 public:
     typedef CharacterDatabaseStatements Statements;
 
-    CharacterDatabaseConnection(MySQLConnectionInfo& connInfo, ConnectionFlags connectionFlags);
+    CharacterDatabaseConnection(MySQLConnectionInfo const& connInfo, ConnectionFlags connectionFlags);
     ~CharacterDatabaseConnection();
 
     //- Loads database type specific prepared statements
