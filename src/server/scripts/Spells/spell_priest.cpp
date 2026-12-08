@@ -411,19 +411,7 @@ class spell_pri_angelic_feather_trigger : public SpellScript
 // Angelic Feather areatrigger - created by SPELL_PRIEST_ANGELIC_FEATHER_AREATRIGGER
 struct areatrigger_pri_angelic_feather : AreaTriggerAI
 {
-    areatrigger_pri_angelic_feather(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
-
-    // Called when the AreaTrigger has just been initialized, just before added to map
-    void OnInitialize() override
-    {
-        if (Unit* caster = at->GetCaster())
-        {
-            std::vector<AreaTrigger*> areaTriggers = caster->GetAreaTriggers(SPELL_PRIEST_ANGELIC_FEATHER_AREATRIGGER);
-
-            if (areaTriggers.size() >= 3)
-                areaTriggers.front()->SetDuration(0);
-        }
-    }
+    using AreaTriggerAI::AreaTriggerAI;
 
     void OnUnitEnter(Unit* unit) override
     {
@@ -1444,7 +1432,7 @@ struct areatrigger_pri_divine_star : AreaTriggerAI
         if (!caster)
             return;
 
-        if (advstd::ranges::contains(_affectedUnits, unit->GetGUID()))
+        if (std::ranges::contains(_affectedUnits, unit->GetGUID()))
             return;
 
         constexpr TriggerCastFlags TriggerFlags = TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_CAST_IN_PROGRESS;
@@ -2653,7 +2641,7 @@ class spell_pri_insidious_ire : public AuraScript
             target->GetAura(SPELL_PRIEST_VAMPIRIC_TOUCH, caster->GetGUID())
         };
 
-        if (advstd::ranges::contains(requiredAuras, nullptr))
+        if (std::ranges::contains(requiredAuras, nullptr))
         {
             caster->RemoveAurasDueToSpell(SPELL_PRIEST_INSIDIOUS_IRE_AURA);
             return;
