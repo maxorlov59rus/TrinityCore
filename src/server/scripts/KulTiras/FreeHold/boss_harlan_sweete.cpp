@@ -91,7 +91,7 @@ struct boss_harlan_sweete : public BossAI
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        _JustEngagedWith();
+        _JustEngagedWith(me);
         Talk(HarlanTalk::TalkAggro);
         instance->SetBossState(FreeholdData::DataHarlanSweete, IN_PROGRESS);
         events.ScheduleEvent(HarlanSweeteEvents::EventCannonBarrage, 8000ms);
@@ -111,7 +111,7 @@ struct boss_harlan_sweete : public BossAI
             instance->DoCompleteAchievement(12833);*/
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
      //   if (me->HealthWillBeBelowPctDamaged(60, damage) && !sixtyPercent)
         {
@@ -217,7 +217,7 @@ struct npc_irontide_granadier : public ScriptedAI
 {
     npc_irontide_granadier(Creature* creature) : ScriptedAI(creature) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         me->SetReactState(REACT_PASSIVE);
        // targetGUID.Clear();
@@ -226,8 +226,8 @@ struct npc_irontide_granadier : public ScriptedAI
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0, true))
                 {
                     me->CastSpell(target, HarlanSweeteSpells::BlackPowderBombAura, true);
-                    me->GetThreatManager().resetAllAggro();
-                    me->GetThreatManager().addThreat(target, 1000000.0f);
+                    me->GetThreatManager().ResetAllThreat();
+                    me->GetThreatManager().AddThreat(target, 1000000.0f);
                     me->GetMotionMaster()->MoveChase(target);
                  //   targetGUID = target->GetGUID();
                 }
@@ -271,7 +271,7 @@ struct npc_swiftwind_saber : public ScriptedAI
 {
     npc_swiftwind_saber(Creature* creature) : ScriptedAI(creature) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         me->SetReactState(REACT_PASSIVE);
         float orientation = me->GetOrientation();
@@ -366,7 +366,7 @@ class spell_swiftwind_saber : public SpellScript
                 count = 6;
 
             for (uint8 i = 0; i < count; i++)
-                caster->SummonCreature(FreeholdCreature::NpcSwiftwindSaber, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), caster->GetOrientation() - (float(M_PI) / 6.0f) * (i), TEMPSUMMON_TIMED_DESPAWN, 5000);
+                caster->SummonCreature(FreeholdCreature::NpcSwiftwindSaber, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), caster->GetOrientation() - (float(M_PI) / 6.0f) * (i), TEMPSUMMON_TIMED_DESPAWN, 5000ms);
         }
     }
 
@@ -389,7 +389,7 @@ struct at_cannon_barrage : AreaTriggerAI
                     caster->CastSpell(player, HarlanSweeteSpells::FieryDebris, true);
     }
 
-    void OnUnitExit(Unit* unit)
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/)
     {
         unit->RemoveAurasDueToSpell(HarlanSweeteSpells::FieryDebris);
     }

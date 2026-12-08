@@ -177,7 +177,7 @@ struct npc_captains_controller : public ScriptedAI
                 if (!summonChest)
                 {
                     Map::PlayerList const& PlayerList = me->GetMap()->GetPlayers();
-                    if (!PlayerList.isEmpty())
+                    if (!PlayerList.empty())
                     {
                         for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
                         {
@@ -302,7 +302,7 @@ struct boss_council_captain : public BossAI
             // bosses do not respawn, check only on enter combat
             if (!instance->CheckRequiredBosses(me->GetEntry()))
             {
-                EnterEvadeMode(EVADE_REASON_SEQUENCE_BREAK);
+                EnterEvadeMode(EvadeReason::SequenceBreak);
                 return;
             }
             instance->SetBossState(FreeholdData::DataCounciloCaptains, IN_PROGRESS);
@@ -319,7 +319,7 @@ struct boss_council_captain : public BossAI
             Talk(TextJolly::TalkAggroJolly);
             if (me->GetFaction() == FreeHoldFaction::FactionEnemy)
             {
-                events.ScheduleEvent(CouncilCaptainEvents::EventCuttingSurge, urand(3000, 5000));
+                events.ScheduleEvent(CouncilCaptainEvents::EventCuttingSurge, Milliseconds(urand(3000, 5000)));
                 events.ScheduleEvent(CouncilCaptainEvents::EventWhirlpoolofBlades, 8000ms);
             }
             else
@@ -331,7 +331,7 @@ struct boss_council_captain : public BossAI
             Talk(TextEudora::TalkAggroEudora);
             if (me->GetFaction() == FreeHoldFaction::FactionEnemy)
             {
-                events.ScheduleEvent(CouncilCaptainEvents::EventPowderShot, urand(3000, 5000));
+                events.ScheduleEvent(CouncilCaptainEvents::EventPowderShot, Milliseconds(urand(3000, 5000)));
                 events.ScheduleEvent(CouncilCaptainEvents::EventGrapeshotJump, 8000ms);
             }
             else
@@ -343,7 +343,7 @@ struct boss_council_captain : public BossAI
             Talk(TextRaoul::TalkAggroRaoul);
             if (me->GetFaction() == FreeHoldFaction::FactionEnemy)
             {
-                events.ScheduleEvent(CouncilCaptainEvents::EventBlackoutBarrel, urand(3000, 5000));
+                events.ScheduleEvent(CouncilCaptainEvents::EventBlackoutBarrel, Milliseconds(urand(3000, 5000)));
                 events.ScheduleEvent(CouncilCaptainEvents::EventBarrelSmash, 8000ms);
             }
             else
@@ -462,7 +462,7 @@ struct boss_council_captain : public BossAI
                 me->AttackStop();
                 me->CastStop();
                 me->SetReactState(REACT_PASSIVE);
-                me->GetMotionMaster()->MoveJump(GetRandomPositionAround(), 10.0f, 10.0f, CouncilCaptainMovementPoint::JumpPoint);
+                me->GetMotionMaster()->MoveJump(uint32(CouncilCaptainMovementPoint::JumpPoint), GetRandomPositionAround(), 10.0f);
                 break;
             }
             case CouncilCaptainEvents::EventGrapeshotFire:
@@ -484,7 +484,7 @@ struct boss_council_captain : public BossAI
                 {
                     me->SetReactState(REACT_AGGRESSIVE);
                     grapershotcount = 0;
-                    events.ScheduleEvent(CouncilCaptainEvents::EventPowderShot, urand(3000, 5000));
+                    events.ScheduleEvent(CouncilCaptainEvents::EventPowderShot, Milliseconds(urand(3000, 5000)));
                     events.ScheduleEvent(CouncilCaptainEvents::EventGrapeshotJump, 15000ms);
                 }
                 break;
@@ -510,7 +510,7 @@ struct boss_council_captain : public BossAI
             case CouncilCaptainEvents::EventCheckPlayers:
             {
                 Map::PlayerList const& PlayerList = me->GetMap()->GetPlayers();
-                if (!PlayerList.isEmpty())
+                if (!PlayerList.empty())
                 {
                     for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
                     {
@@ -532,9 +532,9 @@ struct boss_council_captain : public BossAI
                         {
                             if (Creature* eudora = m_Instance->instance->GetCreature(m_Instance->GetGuidData(FreeholdCreature::NpcCaptainEudora)))
                             {
-                                jolly->AI()->EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
-                                raoul->AI()->EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
-                                eudora->AI()->EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
+                                jolly->AI()->EnterEvadeMode(EvadeReason::NoHostiles);
+                                raoul->AI()->EnterEvadeMode(EvadeReason::NoHostiles);
+                                eudora->AI()->EnterEvadeMode(EvadeReason::NoHostiles);
                             }
                         }
                     }
@@ -620,11 +620,11 @@ private:
                 if (Creature* eudora = m_Instance->instance->GetCreature(m_Instance->GetGuidData(FreeholdCreature::NpcCaptainEudora)))
                 {
                     if (!jolly->IsInCombat())
-                        jolly->SetInCombatWithZone();
+                        jolly->AI()->DoZoneInCombat();
                     if (!raoul->IsInCombat())
-                        raoul->SetInCombatWithZone();
+                        raoul->AI()->DoZoneInCombat();
                     if (!eudora->IsInCombat())
-                        eudora->SetInCombatWithZone();
+                        eudora->AI()->DoZoneInCombat();
 
                     jolly->SetReactState(REACT_AGGRESSIVE);
                     raoul->SetReactState(REACT_AGGRESSIVE);
@@ -750,7 +750,7 @@ struct npc_blackout_barrel : public ScriptedAI
 {
     npc_blackout_barrel(Creature* creature) : ScriptedAI(creature) { }
 
-    void IsSummonedBy(Unit* summoner) override
+    void IsSummonedBy(WorldObject* summoner) override
     {
         me->SetReactState(REACT_PASSIVE);
       //  AddTimedDelayedOperation(1 * TimeConstants::IN_MILLISECONDS, [this]() -> void
@@ -829,7 +829,7 @@ struct at_tapped_keg : AreaTriggerAI
                 player->CastSpell(player, CouncilCaptainSpells::TappedKegBuff, true);
     }
 
-    void OnUnitExit(Unit* unit)
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/)
     {
         unit->RemoveAurasDueToSpell(CouncilCaptainSpells::TappedKegBuff);
     }
