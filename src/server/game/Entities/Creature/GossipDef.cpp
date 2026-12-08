@@ -263,6 +263,7 @@ void PlayerMenu::SendGossipMenu(uint32 titleTextId, ObjectGuid objectGUID)
             text.QuestID = questID;
             text.ContentTuningID = quest->GetContentTuningId();
             text.QuestType = item.QuestIcon;
+            text.QuestInfoID = quest->GetQuestInfoID();
             text.QuestFlags[0] = quest->GetFlags();
             text.QuestFlags[1] = quest->GetFlagsEx();
             text.QuestFlags[2] = quest->GetFlagsEx2();
@@ -275,8 +276,8 @@ void PlayerMenu::SendGossipMenu(uint32 titleTextId, ObjectGuid objectGUID)
             text.QuestTitle = quest->GetLogTitle();
             LocaleConstant localeConstant = _session->GetSessionDbLocaleIndex();
             if (localeConstant != LOCALE_enUS)
-                if (QuestTemplateLocale const* localeData = sObjectMgr->GetQuestLocale(questID))
-                    ObjectMgr::GetLocaleString(localeData->LogTitle, localeConstant, text.QuestTitle);
+                if (QuestTemplateLocale const* questTemplateLocale = sObjectMgr->GetQuestLocale(questID))
+                    ObjectMgr::GetLocaleString(questTemplateLocale->LogTitle, localeConstant, text.QuestTitle);
 
             ++count;
         }
@@ -349,7 +350,7 @@ void QuestMenu::AddMenuItem(uint32 QuestId, uint8 Icon)
 
 bool QuestMenu::HasItem(uint32 questId) const
 {
-    return advstd::ranges::contains(_questMenuItems, questId, &QuestMenuItem::QuestId);
+    return std::ranges::contains(_questMenuItems, questId, &QuestMenuItem::QuestId);
 }
 
 Optional<uint32> PlayerChoiceData::FindIdByClientIdentifier(uint16 clientIdentifier) const
@@ -431,11 +432,11 @@ void PlayerMenu::SendQuestGiverQuestListMessage(Object* questgiver)
 
         if (Quest const* quest = sObjectMgr->GetQuestTemplate(questID))
         {
-            questList.QuestDataText.emplace_back();
-            WorldPackets::NPC::ClientGossipText& text = questList.QuestDataText.back();
+            WorldPackets::NPC::ClientGossipText& text = questList.QuestDataText.emplace_back();
             text.QuestID = questID;
             text.ContentTuningID = quest->GetContentTuningId();
             text.QuestType = questMenuItem.QuestIcon;
+            text.QuestInfoID = quest->GetQuestInfoID();
             text.QuestFlags[0] = quest->GetFlags();
             text.QuestFlags[1] = quest->GetFlagsEx();
             text.QuestFlags[2] = quest->GetFlagsEx2();
@@ -446,10 +447,9 @@ void PlayerMenu::SendQuestGiverQuestListMessage(Object* questgiver)
             text.Meta = quest->IsMeta();
 
             text.QuestTitle = quest->GetLogTitle();
-            LocaleConstant localeConstant = _session->GetSessionDbLocaleIndex();
             if (localeConstant != LOCALE_enUS)
-                if (QuestTemplateLocale const* localeData = sObjectMgr->GetQuestLocale(questID))
-                    ObjectMgr::GetLocaleString(localeData->LogTitle, localeConstant, text.QuestTitle);
+                if (QuestTemplateLocale const* questTemplateLocale = sObjectMgr->GetQuestLocale(questID))
+                    ObjectMgr::GetLocaleString(questTemplateLocale->LogTitle, localeConstant, text.QuestTitle);
         }
     }
 
