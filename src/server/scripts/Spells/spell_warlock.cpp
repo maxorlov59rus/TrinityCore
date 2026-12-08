@@ -24,11 +24,10 @@
 #include "ScriptMgr.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
-#include "CellImpl.h"
 #include "Containers.h"
 #include "Creature.h"
 #include "GameObject.h"
-#include "GridNotifiersImpl.h"
+#include "GridNotifiers.h"
 #include "ObjectAccessor.h"
 #include "Pet.h"
 #include "Player.h"
@@ -48,15 +47,13 @@ enum WarlockSpells
     SPELL_WARLOCK_BILESCOURGE_BOMBERS               = 267211,
     SPELL_WARLOCK_BILESCOURGE_BOMBERS_MISSILE       = 267212,
     SPELL_WARLOCK_BILESCOURGE_BOMBERS_AREATRIGGER   = 282248,
-    SPELL_WARLOCK_CHANNEL_DEMONFIRE_ACTIVATOR       = 228312,
-    SPELL_WARLOCK_CHANNEL_DEMONFIRE_DAMAGE          = 281362,
-    SPELL_WARLOCK_CHANNEL_DEMONFIRE_SELECTOR        = 196449,
+    SPELL_WARLOCK_CALL_DREADSTALKERS_LEFT           = 193331,
+    SPELL_WARLOCK_CALL_DREADSTALKERS_RIGHT          = 193332,
     SPELL_WARLOCK_CONFLAGRATE_DEBUFF                = 265931,
     SPELL_WARLOCK_CONFLAGRATE_ENERGIZE              = 245330,
     SPELL_WARLOCK_CORRUPTION_DAMAGE                 = 146739,
     SPELL_WARLOCK_CREATE_HEALTHSTONE                = 23517,
     SPELL_WARLOCK_CURSE_OF_EXHAUSTION               = 334275,
-    SPELL_WARLOCK_DARK_HARVEST                      = 1257052,
     SPELL_WARLOCK_DEATHS_EMBRACE                    = 453189,
     SPELL_WARLOCK_DEMONBOLT_ENERGIZE                = 280127,
     SPELL_WARLOCK_DEMONIC_CIRCLE_ALLOW_CAST         = 62388,
@@ -65,6 +62,7 @@ enum WarlockSpells
     SPELL_WARLOCK_DEVOUR_MAGIC_HEAL                 = 19658,
     SPELL_WARLOCK_DOOM_ENERGIZE                     = 193318,
     SPELL_WARLOCK_DRAIN_SOUL_ENERGIZE               = 205292,
+    SPELL_WARLOCK_DREADSTALKER_CHARGE               = 194247,
     SPELL_WARLOCK_FLAMESHADOW                       = 37379,
     SPELL_WARLOCK_GLYPH_OF_DEMON_TRAINING           = 56249,
     SPELL_WARLOCK_GLYPH_OF_SOUL_SWAP                = 56226,
@@ -84,13 +82,9 @@ enum WarlockSpells
     SPELL_WARLOCK_ROARING_BLAZE                     = 205184,
     SPELL_WARLOCK_SEED_OF_CORRUPTION_DAMAGE         = 27285,
     SPELL_WARLOCK_SEED_OF_CORRUPTION_GENERIC        = 32865,
-    SPELL_WARLOCK_SHADOWBOLT_VOLLEY_AREA            = 453176,
-    SPELL_WARLOCK_SHADOWBURN_ENERGIZE               = 245731,
     SPELL_WARLOCK_SHADOW_BOLT_ENERGIZE              = 194192,
     SPELL_WARLOCK_SHADOWFLAME                       = 37378,
-    SPELL_WARLOCK_SHARD_INSTABILITY                 = 1260269,
     SPELL_WARLOCK_SIPHON_LIFE_HEAL                  = 453000,
-    SPELL_WARLOCK_SOUL_FIRE_ENERGIZE                = 281490,
     SPELL_WARLOCK_SOUL_SWAP_CD_MARKER               = 94229,
     SPELL_WARLOCK_SOUL_SWAP_DOT_MARKER              = 92795,
     SPELL_WARLOCK_SOUL_SWAP_MOD_COST                = 92794,
@@ -105,9 +99,7 @@ enum WarlockSpells
     SPELL_WARLOCK_UNSTABLE_AFFLICTION_ENERGIZE      = 31117,
     SPELL_WARLOCK_VILE_TAINT_DAMAGE                 = 386931,
     SPELL_WARLOCK_VOLATILE_AGONY_DAMAGE             = 453035,
-    SPELL_WARLOCK_VOLATILE_AGONY_TALENT             = 453034,
-    SPELL_WARLOCK_WITHER_PERIODIC                   = 445474,
-    SPELL_WARLOCK_WITHER_TALENT                     = 445465,
+    SPELL_WARLOCK_VOLATILE_AGONY_TALENT             = 453034
 };
 
 enum MiscSpells
@@ -140,7 +132,7 @@ class spell_warl_absolute_corruption : public SpellScript
         if (Aura const* absoluteCorruption = GetCaster()->GetAura(SPELL_WARLOCK_ABSOLUTE_CORRUPTION))
         {
             Milliseconds duration = GetHitUnit()->IsPvP()
-                ? Seconds(absoluteCorruption->GetSpellInfo()->GetEffect(EFFECT_0).CalcValueAsInt())
+                ? Seconds(absoluteCorruption->GetSpellInfo()->GetEffect(EFFECT_0).CalcValue())
                 : Milliseconds(-1);
 
             GetHitAura()->SetMaxDuration(duration.count());
@@ -284,7 +276,7 @@ class spell_warl_burning_rush : public SpellScript
     {
         Unit* caster = GetCaster();
 
-        if (caster->GetHealthPct() <= GetEffectInfo(EFFECT_1).CalcValue(caster))
+        if (caster->GetHealthPct() <= float(GetEffectInfo(EFFECT_1).CalcValue(caster)))
         {
             SetCustomCastResultMessage(SPELL_CUSTOM_ERROR_YOU_DONT_HAVE_ENOUGH_HEALTH);
             return SPELL_FAILED_CUSTOM_ERROR;
@@ -304,7 +296,7 @@ class spell_warl_burning_rush_aura : public AuraScript
 {
     void PeriodicTick(AuraEffect const* aurEff)
     {
-        if (GetTarget()->GetHealthPct() <= aurEff->GetAmount())
+        if (GetTarget()->GetHealthPct() <= float(aurEff->GetAmount()))
         {
             PreventDefaultAction();
             Remove();
@@ -314,6 +306,30 @@ class spell_warl_burning_rush_aura : public AuraScript
     void Register() override
     {
         OnEffectPeriodic += AuraEffectPeriodicFn(spell_warl_burning_rush_aura::PeriodicTick, EFFECT_1, SPELL_AURA_PERIODIC_DAMAGE_PERCENT);
+    }
+};
+
+// 104316 - Call Dreadstalkers
+class spell_warl_call_dreadstalkers : public SpellScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_WARLOCK_CALL_DREADSTALKERS_LEFT, SPELL_WARLOCK_CALL_DREADSTALKERS_RIGHT });
+    }
+
+    void HandleAfterCast() const
+    {
+        Unit* caster = GetCaster();
+        CastSpellExtraArgs args;
+        args.SetTriggerFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        args.SetTriggeringSpell(GetSpell());
+        caster->CastSpell(caster, SPELL_WARLOCK_CALL_DREADSTALKERS_LEFT, args);
+        caster->CastSpell(caster, SPELL_WARLOCK_CALL_DREADSTALKERS_RIGHT, args);
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(spell_warl_call_dreadstalkers::HandleAfterCast);
     }
 };
 
@@ -336,99 +352,6 @@ class spell_warl_cataclysm : public SpellScript
     void Register() override
     {
         OnEffectHitTarget += SpellEffectFn(spell_warl_cataclysm::HandleHit, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-    }
-};
-
-// 228312 - Immolate (attached to 157736 - Immolate and 445474 - Wither)
-class spell_warl_channel_demonfire_activator : public AuraScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_WARLOCK_CHANNEL_DEMONFIRE_ACTIVATOR });
-    }
-
-    void ApplyEffect(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) const
-    {
-        if (Unit* caster = GetCaster())
-            caster->CastSpell(caster, SPELL_WARLOCK_CHANNEL_DEMONFIRE_ACTIVATOR, CastSpellExtraArgsInit{
-                .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-                .SpellValueOverrides = { { SPELLVALUE_DURATION, GetDuration() } }
-            });
-    }
-
-    void RemoveEffect(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) const
-    {
-        Unit* caster = GetCaster();
-        if (!caster)
-            return;
-
-        Unit* validTarget = nullptr;
-        Trinity::UnitAuraCheck check(true, GetId(), caster->GetGUID());
-        Trinity::UnitSearcher searcher(caster, validTarget, check);
-        Cell::VisitAllObjects(caster, searcher, 100.f);
-
-        if (!validTarget)
-            caster->RemoveAurasDueToSpell(SPELL_WARLOCK_CHANNEL_DEMONFIRE_ACTIVATOR);
-    }
-
-    void Register() override
-    {
-        OnEffectApply += AuraEffectApplyFn(spell_warl_channel_demonfire_activator::ApplyEffect, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);
-        OnEffectRemove += AuraEffectRemoveFn(spell_warl_channel_demonfire_activator::RemoveEffect, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
-    }
-};
-
-// 196447 - Channel Demonfire
-class spell_warl_channel_demonfire_periodic : public AuraScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_WARLOCK_CHANNEL_DEMONFIRE_SELECTOR });
-    }
-
-    void HandleEffectPeriodic(AuraEffect const* aurEff) const
-    {
-        if (Unit* caster = GetCaster())
-            caster->CastSpell(caster, SPELL_WARLOCK_CHANNEL_DEMONFIRE_SELECTOR, CastSpellExtraArgsInit{
-                .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-                .TriggeringAura = aurEff
-            });
-    }
-
-    void Register() override
-    {
-        OnEffectPeriodic += AuraEffectPeriodicFn(spell_warl_channel_demonfire_periodic::HandleEffectPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-    }
-};
-
-// 196449 - Channel Demonfire
-class spell_warl_channel_demonfire_selector : public SpellScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo ({ SPELL_WARLOCK_CHANNEL_DEMONFIRE_DAMAGE, SPELL_WARLOCK_IMMOLATE_PERIODIC, SPELL_WARLOCK_WITHER_TALENT, SPELL_WARLOCK_IMMOLATE_PERIODIC });
-    }
-
-    void FilterTargets(std::list<WorldObject*>& targets) const
-    {
-        uint32 auraFilter = GetCaster()->HasAura(SPELL_WARLOCK_WITHER_TALENT)
-            ? SPELL_WARLOCK_WITHER_PERIODIC
-            : SPELL_WARLOCK_IMMOLATE_PERIODIC;
-        targets.remove_if(Trinity::UnitAuraCheck(false, auraFilter, GetCaster()->GetGUID()));
-    }
-
-    void HandleDamage(SpellEffIndex /*effIndex*/) const
-    {
-        GetCaster()->CastSpell(GetHitUnit(), SPELL_WARLOCK_CHANNEL_DEMONFIRE_DAMAGE, CastSpellExtraArgsInit{
-            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-            .TriggeringSpell = GetSpell()
-        });
-    }
-
-    void Register() override
-    {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_warl_channel_demonfire_selector::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENEMY);
-        OnEffectLaunchTarget += SpellEffectFn(spell_warl_channel_demonfire_selector::HandleDamage, EFFECT_0, SPELL_EFFECT_DUMMY);
     }
 };
 
@@ -470,7 +393,7 @@ class spell_warl_chaotic_energies : public AuraScript
         }
 
         // You take ${$s2/3}% reduced damage
-        float damageReductionPct = effect1->GetAmount() / 3;
+        float damageReductionPct = float(effect1->GetAmount()) / 3;
         // plus a random amount of up to ${$s2/3}% additional reduced damage
         damageReductionPct += frand(0.0f, damageReductionPct);
 
@@ -529,58 +452,6 @@ class spell_warl_create_healthstone : public SpellScript
     }
 };
 
-// 1259886 - Cull the Weak
-class spell_warl_cull_the_weak : public AuraScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_WARLOCK_DARK_HARVEST });
-    }
-
-    void HandleEffectProc(AuraEffect const* aurEff, ProcEventInfo const& /*eventInfo*/) const
-    {
-        GetTarget()->GetSpellHistory()->ModifyCooldown(SPELL_WARLOCK_DARK_HARVEST, -Milliseconds(aurEff->GetAmountAsInt()));
-    }
-
-    void Register() override
-    {
-        OnEffectProc += AuraEffectProcFn(spell_warl_cull_the_weak::HandleEffectProc, EFFECT_0, SPELL_AURA_DUMMY);
-    }
-};
-
-// 453172 - Cunning Cruelty
-class spell_warl_cunning_cruelty : public AuraScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_WARLOCK_SHADOWBOLT_VOLLEY_AREA });
-    }
-
-    bool CheckProc(AuraEffect const* /*aurEff*/, ProcEventInfo const& eventInfo)
-    {
-        // Shadow Bolt proc chance is 50%
-        // Drain Soul proc chance is 25%
-        float chance = 50.0f;
-        if (eventInfo.GetSpellInfo()->IsAffected(SPELLFAMILY_WARLOCK, { 0x800000 }))
-            chance = 25.0f;
-
-        return roll_chance(chance, _rng);
-    }
-
-    static void HandleProc(AuraScript const&, AuraEffect const* /*aurEff*/, ProcEventInfo const& eventInfo)
-    {
-        eventInfo.GetActor()->CastSpell(eventInfo.GetActionTarget()->GetPosition(), SPELL_WARLOCK_SHADOWBOLT_VOLLEY_AREA, TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
-    }
-
-    void Register() override
-    {
-        DoCheckEffectProc += AuraCheckEffectProcFn(spell_warl_cunning_cruelty::CheckProc, EFFECT_0, SPELL_AURA_DUMMY);
-        OnEffectProc += AuraEffectProcFn(spell_warl_cunning_cruelty::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
-    }
-
-    PseudoRandomDistributionState _rng;
-};
-
 // 108416 - Dark Pact
 class spell_warl_dark_pact : public AuraScript
 {
@@ -589,13 +460,13 @@ class spell_warl_dark_pact : public AuraScript
         return ValidateSpellEffect({ { spellInfo->Id, EFFECT_1 }, { spellInfo->Id, EFFECT_2 } });
     }
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& canBeRecalculated)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& canBeRecalculated)
     {
         canBeRecalculated = false;
         if (Unit* caster = GetCaster())
         {
             float extraAmount = caster->SpellBaseDamageBonusDone(GetSpellInfo()->GetSchoolMask()) * 2.5f;
-            uint64 absorb = caster->CountPctFromCurHealth(GetEffectInfo(EFFECT_1).CalcValue(caster));
+            int32 absorb = caster->CountPctFromCurHealth(GetEffectInfo(EFFECT_1).CalcValue(caster));
             caster->SetHealth(caster->GetHealth() - absorb);
             amount = CalculatePct(absorb, GetEffectInfo(EFFECT_2).CalcValue(caster)) + extraAmount;
         }
@@ -850,6 +721,33 @@ class spell_warl_drain_soul : public AuraScript
     }
 };
 
+// 193325 - (Serverside/Non-DB2) Spawn
+class spell_warl_dreadstalker_spawn : public SpellScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_WARLOCK_DREADSTALKER_CHARGE });
+    }
+
+    void HandleDummy() const
+    {
+        if (Unit* owner = GetCaster()->GetOwner())
+        {
+            if (Unit* target = owner->GetVictim())
+            {
+                GetCaster()->CastSpell(*target, SPELL_WARLOCK_DREADSTALKER_CHARGE, CastSpellExtraArgs()
+                    .SetTriggerFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR)
+                    .SetTriggeringSpell(GetSpell()));
+            }
+        }
+    }
+
+    void Register() override
+    {
+        OnHit += SpellHitFn(spell_warl_dreadstalker_spawn::HandleDummy);
+    }
+};
+
 // 48181 - Haunt
 class spell_warl_haunt : public AuraScript
 {
@@ -967,7 +865,7 @@ class spell_warl_perpetual_unstability : public SpellScript
         {
             if (Aura const* unstableAfflictionAura = target->GetAura(GetSpellInfo()->Id, caster->GetGUID()))
             {
-                FloatSeconds maxUnstableAfflictionDuration(perpetualUnstability->GetAmount());
+                Milliseconds maxUnstableAfflictionDuration = Seconds(perpetualUnstability->GetAmount());
                 if (Milliseconds(unstableAfflictionAura->GetDuration()) <= maxUnstableAfflictionDuration)
                     caster->CastSpell(target, SPELL_WARLOCK_PERPETUAL_UNSTABILITY_DAMAGE, CastSpellExtraArgs()
                         .SetTriggerFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR)
@@ -1220,7 +1118,7 @@ class spell_warl_seed_of_corruption_dummy_aura : public AuraScript
             caster->CastSpell(GetTarget(), SPELL_WARLOCK_SEED_OF_CORRUPTION_DAMAGE, aurEff);
     }
 
-    void CalculateBuffer(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/) const
+    void CalculateBuffer(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/) const
     {
         Unit* caster = GetCaster();
         if (!caster)
@@ -1247,7 +1145,7 @@ class spell_warl_seed_of_corruption_dummy_aura : public AuraScript
         // other seed explosions detonate this instantly, no matter what damage amount is
         if (!damageInfo->GetSpellInfo() || damageInfo->GetSpellInfo()->Id != SPELL_WARLOCK_SEED_OF_CORRUPTION_DAMAGE)
         {
-            SpellEffectValue amount = aurEff->GetAmount() - damageInfo->GetDamage();
+            int32 amount = aurEff->GetAmount() - damageInfo->GetDamage();
             if (amount > 0)
             {
                 aurEff->SetAmount(amount);
@@ -1290,10 +1188,10 @@ class spell_warl_seed_of_corruption_generic : public AuraScript
         if (!damageInfo || !damageInfo->GetDamage())
             return;
 
-        SpellEffectValue amount = aurEff->GetAmount() - damageInfo->GetDamage();
+        int32 amount = aurEff->GetAmount() - damageInfo->GetDamage();
         if (amount > 0)
         {
-            aurEff->SetAmount(amount);
+            const_cast<AuraEffect*>(aurEff)->SetAmount(amount);
             return;
         }
 
@@ -1309,77 +1207,6 @@ class spell_warl_seed_of_corruption_generic : public AuraScript
     void Register() override
     {
         OnEffectProc += AuraEffectProcFn(spell_warl_seed_of_corruption_generic::HandleProc, EFFECT_1, SPELL_AURA_DUMMY);
-    }
-};
-
-// 17877 - Shadowburn
-class spell_warl_shadowburn : public SpellScript
-{
-    bool Validate(SpellInfo const* spellInfo) override
-    {
-        return ValidateSpellInfo({ SPELL_WARLOCK_SHADOWBURN_ENERGIZE })
-            && ValidateSpellEffect({ { spellInfo->Id, EFFECT_3 } });
-    }
-
-    void HandleEnergize() const
-    {
-        if (GetHitUnit()->IsAlive())
-            return;
-
-        // killing target with current spell doesn't apply the aura (apply/remove scripts don't execute)
-        // but we can use the fact that it still gets created and immediately marked as removed to detect that case
-        Aura* hitAura = GetHitAura(false, true);
-        if (!hitAura || !hitAura->IsRemoved())
-            return;
-
-        TryEnergize(Object::ToPlayer(GetCaster()), GetHitUnit(), GetSpellInfo(), GetSpell(), nullptr);
-    }
-
-    void CalcCritChance(Unit const* victim, float& critChance) const
-    {
-        if (victim->HealthBelowPct(GetEffectInfo(EFFECT_3).CalcValue(GetCaster())))
-            critChance += GetEffectInfo(EFFECT_2).CalcValue(GetCaster());
-    }
-
-    void Register() override
-    {
-        AfterHit += SpellHitFn(spell_warl_shadowburn::HandleEnergize);
-        OnCalcCritChance += SpellOnCalcCritChanceFn(spell_warl_shadowburn::CalcCritChance);
-    }
-
-public:
-    static void TryEnergize(Player* caster, Unit const* target, SpellInfo const* spellInfo,
-        Spell const* triggeringSpell, AuraEffect const* triggeringAura)
-    {
-        if (!caster)
-            return;
-
-        if (caster->isHonorOrXPTarget(target))
-        {
-            caster->CastSpell(caster, SPELL_WARLOCK_SHADOWBURN_ENERGIZE, CastSpellExtraArgsInit{
-                .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-                .TriggeringSpell = triggeringSpell,
-                .TriggeringAura = triggeringAura
-            });
-
-            caster->GetSpellHistory()->RestoreCharge(spellInfo->ChargeCategoryId);
-        }
-    }
-};
-
-class spell_warl_shadowburn_aura : public AuraScript
-{
-    void RemoveEffect(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/) const
-    {
-        if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_DEATH)
-            return;
-
-        spell_warl_shadowburn::TryEnergize(Object::ToPlayer(GetCaster()), GetTarget(), GetSpellInfo(), nullptr, aurEff);
-    }
-
-    void Register() override
-    {
-        AfterEffectRemove += AuraEffectRemoveFn(spell_warl_shadowburn_aura::RemoveEffect, EFFECT_1, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
     }
 };
 
@@ -1418,39 +1245,6 @@ class spell_warl_shadow_invocation : public AuraScript
     }
 };
 
-// 1260264 - Shard Instability
-class spell_warl_shard_instability : public AuraScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_WARLOCK_SHARD_INSTABILITY });
-    }
-
-    template <bool IsDrainSoul>
-    bool CheckProc(AuraEffect const* aurEff, ProcEventInfo const& eventInfo)
-    {
-        if (eventInfo.GetSpellInfo()->IsAffected(SPELLFAMILY_WARLOCK, { 0x800000 }) != IsDrainSoul)
-            return false;
-
-        return roll_chance(aurEff->GetAmount(), _rng);
-    }
-
-    static void HandleProc(AuraScript const&, AuraEffect const* /*aurEff*/, ProcEventInfo const& eventInfo)
-    {
-        eventInfo.GetActor()->CastSpell(eventInfo.GetActor(), SPELL_WARLOCK_SHARD_INSTABILITY, TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
-    }
-
-    void Register() override
-    {
-        DoCheckEffectProc += AuraCheckEffectProcFn(spell_warl_shard_instability::CheckProc<true>, EFFECT_0, SPELL_AURA_DUMMY);
-        DoCheckEffectProc += AuraCheckEffectProcFn(spell_warl_shard_instability::CheckProc<false>, EFFECT_1, SPELL_AURA_DUMMY);
-        OnEffectProc += AuraEffectProcFn(spell_warl_shard_instability::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
-        OnEffectProc += AuraEffectProcFn(spell_warl_shard_instability::HandleProc, EFFECT_1, SPELL_AURA_DUMMY);
-    }
-
-    PseudoRandomDistributionState _rng;
-};
-
 // 452999 - Siphon Life
 class spell_warl_siphon_life : public AuraScript
 {
@@ -1473,44 +1267,6 @@ class spell_warl_siphon_life : public AuraScript
     void Register() override
     {
         OnEffectProc += AuraEffectProcFn(spell_warl_siphon_life::HandleProc, EFFECT_1, SPELL_AURA_DUMMY);
-    }
-};
-
-// 6353 - Soul Fire
-class spell_warl_soul_fire : public SpellScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo
-        ({
-            SPELL_WARLOCK_SOUL_FIRE_ENERGIZE,
-            SPELL_WARLOCK_WITHER_TALENT,
-            SPELL_WARLOCK_WITHER_PERIODIC,
-            SPELL_WARLOCK_IMMOLATE_PERIODIC
-        });
-    }
-
-    void HandleTriggers(SpellEffIndex /*effIndex*/) const
-    {
-        Unit* caster = GetCaster();
-
-        caster->CastSpell(caster, SPELL_WARLOCK_SOUL_FIRE_ENERGIZE, CastSpellExtraArgsInit{
-            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-            .TriggeringSpell = GetSpell()
-        });
-
-        uint32 periodicDamage = GetCaster()->HasAura(SPELL_WARLOCK_WITHER_TALENT)
-            ? SPELL_WARLOCK_WITHER_PERIODIC
-            : SPELL_WARLOCK_IMMOLATE_PERIODIC;
-        caster->CastSpell(GetHitUnit(), periodicDamage, CastSpellExtraArgsInit{
-            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-            .TriggeringSpell = GetSpell()
-        });
-    }
-
-    void Register() override
-    {
-        OnEffectLaunchTarget += SpellEffectFn(spell_warl_soul_fire::HandleTriggers, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
@@ -1744,7 +1500,7 @@ class spell_warl_summon_sayaad : public SpellScript
 
     void HandleDummy(SpellEffIndex /*effIndex*/)
     {
-        GetCaster()->CastSpell(nullptr, roll_chance(50) ? SPELL_WARLOCK_SUMMON_SUCCUBUS : SPELL_WARLOCK_SUMMON_INCUBUS, TRIGGERED_FULL_MASK);
+        GetCaster()->CastSpell(nullptr, roll_chance_i(50) ? SPELL_WARLOCK_SUMMON_SUCCUBUS : SPELL_WARLOCK_SUMMON_INCUBUS, TRIGGERED_FULL_MASK);
     }
 
     void Register() override
@@ -1794,7 +1550,7 @@ class spell_warl_unstable_affliction : public AuraScript
         if (!removedEffect)
             return;
 
-        SpellEffectValue damage = GetEffectInfo(EFFECT_0).CalcValue(caster, nullptr, GetUnitOwner()) / 100.0 * *removedEffect->CalculateEstimatedAmount(caster, removedEffect->GetAmount());
+        int32 damage = GetEffectInfo(EFFECT_0).CalcValue(caster, nullptr, GetUnitOwner()) / 100.0f * *removedEffect->CalculateEstimatedAmount(caster, removedEffect->GetAmount());
         caster->CastSpell(dispelInfo->GetDispeller(), SPELL_WARLOCK_UNSTABLE_AFFLICTION_DAMAGE, CastSpellExtraArgs()
             .AddSpellMod(SPELLVALUE_BASE_POINT0, damage)
             .SetTriggerFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR));
@@ -1862,7 +1618,7 @@ class spell_warl_volatile_agony : public SpellScript
         {
             if (Aura const* agonyAura = target->GetAura(GetSpellInfo()->Id, caster->GetGUID()))
             {
-                FloatSeconds maxAgonyDuration(volatileAgony->GetAmount());
+                Milliseconds maxAgonyDuration = Seconds(volatileAgony->GetAmount());
                 if (Milliseconds(agonyAura->GetDuration()) <= maxAgonyDuration)
                     caster->CastSpell(target, SPELL_WARLOCK_VOLATILE_AGONY_DAMAGE, CastSpellExtraArgs()
                         .SetTriggerFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR)
@@ -1885,16 +1641,12 @@ void AddSC_warlock_spell_scripts()
     RegisterSpellScript(spell_warl_bilescourge_bombers);
     RegisterAreaTriggerAI(at_warl_bilescourge_bombers);
     RegisterSpellAndAuraScriptPair(spell_warl_burning_rush, spell_warl_burning_rush_aura);
+    RegisterSpellScript(spell_warl_call_dreadstalkers);
     RegisterSpellScript(spell_warl_cataclysm);
-    RegisterSpellScript(spell_warl_channel_demonfire_activator);
-    RegisterSpellScript(spell_warl_channel_demonfire_periodic);
-    RegisterSpellScript(spell_warl_channel_demonfire_selector);
     RegisterSpellScript(spell_warl_chaos_bolt);
     RegisterSpellScript(spell_warl_chaotic_energies);
     RegisterSpellScript(spell_warl_conflagrate);
     RegisterSpellScript(spell_warl_create_healthstone);
-    RegisterSpellScript(spell_warl_cull_the_weak);
-    RegisterSpellScript(spell_warl_cunning_cruelty);
     RegisterSpellScript(spell_warl_dark_pact);
     RegisterSpellScript(spell_warl_deaths_embrace);
     RegisterSpellScript(spell_warl_deaths_embrace_dots);
@@ -1905,6 +1657,7 @@ void AddSC_warlock_spell_scripts()
     RegisterSpellScript(spell_warl_devour_magic);
     RegisterSpellScript(spell_warl_doom);
     RegisterSpellScript(spell_warl_drain_soul);
+    RegisterSpellScript(spell_warl_dreadstalker_spawn);
     RegisterSpellScript(spell_warl_haunt);
     RegisterSpellScript(spell_warl_health_funnel);
     RegisterSpellScript(spell_warl_healthstone_heal);
@@ -1919,12 +1672,9 @@ void AddSC_warlock_spell_scripts()
     RegisterSpellScript(spell_warl_seed_of_corruption);
     RegisterSpellAndAuraScriptPair(spell_warl_seed_of_corruption_dummy, spell_warl_seed_of_corruption_dummy_aura);
     RegisterSpellScript(spell_warl_seed_of_corruption_generic);
-    RegisterSpellAndAuraScriptPair(spell_warl_shadowburn, spell_warl_shadowburn_aura);
     RegisterSpellScript(spell_warl_shadow_bolt);
     RegisterSpellScript(spell_warl_shadow_invocation);
-    RegisterSpellScript(spell_warl_shard_instability);
     RegisterSpellScript(spell_warl_siphon_life);
-    RegisterSpellScript(spell_warl_soul_fire);
     RegisterSpellScript(spell_warl_soul_swap);
     RegisterSpellScript(spell_warl_soul_swap_dot_marker);
     RegisterSpellScript(spell_warl_soul_swap_exhale);
