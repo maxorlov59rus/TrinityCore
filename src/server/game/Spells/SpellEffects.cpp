@@ -444,6 +444,12 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectNULL,                                     //352 SPELL_EFFECT_LEARN_HOUSE_ROOM_COMPONENT_TEXTURE
     &Spell::EffectCreateAreaTrigger,                        //353 SPELL_EFFECT_CREATE_AREATRIGGER_2
     &Spell::EffectNULL,                                     //354 SPELL_EFFECT_SET_NEIGHBORHOOD_INITIATIVE
+    &Spell::EffectNULL,                                     //355 SPELL_EFFECT_LEARN_HOUSE_TYPE
+    &Spell::EffectNULL,                                     //356 SPELL_EFFECT_356
+    &Spell::EffectNULL,                                     //357 SPELL_EFFECT_357
+    &Spell::EffectNULL,                                     //358 SPELL_EFFECT_358
+    &Spell::EffectNULL,                                     //359 SPELL_EFFECT_359
+    &Spell::EffectNULL,                                     //360 SPELL_EFFECT_360
 };
 
 void Spell::EffectNULL()
@@ -479,7 +485,7 @@ void Spell::EffectResurrectNew()
 
     uint32 health = GetEffectValueAsInt();
     uint32 mana = effectInfo->MiscValue;
-    ExecuteLogEffectResurrect(SpellEffectName(effectInfo->Effect), player);
+    ExecuteLogEffectResurrect(effectInfo->Effect, player);
     player->SetResurrectRequestData(m_caster, health, mana, 0);
     SendResurrectRequest(player);
 }
@@ -584,10 +590,6 @@ void Spell::EffectDummy()
             return;
         }
     }
-
-    // normal DB scripted effect
-    TC_LOG_DEBUG("spells", "Spell ScriptStart spellid {} in EffectDummy({})", m_spellInfo->Id, effectInfo->EffectIndex);
-    m_caster->GetMap()->ScriptsStart(sSpellScripts, uint32(m_spellInfo->Id | (effectInfo->EffectIndex << 24)), m_caster, unitTarget);
 }
 
 void Spell::EffectTriggerSpell()
@@ -990,7 +992,7 @@ TeleportToOptions GetTeleportOptions(WorldObject const* caster, Unit const* unit
 
     if (targetDest._position.GetMapId() == unitTarget->GetMapId())
     {
-        options |= TELE_TO_NOT_LEAVE_COMBAT | TELE_TO_NOT_UNSUMMON_PET;
+        options |= TELE_TO_NOT_LEAVE_COMBAT;
 
         if (unitTarget->GetTransGUID() == targetDest._transportGUID)
             options |= TELE_TO_NOT_LEAVE_TRANSPORT;
@@ -1102,8 +1104,17 @@ void Spell::EffectTeleportUnitsWithVisualLoadingScreen()
     }
 
     if (effectInfo->MiscValueB)
+    {
         if (Player* playerTarget = unitTarget->ToPlayer())
-            playerTarget->SendDirectMessage(WorldPackets::Spells::SpellVisualLoadScreen(effectInfo->MiscValueB, effectInfo->MiscValue).Write());
+        {
+            WorldPackets::Spells::SpellVisualLoadScreen spellVisualLoadScreen;
+            spellVisualLoadScreen.SpellVisualKitID = effectInfo->MiscValueB;
+            spellVisualLoadScreen.Duration = Milliseconds(effectInfo->MiscValue);
+            spellVisualLoadScreen.IsTransfer = targetDest.Location.GetMapId() != playerTarget->GetMapId()
+                || (targetDest.InstanceId && *targetDest.InstanceId != playerTarget->GetInstanceId());
+            playerTarget->SendDirectMessage(spellVisualLoadScreen.Write());
+        }
+    }
 
     TeleportToOptions options = GetTeleportOptions(m_caster, unitTarget, m_destTargets[effectInfo->EffectIndex]);
     unitTarget->m_Events.AddEventAtOffset(new DelayedSpellTeleportEvent(unitTarget, targetDest, options, m_spellInfo->Id),
@@ -1175,7 +1186,7 @@ void Spell::EffectPowerDrain()
 
         unitCaster->EnergizeBySpell(unitCaster, m_spellInfo, gain, powerType);
     }
-    ExecuteLogEffectTakeTargetPower(SpellEffectName(effectInfo->Effect), unitTarget, powerType, damage, gainMultiplier);
+    ExecuteLogEffectTakeTargetPower(effectInfo->Effect, unitTarget, powerType, damage, gainMultiplier);
 }
 
 void Spell::EffectSendEvent()
@@ -1235,7 +1246,7 @@ void Spell::EffectPowerBurn()
     float dmgMultiplier = effectInfo->CalcValueMultiplier(GetUnitCasterForEffectHandlers(), this);
 
     // add log data before multiplication (need power amount, not damage)
-    ExecuteLogEffectTakeTargetPower(SpellEffectName(effectInfo->Effect), unitTarget, powerType, damage, 0.0f);
+    ExecuteLogEffectTakeTargetPower(effectInfo->Effect, unitTarget, powerType, damage, 0.0f);
 
     damage = int32(damage * dmgMultiplier);
 
@@ -1465,7 +1476,7 @@ void Spell::EffectCreateItem()
         return;
 
     DoCreateItem(effectInfo->ItemType, m_spellInfo->HasAttribute(SPELL_ATTR0_IS_TRADESKILL) ? ItemContext::Trade_Skill : ItemContext::NONE);
-    ExecuteLogEffectCreateItem(SpellEffectName(effectInfo->Effect), effectInfo->ItemType);
+    ExecuteLogEffectCreateItem(effectInfo->Effect, effectInfo->ItemType);
 }
 
 void Spell::EffectCreateItem2()
@@ -1483,7 +1494,7 @@ void Spell::EffectCreateItem2()
     // Pick a random item from spell_loot_template
     if (m_spellInfo->IsLootCrafting())
     {
-        player->AutoStoreLoot(m_spellInfo->Id, LootTemplates_Spell, context, false, true);
+        player->AutoStoreLoot(m_spellInfo->Id, LootTemplates_Spell, context, false, false, true);
         if (!m_CastItem)
             player->UpdateCraftSkill(m_spellInfo);
     }
@@ -1728,7 +1739,7 @@ void Spell::EffectOpenLock()
             }
         }
     }
-    ExecuteLogEffectOpenLock(SpellEffectName(effectInfo->Effect), gameObjTarget ? (Object*)gameObjTarget : (Object*)itemTarget);
+    ExecuteLogEffectOpenLock(effectInfo->Effect, gameObjTarget ? (Object*)gameObjTarget : (Object*)itemTarget);
 }
 
 void Spell::EffectSummonChangeItem()
@@ -1867,6 +1878,43 @@ void Spell::EffectProficiency()
     }
 }
 
+// A safeguard variable against possible wrong set SummonPropertiesEffectValueType
+static constexpr uint32 MaxNumSummons = 50;
+
+static bool ValidateEffectValueParameters(uint32 spellId, uint32 summonPropertiesId, uint32 numSummons, Optional<int8> vehicleSeatId, Optional<uint32> rideVehicleSpellId)
+{
+    // A safeguard check to shield the player against accidentally crashing the server when the summonproperty effect value types
+    // NumUnitsMin1 or NumUnitsFailIfLess1 were set incorrectly
+    if (numSummons > MaxNumSummons)
+    {
+        TC_LOG_ERROR("spells", "EffectSummonType: EffectValueType for SummonPropertiesId {} in table `summon_properties_addon` "
+                       "would result in an high amount of summoned units ({}) for spell Id {}. Possible wrong EffectValueType chosen in database.",
+                       summonPropertiesId, numSummons, spellId);
+        return false;
+    }
+
+    // Check for a correct vehicle seat
+    if (vehicleSeatId && (*vehicleSeatId < -1 || *vehicleSeatId > MAX_VEHICLE_SEATS))
+    {
+        TC_LOG_ERROR("spells", "EffectSummonType: EffectValueType for SummonPropertiesId {} in table `summon_properties_addon` "
+                               "resulted in an invalid vehicle seatId ({}) for spell Id {}. Possible wrong EffectValueType chosen in database.",
+                               summonPropertiesId, *vehicleSeatId, spellId);
+        return false;
+    }
+
+    // Check for a valid ride vehicle spell Id
+    if (rideVehicleSpellId && !sSpellMgr->GetSpellInfo(*rideVehicleSpellId, DIFFICULTY_NONE))
+    {
+        TC_LOG_ERROR("spells", "EffectSummonType: EffectValueType for SummonPropertiesId {} in table `summon_properties_addon` "
+                               "resulted in an unknown ride vehicle spell Id ({}) for spell Id {}. Possible wrong EffectValueType chosen in database or missing serverside spell.",
+                               summonPropertiesId, *rideVehicleSpellId, spellId);
+
+        return false;
+    }
+
+    return true;
+}
+
 void Spell::EffectSummonType()
 {
     if (effectHandleMode != SPELL_EFFECT_HANDLE_LAUNCH)
@@ -1908,36 +1956,35 @@ void Spell::EffectSummonType()
 
     TempSummon* summon = nullptr;
 
-    // determine how many units should be summoned
-    uint32 numSummons;
-
-    // some spells need to summon many units, for those spells number of summons is stored in effect value
-    // however so far noone found a generic check to find all of those (there's no related data in summonproperties.dbc
-    // and in spell attributes, possibly we need to add a table for those)
-    // so here's a list of MiscValueB values, which is currently most generic check
-    switch (effectInfo->MiscValueB)
+    // determine how many units should be summoned and how to mount a summoned vehicle
+    uint32 numSummons = 1;
+    Optional<uint32> rideVehicleSpellId;
+    Optional<int8> vehicleSeatId;
+    SummonPropertiesEffectValueType effectValueType = sObjectMgr->GetSummonPropertiesEffectValueType(effectInfo->MiscValueB);
+    switch (effectValueType)
     {
-        case 64:
-        case 61:
-        case 1101:
-        case 66:
-        case 648:
-        case 2301:
-        case 1061:
-        case 1261:
-        case 629:
-        case 181:
-        case 715:
-        case 1562:
-        case 833:
-        case 1161:
-        case 713:
-            numSummons = std::max(GetEffectValueAsInt(), 1);
+        case SummonPropertiesEffectValueType::NumUnitsMin1:
+            numSummons = std::max(1, GetEffectValueAsInt());
+            break;
+        case SummonPropertiesEffectValueType::NumUnitsFailIfLess1:
+            if (GetEffectValueAsInt() < 1)
+                return;
+            numSummons = GetEffectValueAsInt();
+            break;
+        case SummonPropertiesEffectValueType::RideSpell:
+            rideVehicleSpellId = GetEffectValueAsInt();
+            break;
+        case SummonPropertiesEffectValueType::SeatNumber:
+            rideVehicleSpellId = VEHICLE_SPELL_RIDE_HARDCODED;
+            vehicleSeatId = GetEffectValueAsInt();
             break;
         default:
-            numSummons = 1;
             break;
     }
+
+    // Ensure that the parsed effect value types are valid
+    if (!ValidateEffectValueParameters(m_spellInfo->Id, effectInfo->MiscValueB, numSummons, vehicleSeatId, rideVehicleSpellId))
+        return;
 
     switch (properties->Control)
     {
@@ -1961,14 +2008,14 @@ void Spell::EffectSummonType()
                     // Summons a vehicle, but doesn't force anyone to enter it (see SUMMON_CATEGORY_VEHICLE)
                 case SummonTitle::Vehicle:
                 case SummonTitle::Mount:
+                case SummonTitle::Lightwell:
                 {
                     if (!unitCaster)
                         return;
 
-                    summon = unitCaster->GetMap()->SummonCreature(entry, *destTarget, properties, duration, unitCaster, m_spellInfo->Id);
+                    summon = unitCaster->GetMap()->SummonCreature(entry, *destTarget, properties, duration, unitCaster, m_spellInfo->Id, 0, privateObjectOwner);
                     break;
                 }
-                case SummonTitle::Lightwell:
                 case SummonTitle::Totem:
                 {
                     if (!unitCaster)
@@ -2028,7 +2075,7 @@ void Spell::EffectSummonType()
                         else if (properties->Control == SUMMON_CATEGORY_WILD && caster->IsPlayer()) // there might be more conditions involved
                             summon->SetDemonCreatorGUID(caster->GetGUID());
 
-                        ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), summon);
+                        ExecuteLogEffectSummonObject(effectInfo->Effect, summon);
                     }
                     return;
                 }
@@ -2052,38 +2099,30 @@ void Spell::EffectSummonType()
             if (!unitCaster)
                 return;
 
-            // Summoning spells (usually triggered by npc_spellclick) that spawn a vehicle and that cause the clicker
-            // to cast a ride vehicle spell on the summoned unit.
-            summon = unitCaster->GetMap()->SummonCreature(entry, *destTarget, properties, duration, unitCaster, m_spellInfo->Id);
-            if (!summon || !summon->IsVehicle())
-                return;
-
-            // The spell that this effect will trigger. It has SPELL_AURA_CONTROL_VEHICLE
-            uint32 spellId = VEHICLE_SPELL_RIDE_HARDCODED;
-            SpellEffectValue basePoints = effectInfo->CalcValue();
-            if (basePoints > MAX_VEHICLE_SEATS)
-            {
-                SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(basePoints, GetCastDifficulty());
-                if (spellInfo && spellInfo->HasAura(SPELL_AURA_CONTROL_VEHICLE))
-                    spellId = spellInfo->Id;
-            }
-
-            CastSpellExtraArgs args(TRIGGERED_FULL_MASK);
-            args.SetTriggeringSpell(this);
-
-            // if we have small value, it indicates seat position
-            if (basePoints > 0 && basePoints < MAX_VEHICLE_SEATS)
-                args.AddSpellMod(SPELLVALUE_BASE_POINT0, basePoints);
-
-            unitCaster->CastSpell(summon, spellId, args);
+            summon = unitCaster->GetMap()->SummonCreature(entry, *destTarget, properties, duration, unitCaster, m_spellInfo->Id, 0, privateObjectOwner);
             break;
         }
+        default:
+            break;
     }
 
     if (summon)
     {
         summon->SetCreatorGUID(caster->GetGUID());
-        ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), summon);
+        ExecuteLogEffectSummonObject(effectInfo->Effect, summon);
+
+        // The summon properties effect value is either a ride vehicle spell or specified a vehicle seat to enter
+        // We execute the ride vehicle cast after setting the creatorGUID so that certain unit target types may find the caster
+        if (unitCaster && rideVehicleSpellId)
+        {
+            CastSpellExtraArgs args = CastSpellExtraArgs(TRIGGERED_FULL_MASK);
+            args.SetTriggeringSpell(this);
+
+            if (vehicleSeatId.has_value())
+                args.AddSpellBP0(*vehicleSeatId);
+
+            unitCaster->CastSpell(summon, *rideVehicleSpellId, args);
+        }
     }
 }
 
@@ -2329,10 +2368,11 @@ void Spell::EffectUntrainTalents()
     if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
         return;
 
-    if (!unitTarget || m_caster->GetTypeId() == TYPEID_PLAYER)
+    if (!unitTarget->IsPlayer())
         return;
 
-    unitTarget->ToPlayer()->SendRespecWipeConfirm(m_caster->GetGUID(), sWorld->getBoolConfig(CONFIG_NO_RESET_TALENT_COST) ? 0 : unitTarget->ToPlayer()->GetNextResetTalentsCost(), SPEC_RESET_TALENTS);
+    Player* playerTarget = unitTarget->ToPlayer();
+    playerTarget->SendRespecWipeConfirm(m_caster->GetGUID(), playerTarget->GetNextResetTalentsCost(), SPEC_RESET_TALENTS);
 }
 
 void Spell::EffectTeleUnitsFaceCaster()
@@ -2635,16 +2675,11 @@ void Spell::EffectTameCreature()
     // "kill" original creature
     creatureTarget->DespawnOrUnsummon();
 
-    uint8 level = (creatureTarget->GetLevelForTarget(m_caster) < (m_caster->GetLevelForTarget(creatureTarget) - 5)) ? (m_caster->GetLevelForTarget(creatureTarget) - 5) : creatureTarget->GetLevelForTarget(m_caster);
-
-    // prepare visual effect for levelup
-    pet->SetLevel(level - 1);
-
     // add to world
     pet->GetMap()->AddToMap(pet->ToCreature());
 
     // visual effect for levelup
-    pet->SetLevel(level);
+    pet->SendNewlyTamed();
 
     // caster have pet now
     unitCaster->SetMinion(pet, true);
@@ -2743,7 +2778,7 @@ void Spell::EffectSummonPet()
             pet->SetName(new_name);
     }
 
-    ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), pet);
+    ExecuteLogEffectSummonObject(effectInfo->Effect, pet);
 }
 
 void Spell::EffectLearnPetSpell()
@@ -3015,7 +3050,7 @@ void Spell::EffectInterruptCast()
                 unitTarget->GetSpellHistory()->LockSpellSchool(curSpellInfo->GetSchoolMask(), Milliseconds(duration));
                 std::ranges::find(m_UniqueTargetInfo, unitTarget->GetGUID(), &TargetInfo::TargetGUID)->ProcHitMask |= PROC_HIT_INTERRUPT;
                 SendSpellInterruptLog(unitTarget, curSpellInfo->Id);
-                unitTarget->InterruptSpell(CurrentSpellTypes(i), false);
+                unitTarget->InterruptSpell(CurrentSpellTypes(i), false, false, SPELL_FAILED_INTERRUPTED_COMBAT, SPELL_FAILED_DONT_REPORT, m_caster->GetGUID());
             }
         }
     }
@@ -3041,31 +3076,27 @@ void Spell::EffectSummonObjectWild()
 
     Map* map = target->GetMap();
     Position pos = Position(x, y, z, o);
-    QuaternionData rot = QuaternionData::fromEulerAnglesZYX(o, 0.f, 0.f);
-    GameObject* go = GameObject::CreateGameObject(effectInfo->MiscValue, map, pos, rot, 255, GO_STATE_READY);
+    QuaternionData rot = QuaternionData::fromOrientation(o);
+    GameObject* go = GameObject::CreateGameObject(effectInfo->MiscValue, map, pos, rot, InitialPhaseShift(m_caster), 255, GO_STATE_READY);
     if (!go)
         return;
-
-    PhasingHandler::InheritPhaseShift(go, m_caster);
 
     int32 duration = m_spellInfo->CalcDuration(m_caster);
 
     go->SetRespawnTime(duration > 0 ? duration/IN_MILLISECONDS : 0);
     go->SetSpellId(m_spellInfo->Id);
 
-    ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), go);
+    ExecuteLogEffectSummonObject(effectInfo->Effect, go);
 
     // Wild object not have owner and check clickable by players
     map->AddToMap(go);
 
     if (GameObject* linkedTrap = go->GetLinkedTrap())
     {
-        PhasingHandler::InheritPhaseShift(linkedTrap , m_caster);
-
         linkedTrap->SetRespawnTime(duration > 0 ? duration / IN_MILLISECONDS : 0);
         linkedTrap->SetSpellId(m_spellInfo->Id);
 
-        ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), linkedTrap);
+        ExecuteLogEffectSummonObject(effectInfo->Effect, linkedTrap);
     }
 }
 
@@ -3213,10 +3244,6 @@ void Spell::EffectScriptEffect()
             break;
         }
     }
-
-    // normal DB scripted effect
-    TC_LOG_DEBUG("spells", "Spell ScriptStart spellid {} in EffectScriptEffect({})", m_spellInfo->Id, effectInfo->EffectIndex);
-    m_caster->GetMap()->ScriptsStart(sSpellScripts, uint32(m_spellInfo->Id | (effectInfo->EffectIndex << 24)), m_caster, unitTarget);
 }
 
 void Spell::EffectSanctuary()
@@ -3289,13 +3316,11 @@ void Spell::EffectDuel()
         caster->GetPositionZ(),
         caster->GetOrientation()
     };
-    QuaternionData rot = QuaternionData::fromEulerAnglesZYX(pos.GetOrientation(), 0.f, 0.f);
+    QuaternionData rot = QuaternionData::fromOrientation(pos.GetOrientation());
 
-    GameObject* go = GameObject::CreateGameObject(effectInfo->MiscValue, map, pos, rot, 0, GO_STATE_READY);
+    GameObject* go = GameObject::CreateGameObject(effectInfo->MiscValue, map, pos, rot, InitialPhaseShift(m_caster), 0, GO_STATE_READY);
     if (!go)
         return;
-
-    PhasingHandler::InheritPhaseShift(go, caster);
 
     go->SetFaction(caster->GetFaction());
     go->SetLevel(caster->GetLevel() + 1);
@@ -3303,7 +3328,7 @@ void Spell::EffectDuel()
     go->SetRespawnTime(duration > 0 ? duration/IN_MILLISECONDS : 0);
     go->SetSpellId(m_spellInfo->Id);
 
-    ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), go);
+    ExecuteLogEffectSummonObject(effectInfo->Effect, go);
 
     caster->AddGameObject(go);
     map->AddToMap(go);
@@ -3524,15 +3549,27 @@ void Spell::EffectInebriate()
         return;
 
     Player* player = unitTarget->ToPlayer();
+    uint8 currentDrunk = player->GetDrunkValue();
+    int32 drunkMod = GetEffectValueAsInt();
 
-    uint8 currentDrunkValue = player->GetDrunkValue();
-    uint8 drunkValue = std::clamp<int32>(GetEffectValueAsInt() + currentDrunkValue, 0, 100);
-    if (currentDrunkValue == 100 && currentDrunkValue == drunkValue)
-        if (roll_chance(25.0f))
-            player->CastSpell(player, 67468, CastSpellExtraArgs()
-                .SetTriggeringSpell(this));    // Drunken Vomit
+    if (drunkMod == 0)
+        return;
 
-    player->SetDrunkValue(drunkValue, m_CastItem ? m_CastItem->GetEntry() : 0);
+    // drunkMod may contain values that are guaranteed to cause uint8 overflow/underflow (examples: 29690, 46874)
+    // In addition, we would not want currentDrunk to become more than 100.
+    // So before adding the values, let's check that everything is fine.
+    if (drunkMod > static_cast<int32>(100 - currentDrunk))
+        currentDrunk = 100;
+    else if (drunkMod < static_cast<int32>(0 - currentDrunk))
+        currentDrunk = 0;
+    else
+        currentDrunk += drunkMod; // Due to previous checks we can be sure that currentDrunk will not go beyond [0-100] range.
+
+    player->SetDrunkValue(currentDrunk, m_CastItem ? m_CastItem->GetEntry() : 0);
+
+    if (currentDrunk == 100 && drunkMod > 0 && roll_chance(25))
+        player->CastSpell(player, 67468, CastSpellExtraArgs()
+            .SetTriggeringSpell(this));    // Drunken Vomit
 }
 
 void Spell::EffectFeedPet()
@@ -3555,7 +3592,7 @@ void Spell::EffectFeedPet()
     if (!pet->IsAlive())
         return;
 
-    ExecuteLogEffectDestroyItem(SpellEffectName(effectInfo->Effect), foodItem->GetEntry());
+    ExecuteLogEffectDestroyItem(effectInfo->Effect, foodItem->GetEntry());
 
     int32 pct;
     int32 levelDiff = int32(pet->GetLevel()) - int32(foodItem->GetTemplate()->GetBaseItemLevel());
@@ -3588,7 +3625,7 @@ void Spell::EffectDismissPet()
 
     Pet* pet = unitTarget->ToPet();
 
-    ExecuteLogEffectUnsummonObject(SpellEffectName(effectInfo->Effect), pet);
+    ExecuteLogEffectUnsummonObject(effectInfo->Effect, pet);
     pet->Remove(PET_SAVE_NOT_IN_SLOT);
 }
 
@@ -3628,13 +3665,11 @@ void Spell::EffectSummonObject()
 
     Map* map = m_caster->GetMap();
     Position pos = Position(x, y, z, o);
-    QuaternionData rot = QuaternionData::fromEulerAnglesZYX(o, 0.f, 0.f);
+    QuaternionData rot = QuaternionData::fromOrientation(o);
 
-    GameObject* go = GameObject::CreateGameObject(effectInfo->MiscValue, map, pos, rot, 255, GO_STATE_READY);
+    GameObject* go = GameObject::CreateGameObject(effectInfo->MiscValue, map, pos, rot, InitialPhaseShift(m_caster), 255, GO_STATE_READY);
     if (!go)
         return;
-
-    PhasingHandler::InheritPhaseShift(go, m_caster);
 
     go->SetFaction(unitCaster->GetFaction());
     go->SetLevel(unitCaster->GetLevel());
@@ -3643,7 +3678,7 @@ void Spell::EffectSummonObject()
     go->SetSpellId(m_spellInfo->Id);
     unitCaster->AddGameObject(go);
 
-    ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), go);
+    ExecuteLogEffectSummonObject(effectInfo->Effect, go);
 
     map->AddToMap(go);
 
@@ -3674,7 +3709,7 @@ void Spell::EffectResurrect()
     uint32 health = player->CountPctFromMaxHealth(effectValue);
     uint32 mana   = CalculatePct(player->GetMaxPower(POWER_MANA), effectValue);
 
-    ExecuteLogEffectResurrect(SpellEffectName(effectInfo->Effect), player);
+    ExecuteLogEffectResurrect(effectInfo->Effect, player);
 
     player->SetResurrectRequestData(m_caster, health, mana, 0);
     SendResurrectRequest(player);
@@ -3692,7 +3727,7 @@ void Spell::EffectAddExtraAttacks()
 
     unitTarget->AddExtraAttacks(extraAttacks);
 
-    ExecuteLogEffectExtraAttacks(SpellEffectName(effectInfo->Effect), unitTarget, extraAttacks);
+    ExecuteLogEffectExtraAttacks(effectInfo->Effect, unitTarget, extraAttacks);
 }
 
 void Spell::EffectParry()
@@ -4042,8 +4077,8 @@ void Spell::EffectKnockBack()
             if (creatureTarget->isWorldBoss() || creatureTarget->IsDungeonBoss())
                 return;
 
-    // Spells with SPELL_EFFECT_KNOCK_BACK (like Thunderstorm) can't knockback target if target has ROOT/STUN
-    if (unitTarget->HasUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED))
+    // Spells with SPELL_EFFECT_KNOCK_BACK (like Thunderstorm) can't knockback target if target has ROOT
+    if (unitTarget->HasUnitState(UNIT_STATE_ROOT))
         return;
 
     float ratio = 0.1f;
@@ -4390,7 +4425,7 @@ void Spell::EffectDurabilityDamage()
     if (slot < 0)
     {
         unitTarget->ToPlayer()->DurabilityPointsLossAll(GetEffectValueAsInt(), (slot < -1));
-        ExecuteLogEffectDurabilityDamage(SpellEffectName(effectInfo->Effect), unitTarget, -1, -1);
+        ExecuteLogEffectDurabilityDamage(effectInfo->Effect, unitTarget, -1, -1);
         return;
     }
 
@@ -4401,7 +4436,7 @@ void Spell::EffectDurabilityDamage()
     if (Item* item = unitTarget->ToPlayer()->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
     {
         unitTarget->ToPlayer()->DurabilityPointsLoss(item, GetEffectValueAsInt());
-        ExecuteLogEffectDurabilityDamage(SpellEffectName(effectInfo->Effect), unitTarget, item->GetEntry(), slot);
+        ExecuteLogEffectDurabilityDamage(effectInfo->Effect, unitTarget, item->GetEntry(), slot);
     }
 }
 
@@ -4500,13 +4535,12 @@ void Spell::EffectTransmitted()
         unitCaster->GetPosition(fx, fy, fz, fo);
 
     Position pos = { fx, fy, fz, fo };
-    QuaternionData rot = QuaternionData::fromEulerAnglesZYX(fo, 0.f, 0.f);
+    QuaternionData rot = QuaternionData::fromOrientation(fo);
 
-    GameObject* go = GameObject::CreateGameObject(name_id, cMap, pos, rot, 255, GO_STATE_READY);
+    GameObject* go = GameObject::CreateGameObject(name_id, cMap, pos, rot, InitialPhaseShift(m_caster), 255, GO_STATE_READY);
     if (!go)
         return;
 
-    PhasingHandler::InheritPhaseShift(go, m_caster);
     int32 duration = m_spellInfo->CalcDuration(m_caster);
 
     switch (goinfo->type)
@@ -4558,7 +4592,7 @@ void Spell::EffectTransmitted()
     //go->SetLevel(unitCaster->getLevel());
     go->SetSpellId(m_spellInfo->Id);
 
-    ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), go);
+    ExecuteLogEffectSummonObject(effectInfo->Effect, go);
 
     TC_LOG_DEBUG("spells", "AddObject at SpellEfects.cpp EffectTransmitted");
     //unitCaster->AddGameObject(go);
@@ -4568,14 +4602,12 @@ void Spell::EffectTransmitted()
 
     if (GameObject* linkedTrap = go->GetLinkedTrap())
     {
-        PhasingHandler::InheritPhaseShift(linkedTrap, m_caster);
-
         linkedTrap->SetRespawnTime(duration > 0 ? duration / IN_MILLISECONDS : 0);
         //linkedTrap->SetLevel(unitCaster->getLevel());
         linkedTrap->SetSpellId(m_spellInfo->Id);
         linkedTrap->SetOwnerGUID(unitCaster->GetGUID());
 
-        ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), linkedTrap);
+        ExecuteLogEffectSummonObject(effectInfo->Effect, linkedTrap);
     }
 }
 
@@ -4924,6 +4956,8 @@ void Spell::EffectCreateTamedPet()
     // add to world
     pet->GetMap()->AddToMap(pet->ToCreature());
 
+    pet->SendNewlyTamed();
+
     // unitTarget has pet now
     unitTarget->SetMinion(pet, true);
 
@@ -4952,7 +4986,7 @@ void Spell::EffectTitanGrip()
         return;
 
     if (m_caster->GetTypeId() == TYPEID_PLAYER)
-        m_caster->ToPlayer()->SetCanTitanGrip(true, uint32(effectInfo->MiscValue));
+        m_caster->ToPlayer()->SetCanTitanGrip(true, effectInfo->MiscValue, m_spellInfo->EquippedItemClass, m_spellInfo->EquippedItemSubClassMask);
 }
 
 void Spell::EffectRedirectThreat()
@@ -5058,7 +5092,7 @@ void Spell::SummonGuardian(SpellEffectInfo const* effect, uint32 entry, SummonPr
                 summon->SetDisplayId(1126); // modelid1
         }
 
-        ExecuteLogEffectSummonObject(SpellEffectName(effect->Effect), summon);
+        ExecuteLogEffectSummonObject(SpellEffects(effect->Effect), summon);
     }
 }
 
@@ -5338,8 +5372,8 @@ void Spell::EffectSummonPersonalGameObject()
 
     Map* map = m_caster->GetMap();
     Position pos = Position(x, y, z, o);
-    QuaternionData rot = QuaternionData::fromEulerAnglesZYX(o, 0.f, 0.f);
-    GameObject* go = GameObject::CreateGameObject(goId, map, pos, rot, 255, GO_STATE_READY);
+    QuaternionData rot = QuaternionData::fromOrientation(o);
+    GameObject* go = GameObject::CreateGameObject(goId, map, pos, rot, InitialPhaseShift(m_caster), 255, GO_STATE_READY);
 
     if (!go)
     {
@@ -5347,26 +5381,22 @@ void Spell::EffectSummonPersonalGameObject()
         return;
     }
 
-    PhasingHandler::InheritPhaseShift(go, m_caster);
-
     int32 duration = m_spellInfo->CalcDuration(m_caster);
 
     go->SetRespawnTime(duration > 0 ? duration / IN_MILLISECONDS : 0);
     go->SetSpellId(m_spellInfo->Id);
     go->SetPrivateObjectOwner(m_caster->GetGUID());
 
-    ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), go);
+    ExecuteLogEffectSummonObject(effectInfo->Effect, go);
 
     map->AddToMap(go);
 
     if (GameObject* linkedTrap = go->GetLinkedTrap())
     {
-        PhasingHandler::InheritPhaseShift(linkedTrap, m_caster);
-
         linkedTrap->SetRespawnTime(duration > 0 ? duration / IN_MILLISECONDS : 0);
         linkedTrap->SetSpellId(m_spellInfo->Id);
 
-        ExecuteLogEffectSummonObject(SpellEffectName(effectInfo->Effect), linkedTrap);
+        ExecuteLogEffectSummonObject(effectInfo->Effect, linkedTrap);
     }
 }
 
@@ -5397,7 +5427,7 @@ void Spell::EffectResurrectWithAura()
     if (resurrectAura && target->HasAura(resurrectAura))
         return;
 
-    ExecuteLogEffectResurrect(SpellEffectName(effectInfo->Effect), target);
+    ExecuteLogEffectResurrect(effectInfo->Effect, target);
     target->SetResurrectRequestData(m_caster, health, mana, resurrectAura);
     SendResurrectRequest(target);
 }
@@ -5542,7 +5572,7 @@ void Spell::EffectCreateHeirloomItem()
     bonusList.push_back(collectionMgr->GetHeirloomBonus(m_misc.Raw.Data[0]));
 
     DoCreateItem(m_misc.Raw.Data[0], ItemContext::NONE, &bonusList);
-    ExecuteLogEffectCreateItem(SpellEffectName(effectInfo->Effect), m_misc.Raw.Data[0]);
+    ExecuteLogEffectCreateItem(effectInfo->Effect, m_misc.Raw.Data[0]);
 }
 
 void Spell::EffectActivateGarrisonBuilding()
