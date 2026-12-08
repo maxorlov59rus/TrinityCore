@@ -1,4 +1,4 @@
-﻿/*
+/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -22,7 +22,6 @@
 #include "InstanceScript.h"
 #include "Map.h"
 #include "Player.h"
-#include "Random.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
 #include "SpellAuraEffects.h"
@@ -415,7 +414,7 @@ struct boss_elder_regail : public ProtectorsSharedAI
 
         Creature* protector = nullptr;
 
-        if (roll_chance(50))
+        if (roll_chance_i(50))
             protector = me;
         else
             protector = me->GetInstanceScript()->GetCreature(DATA_ELDER_ASANI);
