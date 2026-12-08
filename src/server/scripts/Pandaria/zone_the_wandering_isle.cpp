@@ -38,11 +38,6 @@ namespace Scripts::Pandaria::TheWanderingIsle
 {
 namespace Spells
 {
-    // Generic Vehicle Spells
-    static constexpr uint32 ForceVehicleRide = 46598;
-    static constexpr uint32 EjectPassengers = 50630;
-    static constexpr uint32 OxCartRopeLeft = 108627; // Cart on Yak
-
     // Singing Pools
     static constexpr uint32 CurseOfTheFrog = 102938;
     static constexpr uint32 CurseOfTheSkunk = 102939;
@@ -60,67 +55,22 @@ namespace Spells
     static constexpr uint32 FlyingShadowKickJump = 108943;
     static constexpr uint32 FeetOfFury = 108958;
     static constexpr uint32 FeetOfFuryDamage = 108957;
-
-    // The Challenger's Flames
-    static constexpr uint32 SeeQuestInvis19 = 108694;
-    static constexpr uint32 SeeQuestInvis16 = 105160;
-    static constexpr uint32 SeeQuestInvis17 = 105161;
-    static constexpr uint32 SeeQuestInvis18 = 105162;
 }
 
 namespace Quests
 {
     static constexpr uint32 OnlyTheWorthyShallPass = 29421;
-    static constexpr uint32 TheSourceOfLivelihood = 29680;
-    static constexpr uint32 TheSpiritAndBodyOfShenzinsu = 29775;
-    static constexpr uint32 NewAllies = 29800;
 }
-
-namespace QuestObjectives
-{
-    // The Challenger's Flames
-    static constexpr uint32 ChallengerTorchLit = 255751;
-    static constexpr uint32 RedBrazierLit      = 255752;
-    static constexpr uint32 BlueBrazierLit     = 255753;
-    static constexpr uint32 VioletBrazierLit   = 255754;
-};
 
 namespace Creatures
 {
     static constexpr uint32 MasterLiFei = 54135;
     static constexpr uint32 MasterLiFeiCombat = 54734;
-
-    // Yak and Cart
-    static constexpr uint32 CartSingingPools = 57710;
-    static constexpr uint32 CartFarmstead = 59497;
-    static constexpr uint32 CartForest = 57741;
-
-    static constexpr uint32 CartVehicleSingingPools = 57208;
-    static constexpr uint32 CartVehicleFarmstead = 59496;
-    static constexpr uint32 CartVehicleForest = 57740;
 }
 
 namespace Talks
 {
     static constexpr uint32 LiFeiDefeat = 0;
-}
-
-namespace Paths
-{
-    // Yak and Cart
-    static constexpr uint32 CartSingingPools = 5720800;
-    static constexpr uint32 CartFarmstead = 5949600;
-    static constexpr uint32 CartForest = 5774000;
-
-    static constexpr int8 NodeCartRemovePassenger = 28;
-    static constexpr int8 NodeForestCartRemovePassenger = 34;
-}
-
-namespace Events
-{
-    // Yak and Cart
-    static constexpr int8 YakCartPathStart = 1;
-    static constexpr int8 YakCartRopes = 2;
 }
 
 enum TraineeMisc
@@ -200,12 +150,12 @@ struct npc_tushui_huojin_trainee : public ScriptedAI
             me->SetImmuneToPC(true);
             me->CombatStop();
 
-            _scheduler.Schedule(1s, [this](TaskContext const& /*task*/)
+            _scheduler.Schedule(1s, [this](TaskContext /*task*/)
             {
                 Talk(SAY_FINISH_FIGHT);
             });
 
-            _scheduler.Schedule(3s, [this](TaskContext const& /*task*/)
+            _scheduler.Schedule(3s, [this](TaskContext /*task*/)
             {
                 Position currentPosition;
                 float currentDist = 1000.0f;
@@ -236,7 +186,7 @@ struct npc_tushui_huojin_trainee : public ScriptedAI
 
     void JustEngagedWith(Unit* /*attacker*/) override
     {
-        _scheduler.Schedule(4s, [this](TaskContext& task)
+        _scheduler.Schedule(4s, [this](TaskContext task)
         {
             if (me->GetVictim())
                 DoCastVictim(SPELL_BLACKOUT_KICK);
@@ -326,7 +276,7 @@ struct npc_huojin_trainee : public npc_tushui_huojin_trainee
             _scheduler.CancelAll();
 
             me->SetEmoteState(EMOTE_ONESHOT_NONE);
-            _scheduler.Schedule(1s, [this](TaskContext const& /*task*/ )
+            _scheduler.Schedule(1s, [this](TaskContext /*task*/ )
             {
                 me->HandleEmoteCommand(EMOTE_ONESHOT_BOW);
             });
@@ -339,12 +289,12 @@ struct npc_huojin_trainee : public npc_tushui_huojin_trainee
         me->SetEmoteState(EMOTE_ONESHOT_NONE);
         me->HandleEmoteCommand(EMOTE_ONESHOT_BOW);
 
-        _scheduler.Schedule(1s, [this](TaskContext const& /*task*/)
+        _scheduler.Schedule(1s, [this](TaskContext /*task*/)
         {
             me->SetEmoteState(EMOTE_STATE_MONKOFFENSE_READYUNARMED);
         });
 
-        _scheduler.Schedule(4s, [this](TaskContext& task)
+        _scheduler.Schedule(4s, [this](TaskContext task)
         {
             PlayRandomEmote();
             task.Repeat(4s);
@@ -363,7 +313,7 @@ struct npc_huojin_trainee : public npc_tushui_huojin_trainee
     void BeginSparringDelayed(ObjectGuid partnerGuid)
     {
         _partnerGuid = partnerGuid;
-        _scheduler.Schedule(1s, [this, partnerGuid](TaskContext const& /*task*/)
+        _scheduler.Schedule(1s, [this, partnerGuid](TaskContext /*task*/)
         {
             BeginSparring(partnerGuid);
         });
@@ -444,7 +394,7 @@ struct npc_tushui_leading_trainee : public npc_tushui_huojin_trainee
 
     void ScheduleEmoteExecution()
     {
-        _scheduler.Schedule(1s, [this](TaskContext& task)
+        _scheduler.Schedule(1s, [this](TaskContext task)
         {
             Emote emote = PlayRandomEmote();
             HandleEmoteNearbyTushuiTrainees(me, emote);
@@ -476,12 +426,12 @@ struct npc_instructor_zhi : public ScriptedAI
 
     void JustAppeared() override
     {
-        _scheduler.Schedule(6s, [this](TaskContext& task)
+        _scheduler.Schedule(6s, [this](TaskContext task)
         {
             Emote emote = Trinity::Containers::SelectRandomContainerElement(TraineeEmotes);
             me->HandleEmoteCommand(emote);
 
-            task.Schedule(1s, [this, emote](TaskContext const& /*task*/)
+            task.Schedule(1s, [this, emote](TaskContext /*task*/)
             {
                 HandleEmoteNearbyTushuiTrainees(me, emote);
             });
@@ -642,7 +592,7 @@ struct npc_jaomin_ro_hawk : public ScriptedAI
             return;
 
         DoCast(SPELL_FORCE_SUMMONER_TO_RIDE);
-        _scheduler.Schedule(1s, [this, orientation = me->GetAbsoluteAngle(victim) - me->GetOrientation()](TaskContext const& /*context*/)
+        _scheduler.Schedule(1s, [this, orientation = me->GetAbsoluteAngle(victim) - me->GetOrientation()](TaskContext /*context*/)
         {
             me->GetMotionMaster()->MovePoint(POINT_RANDOM_DEST, me->GetFirstCollisionPosition(40.0f, orientation));
         });
@@ -689,7 +639,7 @@ class spell_force_summoner_to_ride_vehicle : public SpellScript
 {
     void HandleScript(SpellEffIndex /*effIndex*/) const
     {
-        GetHitUnit()->CastSpell(GetCaster(), GetEffectValueAsInt(), TRIGGERED_FULL_MASK);
+        GetHitUnit()->CastSpell(GetCaster(), GetEffectValue(), TRIGGERED_FULL_MASK);
     }
 
     void Register() override
@@ -806,7 +756,7 @@ struct npc_min_dimwind_summon : public ScriptedAI
 
         amberleafScamp5->GetMotionMaster()->MovePoint(0, amberleafPos[4]);
 
-        _scheduler.Schedule(2s, [this](TaskContext const& /*task*/)
+        _scheduler.Schedule(2s, [this](TaskContext /*task*/)
         {
             Creature* amberleafScamp4 = me->FindNearestCreatureWithOptions(20.0f, { .StringId = "npc_amberleaf_scamp_4" });
 
@@ -817,7 +767,7 @@ struct npc_min_dimwind_summon : public ScriptedAI
             amberleafScamp4->GetMotionMaster()->MovePoint(0, amberleafPos[3]);
         });
 
-        _scheduler.Schedule(5s, [this](TaskContext& task)
+        _scheduler.Schedule(5s, [this](TaskContext task)
         {
             Unit* summoner = me->ToTempSummon()->GetSummonerUnit();
 
@@ -827,11 +777,11 @@ struct npc_min_dimwind_summon : public ScriptedAI
             me->SetFacingToObject(summoner);
             Talk(SAY_MIN_DIMWIND_TEXT_0, summoner);
 
-            task.Schedule(4s, [this](TaskContext& task)
+            task.Schedule(4s, [this](TaskContext task)
             {
                 Talk(SAY_MIN_DIMWIND_TEXT_1);
 
-                task.Schedule(4s, [this](TaskContext const& /*task*/)
+                task.Schedule(4s, [this](TaskContext /*task*/)
                 {
                     me->GetMotionMaster()->MovePath(PATH_MOVE_RUN, false);
                 });
@@ -866,7 +816,7 @@ struct npc_min_dimwind_summon : public ScriptedAI
                 me->SetFacingTo(0.575958f);
                 me->DespawnOrUnsummon(2s);
 
-                _scheduler.Schedule(1s, [this](TaskContext const& /*task*/)
+                _scheduler.Schedule(1s, [this](TaskContext /*task*/)
                 {
                     if (me->IsSummon())
                     {
@@ -903,7 +853,7 @@ struct npc_amberleaf_scamp : public ScriptedAI
         {
             me->GetMotionMaster()->MoveRandom(10.0f);
 
-            _scheduler.Schedule(10s, [this](TaskContext const& /*task*/)
+            _scheduler.Schedule(10s, [this](TaskContext /*task*/)
             {
                 if (!me->IsInCombat())
                     me->GetMotionMaster()->MoveTargetedHome();
@@ -955,15 +905,15 @@ struct npc_aysa_cloudsinger_summon : public ScriptedAI
 
         Talk(SAY_GO_CAVE, summoner);
 
-        _scheduler.Schedule(3s, [this](TaskContext& task)
+        _scheduler.Schedule(3s, [this](TaskContext task)
         {
             me->GetMotionMaster()->MoveJump(EVENT_JUMP, aysaJumpPos[0], 12.0f, {}, 5.0f);
 
-            task.Schedule(1700ms, [this](TaskContext& task)
+            task.Schedule(1700ms, [this](TaskContext task)
             {
                 me->GetMotionMaster()->MoveJump(EVENT_JUMP, aysaJumpPos[1], 12.0f, {}, 5.0f);
 
-                task.Schedule(2s, [this](TaskContext const& /*task*/)
+                task.Schedule(2s, [this](TaskContext /*task*/)
                 {
                     me->GetMotionMaster()->MoveJump(POINT_JUMP, aysaJumpPos[2], 12.0f, {}, 5.0f);
                 });
@@ -1130,35 +1080,35 @@ struct npc_master_li_fei_summon : public ScriptedAI
 
         Seconds delay = 23s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             FaceToPlayer();
         });
 
         delay += 2s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             Talk(SAY_TEXT_0);
         });
 
         delay += 10s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             Talk(SAY_TEXT_1);
         });
 
         delay += 12s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             Talk(SAY_TEXT_2);
         });
 
         delay += 11s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             FaceToPlayer();
             Talk(SAY_TEXT_3);
@@ -1166,28 +1116,28 @@ struct npc_master_li_fei_summon : public ScriptedAI
 
         delay += 11s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             Talk(SAY_TEXT_4);
         });
 
         delay += 9s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             FaceToPlayer();
         });
 
         delay += 2s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             Talk(SAY_TEXT_5);
         });
 
         delay += 6s;
 
-        _scheduler.Schedule(delay, [this](TaskContext const&)
+        _scheduler.Schedule(delay, [this](TaskContext)
         {
             Creature* aysa = me->FindNearestCreatureWithOptions(40.0f, { .StringId = "npc_aysa_quest_29414" });
 
@@ -1542,135 +1492,6 @@ class spell_flying_shadow_kick : public SpellScript
         OnEffectHitTarget += SpellEffectFn(spell_flying_shadow_kick::HandleHitTarget, EFFECT_1, SPELL_EFFECT_SCRIPT_EFFECT);
     }
 };
-
-struct CartData
-{
-    uint32 Entry = 0;
-    uint32 PathId = 0;
-    Optional<uint8> EjectNodeId;
-    Optional<uint32> CreditNPC;
-    Optional<uint32> QuestId;
-    Optional<uint32> YakNPC;
-};
-
-static constexpr CartData CartDataTable[] =
-{
-    // Carts
-    {
-        .Entry = Creatures::CartVehicleSingingPools,
-        .PathId = Paths::CartSingingPools,
-        .EjectNodeId = Paths::NodeCartRemovePassenger,
-        .CreditNPC = Creatures::CartSingingPools,
-        .QuestId = Quests::TheSourceOfLivelihood,
-    },
-    {
-        .Entry = Creatures::CartVehicleFarmstead,
-        .PathId = Paths::CartFarmstead,
-        .EjectNodeId = Paths::NodeCartRemovePassenger,
-        .CreditNPC = Creatures::CartFarmstead,
-        .QuestId = Quests::TheSpiritAndBodyOfShenzinsu,
-    },
-    {
-        .Entry = Creatures::CartVehicleForest,
-        .PathId = Paths::CartForest,
-        .EjectNodeId = Paths::NodeForestCartRemovePassenger,
-        .CreditNPC = Creatures::CartForest,
-        .QuestId = Quests::NewAllies,
-    }
-};
-
-static CartData GetCartData(uint32 entry)
-{
-    for (CartData const& data : CartDataTable)
-        if (data.Entry == entry)
-            return data;
-
-    return {};
-}
-
-// 57208 - Delivery Cart (Singing Pools)
-// 59496 - Delivery Cart (Farmstead)
-// 57740 - Delivery Cart (Forbidden Forest)
-struct npc_delivery_cart : public ScriptedAI
-{
-    npc_delivery_cart(Creature* creature) : ScriptedAI(creature), _data(GetCartData(creature->GetEntry())) { }
-
-    void Reset() override
-    {
-        _events.Reset();
-    }
-
-    void PassengerBoarded(Unit* passenger, int8 /*seat*/, bool apply) override
-    {
-        if (!apply)
-            return;
-
-        Player* player = passenger->ToPlayer();
-        if (!player)
-            return;
-
-        me->CastSpell(player, Spells::ForceVehicleRide);
-
-        _events.ScheduleEvent(Events::YakCartPathStart, 1800ms);
-        _events.ScheduleEvent(Events::YakCartRopes, 1s);
-
-        if (_data.QuestId && player->hasQuest(*_data.QuestId) && _data.CreditNPC)
-            player->KilledMonsterCredit(*_data.CreditNPC, player->GetGUID());
-    }
-
-    void WaypointReached(uint32 nodeId, uint32 /*pathId*/) override
-    {
-        if (_data.EjectNodeId && nodeId == *_data.EjectNodeId)
-            me->CastSpell(me, Spells::EjectPassengers);
-    }
-
-    void WaypointPathEnded(uint32 /*nodeId*/, uint32 /*pathId*/) override
-    {
-        me->DespawnOrUnsummon(1s);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        _events.Update(diff);
-
-        while (uint32 eventId = _events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case Events::YakCartRopes:
-                    me->CastSpell(me, Spells::OxCartRopeLeft);
-                    break;
-                case Events::YakCartPathStart:
-                    me->GetMotionMaster()->MovePath(_data.PathId, false);
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
-
-private:
-    EventMap _events;
-    CartData _data;
-};
-// Quest 29664 - The Challenger's Fires
-struct quest_the_challengers_fires : public QuestScript
-{
-public:
-    quest_the_challengers_fires() : QuestScript("quest_the_challengers_fires") { }
-
-    void OnQuestObjectiveChange(Player* player, Quest const* /*quest*/, QuestObjective const& objective, int32 /*oldAmount*/, int32 /*newAmount*/) override
-    {
-        if (objective.ID == QuestObjectives::ChallengerTorchLit)
-            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis19);
-        else if (objective.ID == QuestObjectives::RedBrazierLit)
-            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis16);
-        else if (objective.ID == QuestObjectives::BlueBrazierLit)
-            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis17);
-        else if (objective.ID == QuestObjectives::VioletBrazierLit)
-            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis18);
-    }
-};
 }
 
 namespace Scripts::WanderingIsle::Quest_29422
@@ -1817,9 +1638,6 @@ void AddSC_zone_the_wandering_isle()
     RegisterCreatureAI(npc_li_fei_combat);
     RegisterSpellScript(spell_feet_of_fury);
     RegisterSpellScript(spell_flying_shadow_kick);
-
-    RegisterCreatureAI(npc_delivery_cart);
-    new quest_the_challengers_fires();
 
     using namespace Scripts::WanderingIsle::Quest_29422;
     new quest_29422_huo_the_spirit_of_fire();
