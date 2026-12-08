@@ -1,4 +1,3 @@
-#if 0 // TEMPORARILY EXCLUDED (legacy non-ported; re-enable in follow-up task)
 /* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -46,6 +45,11 @@ enum eEvents
     EVENT_MANA_CHECK                = 3,
 };
 
+enum CuratorEvents
+{
+    CURATOR_EVENT_STATIC_CHARGE     = 1,
+};
+
 //114247
 class boss_the_curator : public CreatureScript
 {
@@ -54,7 +58,7 @@ public:
 
     struct boss_the_curatorAI : public BossAI
     {
-        boss_the_curatorAI(Creature* creature) : BossAI(creature, DATA_CURATOR)
+        boss_the_curatorAI(Creature* creature) : BossAI(creature, DATA_THE_CURATOR_RTK)
         {
             me->GetMotionMaster()->MovePath(me->GetEntry() * 100, true);
         }
@@ -69,10 +73,10 @@ public:
             me->SetPower(POWER_MANA, me->GetMaxPower(POWER_MANA));
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
             DoCast(me, SPELL_COSMETIC_MANA_DRAIN, true);
             DefaultEvent();
 
@@ -85,47 +89,58 @@ public:
             events.RescheduleEvent(EVENT_POWER_DISCHARGE, 13000ms);
         }
 
+        bool CheckHomeDistToEvade(uint32 /*diff*/, float dist, float x, float y, float z)
+        {
+            if (!me->IsInCombat())
+                return false;
+
+            if (me->GetDistance(x, y, z) > dist)
+            {
+                EnterEvadeMode(EvadeReason::Other);
+                return true;
+            }
+
+            return false;
+        }
+
         void JustDied(Unit* /*killer*/) override
         {
             Talk(SAY_DEATH);
             _JustDied();
-            
+
             Map::PlayerList const& players = me->GetMap()->GetPlayers();
-            if (!players.isEmpty())
+            for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
             {
-                for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-                {
-                    if (Player* pPlayer = itr->getSource())
-                        pPlayer->CastSpell(pPlayer, 232563);
-                }
+                if (Player* pPlayer = itr->GetSource())
+                    pPlayer->CastSpell(pPlayer, 232563);
             }
-            
+
             if (Creature* mediv = me->FindNearestCreature(115491, 300.0f, true))
             {
-                mediv->AddDelayedEvent(5000, [mediv] () -> void
+                mediv->m_Events.AddEventAtOffset([mediv]() -> void
                 {
                     mediv->AI()->Talk(0);
                     mediv->RemoveAura(229485);
-                });
-                
-                mediv->AddDelayedEvent(15000, [mediv] () -> void
+                }, 5000ms);
+
+                mediv->m_Events.AddEventAtOffset([mediv]() -> void
                 {
                     mediv->AI()->Talk(1);
-                    mediv->DespawnOrUnsummon(9000);
-                });
+                    mediv->DespawnOrUnsummon(9000ms);
+                }, 15000ms);
             }
             if (Creature* golem = me->FindNearestCreature(114462, 300.0f, true))
             {
-                golem->AddDelayedEvent(9000, [golem] () -> void
+                golem->m_Events.AddEventAtOffset([golem]() -> void
                 {
                     golem->RemoveAura(229606);
-                });
-                
-                golem->AddDelayedEvent(11000, [golem] () -> void
+                }, 9000ms);
+
+                golem->m_Events.AddEventAtOffset([golem]() -> void
                 {
                     golem->AI()->Talk(0);
-                    golem->DespawnOrUnsummon(11000);
-                });
+                    golem->DespawnOrUnsummon(11000ms);
+                }, 11000ms);
             }
         }
 
@@ -137,9 +152,6 @@ public:
             events.Update(diff);
 
             if (CheckHomeDistToEvade(diff, 64.0f, -11096.19f, -1850.77f, 165.76f))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 4.0f, -11096.19f, -1850.77f, 165.76f, true))
                 return;
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
@@ -163,7 +175,7 @@ public:
                             phaseRegenMana = true;
                             events.CancelEvent(EVENT_SUM_VOLATILE_ENERGY);
                             events.CancelEvent(EVENT_POWER_DISCHARGE);
-                            me->StopAttack();
+                            me->AttackStop();
                             me->RemoveAurasDueToSpell(SPELL_COSMETIC_MANA_DRAIN);
                             DoCast(me, SPELL_EVOCATION, true);
                             Talk(SAY_EVOCATION);
@@ -210,11 +222,10 @@ public:
             events.Reset();
         }
 
-        void IsSummonedBy(Unit* summoner) override
-        //47:50
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(me, SPELL_VOLATILE_ENERGY_PASSIVE, true);
-            events.RescheduleEvent(EVENT_1, 7000ms); //47:57
+            events.RescheduleEvent(CURATOR_EVENT_STATIC_CHARGE, 7000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -225,9 +236,9 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_1:
+                    case CURATOR_EVENT_STATIC_CHARGE:
                         DoCast(me, SPELL_STATIC_CHARGE, true);
-                        events.RescheduleEvent(EVENT_1, 12000ms);
+                        events.RescheduleEvent(CURATOR_EVENT_STATIC_CHARGE, 12000ms);
                         break;
                 }
             }
@@ -271,29 +282,9 @@ class spell_curator_arc_lightning : public SpellScriptLoader
         }
 };
 
-//50
-class eventobject_karazhan_library : public EventObjectScript
-{
-public:
-    eventobject_karazhan_library() : EventObjectScript("eventobject_karazhan_library")
-    {}
-
-    bool IsTriggerMeets(Player* player, EventObject* eo) override
-    {
-        if (InstanceScript* instance = eo->GetInstanceScript())
-            if (instance->GetBossState(DATA_CURATOR) == DONE)
-                return true;
-
-        return false;
-    }
-};
-
 void AddSC_boss_the_curator()
 {
     new boss_the_curator();
     new npc_curator_volatile_energy();
     new spell_curator_arc_lightning();
-    new eventobject_karazhan_library();
 }
-
-#endif // TEMPORARILY EXCLUDED
