@@ -55,6 +55,8 @@ struct SpellValue;
 enum Difficulty : int16;
 enum class ItemContext : uint8;
 
+using SpellEffectValue = double;
+
 #define SPELL_EFFECT_ANY ((uint16)-1)
 #define SPELL_AURA_ANY ((uint16)-1)
 
@@ -164,7 +166,10 @@ protected:
 
             static Ret Invoke(BaseClass& script, Args... args, StorageType callImpl)
             {
-                return std::invoke(reinterpret_cast<Impl const*>(callImpl.data())->Func, static_cast<ScriptClass&>(script), args...);
+                if constexpr (std::is_member_function_pointer_v<ScriptFunc>)
+                    return (static_cast<ScriptClass&>(script).*reinterpret_cast<Impl const*>(callImpl.data())->Func)(args...);
+                else
+                    return reinterpret_cast<Impl const*>(callImpl.data())->Func(static_cast<ScriptClass&>(script), args...);
             }
 
             ScriptFunc Func;
@@ -778,7 +783,7 @@ public:
     #define SpellHitFn(F) HitHandler(&F)
 
     // example: OnCalcCritChance += SpellOnCalcCritChanceFn(class::function);
-    // where function is: void function(Unit* victim, float& critChance)
+    // where function is: void function(Unit const* victim, float& critChance)
     HookList<OnCalcCritChanceHandler> OnCalcCritChance;
     #define SpellOnCalcCritChanceFn(F) OnCalcCritChanceHandler(&F)
 
@@ -940,8 +945,9 @@ public:
 
     // method available only in EffectHandler method
     SpellEffectInfo const& GetEffectInfo() const;
-    int32 GetEffectValue() const;
-    void SetEffectValue(int32 value);
+    int32 GetEffectValueAsInt() const;
+    SpellEffectValue GetEffectValue() const;
+    void SetEffectValue(SpellEffectValue value);
     float GetEffectVariance() const;
     void SetEffectVariance(float variance);
 
@@ -1191,7 +1197,7 @@ public:
     class EffectCalcAmountHandler final : public EffectBase
     {
     public:
-        using ScriptFuncInvoker = AuraScript::ScriptFuncInvoker<void, AuraEffect const*, int32&, bool&>;
+        using ScriptFuncInvoker = AuraScript::ScriptFuncInvoker<void, AuraEffect const*, SpellEffectValue&, bool&>;
 
         template<typename ScriptFunc>
         explicit EffectCalcAmountHandler(ScriptFunc handler, uint8 effIndex, uint16 auraType)
@@ -1203,17 +1209,17 @@ public:
             static_assert(ScriptFuncInvoker::Alignment >= alignof(ScriptFunc));
 
             if constexpr (std::is_member_function_pointer_v<ScriptFunc>)
-                static_assert(std::is_invocable_r_v<void, ScriptFunc, ScriptClass&, AuraEffect const*, int32&, bool&>,
-                    R""(EffectCalcAmountHandler signature must be "void CalcAmount(AuraEffect const* aurEff, int32& amount, bool& canBeRecalculated)")"");
+                static_assert(std::is_invocable_r_v<void, ScriptFunc, ScriptClass&, AuraEffect const*, SpellEffectValue&, bool&>,
+                    R""(EffectCalcAmountHandler signature must be "void CalcAmount(AuraEffect const* aurEff, SpellEffectValue& amount, bool& canBeRecalculated)")"");
             else
-                static_assert(std::is_invocable_r_v<void, ScriptFunc, ScriptClass&, AuraEffect const*, int32&, bool&>,
-                    R""(EffectCalcAmountHandler signature must be "static void CalcAmount(your_script_class& script, AuraEffect const* aurEff, int32& amount, bool& canBeRecalculated)")"");
+                static_assert(std::is_invocable_r_v<void, ScriptFunc, ScriptClass&, AuraEffect const*, SpellEffectValue&, bool&>,
+                    R""(EffectCalcAmountHandler signature must be "static void CalcAmount(your_script_class& script, AuraEffect const* aurEff, SpellEffectValue& amount, bool& canBeRecalculated)")"");
 
             new (_invoker.ImplStorage.data()) ScriptFuncInvoker::Impl<ScriptFunc>{ .Func = handler };
             _invoker.Thunk = &ScriptFuncInvoker::Impl<ScriptFunc>::Invoke;
         }
 
-        void Call(AuraScript* auraScript, AuraEffect const* aurEff, int32& amount, bool& canBeRecalculated) const
+        void Call(AuraScript* auraScript, AuraEffect const* aurEff, SpellEffectValue& amount, bool& canBeRecalculated) const
         {
             return _invoker.Thunk(*auraScript, aurEff, amount, canBeRecalculated, _invoker.ImplStorage);
         }
@@ -1706,7 +1712,7 @@ public:
 
     // executed when aura effect calculates amount
     // example: DoEffectCalcAmount += AuraEffectCalcAmounFn(class::function, EffectIndexSpecifier, EffectAuraNameSpecifier);
-    // where function is: void function(AuraEffect* aurEff, int32& amount, bool& canBeRecalculated);
+    // where function is: void function(AuraEffect const* aurEff, SpellEffectValue& amount, bool& canBeRecalculated);
     HookList<EffectCalcAmountHandler> DoEffectCalcAmount;
     #define AuraEffectCalcAmountFn(F, I, N) EffectCalcAmountHandler(&F, I, N)
 
@@ -1724,7 +1730,7 @@ public:
 
     // executed when aura effect calculates crit chance for dots and hots
     // example: DoEffectCalcCritChance += AuraEffectCalcCritChanceFn(class::function, EffectIndexSpecifier, EffectAuraNameSpecifier);
-    // where function is: void function(AuraEffect const* aurEff, Unit* victim, float& critChance);
+    // where function is: void function(AuraEffect const* aurEff, Unit const* victim, float& critChance);
     HookList<EffectCalcCritChanceHandler> DoEffectCalcCritChance;
     #define AuraEffectCalcCritChanceFn(F, I, N) EffectCalcCritChanceHandler(&F, I, N)
 

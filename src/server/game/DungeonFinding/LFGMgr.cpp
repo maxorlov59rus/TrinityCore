@@ -1386,7 +1386,7 @@ void LFGMgr::TeleportPlayer(Player* player, bool out, bool fromOpcode /*= false*
         error = LFG_TELEPORT_RESULT_DEAD;
     else if (player->IsFalling() || player->HasUnitState(UNIT_STATE_JUMPING))
         error = LFG_TELEPORT_RESULT_FALLING;
-    else if (player->IsMirrorTimerActive(FATIGUE_TIMER))
+    else if (player->IsMirrorTimerActive(MIRROR_TIMER_FATIGUE))
         error = LFG_TELEPORT_RESULT_EXHAUSTION;
     else if (player->GetVehicle())
         error = LFG_TELEPORT_RESULT_ON_TRANSPORT;
@@ -1457,7 +1457,7 @@ void LFGMgr::OnDungeonEncounterDone(ObjectGuid gguid, std::span<uint32 const> du
     uint32 gDungeonId = GetDungeon(gguid);
     LFGDungeonData const* dungeonDone = GetLFGDungeon(gDungeonId);
     // LFGDungeons can point to a DungeonEncounter from any difficulty so we need this kind of lenient check
-    if (!advstd::ranges::contains(dungeonEncounters, dungeonDone->finalDungeonEncounterId))
+    if (!std::ranges::contains(dungeonEncounters, dungeonDone->finalDungeonEncounterId))
         return;
 
     FinishDungeon(gguid, gDungeonId, currMap);

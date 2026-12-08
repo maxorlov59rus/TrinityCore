@@ -28,6 +28,7 @@
 #include "Player.h"
 #include "StringConvert.h"
 #include "UpdateData.h"
+#include "WorldPacket.h"
 #include <sstream>
 
 Corpse::Corpse(CorpseType type) : WorldObject(type != CORPSE_BONES), m_type(type)
@@ -87,8 +88,6 @@ bool Corpse::Create(ObjectGuid::LowType guidlow, Player* owner)
     SetObjectScale(1.0f);
     SetOwnerGUID(owner->GetGUID());
 
-    _cellCoord = Trinity::ComputeCellCoord(GetPositionX(), GetPositionY());
-
     PhasingHandler::InheritPhaseShift(this, owner);
 
     return true;
@@ -109,8 +108,8 @@ void Corpse::SaveToDB()
     DeleteFromDB(trans);
 
     std::ostringstream items;
-    for (size_t index = 0; index < m_corpseData->Items.size(); ++index)
-        items << m_corpseData->Items[index] << ' ';
+    for (uint32 itemSlot = 0; itemSlot < m_corpseData->Items.size(); ++itemSlot)
+        items << GetItem(itemSlot) << ' ';
 
     uint16 index = 0;
     CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CORPSE);
@@ -120,13 +119,13 @@ void Corpse::SaveToDB()
     stmt->setFloat (index++, GetPositionZ());                                         // posZ
     stmt->setFloat (index++, GetOrientation());                                       // orientation
     stmt->setUInt16(index++, GetMapId());                                             // mapId
-    stmt->setUInt32(index++, m_corpseData->DisplayID);                                // displayId
-    stmt->setString(index++, items.str());                                            // itemCache
-    stmt->setUInt8 (index++, m_corpseData->RaceID);                                   // race
-    stmt->setUInt8 (index++, m_corpseData->Class);                                    // class
-    stmt->setUInt8 (index++, m_corpseData->Sex);                                      // gender
-    stmt->setUInt8 (index++, m_corpseData->Flags);                                    // flags
-    stmt->setUInt8 (index++, m_corpseData->DynamicFlags);                             // dynFlags
+    stmt->setUInt32(index++, GetDisplayId());                                         // displayId
+    stmt->setString(index++, std::move(items).str());                                 // itemCache
+    stmt->setUInt8 (index++, GetRace());                                              // race
+    stmt->setUInt8 (index++, GetClass());                                             // class
+    stmt->setUInt8 (index++, GetSex());                                               // gender
+    stmt->setUInt8 (index++, GetCorpseFlags());                                       // flags
+    stmt->setUInt8 (index++, GetCorpseDynamicFlags());                                // dynFlags
     stmt->setUInt32(index++, uint32(m_time));                                         // time
     stmt->setUInt8 (index++, GetType());                                              // corpseType
     stmt->setUInt32(index++, GetInstanceId());                                        // instanceId
@@ -202,7 +201,7 @@ bool Corpse::LoadCorpseFromDB(ObjectGuid::LowType guid, Field* fields)
     SetRace(fields[7].GetUInt8());
     SetClass(fields[8].GetUInt8());
     SetSex(fields[9].GetUInt8());
-    ReplaceAllFlags(fields[10].GetUInt8());
+    ReplaceAllCorpseFlags(CorpseFlags(fields[10].GetUInt8()));
     ReplaceAllCorpseDynamicFlags(CorpseDynFlags(fields[11].GetUInt8()));
     SetOwnerGUID(ObjectGuid::Create<HighGuid::Player>(fields[15].GetUInt64()));
     SetFactionTemplate(sChrRacesStore.AssertEntry(m_corpseData->RaceID)->FactionID);
@@ -223,7 +222,6 @@ bool Corpse::LoadCorpseFromDB(ObjectGuid::LowType guid, Field* fields)
         return false;
     }
 
-    _cellCoord = Trinity::ComputeCellCoord(GetPositionX(), GetPositionY());
     return true;
 }
 
@@ -257,7 +255,7 @@ void Corpse::BuildValuesUpdate(UF::UpdateFieldFlag flags, ByteBuffer& data, Play
 }
 
 void Corpse::BuildValuesUpdateForPlayerWithMask(UpdateData* data, UF::ObjectData::Mask const& requestedObjectMask,
-    UF::CorpseData::Mask const& requestedCorpseMask, Player const* target) const
+    UF::CorpseData::Mask const& requestedCorpseMask, Player const* target, bool ignoreNestedChangesMask) const
 {
     UF::UpdateFieldFlag flags = GetUpdateFieldFlagsFor(target);
     UpdateMask<NUM_CLIENT_OBJECT_TYPES> valuesMask;
@@ -274,10 +272,10 @@ void Corpse::BuildValuesUpdateForPlayerWithMask(UpdateData* data, UF::ObjectData
     buffer << uint32(valuesMask.GetBlock(0));
 
     if (valuesMask[TYPEID_OBJECT])
-        m_objectData->WriteUpdate(requestedObjectMask, buffer, target, this, true);
+        m_objectData->WriteUpdate(requestedObjectMask, buffer, target, this, ignoreNestedChangesMask);
 
     if (valuesMask[TYPEID_CORPSE])
-        m_corpseData->WriteUpdate(requestedCorpseMask, buffer, target, this, true);
+        m_corpseData->WriteUpdate(requestedCorpseMask, buffer, target, this, ignoreNestedChangesMask);
 
     buffer.put<uint32>(sizePos, buffer.wpos() - sizePos - 4);
 
@@ -289,7 +287,7 @@ void Corpse::ValuesUpdateForPlayerWithMaskSender::operator()(Player const* playe
     UpdateData udata(Owner->GetMapId());
     WorldPacket packet;
 
-    Owner->BuildValuesUpdateForPlayerWithMask(&udata, ObjectMask.GetChangesMask(), CorpseMask.GetChangesMask(), player);
+    Owner->BuildValuesUpdateForPlayerWithMask(&udata, ObjectMask.GetChangesMask(), CorpseMask.GetChangesMask(), player, IgnoreNestedChangesMask);
 
     udata.BuildPacket(&packet);
     player->SendDirectMessage(&packet);
