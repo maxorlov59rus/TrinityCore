@@ -1,20 +1,34 @@
--- Evacuate the Merchant Square 14098: knock summons land on the door's trigger, the Rampaging Worgen gets a script
--- 68087 (Frightened Citizen 34981), 68070 (Frightened Citizen 35836 + trigger 80281) and 80281 (Rampaging Worgen 35660)
--- target TARGET_DEST_NEARBY_ENTRY: give them the door's Generic Trigger LAB - Multiphase 35374 inside the house
-DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=13 AND `SourceEntry` IN (68087,68070,80281);
-INSERT INTO `conditions` (`SourceTypeOrReferenceId`,`SourceGroup`,`SourceEntry`,`SourceId`,`ElseGroup`,`ConditionTypeOrReference`,`ConditionTarget`,`ConditionValue1`,`ConditionValue2`,`ConditionValue3`,`NegativeCondition`,`ErrorType`,`ErrorTextId`,`ScriptName`,`Comment`) VALUES
-(13,1,68087,0,0,31,0,3,35374,0,0,0,0,'','Summon Frightened Citizen - Target Generic Trigger LAB - Multiphase'),
-(13,3,68070,0,0,31,0,3,35374,0,0,0,0,'','Summon Frightened Citizen and Worgen - Target Generic Trigger LAB - Multiphase'),
-(13,1,80281,0,0,31,0,3,35374,0,0,0,0,'','Summon Rampaging Worgen - Target Generic Trigger LAB - Multiphase');
+-- Mighty Caravan Brutosaur (mount 1039, spell 264058) still stores creature 305 (White Stallion)
+-- in its mount effect. That creature has no vehicle, so Collector Unta and Merchant Maku are never installed.
+-- Vehicle 6372 belongs to the ceremonial brutosaur (146032), the only vehicle on this mount's model.
+-- 9001039 is never spawned. It only supplies that VehicleId to the player's mount kit.
+-- Seat 0 is the ceremonial driver bone. The howdah passengers are seats 1 and 2.
 
--- Rampaging Worgen 35660: C++ script instead of SmartAI, created immune to PC and NPC (unit_flags 33536)
-UPDATE `creature_template` SET `AIName`='', `ScriptName`='npc_rampaging_worgen_evacuation', `unit_flags`=`unit_flags`|0x300 WHERE `entry`=35660;
-DELETE FROM `smart_scripts` WHERE `entryorguid`=35660 AND `source_type`=0;
+DROP TABLE IF EXISTS `mount_vehicle`;
+CREATE TABLE `mount_vehicle` (
+  `MountId` int unsigned NOT NULL COMMENT 'Mount.db2 ID',
+  `VehicleCreatureId` int unsigned NOT NULL COMMENT 'creature_template.entry whose VehicleId the mount should use',
+  PRIMARY KEY (`MountId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Mounts whose spell EffectMiscValue creature is not the vehicle';
 
--- Frightened Citizen 35836 cowers with its line
-UPDATE `creature_text` SET `Emote`=430 WHERE `CreatureID`=35836 AND `GroupID`=0;
+DELETE FROM `creature_template_model` WHERE `CreatureID` = 9001039;
+DELETE FROM `vehicle_template_accessory` WHERE `entry` = 9001039;
+DELETE FROM `npc_spellclick_spells` WHERE `npc_entry` = 9001039;
+DELETE FROM `creature_template` WHERE `entry` = 9001039;
 
--- Frightened Citizen 34981: missing line
-DELETE FROM `creature_text` WHERE `CreatureID`=34981 AND `GroupID`=0 AND `ID`=7;
-INSERT INTO `creature_text` (`CreatureID`,`GroupID`,`ID`,`Text`,`Type`,`Language`,`Probability`,`Emote`,`Duration`,`Sound`,`SoundPlayType`,`BroadcastTextId`,`TextRange`,`comment`) VALUES
-(34981,0,7,'Thank you!',12,0,100,1,0,0,0,35230,0,'Frightened Citizen to Player');
+INSERT INTO `creature_template` (`entry`, `name`, `subname`, `faction`, `npcflag`, `unit_class`, `VehicleId`, `VerifiedBuild`)
+SELECT 9001039, 'Mighty Caravan Brutosaur', 'Mount Vehicle', 35, 0, 1, `VehicleId`, 69933
+FROM `creature_template` WHERE `entry` = 146032;
+
+INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`, `VerifiedBuild`) VALUES
+(9001039, 0, 83632, 1, 1, 69933);
+
+INSERT INTO `npc_spellclick_spells` (`npc_entry`, `spell_id`, `cast_flags`, `user_type`) VALUES
+(9001039, 46598, 1, 0);
+
+INSERT INTO `vehicle_template_accessory` (`entry`, `accessory_entry`, `seat_id`, `minion`, `description`, `summontype`, `summontimer`, `RideSpellID`) VALUES
+(9001039, 142666, 1, 1, 'Mighty Caravan Brutosaur - Collector Unta', 6, 30000, NULL),
+(9001039, 142668, 2, 1, 'Mighty Caravan Brutosaur - Merchant Maku', 6, 30000, NULL);
+
+INSERT INTO `mount_vehicle` (`MountId`, `VehicleCreatureId`) VALUES
+(1039, 9001039);
