@@ -166,20 +166,20 @@ const Position relicPos[3] =
 #define FATHUUL_PACT "Master! Grantme strenght!"
 #define ZAX_PACT "He...will yet...claim you..."
 
-struct checkSpec : public std::unary_function<Unit*, bool>
+struct checkSpec
 {
 	checkSpec() {}
 
 	bool operator() (const Unit* pTarget)
 	{
 		Player* player = const_cast<Player*>(pTarget->ToPlayer());
-		uint32 specialization = player->GetSpecializationId();
-		return ((player->GetClass() == CLASS_DRUID && specialization == TALENT_SPEC_DRUID_BEAR)
-			|| (player->GetClass() == CLASS_WARRIOR && specialization == TALENT_SPEC_WARRIOR_PROTECTION)
-			|| (player->GetClass() == CLASS_PALADIN && specialization == TALENT_SPEC_PALADIN_PROTECTION)
-			|| (player->GetClass() == CLASS_DEATH_KNIGHT && specialization == TALENT_SPEC_DEATHKNIGHT_BLOOD)
-			|| (player->GetClass() == CLASS_DEMON_HUNTER && specialization == TALENT_SPEC_DEMON_HUNTER_VENGEANCE)
-			|| (player->GetClass() == CLASS_MONK && specialization == TALENT_SPEC_MONK_BREWMASTER));
+		uint32 specialization = uint32(player->GetPrimarySpecialization());
+		return ((player->GetClass() == CLASS_DRUID && specialization == uint32(ChrSpecialization::DruidGuardian))
+			|| (player->GetClass() == CLASS_WARRIOR && specialization == uint32(ChrSpecialization::WarriorProtection))
+			|| (player->GetClass() == CLASS_PALADIN && specialization == uint32(ChrSpecialization::PaladinProtection))
+			|| (player->GetClass() == CLASS_DEATH_KNIGHT && specialization == uint32(ChrSpecialization::DeathKnightBlood))
+			|| (player->GetClass() == CLASS_DEMON_HUNTER && specialization == uint32(ChrSpecialization::DemonHunterVengeance))
+			|| (player->GetClass() == CLASS_MONK && specialization == uint32(ChrSpecialization::MonkBrewmaster)));
 	}
 };
 
@@ -244,13 +244,13 @@ public:
 			}
 		}
 
-		void DamageTaken(Unit* at, uint32& damage) override
+		void DamageTaken(Unit* at, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
 		{
 			if (at->HasAura(SPELL_CUSTODY_OF_THE_DEEP))
 			{
 				int32 damageToRune = damage / 0.75f;
 				if (Creature* rune = GetOceanRune())
-					me->DealDamage(rune, damageToRune);
+					Unit::DealDamage(me, rune, damageToRune);
 			}
 
 			if (me->HealthBelowPct(75) && !firstRelic)
@@ -375,7 +375,7 @@ public:
 		{
 			if (Creature* fathuul = GetFathuul())
 				if(fathuul->HasAura(42716))
-					me->Kill(me);
+					Unit::Kill(me, me);
 		}
 
 
@@ -405,7 +405,7 @@ public:
 
 		void EnterEvadeMode(EvadeReason why) override
 		{
-			_DespawnAtEvade(15);
+			_DespawnAtEvade(Seconds(15));
 		}
 
 		void JustSummoned(Creature* summon) override
@@ -415,7 +415,7 @@ public:
 			switch (summon->GetEntry())
 			{
 			case NPC_VISAGE_FROM_BEYOND:
-				summon->SetInCombatWithZone();
+				summon->AI()->DoZoneInCombat();
 				break;
 			}
 		}
@@ -429,11 +429,11 @@ public:
 		{
 			instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 			if (Creature* fathuul = GetFathuul())
-				fathuul->SetInCombatWithZone();
+				fathuul->AI()->DoZoneInCombat();
 			SelectSoundAndText(me, 1);
-			events.ScheduleEvent(EVENT_APHOTIC_BLAST, TIMER_APHOTIC_BLAST);
-			events.ScheduleEvent(EVENT_CEREBRAL_ASSAULT, TIMER_CEREBRAL_ASSAULT);
-			events.ScheduleEvent(EVENT_DARK_HERALD, TIMER_DARK_HERALD);
+			events.ScheduleEvent(EVENT_APHOTIC_BLAST, Milliseconds(TIMER_APHOTIC_BLAST));
+			events.ScheduleEvent(EVENT_CEREBRAL_ASSAULT, Milliseconds(TIMER_CEREBRAL_ASSAULT));
+			events.ScheduleEvent(EVENT_DARK_HERALD, Milliseconds(TIMER_DARK_HERALD));
 		}
 
 		void UpdateAI(uint32 diff) override
@@ -460,7 +460,7 @@ public:
 						else
 							me->CastSpell(target, SPELL_APHOTIC_BLAST);
 
-					events.ScheduleEvent(EVENT_APHOTIC_BLAST, TIMER_APHOTIC_BLAST);
+					events.ScheduleEvent(EVENT_APHOTIC_BLAST, Milliseconds(TIMER_APHOTIC_BLAST));
 					break;
 				case EVENT_CEREBRAL_ASSAULT:
 				{
@@ -477,7 +477,7 @@ public:
 						me->CastSpell(player, SPELL_CEREBRAL_ASSAULT);
 					}
 
-					events.ScheduleEvent(EVENT_CEREBRAL_ASSAULT, TIMER_CEREBRAL_ASSAULT);
+					events.ScheduleEvent(EVENT_CEREBRAL_ASSAULT, Milliseconds(TIMER_CEREBRAL_ASSAULT));
 					break;
 				}
 				case EVENT_DARK_HERALD:
@@ -495,7 +495,7 @@ public:
 						me->CastSpell(player, SPELL_DARK_HERALD);
 					}
 
-					events.ScheduleEvent(EVENT_DARK_HERALD, TIMER_DARK_HERALD);
+					events.ScheduleEvent(EVENT_DARK_HERALD, Milliseconds(TIMER_DARK_HERALD));
 					break;
 				}
 				case EVENT_SUMMON_VISAGE:
@@ -577,13 +577,13 @@ public:
 			return me->FindNearestCreature(NPC_OCEAN_RUNE, 500.0f, true);
 		}
 
-		void DamageTaken(Unit* at, uint32& damage) override
+		void DamageTaken(Unit* at, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
 		{
 			if (at->HasAura(SPELL_CUSTODY_OF_THE_DEEP))
 			{
 				int32 damageToRune = damage / 0.75f;
 				if (Creature* rune = GetOceanRune())
-					me->DealDamage(rune, damageToRune);
+					Unit::DealDamage(me, rune, damageToRune);
 			}
 
 			if (me->HealthBelowPct(75) && !firstRelic)
@@ -766,7 +766,7 @@ public:
 			DespawnCreature(NPC_VOID_STONE_RELIC);
 			DespawnCreature(NPC_TEMPEST_CALLER_RELIC);
 			DespawnCreature(NPC_TRIDENT_OF_DEEP_OCEAN_RELIC);
-			_DespawnAtEvade(15);
+			_DespawnAtEvade(Seconds(15));
 		}
 
 		void JustDied(Unit*) override
@@ -785,7 +785,7 @@ public:
 			switch (summon->GetEntry())
 			{
 			case NPC_ELDRITCH_ABOMINATION:
-				summon->SetInCombatWithZone();
+				summon->AI()->DoZoneInCombat();
 				break;
 			}
 		}
@@ -795,18 +795,18 @@ public:
 			SpawnRelics();
 			instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 			if (Creature* zax = GetZaxasj())
-				zax->SetInCombatWithZone();
+				zax->AI()->DoZoneInCombat();
 
-			events.ScheduleEvent(EVENT_SHEAR_MIND, TIMER_SHEAR_MIND);
-			events.ScheduleEvent(EVENT_VOID_CRASH, TIMER_VOID_CRASH);
-			events.ScheduleEvent(EVENT_CRUSHING_DOUBT, TIMER_CRUSHING_DOUBT);
+			events.ScheduleEvent(EVENT_SHEAR_MIND, Milliseconds(TIMER_SHEAR_MIND));
+			events.ScheduleEvent(EVENT_VOID_CRASH, Milliseconds(TIMER_VOID_CRASH));
+			events.ScheduleEvent(EVENT_CRUSHING_DOUBT, Milliseconds(TIMER_CRUSHING_DOUBT));
 		}
 
 		void CheckZaxDead()
 		{
 			if (Creature* zax = GetZaxasj())
 				if (CAST_AI(bfa_boss_zaxasj_the_speaker::bfa_boss_zaxasj_the_speaker_AI, zax->AI())->isDead == true)
-					me->Kill(me);
+					Unit::Kill(me, me);
 
 		}
 
@@ -855,7 +855,7 @@ public:
 					SelectSoundAndText(me, 3);
 					if (Unit* target = me->GetVictim())
 						me->CastSpell(target, SPELL_SHEAR_MIND);
-					events.ScheduleEvent(EVENT_SHEAR_MIND, TIMER_SHEAR_MIND);
+					events.ScheduleEvent(EVENT_SHEAR_MIND, Milliseconds(TIMER_SHEAR_MIND));
 					break;
 				case EVENT_VOID_CRASH:
 				{
@@ -870,7 +870,7 @@ public:
 						me->CastSpell(crashTarget, SPELL_VOID_CRASH_BIG);
 					}
 
-					events.ScheduleEvent(EVENT_VOID_CRASH, TIMER_VOID_CRASH);
+					events.ScheduleEvent(EVENT_VOID_CRASH, Milliseconds(TIMER_VOID_CRASH));
 					break;
 				}
 				case EVENT_CRUSHING_DOUBT:
@@ -886,7 +886,7 @@ public:
 							me->CastSpell(player, SPELL_CRUSHING_DOUBT);
 					}
 
-					events.ScheduleEvent(EVENT_CRUSHING_DOUBT, TIMER_CRUSHING_DOUBT);
+					events.ScheduleEvent(EVENT_CRUSHING_DOUBT, Milliseconds(TIMER_CRUSHING_DOUBT));
 					break;
 				}
 				case EVENT_SUMMON_ELDRITCH:
@@ -1139,7 +1139,7 @@ public:
 			events.Reset();
 		}
 
-		void DamageTaken(Unit* a, uint32& damage) override
+		void DamageTaken(Unit* a, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
 		{
 			if (damage >= me->GetHealth() && !canCoalesce)
 			{
@@ -1155,9 +1155,9 @@ public:
 			instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
 
 			if(me->GetMap()->IsHeroic() || me->GetMap()->IsMythic())
-				events.ScheduleEvent(EVENT_KILL, 90 * IN_MILLISECONDS);
+				events.ScheduleEvent(EVENT_KILL, Milliseconds(90 * IN_MILLISECONDS));
 			else
-				events.ScheduleEvent(EVENT_KILL_2, 60 * IN_MILLISECONDS);
+				events.ScheduleEvent(EVENT_KILL_2, Milliseconds(60 * IN_MILLISECONDS));
 			events.ScheduleEvent(EVENT_TERRIFYING_ECHO, 3000ms);
 		}
 
@@ -1193,12 +1193,12 @@ public:
 				case EVENT_KILL:
 				{
 					instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-					me->Kill(me);
+					Unit::Kill(me, me);
 					break;
 				}
 				case EVENT_KILL_2:
 					instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-					me->Kill(me);
+					Unit::Kill(me, me);
 					break;
 				}
 			}
@@ -1267,7 +1267,7 @@ public:
 				{
 				case EVENT_VOID_ESSENCE:
 					me->CastSpell(me, SPELL_VOID_ESSENCE, true);
-					events.ScheduleEvent(EVENT_VOID_ESSENCE, TIMER_VOID_ESSENCE);
+					events.ScheduleEvent(EVENT_VOID_ESSENCE, Milliseconds(TIMER_VOID_ESSENCE));
 					break;
 				}
 			}
@@ -1287,10 +1287,10 @@ public:
 
 		void OnUnitEnter(Unit* unit) override
 		{
-			unit->ApplyMovementForce(at->GetGUID(), at->GetPosition(), -5.0f, 0);
+			unit->ApplyMovementForce(at->GetGUID(), at->GetPosition(), -5.0f, static_cast<MovementForceType>(0));
 		}
 
-		void OnUnitExit(Unit* unit) override
+		void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
 		{
 			unit->RemoveMovementForce(at->GetGUID());
 		}
@@ -1378,7 +1378,7 @@ public:
 					if (validtarget)
 						me->CastSpell(validtarget, SPELL_STORM_ESSENCE);
 
-					events.ScheduleEvent(EVENT_STORM_ESSENCE, TIMER_STORM_ESSENCE);
+					events.ScheduleEvent(EVENT_STORM_ESSENCE, Milliseconds(TIMER_STORM_ESSENCE));
 					break;
 				}
 				}
@@ -1482,7 +1482,7 @@ public:
 					events.ScheduleEvent(EVENT_OCEANIC_ESSENCE, 6000ms);
 				}
 				
-				events.ScheduleEvent(EVENT_CUSTODY_OF_THE_DEEP, 20 * IN_MILLISECONDS);
+				events.ScheduleEvent(EVENT_CUSTODY_OF_THE_DEEP, Milliseconds(20 * IN_MILLISECONDS));
 				if (Creature* ocean = me->SummonCreature(NPC_OCEAN_RUNE, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), TEMPSUMMON_MANUAL_DESPAWN))
 				{
 					me->CastSpell(ocean, SPELL_CUSTODY_OF_THE_DEEP_AT, true);
@@ -1528,7 +1528,7 @@ public:
 					Position spawnPos;
 					spawnPos = me->GetRandomNearPosition(30.0f);
 					me->CastSpell(spawnPos, SPELL_OCEANIC_ESSENCE_MISSILE, true);
-					events.ScheduleEvent(EVENT_OCEANIC_ESSENCE, TIMER_OCEANIC_ESSENCE);
+					events.ScheduleEvent(EVENT_OCEANIC_ESSENCE, Milliseconds(TIMER_OCEANIC_ESSENCE));
 					break;
 				}
 				case EVENT_CUSTODY_OF_THE_DEEP:
