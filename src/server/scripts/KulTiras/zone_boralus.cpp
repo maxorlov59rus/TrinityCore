@@ -847,6 +847,12 @@ class spell_boralus_teleport_to_tol_dagor : public AuraScript
     }
 };
 
+// Boralus - Get your Bearings (Ferry / Counting House / Inn / Flight master)
+using at_boralus_get_your_bearings_ferry          = at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, 0, SPELL_HUB_TOUR_CONVO_FERRY>;
+using at_boralus_get_your_bearings_counting_house = at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, 1, SPELL_HUB_TOUR_CONVO_BANK>;
+using at_boralus_get_your_bearings_inn            = at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, 2, SPELL_HUB_TOUR_CONVO_INN>;
+using at_boralus_get_your_bearings_flight_master  = at_boralus_get_your_bearings<QUEST_GET_YOUR_BEARINGS, 3, SPELL_HUB_TOUR_CONVO_FLIGHT_MASTER>;
+
 void AddSC_zone_boralus()
 {
     // Creature
