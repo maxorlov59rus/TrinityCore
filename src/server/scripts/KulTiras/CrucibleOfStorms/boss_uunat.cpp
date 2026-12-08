@@ -426,7 +426,7 @@ public:
 			DespawnRelics(NPC_TEMPEST_RELIC);
 			me->RemoveAllAreaTriggers();
 			summons.DespawnAll();
-			_DespawnAtEvade(15);
+			_DespawnAtEvade(Seconds(15));
 		}
 
 		void AddVoidStoneRelicCheck()
@@ -498,7 +498,7 @@ public:
 			{
 			case NPC_UNDYING_GUARDIAN:
 			case NPC_PRIMORDIAL_MINDBENDER:
-				summon->SetInCombatWithZone();
+				summon->AI()->DoZoneInCombat();
 				break;
 			}
 		}
@@ -1214,7 +1214,7 @@ public:
                         //me->AddThreat(player, 9999999.9f);
                         me->AI()->AttackStart(player);
                     }
-                    events.ScheduleEvent(EVENT_FIXATE_TANK, 10 * IN_MILLISECONDS); // just to make sure its still on tank
+                    events.ScheduleEvent(EVENT_FIXATE_TANK, Milliseconds(10 * IN_MILLISECONDS)); // just to make sure its still on tank
                     break;
                 }
                 case EVENT_SIGHTLESS_BOND:
@@ -1566,7 +1566,7 @@ public:
 			switch (action)
 			{
 			case ACTION_REGEN_RELIC:
-				events.ScheduleEvent(EVENT_RELIC_REGEN, 60 * IN_MILLISECONDS);
+				events.ScheduleEvent(EVENT_RELIC_REGEN, Milliseconds(60 * IN_MILLISECONDS));
 				break;
 			}
 		}
@@ -1671,7 +1671,7 @@ public:
 			switch (action)
 			{
 			case ACTION_REGEN_RELIC:
-				events.ScheduleEvent(EVENT_RELIC_REGEN, 120 * IN_MILLISECONDS);
+				events.ScheduleEvent(EVENT_RELIC_REGEN, Milliseconds(120 * IN_MILLISECONDS));
 				break;
 			}
 		}
@@ -1777,7 +1777,7 @@ public:
 			switch (action)
 			{
 			case ACTION_REGEN_RELIC:
-				events.ScheduleEvent(EVENT_RELIC_REGEN, 30 * IN_MILLISECONDS);
+				events.ScheduleEvent(EVENT_RELIC_REGEN, Milliseconds(30 * IN_MILLISECONDS));
 				break;
 			}
 		}
@@ -1887,7 +1887,7 @@ public:
 		void Reset() override
 		{
 			events.Reset();
-			events.ScheduleEvent(EVENT_ABYSSAL_COLLAPSE, 20 * IN_MILLISECONDS);
+			events.ScheduleEvent(EVENT_ABYSSAL_COLLAPSE, Milliseconds(20 * IN_MILLISECONDS));
 			events.ScheduleEvent(EVENT_ADD_FRAME, 100ms);
 		}
 
