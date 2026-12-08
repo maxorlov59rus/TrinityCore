@@ -37,6 +37,7 @@ void AddQuelThalasScripts()
 
     // Harandar
     AddSC_harandar_chapter_1_of_caves_and_cradles();
+    AddSC_harandar_gossip();
 
     // Murder Row
     AddSC_boss_kystia_manaheart();

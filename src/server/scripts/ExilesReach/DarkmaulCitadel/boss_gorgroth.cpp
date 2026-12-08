@@ -1,3 +1,4 @@
+#if 0 // TEMPORARILY EXCLUDED (legacy non-ported; re-enable in follow-up task)
 /* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -156,3 +157,5 @@ void AddSC_boss_gorgroth()
 {
     RegisterCreatureAI(boss_gorgroth);
 }
+
+#endif // TEMPORARILY EXCLUDED

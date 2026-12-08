@@ -1,3 +1,4 @@
+#if 0 // TEMPORARILY EXCLUDED (legacy non-ported; re-enable in follow-up task)
 /* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -231,3 +232,5 @@ void AddSC_darkmaul_citadel()
     RegisterCreatureAI(npc_captain_garrick_161350);
     RegisterCreatureAI(npc_shadowy_orb);
 };
+
+#endif // TEMPORARILY EXCLUDED
