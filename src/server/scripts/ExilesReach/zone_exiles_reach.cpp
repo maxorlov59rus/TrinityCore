@@ -22,7 +22,6 @@
 #include "CombatAI.h"
 #include "Containers.h"
 #include "Conversation.h"
-#include "ConversationAI.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "MapUtils.h"
@@ -151,42 +150,27 @@ public:
 
 enum WarmingUpCaptainData
 {
-    NPC_WARLORD_BREKA_GRIMAXE2          = 166824,
-    NPC_WARLORD_BREKA_GRIMAXE3          = 166827,
-    NPC_CAPTAIN_GARRICK                 = 156280,
-    NPC_KALECGOS                        = 248565,
-    NPC_WRATHION                        = 248563,
+    NPC_WARLORD_BREKA_GRIMAXE2      = 166824,
+    NPC_WARLORD_BREKA_GRIMAXE3      = 166827,
+    NPC_CAPTAIN_GARRICK             = 156280,
 
-    PATH_GARRICK_TO_COLE                = 10501450,
-    PATH_GARRICK_TO_UPPER_DECK          = 10501451,
-    PATH_GRIMAXE_TO_THROG               = 10501900,
-    PATH_GRIMAXE_TO_UPPER_DECK          = 10501901,
-    PATH_KALECGOS_FLY_FORWARD_HORDE     = 100000000,
-    PATH_WRATHION_FLY_FORWARD_HORDE     = 100000001,
-    PATH_KALECGOS_FLY_FORWARD_ALLIANCE  = 100000002,
-    PATH_WRATHION_FLY_FORWARD_ALLIANCE  = 100000003,
+    PATH_GARRICK_TO_COLE            = 10501450,
+    PATH_GARRICK_TO_UPPER_DECK      = 10501451,
+    PATH_GRIMAXE_TO_THROG           = 10501900,
+    PATH_GRIMAXE_TO_UPPER_DECK      = 10501901,
 
-    EVENT_SHIP_CAPTAIN1_SCRIPT1         = 1,
+    EVENT_SHIP_CAPTAIN1_SCRIPT1     = 1,
     EVENT_SHIP_CAPTAIN1_SCRIPT2,
     EVENT_SHIP_CAPTAIN1_SCRIPT3,
-    EVENT_MOVE_FORWARD,
 
-    CONVERSATION_SPAR_HORDE             = 30361,
-    ACTOR_0_HORDE                       = 109403,
-    ACTOR_1_HORDE                       = 64220,
-    TRALL_LINE                          = 83721,
-
-    CONVERSATION_SPAR_ALLIANCE          = 30343,
-    ACTOR_0_ALLIANCE                    = 109370,
-    ACTOR_1_ALLIANCE                    = 64220,
-    JAINA_LINE                          = 83683,
+    SAY_SPAR                        = 0,
 };
 
-// 156280 - Lady Jaina Proudmoore
-// 166824 - Thrall
+// 156280 - Captain Garrick
+// 166824 - Warlord Breka Grimaxe
 struct npc_ship_captain_warming_up_private : public ScriptedAI
 {
-    npc_ship_captain_warming_up_private(Creature* creature) : ScriptedAI(creature), _pathToSparringPartner(0), _pathToUpperDeck(0), _conversation(0), _actor0(0), _actor1(0){ }
+    npc_ship_captain_warming_up_private(Creature* creature) : ScriptedAI(creature), _pathToSparringPartner(0), _pathToUpperDeck(0) { }
 
     void InitializeAI() override
     {
@@ -199,18 +183,13 @@ struct npc_ship_captain_warming_up_private : public ScriptedAI
         {
             _pathToSparringPartner = PATH_GARRICK_TO_COLE;
             _pathToUpperDeck = PATH_GARRICK_TO_UPPER_DECK;
-            _conversation = CONVERSATION_SPAR_ALLIANCE;
-            _actor0 = ACTOR_0_ALLIANCE;
-            _actor1 = ACTOR_1_ALLIANCE;
         }
         else if (me->GetEntry() == NPC_WARLORD_BREKA_GRIMAXE2)
         {
             _pathToSparringPartner = PATH_GRIMAXE_TO_THROG;
             _pathToUpperDeck = PATH_GRIMAXE_TO_UPPER_DECK;
-            _conversation = CONVERSATION_SPAR_HORDE;
-            _actor0 = ACTOR_0_HORDE;
-            _actor1 = ACTOR_1_HORDE;
         }
+
         _events.ScheduleEvent(EVENT_SHIP_CAPTAIN1_SCRIPT1, 1s);
     }
 
@@ -231,12 +210,7 @@ struct npc_ship_captain_warming_up_private : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_SHIP_CAPTAIN1_SCRIPT1:
-                    if (Unit* owner = me->GetDemonCreator())
-                    {
-                        Conversation* conversation = Conversation::CreateConversation(_conversation, owner, *owner, owner->GetGUID(), nullptr, false);
-                        conversation->AddActor(_actor0, 0, me->GetGUID());
-                        conversation->Start();
-                    }
+                    Talk(SAY_SPAR);
                     me->GetMotionMaster()->MovePath(_pathToSparringPartner, false);
                     break;
                 case EVENT_SHIP_CAPTAIN1_SCRIPT2:
@@ -255,97 +229,6 @@ private:
     EventMap _events;
     uint32 _pathToSparringPartner;
     uint32 _pathToUpperDeck;
-    uint32 _conversation;
-    uint32 _actor0;
-    uint32 _actor1;
-};
-
-// 30361, 30343 - Conversation
-class conversation_spar_ship : public ConversationAI
-{
-public:
-    conversation_spar_ship(Conversation* conversation) : ConversationAI(conversation) {}
-
-    void OnCreate(Unit* creator) override
-    {
-        Creature* kalecgos = creator->FindNearestCreatureWithOptions(100.0f, { .CreatureId = NPC_KALECGOS, .IgnorePhases = true });
-        Creature* wrathion = creator->FindNearestCreatureWithOptions(100.0f, { .CreatureId = NPC_WRATHION, .IgnorePhases = true });
-
-        if (!kalecgos || !wrathion)
-            return;
-
-        TempSummon* kalecgosClone = kalecgos->SummonPersonalClone(kalecgos->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, creator->ToPlayer());
-        TempSummon* wrathionClone = wrathion->SummonPersonalClone(wrathion->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, creator->ToPlayer());
-
-        if (!kalecgosClone || !wrathionClone)
-            return;
-
-        kalecgosClone->SetAIAnimKitId(kalecgos->GetAIAnimKitId());
-        wrathionClone->SetAIAnimKitId(wrathion->GetAIAnimKitId());
-
-        _kalecgosCloneGUID = kalecgosClone->GetGUID();
-        _wrathionCloneGUID = wrathionClone->GetGUID();
-    };
-
-    void OnStart() override
-    {
-        LocaleConstant privateOwnerLocale = conversation->GetPrivateObjectOwnerLocale();
-
-        Player* privateObjectOwner = ObjectAccessor::GetPlayer(*conversation, conversation->GetPrivateObjectOwner());
-        if (!privateObjectOwner)
-            return;
-
-        if (privateObjectOwner->GetTeamId() == TEAM_ALLIANCE)
-        {
-            _events.ScheduleEvent(EVENT_MOVE_FORWARD, conversation->GetLineEndTime(privateOwnerLocale, JAINA_LINE));
-        }
-        else if (privateObjectOwner->GetTeamId() == TEAM_HORDE)
-        {
-            _events.ScheduleEvent(EVENT_MOVE_FORWARD, conversation->GetLineEndTime(privateOwnerLocale, TRALL_LINE));
-        }
-    }
-
-    void OnUpdate(uint32 diff) override
-    {
-        _events.Update(diff);
-
-        switch (_events.ExecuteEvent())
-        {
-        case EVENT_MOVE_FORWARD:
-        {
-            Player* player = ObjectAccessor::GetPlayer(*conversation, conversation->GetPrivateObjectOwner());
-            if (!player)
-                return;
-
-            Creature* kalecgosClone = ObjectAccessor::GetCreature(*player, _kalecgosCloneGUID);
-            Creature* wrathionClone = ObjectAccessor::GetCreature(*player, _wrathionCloneGUID);
-
-            kalecgosClone->SetSpeed(MOVE_RUN, 30.0f);
-            wrathionClone->SetSpeed(MOVE_RUN, 30.0f);
-
-            if (player->GetTeamId() == TEAM_ALLIANCE)
-            {
-                kalecgosClone->GetMotionMaster()->MovePath(PATH_KALECGOS_FLY_FORWARD_ALLIANCE, false);
-                wrathionClone->GetMotionMaster()->MovePath(PATH_WRATHION_FLY_FORWARD_ALLIANCE, false);
-            }
-            else if (player->GetTeamId() == TEAM_HORDE)
-            {
-                kalecgosClone->GetMotionMaster()->MovePath(PATH_KALECGOS_FLY_FORWARD_HORDE, false);
-                wrathionClone->GetMotionMaster()->MovePath(PATH_WRATHION_FLY_FORWARD_HORDE, false);
-            }
-
-            kalecgosClone->DespawnOrUnsummon(14s);
-            wrathionClone->DespawnOrUnsummon(14s);
-            break;
-        }
-        default:
-            break;
-        }
-    }
-private:
-    ObjectGuid _kalecgosCloneGUID;
-    ObjectGuid _wrathionCloneGUID;
-    EventMap _events;
 };
 
 enum StandYourGroundData
@@ -808,7 +691,6 @@ struct npc_ship_captain_brace_for_impact_private : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_SHIP_CAPTAIN2_SCRIPT1:
-                    Talk(SAY_GET_TO_POSITIONS);
                     _events.ScheduleEvent(EVENT_SHIP_CAPTAIN2_SCRIPT2, 3s);
                     break;
                 case EVENT_SHIP_CAPTAIN2_SCRIPT2:
@@ -837,28 +719,32 @@ enum BraceForImpactFirstMateData
     EVENT_FIRST_MATE_1              = 1,
     EVENT_FIRST_MATE_2,
 
-    SAY_STORM = 0,
+    NPC_CAPTAIN_GARRICK3            = 245371,
+    NPC_BREKA_GRIMAXE               = 245248,
+
+    CONVERSATION_STORM_ALLIANCE     = 29823,
+    ACTOR_0_STORM_ALLIANCE          = 73556,
+    ACTOR_1_STORM_ALLIANCE          = 108119,
+    CONVERSATION_STORM_HORDE        = 29787,
+    ACTOR_0_STORM_HORDE             = 108041,
+    ACTOR_1_STORM_HORDE             = 108040,
 };
 
 // 160664 - Private Cole
 // 166583 - Grunt Throg
+template<uint32 Path, uint32 NpcID, uint32 _Conversation, uint32 Actor0, uint32 Actor1>
 struct npc_first_mate_brace_for_impact_private : public ScriptedAI
 {
-    npc_first_mate_brace_for_impact_private(Creature* creature) : ScriptedAI(creature), _path(0) { }
+    npc_first_mate_brace_for_impact_private(Creature* creature) : ScriptedAI(creature) {}
 
     void JustAppeared() override
     {
-        if (me->GetEntry() == NPC_PRIVATE_COLE)
-            _path = PATH_COLE_BRACE_FOR_IMPACT;
-        else if (me->GetEntry() == NPC_GRUNT_THROG)
-            _path = PATH_THROG_BRACE_FOR_IMPACT;
-
         _events.ScheduleEvent(EVENT_FIRST_MATE_1, 3s);
     }
 
     void WaypointPathEnded(uint32 /*nodeId*/, uint32 pathId) override
     {
-        if (_path && pathId == _path)
+        if (pathId == Path)
             me->DespawnOrUnsummon();
     }
 
@@ -870,22 +756,42 @@ struct npc_first_mate_brace_for_impact_private : public ScriptedAI
         {
             switch (eventId)
             {
-                case EVENT_FIRST_MATE_1:
-                    Talk(SAY_STORM);
-                    _events.ScheduleEvent(EVENT_FIRST_MATE_2, 4s);
-                    break;
-                case EVENT_FIRST_MATE_2:
-                    me->GetMotionMaster()->MovePath(_path, false);
-                    break;
-                default:
-                    break;
+            case EVENT_FIRST_MATE_1:
+            {
+                Unit* owner = me->GetDemonCreator();
+                Conversation* conversation = Conversation::CreateConversation(_Conversation, owner, *owner, owner->GetGUID(), nullptr, false);
+                conversation->AddActor(Actor0, 0, me->GetGUID());
+                conversation->AddActor(Actor1, 1, me->FindNearestCreatureWithOptions(75.0f, { .CreatureId = NpcID, .IgnorePhases = true })->GetGUID());
+                conversation->Start();
+                _events.ScheduleEvent(EVENT_FIRST_MATE_2, 4s);
+
+                break;
+            }
+            case EVENT_FIRST_MATE_2:
+                me->GetMotionMaster()->MovePath(Path, false);
+                break;
+            default:
+                break;
             }
         }
     }
 private:
     EventMap _events;
-    uint32 _path;
 };
+
+CreatureAI* ColeAllianceAISelector(Creature* creature)
+{
+    if (creature->IsPrivateObject())
+        return new npc_first_mate_brace_for_impact_private<PATH_COLE_BRACE_FOR_IMPACT, NPC_CAPTAIN_GARRICK3, CONVERSATION_STORM_ALLIANCE, ACTOR_0_STORM_ALLIANCE, ACTOR_1_STORM_ALLIANCE>(creature);
+    return new npc_first_mate_stand_your_ground(creature);
+}
+
+CreatureAI* ThrogHordeAISelector(Creature* creature)
+{
+    if (creature->IsPrivateObject())
+        return new npc_first_mate_brace_for_impact_private<PATH_THROG_BRACE_FOR_IMPACT, NPC_BREKA_GRIMAXE, CONVERSATION_STORM_HORDE, ACTOR_0_STORM_HORDE, ACTOR_1_STORM_HORDE>(creature);
+    return new npc_first_mate_stand_your_ground(creature);
+}
 
 enum BraceForImpactCrewData
 {
@@ -1196,10 +1102,7 @@ enum ExilesReachCaptainsBeachData
 
     SPELL_BANDAGING                                        = 305584,
 
-    TALK_ARRIVED_AT_BEACH                                  = 0,
-
-    PATH_JAINA                                             = 100000005,
-    PATH_THRALL                                            = 100000004
+    TALK_ARRIVED_AT_BEACH                                  = 0
 };
 
 // 156626 - Captain Garrick
@@ -7033,9 +6936,8 @@ void AddSC_zone_exiles_reach()
     new FactoryCreatureScript<CreatureAI, &CaptainGarrickAISelector>("npc_captain_garrick");
     RegisterPrivatePublicCreatureAIPair("npc_warlord_grimaxe_lower_ship", npc_ship_captain_warming_up_private, NullCreatureAI);
     RegisterPrivatePublicCreatureAIPair("npc_warlord_grimaxe_upper_ship", npc_ship_captain_brace_for_impact_private, NullCreatureAI);
-    RegisterConversationAI(conversation_spar_ship);
-    RegisterPrivatePublicCreatureAIPair("npc_cole_ship", npc_first_mate_brace_for_impact_private, npc_first_mate_stand_your_ground);
-    RegisterPrivatePublicCreatureAIPair("npc_throg_ship", npc_first_mate_brace_for_impact_private, npc_first_mate_stand_your_ground);
+    new FactoryCreatureScript<CreatureAI, &ColeAllianceAISelector>("npc_cole_ship");
+    new FactoryCreatureScript<CreatureAI, &ThrogHordeAISelector>("npc_throg_ship");
     RegisterPrivatePublicCreatureAIPair("npc_crew_ship", npc_crew_ship_private, NullCreatureAI);
     RegisterPrivatePublicCreatureAIPair("npc_pet_ship", npc_pet_ship_private, NullCreatureAI);
     new quest_brace_for_impact();
