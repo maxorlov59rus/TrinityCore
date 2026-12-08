@@ -265,11 +265,11 @@ void LFGMgr::LoadLFGDungeons()
                 continue;
             }
 
-            dungeon.map = at->target_mapId;
-            dungeon.x = at->target_X;
-            dungeon.y = at->target_Y;
-            dungeon.z = at->target_Z;
-            dungeon.o = at->target_Orientation;
+            dungeon.map = at->Loc.GetMapId();
+            dungeon.x = at->Loc.GetPositionX();
+            dungeon.y = at->Loc.GetPositionY();
+            dungeon.z = at->Loc.GetPositionZ();
+            dungeon.o = at->Loc.GetOrientation();
         }
 
         if (dungeon.type != LFG_TYPE_RANDOM)
@@ -1386,7 +1386,7 @@ void LFGMgr::TeleportPlayer(Player* player, bool out, bool fromOpcode /*= false*
         error = LFG_TELEPORT_RESULT_DEAD;
     else if (player->IsFalling() || player->HasUnitState(UNIT_STATE_JUMPING))
         error = LFG_TELEPORT_RESULT_FALLING;
-    else if (player->IsMirrorTimerActive(FATIGUE_TIMER))
+    else if (player->IsMirrorTimerActive(MIRROR_TIMER_FATIGUE))
         error = LFG_TELEPORT_RESULT_EXHAUSTION;
     else if (player->GetVehicle())
         error = LFG_TELEPORT_RESULT_ON_TRANSPORT;
@@ -1457,7 +1457,7 @@ void LFGMgr::OnDungeonEncounterDone(ObjectGuid gguid, std::span<uint32 const> du
     uint32 gDungeonId = GetDungeon(gguid);
     LFGDungeonData const* dungeonDone = GetLFGDungeon(gDungeonId);
     // LFGDungeons can point to a DungeonEncounter from any difficulty so we need this kind of lenient check
-    if (!advstd::ranges::contains(dungeonEncounters, dungeonDone->finalDungeonEncounterId))
+    if (!std::ranges::contains(dungeonEncounters, dungeonDone->finalDungeonEncounterId))
         return;
 
     FinishDungeon(gguid, gDungeonId, currMap);
@@ -2200,7 +2200,7 @@ uint32 LFGMgr::GetLFGDungeonEntry(uint32 id)
     return 0;
 }
 
-LfgDungeonSet LFGMgr::GetRandomAndSeasonalDungeons(uint8 level, uint8 expansion, uint32 contentTuningReplacementConditionMask)
+LfgDungeonSet LFGMgr::GetRandomAndSeasonalDungeons(uint8 level, uint8 expansion, std::span<uint32 const> contentTuningReplacementConditionMask)
 {
     LfgDungeonSet randomDungeons;
     for (lfg::LFGDungeonContainer::const_iterator itr = LfgDungeonStore.begin(); itr != LfgDungeonStore.end(); ++itr)

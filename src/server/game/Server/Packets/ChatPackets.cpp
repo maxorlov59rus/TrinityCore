@@ -65,8 +65,8 @@ void ChatMessageChannel::Read()
     if (IsSecure)
         _worldPacket >> Bits<1>(*IsSecure);
 
-    _worldPacket >> SizedCString::Data(Target);
-    _worldPacket >> SizedCString::Data(Text);
+    _worldPacket >> SizedString::Data(Target);
+    _worldPacket >> SizedString::Data(Text);
 }
 
 ByteBuffer& operator>>(ByteBuffer& data, ChatAddonMessageParams& params)
@@ -195,7 +195,7 @@ WorldPacket const* Chat::Write()
     _worldPacket << uint32(TargetVirtualAddress);
     _worldPacket << uint32(SenderVirtualAddress);
     _worldPacket << int32(AchievementID);
-    _worldPacket << uint16(_ChatFlags);
+    _worldPacket << uint32(_ChatFlags);
     _worldPacket << float(DisplayTime);
     _worldPacket << int32(SpellID);
     _worldPacket << SizedString::BitsSize<11>(SenderName);
@@ -207,6 +207,7 @@ WorldPacket const* Chat::Write()
     _worldPacket << Bits<1>(FakeSenderName);
     _worldPacket << OptionalInit(BroadcastTextID);
     _worldPacket << OptionalInit(ChannelGUID);
+    _worldPacket << OptionalInit(EncounterEventID);
     _worldPacket.FlushBits();
 
     _worldPacket << SizedString::Data(SenderName);
@@ -220,6 +221,9 @@ WorldPacket const* Chat::Write()
 
     if (ChannelGUID)
         _worldPacket << *ChannelGUID;
+
+    if (EncounterEventID)
+        _worldPacket << uint32(*EncounterEventID);
 
     return &_worldPacket;
 }

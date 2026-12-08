@@ -30,6 +30,7 @@ TraitEntry::TraitEntry(UF::TraitEntry const& ufEntry)
     TraitNodeEntryID = ufEntry.TraitNodeEntryID;
     Rank = ufEntry.Rank;
     GrantedRanks = ufEntry.GrantedRanks;
+    BonusRanks = ufEntry.BonusRanks;
 }
 
 TraitSubTreeCache::TraitSubTreeCache() = default;
@@ -53,6 +54,7 @@ TraitConfig::TraitConfig(UF::TraitConfig const& ufConfig)
     LocalIdentifier = ufConfig.LocalIdentifier;
     SkillLineID = ufConfig.SkillLineID;
     TraitSystemID = ufConfig.TraitSystemID;
+    VariationID = ufConfig.VariationID;
     for (UF::TraitEntry const& ufEntry : ufConfig.Entries)
         Entries.emplace_back(ufEntry);
     for (UF::TraitSubTreeCache const& ufSubTree : ufConfig.SubTrees)
@@ -140,6 +142,7 @@ ByteBuffer& operator>>(ByteBuffer& data, TraitConfig& traitConfig)
             break;
         case TraitConfigType::Generic:
             data >> traitConfig.TraitSystemID;
+            data >> traitConfig.VariationID;
             break;
         default:
             break;
@@ -148,10 +151,11 @@ ByteBuffer& operator>>(ByteBuffer& data, TraitConfig& traitConfig)
     for (TraitEntry& traitEntry : traitConfig.Entries)
         data >> traitEntry;
 
-    data >> SizedString::BitsSize<9>(traitConfig.Name);
-
     for (TraitSubTreeCache& traitSubTreeCache : traitConfig.SubTrees)
         data >> traitSubTreeCache;
+
+    data.ResetBitPos();
+    data >> SizedString::BitsSize<9>(traitConfig.Name);
 
     data >> SizedString::Data<Strings::DontValidateUtf8>(traitConfig.Name);
 
@@ -176,6 +180,7 @@ ByteBuffer& operator<<(ByteBuffer& data, TraitConfig const& traitConfig)
             break;
         case TraitConfigType::Generic:
             data << int32(traitConfig.TraitSystemID);
+            data << int32(traitConfig.VariationID);
             break;
         default:
             break;
@@ -184,11 +189,10 @@ ByteBuffer& operator<<(ByteBuffer& data, TraitConfig const& traitConfig)
     for (TraitEntry const& traitEntry : traitConfig.Entries)
         data << traitEntry;
 
-    data << SizedString::BitsSize<9>(traitConfig.Name);
-
     for (TraitSubTreeCache const& traitSubTreeCache : traitConfig.SubTrees)
         data << traitSubTreeCache;
 
+    data << SizedString::BitsSize<9>(traitConfig.Name);
     data.FlushBits();
 
     data << SizedString::Data(static_cast<std::string const&>(traitConfig.Name));

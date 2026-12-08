@@ -237,7 +237,7 @@ void Group::LoadGroupFromDB(Field* fields)
     m_raidDifficulty = Player::CheckLoadedRaidDifficultyID(Difficulty(fields[14].GetUInt8()));
     m_legacyRaidDifficulty = Player::CheckLoadedLegacyRaidDifficultyID(Difficulty(fields[15].GetUInt8()));
 
-    m_masterLooterGuid = ObjectGuid::Create<HighGuid::Player>(fields[16].GetUInt64());
+    m_masterLooterGuid = fields[16].GetUInt64() ? ObjectGuid::Create<HighGuid::Player>(fields[16].GetUInt64()) : ObjectGuid::Empty;
 
     m_pingRestriction = RestrictPingsTo(fields[18].GetInt8());
 
@@ -493,25 +493,6 @@ bool Group::AddMember(Player* player)
 
     SendUpdate();
     sScriptMgr->OnGroupAddMember(this, player->GetGUID());
-
-    if (!IsLeader(player->GetGUID()) && !isBGGroup() && !isBFGroup())
-    {
-        if (player->GetDungeonDifficultyID() != GetDungeonDifficultyID())
-        {
-            player->SetDungeonDifficultyID(GetDungeonDifficultyID());
-            player->SendDungeonDifficulty();
-        }
-        if (player->GetRaidDifficultyID() != GetRaidDifficultyID())
-        {
-            player->SetRaidDifficultyID(GetRaidDifficultyID());
-            player->SendRaidDifficulty(false);
-        }
-        if (player->GetLegacyRaidDifficultyID() != GetLegacyRaidDifficultyID())
-        {
-            player->SetLegacyRaidDifficultyID(GetLegacyRaidDifficultyID());
-            player->SendRaidDifficulty(true);
-        }
-    }
 
     player->SetGroupUpdateFlag(GROUP_UPDATE_FULL);
     if (Pet* pet = player->GetPet())
@@ -828,25 +809,29 @@ void Group::SendTargetIconList(WorldSession* session) const
 void Group::SendUpdate() const
 {
     for (MemberSlot const& memberSlot : m_memberSlots)
-        SendUpdateToPlayer(memberSlot.guid, &memberSlot);
+    {
+        Player* player = ObjectAccessor::FindConnectedPlayer(memberSlot.guid);
+        if (!player)
+            continue;
+
+        SendUpdateToPlayer(player, &memberSlot);
+    }
 }
 
-void Group::SendUpdateToPlayer(ObjectGuid playerGUID, MemberSlot const* slot) const
+void Group::SendUpdateToPlayer(Player* player, MemberSlot const* slot /*= nullptr*/) const
 {
-    Player* player = ObjectAccessor::FindConnectedPlayer(playerGUID);
-
-    if (!player || !player->GetSession() || player->GetGroup() != this)
+    if (player->GetGroup() != this)
         return;
 
     // if MemberSlot wasn't provided
     if (!slot)
     {
-        member_citerator witr = _getMemberCSlot(playerGUID);
+        member_citerator citr = _getMemberCSlot(player->GetGUID());
 
-        if (witr == m_memberSlots.end()) // if there is no MemberSlot for such a player
+        if (citr == m_memberSlots.end()) // if there is no MemberSlot for such a player
             return;
 
-        slot = &(*witr);
+        slot = &(*citr);
     }
 
     WorldPackets::Party::PartyUpdate partyUpdate;
@@ -1295,12 +1280,7 @@ void Group::SetDungeonDifficultyID(Difficulty difficulty)
         CharacterDatabase.Execute(stmt);
     }
 
-    for (GroupReference const& itr : GetMembers())
-    {
-        Player* player = itr.GetSource();
-        player->SetDungeonDifficultyID(difficulty);
-        player->SendDungeonDifficulty();
-    }
+    SendUpdate();
 }
 
 void Group::SetRaidDifficultyID(Difficulty difficulty)
@@ -1316,12 +1296,7 @@ void Group::SetRaidDifficultyID(Difficulty difficulty)
         CharacterDatabase.Execute(stmt);
     }
 
-    for (GroupReference const& itr : GetMembers())
-    {
-        Player* player = itr.GetSource();
-        player->SetRaidDifficultyID(difficulty);
-        player->SendRaidDifficulty(false);
-    }
+    SendUpdate();
 }
 
 void Group::SetLegacyRaidDifficultyID(Difficulty difficulty)
@@ -1337,12 +1312,7 @@ void Group::SetLegacyRaidDifficultyID(Difficulty difficulty)
         CharacterDatabase.Execute(stmt);
     }
 
-    for (GroupReference const& itr : GetMembers())
-    {
-        Player* player = itr.GetSource();
-        player->SetLegacyRaidDifficultyID(difficulty);
-        player->SendRaidDifficulty(true);
-    }
+    SendUpdate();
 }
 
 Difficulty Group::GetDifficultyID(MapEntry const* mapEntry) const
