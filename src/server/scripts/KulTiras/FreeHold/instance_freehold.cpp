@@ -33,7 +33,7 @@ public:
     {
             instance_free_hold_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
 
-                void Initialize() override
+                void Create() override
             {
                 skycapGuid = ObjectGuid::Empty;
                 sharkbaitGuid = ObjectGuid::Empty;

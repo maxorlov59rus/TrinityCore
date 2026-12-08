@@ -170,7 +170,7 @@ struct boss_skycap_kragg : public BossAI
             // bosses do not respawn, check only on enter combat
             if (!instance->CheckRequiredBosses(me->GetEntry()))
             {
-                EnterEvadeMode(EVADE_REASON_SEQUENCE_BREAK);
+                EnterEvadeMode(EvadeReason::SequenceBreak);
                 return;
             }
             instance->SetBossState(FreeholdData::DataSkycapKragg, IN_PROGRESS);
@@ -190,7 +190,7 @@ struct boss_skycap_kragg : public BossAI
         if (Creature* mount = ObjectAccessor::GetCreature(*me, mountGUID))
             mount->AI()->SetData(KraggDatas::DataMountInCombat, true);
 
-        events.ScheduleEvent(KraggEvents::EventPistolShot, urand(3000, 5000));
+        events.ScheduleEvent(KraggEvents::EventPistolShot, Milliseconds(urand(3000, 5000)));
         events.ScheduleEvent(KraggEvents::EventChaaarrge, 8000ms);
     }
 
@@ -199,7 +199,7 @@ struct boss_skycap_kragg : public BossAI
         if (spell->Id == KraggSpells::RevitalizingBrewSkyCap)
         {
             me->RemoveAura(KraggSpells::RevitalizingBrewSkyCap);
-            me->SummonCreature(FreeholdCreature::NpcRevitalizingBrew, GetRandomPositionAround(me, 3.0f, 5.0f), TEMPSUMMON_TIMED_DESPAWN, 15000);
+            me->SummonCreature(FreeholdCreature::NpcRevitalizingBrew, GetRandomPositionAround(me, 3.0f, 5.0f), TEMPSUMMON_TIMED_DESPAWN, 15000ms);
         }
     }
 
@@ -211,7 +211,7 @@ struct boss_skycap_kragg : public BossAI
             instance->SetBossState(FreeholdData::DataSkycapKragg, DONE);
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage) override
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
     {
      //   if (me->HealthWillBeBelowPctDamaged(75, damage) && phase == PhaseMount)
         {
@@ -246,7 +246,7 @@ struct boss_skycap_kragg : public BossAI
             {
                 // Retrieving targets
                 Map::PlayerList const& PlayerList = me->GetMap()->GetPlayers();
-                if (!PlayerList.isEmpty())
+                if (!PlayerList.empty())
                 {
                     for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
                     {
@@ -262,7 +262,7 @@ struct boss_skycap_kragg : public BossAI
                 }
 
                 if (resetFight)
-                    EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
+                    EnterEvadeMode(EvadeReason::NoHostiles);
 
                 checkTimer = 1000;
             }
@@ -357,7 +357,7 @@ struct npc_sharkbait : public ScriptedAI
         if (Creature* kragg = m_Instance->instance->GetCreature(m_Instance->GetGuidData(FreeholdCreature::NpcSkycapKragg)))
         {
             kragg->ExitVehicle();
-            kragg->AI()->EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
+            kragg->AI()->EnterEvadeMode(EvadeReason::NoHostiles);
         }
 
         me->DespawnOrUnsummon();
@@ -379,7 +379,7 @@ struct npc_sharkbait : public ScriptedAI
         case KraggMovementPoint::MovementPointMiddle:
         {
             if (!me->IsInCombat())
-                me->SetInCombatWithZone();
+                me->AI()->DoZoneInCombat();
 
            // events.Reset();
           ////  events.ScheduleEvent(KraggEvents::EventVileBombadment, 5000ms);
@@ -453,7 +453,7 @@ struct npc_revitalizing_brew : public ScriptedAI
 {
     npc_revitalizing_brew(Creature* creature) : ScriptedAI(creature) { }
 
-    void OnSpellClick(Unit* p_Clicker, bool& /*result*/) override
+    void OnSpellClick(Unit* p_Clicker, bool /*repeatClick*/) override
     {
         p_Clicker->CastSpell(p_Clicker, KraggSpells::RevitalizingBrewPlayer, true);
         me->DespawnOrUnsummon();
@@ -472,7 +472,7 @@ struct at_vile_bombardment : AreaTriggerAI
                 player->CastSpell(player, KraggSpells::VileCoating, true);
     }
 
-    void OnUnitExit(Unit* unit)
+    void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/)
     {
         unit->RemoveAurasDueToSpell(KraggSpells::VileCoating);
     }
