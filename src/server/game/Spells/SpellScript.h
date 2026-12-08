@@ -166,7 +166,10 @@ protected:
 
             static Ret Invoke(BaseClass& script, Args... args, StorageType callImpl)
             {
-                return std::invoke(reinterpret_cast<Impl const*>(callImpl.data())->Func, static_cast<ScriptClass&>(script), args...);
+                if constexpr (std::is_member_function_pointer_v<ScriptFunc>)
+                    return (static_cast<ScriptClass&>(script).*reinterpret_cast<Impl const*>(callImpl.data())->Func)(args...);
+                else
+                    return reinterpret_cast<Impl const*>(callImpl.data())->Func(static_cast<ScriptClass&>(script), args...);
             }
 
             ScriptFunc Func;
@@ -780,7 +783,7 @@ public:
     #define SpellHitFn(F) HitHandler(&F)
 
     // example: OnCalcCritChance += SpellOnCalcCritChanceFn(class::function);
-    // where function is: void function(Unit* victim, float& critChance)
+    // where function is: void function(Unit const* victim, float& critChance)
     HookList<OnCalcCritChanceHandler> OnCalcCritChance;
     #define SpellOnCalcCritChanceFn(F) OnCalcCritChanceHandler(&F)
 
@@ -1709,7 +1712,7 @@ public:
 
     // executed when aura effect calculates amount
     // example: DoEffectCalcAmount += AuraEffectCalcAmounFn(class::function, EffectIndexSpecifier, EffectAuraNameSpecifier);
-    // where function is: void function(AuraEffect* aurEff, int32& amount, bool& canBeRecalculated);
+    // where function is: void function(AuraEffect const* aurEff, SpellEffectValue& amount, bool& canBeRecalculated);
     HookList<EffectCalcAmountHandler> DoEffectCalcAmount;
     #define AuraEffectCalcAmountFn(F, I, N) EffectCalcAmountHandler(&F, I, N)
 
@@ -1727,7 +1730,7 @@ public:
 
     // executed when aura effect calculates crit chance for dots and hots
     // example: DoEffectCalcCritChance += AuraEffectCalcCritChanceFn(class::function, EffectIndexSpecifier, EffectAuraNameSpecifier);
-    // where function is: void function(AuraEffect const* aurEff, Unit* victim, float& critChance);
+    // where function is: void function(AuraEffect const* aurEff, Unit const* victim, float& critChance);
     HookList<EffectCalcCritChanceHandler> DoEffectCalcCritChance;
     #define AuraEffectCalcCritChanceFn(F, I, N) EffectCalcCritChanceHandler(&F, I, N)
 

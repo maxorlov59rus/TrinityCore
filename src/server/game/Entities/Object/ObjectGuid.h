@@ -22,8 +22,8 @@
 #include "EnumFlag.h"
 #include "Hash.h"
 #include "StringFormatFwd.h"
-#include "advstd.h"
 #include <array>
+#include <compare>
 #include <functional>
 #include <list>
 #include <set>
@@ -323,7 +323,7 @@ class TC_GAME_API ObjectGuid
         constexpr ObjectGuid() = default;
 
         uint64 GetRawValue(std::size_t i) const { return _data[i]; }
-        std::span<uint8 const, 16> GetRawValue() const { return std::span<uint8 const, 16>(reinterpret_cast<uint8 const*>(_data.data()), BytesSize); }
+        std::span<uint8 const, BytesSize> GetRawValue() const { return std::span<uint8 const, BytesSize>(reinterpret_cast<uint8 const*>(_data.data()), BytesSize); }
         void SetRawValue(std::span<uint8 const> rawBytes);
         void SetRawValue(uint64 high, uint64 low) { _data[0] = low; _data[1] = high; }
         void Clear() { _data = { }; }
@@ -385,9 +385,9 @@ class TC_GAME_API ObjectGuid
         bool operator==(ObjectGuid const& right) const = default;
         std::strong_ordering operator<=>(ObjectGuid const& right) const
         {
-            if (std::strong_ordering cmp = _data[1] <=> right._data[1]; advstd::is_neq(cmp))
+            if (std::strong_ordering cmp = _data[1] <=> right._data[1]; std::is_neq(cmp))
                 return cmp;
-            if (std::strong_ordering cmp = _data[0] <=> right._data[0]; advstd::is_neq(cmp))
+            if (std::strong_ordering cmp = _data[0] <=> right._data[0]; std::is_neq(cmp))
                 return cmp;
             return std::strong_ordering::equal;
         }
