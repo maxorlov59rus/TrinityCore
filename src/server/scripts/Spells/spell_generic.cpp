@@ -41,7 +41,6 @@
 #include "NPCPackets.h"
 #include "ObjectMgr.h"
 #include "Pet.h"
-#include "PhasingHandler.h"
 #include "ReputationMgr.h"
 #include "PathGenerator.h"
 #include "SkillDiscovery.h"
@@ -52,7 +51,6 @@
 #include "SpellScript.h"
 #include "Vehicle.h"
 #include "WorldStateMgr.h"
-#include <cmath>
 
 class spell_gen_absorb0_hitlimit1 : public AuraScript
 {
@@ -61,7 +59,7 @@ class spell_gen_absorb0_hitlimit1 : public AuraScript
     bool Load() override
     {
         // Max absorb stored in 1 dummy effect
-        limit = GetSpellInfo()->GetEffect(EFFECT_1).CalcValueAsInt();
+        limit = GetSpellInfo()->GetEffect(EFFECT_1).CalcValue();
         return true;
     }
 
@@ -270,7 +268,7 @@ class spell_gen_arena_drink : public AuraScript
             isPeriodic = false;
     }
 
-    void CalcAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    void CalcAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
         AuraEffect* regen = GetAura()->GetEffect(EFFECT_0);
         if (!regen)
@@ -334,7 +332,7 @@ class spell_gen_aura_of_fear : public AuraScript
     void PeriodicTick(AuraEffect const* aurEff)
     {
         PreventDefaultAction();
-        if (!roll_chance(GetSpellInfo()->ProcChance))
+        if (!roll_chance_i(GetSpellInfo()->ProcChance))
             return;
 
         GetTarget()->CastSpell(nullptr, aurEff->GetSpellEffectInfo().TriggerSpell, true);
@@ -441,12 +439,6 @@ class spell_gen_battleground_mercenary_shapeshift : public AuraScript
         { RACE_VULPERA, { 94999, 95001 } },
         { RACE_MAGHAR_ORC, { 88420, 88410 } },
         { RACE_MECHAGNOME, { 94998, 95000 } },
-        { RACE_DRACTHYR_ALLIANCE, { 112794, 112793 } },
-        { RACE_DRACTHYR_HORDE, { 112796, 112795 } },
-        { RACE_EARTHEN_DWARF_HORDE, { 118113, 118114 } },
-        { RACE_EARTHEN_DWARF_ALLIANCE, { 118111, 118112 } },
-        { RACE_HARANIR_ALLIANCE, { 140501, 140500 } },
-        { RACE_HARANIR_HORDE, { 140503, 140502 } },
     };
 
     inline static std::vector<uint32> RacialSkills;
@@ -716,78 +708,24 @@ class spell_gen_burning_depths_necrolyte_image : public AuraScript
     bool Validate(SpellInfo const* spellInfo) override
     {
         return ValidateSpellEffect({ { spellInfo->Id, EFFECT_2 } })
-            && ValidateSpellInfo({ static_cast<uint32>(spellInfo->GetEffect(EFFECT_2).CalcValueAsInt()) });
+            && ValidateSpellInfo({ static_cast<uint32>(spellInfo->GetEffect(EFFECT_2).CalcValue()) });
     }
 
     void HandleApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
         if (Unit* caster = GetCaster())
-            caster->CastSpell(GetTarget(), uint32(GetEffectInfo(EFFECT_2).CalcValueAsInt()));
+            caster->CastSpell(GetTarget(), uint32(GetEffectInfo(EFFECT_2).CalcValue()));
     }
 
     void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        GetTarget()->RemoveAurasDueToSpell(uint32(GetEffectInfo(EFFECT_2).CalcValueAsInt()), GetCasterGUID());
+        GetTarget()->RemoveAurasDueToSpell(uint32(GetEffectInfo(EFFECT_2).CalcValue()), GetCasterGUID());
     }
 
     void Register() override
     {
         AfterEffectApply += AuraEffectApplyFn(spell_gen_burning_depths_necrolyte_image::HandleApply, EFFECT_0, SPELL_AURA_TRANSFORM, AURA_EFFECT_HANDLE_REAL);
         AfterEffectRemove += AuraEffectRemoveFn(spell_gen_burning_depths_necrolyte_image::HandleRemove, EFFECT_0, SPELL_AURA_TRANSFORM, AURA_EFFECT_HANDLE_REAL);
-    }
-};
-
-class spell_gen_cancel_aura : public SpellScript
-{
-    bool Validate(SpellInfo const* spellInfo) override
-    {
-        return ValidateSpellInfo({ uint32(spellInfo->GetEffect(EFFECT_0).CalcValueAsInt()) });
-    }
-
-    void HandleScript(SpellEffIndex /*effIndex*/)
-    {
-        GetHitUnit()->RemoveAurasDueToSpell(uint32(GetEffectValueAsInt()));
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_gen_cancel_aura::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
-    }
-};
-
-class spell_gen_cast_caster_to_target : public SpellScript
-{
-    bool Validate(SpellInfo const* spellInfo) override
-    {
-        return ValidateSpellInfo({ uint32(spellInfo->GetEffect(EFFECT_0).CalcValueAsInt()) });
-    }
-
-    void HandleScript(SpellEffIndex /*effIndex*/)
-    {
-        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValueAsInt()));
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_gen_cast_caster_to_target::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
-    }
-};
-
-class spell_gen_cast_target_to_target : public SpellScript
-{
-    bool Validate(SpellInfo const* spellInfo) override
-    {
-        return ValidateSpellInfo({ uint32(spellInfo->GetEffect(EFFECT_0).CalcValueAsInt()) });
-    }
-
-    void HandleScript(SpellEffIndex /*effIndex*/)
-    {
-        GetHitUnit()->CastSpell(GetHitUnit(), uint32(GetEffectValueAsInt()));
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_gen_cast_target_to_target::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
     }
 };
 
@@ -841,13 +779,43 @@ class spell_gen_chains_of_ice : public AuraScript
         if (!slow)
             return;
 
-        SpellEffectValue newAmount = std::min(slow->GetAmount() + aurEff->GetAmount(), 0.0);
+        int32 newAmount = std::min<int32>(slow->GetAmount() + aurEff->GetAmount(), 0);
         slow->ChangeAmount(newAmount);
     }
 
     void Register() override
     {
         OnEffectUpdatePeriodic += AuraEffectUpdatePeriodicFn(spell_gen_chains_of_ice::UpdatePeriodic, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
+
+enum ChaosBlast
+{
+    SPELL_CHAOS_BLAST   = 37675
+};
+
+class spell_gen_chaos_blast : public SpellScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_CHAOS_BLAST });
+    }
+
+    void HandleDummy(SpellEffIndex /* effIndex */)
+    {
+        int32 basepoints0 = 100;
+        Unit* caster = GetCaster();
+        if (Unit* target = GetHitUnit())
+        {
+            CastSpellExtraArgs args(TRIGGERED_FULL_MASK);
+            args.AddSpellBP0(basepoints0);
+            caster->CastSpell(target, SPELL_CHAOS_BLAST, args);
+        }
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_gen_chaos_blast::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
     }
 };
 
@@ -876,7 +844,7 @@ class spell_gen_clone : public SpellScript
     void HandleScriptEffect(SpellEffIndex effIndex)
     {
         PreventHitDefaultEffect(effIndex);
-        GetHitUnit()->CastSpell(GetCaster(), uint32(GetEffectValueAsInt()), true);
+        GetHitUnit()->CastSpell(GetCaster(), uint32(GetEffectValue()), true);
     }
 
     void Register() override
@@ -911,7 +879,7 @@ class spell_gen_clone_weapon : public SpellScript
     void HandleScriptEffect(SpellEffIndex effIndex)
     {
         PreventHitDefaultEffect(effIndex);
-        GetHitUnit()->CastSpell(GetCaster(), uint32(GetEffectValueAsInt()), true);
+        GetHitUnit()->CastSpell(GetCaster(), uint32(GetEffectValue()), true);
     }
 
     void Register() override
@@ -1052,7 +1020,7 @@ class spell_gen_consumption : public SpellScript
     void CalculateDamage(SpellEffectInfo const& /*spellEffectInfo*/, Unit const* /*victim*/, int32& damage, int32& /*flatMod*/, float& /*pctMod*/) const
     {
         if (SpellInfo const* createdBySpell = sSpellMgr->GetSpellInfo(GetCaster()->m_unitData->CreatedBySpell, GetCastDifficulty()))
-            damage = createdBySpell->GetEffect(EFFECT_1).CalcValueAsInt();
+            damage = createdBySpell->GetEffect(EFFECT_1).CalcValue();
     }
 
     void Register() override
@@ -1386,30 +1354,6 @@ class spell_gen_divine_storm_cd_reset : public SpellScript
     }
 };
 
-enum DreamingGlory
-{
-    SPELL_DREAMING_GLORY    = 28694
-};
-
-// 28698 - Dreaming Glory
-class spell_gen_dreaming_glory : public SpellScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_DREAMING_GLORY });
-    }
-
-    void HandleScript(SpellEffIndex /*effIndex*/)
-    {
-        GetHitUnit()->CastSpell(GetHitUnit(), SPELL_DREAMING_GLORY, true);
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_gen_dreaming_glory::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
-    }
-};
-
 class spell_gen_ds_flush_knockback : public SpellScript
 {
     void HandleScript(SpellEffIndex /*effIndex*/)
@@ -1453,7 +1397,7 @@ class spell_ethereal_pet_aura : public AuraScript
 {
     bool CheckProc(ProcEventInfo& eventInfo)
     {
-        uint32 levelDiff = std::abs(eventInfo.GetActor()->GetLevel() - eventInfo.GetActionTarget()->GetLevel());
+        uint32 levelDiff = std::abs(GetTarget()->GetLevel() - eventInfo.GetProcTarget()->GetLevel());
         return levelDiff <= 9;
     }
 
@@ -1468,7 +1412,7 @@ class spell_ethereal_pet_aura : public AuraScript
             if (minion->IsAIEnabled())
             {
                 minion->AI()->Talk(SAY_STEAL_ESSENCE);
-                minion->CastSpell(eventInfo.GetActionTarget(), SPELL_STEAL_ESSENCE_VISUAL);
+                minion->CastSpell(eventInfo.GetProcTarget(), SPELL_STEAL_ESSENCE_VISUAL);
             }
         }
     }
@@ -1945,14 +1889,14 @@ class spell_gen_gift_of_naaru : public AuraScript
         return ValidateSpellEffect({ { spellInfo->Id, EFFECT_1 } });
     }
 
-    void CalculateAmount(AuraEffect const* aurEff, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* aurEff, int32& amount, bool& /*canBeRecalculated*/)
     {
         if (!GetCaster() || !aurEff->GetTotalTicks())
             return;
 
-        SpellEffectValue healPct = GetEffectInfo(EFFECT_1).CalcValue() / 100.0;
-        SpellEffectValue heal = healPct * GetCaster()->GetMaxHealth();
-        SpellEffectValue healTick = std::floor(heal / aurEff->GetTotalTicks());
+        float healPct = GetEffectInfo(EFFECT_1).CalcValue() / 100.0f;
+        float heal = healPct * GetCaster()->GetMaxHealth();
+        int32 healTick = std::floor(heal / aurEff->GetTotalTicks());
         amount += healTick;
     }
 
@@ -1981,7 +1925,7 @@ class spell_gen_gnomish_transporter : public SpellScript
 
     void HandleDummy(SpellEffIndex /* effIndex */)
     {
-        GetCaster()->CastSpell(GetCaster(), roll_chance(50) ? SPELL_TRANSPORTER_SUCCESS : SPELL_TRANSPORTER_FAILURE, true);
+        GetCaster()->CastSpell(GetCaster(), roll_chance_i(50) ? SPELL_TRANSPORTER_SUCCESS : SPELL_TRANSPORTER_FAILURE, true);
     }
 
     void Register() override
@@ -2099,7 +2043,7 @@ class spell_gen_interrupt : public AuraScript
     void HandleProc(AuraEffect* aurEff, ProcEventInfo& eventInfo)
     {
         PreventDefaultAction();
-        GetTarget()->CastSpell(eventInfo.GetActionTarget(), SPELL_GEN_THROW_INTERRUPT, aurEff);
+        GetTarget()->CastSpell(eventInfo.GetProcTarget(), SPELL_GEN_THROW_INTERRUPT, aurEff);
     }
 
     void Register() override
@@ -2108,35 +2052,14 @@ class spell_gen_interrupt : public AuraScript
     }
 };
 
-// To be added: 19633, 20686, 23382, 31389, 32959
-class spell_gen_knock_away_threat_reduction : public SpellScript
-{
-public:
-    explicit spell_gen_knock_away_threat_reduction(int32 threatPercent) : _threatPercent(threatPercent) { }
-
-private:
-    int32 _threatPercent;
-
-    void HandleScript(SpellEffIndex /*effIndex*/)
-    {
-        if (GetCaster()->CanHaveThreatList())
-            GetCaster()->GetThreatManager().ModifyThreatByPercent(GetHitUnit(), -_threatPercent);
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_gen_knock_away_threat_reduction::HandleScript, EFFECT_2, SPELL_EFFECT_SCRIPT_EFFECT);
-    }
-};
-
 class spell_gen_increase_stats_buff : public SpellScript
 {
     void HandleDummy(SpellEffIndex /*effIndex*/)
     {
         if (GetHitUnit()->IsInRaidWith(GetCaster()))
-            GetCaster()->CastSpell(GetCaster(), GetEffectValueAsInt() + 1, true); // raid buff
+            GetCaster()->CastSpell(GetCaster(), GetEffectValue() + 1, true); // raid buff
         else
-            GetCaster()->CastSpell(GetHitUnit(), GetEffectValueAsInt(), true); // single-target buff
+            GetCaster()->CastSpell(GetHitUnit(), GetEffectValue(), true); // single-target buff
     }
 
     void Register() override
@@ -2147,6 +2070,7 @@ class spell_gen_increase_stats_buff : public SpellScript
 
 enum GenericLifebloom
 {
+    SPELL_HEXLORD_MALACRASS_LIFEBLOOM_FINAL_HEAL        = 43422,
     SPELL_TUR_RAGEPAW_LIFEBLOOM_FINAL_HEAL              = 52552,
     SPELL_CENARION_SCOUT_LIFEBLOOM_FINAL_HEAL           = 53692,
     SPELL_TWISTED_VISAGE_LIFEBLOOM_FINAL_HEAL           = 57763,
@@ -2262,7 +2186,7 @@ class spell_gen_mounted_charge : public SpellScript
                 }
 
                 // If target isn't a training dummy there's a chance of failing the charge
-                if (!target->IsCharmedOwnedByPlayerOrPlayer() && roll_chance(12.5f))
+                if (!target->IsCharmedOwnedByPlayerOrPlayer() && roll_chance_f(12.5f))
                     spellId = SPELL_CHARGE_MISS_EFFECT;
 
                 if (Unit* vehicle = GetCaster()->GetVehicleBase())
@@ -2386,7 +2310,7 @@ class spell_gen_netherbloom : public SpellScript
         if (Unit* target = GetHitUnit())
         {
             // 25% chance of casting a random buff
-            if (roll_chance(75))
+            if (roll_chance_i(75))
                 return;
 
             // triggered spells are 28703 to 28707
@@ -2428,7 +2352,7 @@ class spell_gen_nightmare_vine : public SpellScript
         if (Unit* target = GetHitUnit())
         {
             // 25% chance of casting Nightmare Pollen
-            if (roll_chance(25))
+            if (roll_chance_i(25))
                 target->CastSpell(target, SPELL_NIGHTMARE_POLLEN, true);
         }
     }
@@ -2548,8 +2472,8 @@ class spell_gen_oracle_wolvar_reputation : public SpellScript
     void HandleDummy(SpellEffIndex /*effIndex*/)
     {
         Player* player = GetCaster()->ToPlayer();
-        uint32 factionId = GetEffectInfo().CalcValueAsInt();
-        int32  repChange = GetEffectInfo(EFFECT_1).CalcValueAsInt();
+        uint32 factionId = GetEffectInfo().CalcValue();
+        int32  repChange = GetEffectInfo(EFFECT_1).CalcValue();
 
         FactionEntry const* factionEntry = sFactionStore.LookupEntry(factionId);
         if (!factionEntry)
@@ -2659,14 +2583,14 @@ class spell_gen_player_say : public SpellScript
 {
     bool Validate(SpellInfo const* spellInfo) override
     {
-        return sBroadcastTextStore.HasRecord(uint32(spellInfo->GetEffect(EFFECT_0).CalcValueAsInt()));
+        return sBroadcastTextStore.HasRecord(uint32(spellInfo->GetEffect(EFFECT_0).CalcValue()));
     }
 
     void HandleScript(SpellEffIndex /*effIndex*/)
     {
         // Note: target here is always player; caster here is gameobject, creature or player (self cast)
         if (Unit* target = GetHitUnit())
-            target->Unit::Say(uint32(GetEffectValueAsInt()), target);
+            target->Unit::Say(uint32(GetEffectValue()), target);
     }
 
     void Register() override
@@ -2683,7 +2607,7 @@ class spell_gen_proc_below_pct_damaged : public AuraScript
         if (!damageInfo || !damageInfo->GetDamage())
             return false;
 
-        SpellEffectValue pct = GetSpellInfo()->GetEffect(EFFECT_0).CalcValue();
+        int32 pct = GetSpellInfo()->GetEffect(EFFECT_0).CalcValue();
 
         if (eventInfo.GetActionTarget()->HealthBelowPctDamaged(pct, damageInfo->GetDamage()))
             return true;
@@ -3083,7 +3007,7 @@ class spell_gen_replenishment_aura : public AuraScript
         return GetUnitOwner()->GetPowerType() == POWER_MANA;
     }
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
         switch (GetSpellInfo()->Id)
         {
@@ -3104,21 +3028,6 @@ class spell_gen_replenishment_aura : public AuraScript
     }
 };
 
-// 32343 - Revive Self
-class spell_gen_revive_self : public SpellScript
-{
-    void HandleDummy(SpellEffIndex /*effIndex*/)
-    {
-        GetCaster()->SetFullHealth();
-        GetCaster()->SetFullPower(POWER_MANA);
-    }
-
-    void Register() override
-    {
-        OnEffectHit += SpellEffectFn(spell_gen_revive_self::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
-    }
-};
-
 enum RunningWildMountIds
 {
     SPELL_ALTERED_FORM          = 97709
@@ -3131,9 +3040,12 @@ class spell_gen_running_wild : public SpellScript
         return ValidateSpellInfo({ SPELL_ALTERED_FORM });
     }
 
-    void OnPrecast() override
+    bool Load() override
     {
+        // Definitely not a good thing, but currently the only way to do something at cast start
+        // Should be replaced as soon as possible with a new hook: BeforeCastStart
         GetCaster()->CastSpell(GetCaster(), SPELL_ALTERED_FORM, TRIGGERED_FULL_MASK);
+        return false;
     }
 
     void Register() override
@@ -3158,7 +3070,7 @@ class spell_gen_running_wild_aura : public AuraScript
         target->Mount(DISPLAYID_HIDDEN_MOUNT, 0, 0);
 
         // cast speed aura
-        if (MountCapabilityEntry const* mountCapability = sMountCapabilityStore.LookupEntry(aurEff->GetAmountAsInt()))
+        if (MountCapabilityEntry const* mountCapability = sMountCapabilityStore.LookupEntry(aurEff->GetAmount()))
             target->CastSpell(target, mountCapability->ModSpellAuraID, TRIGGERED_FULL_MASK);
     }
 
@@ -3256,7 +3168,7 @@ class spell_gen_spectator_cheer_trigger : public SpellScript
 {
     void HandleDummy(SpellEffIndex /*effIndex*/)
     {
-        if (roll_chance(40))
+        if (roll_chance_i(40))
             GetCaster()->HandleEmoteCommand(Trinity::Containers::SelectRandomContainerElement(EmoteArray));
     }
 
@@ -3330,7 +3242,7 @@ class spell_gen_throw_shield : public SpellScript
     void HandleScriptEffect(SpellEffIndex effIndex)
     {
         PreventHitDefaultEffect(effIndex);
-        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValueAsInt()), true);
+        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValue()), true);
     }
 
     void Register() override
@@ -3634,22 +3546,22 @@ class spell_gen_vehicle_scaling : public AuraScript
         return GetCaster() && GetCaster()->GetTypeId() == TYPEID_PLAYER;
     }
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
         Unit* caster = GetCaster();
         float factor;
-        float baseItemLevel;
+        uint16 baseItemLevel;
 
         /// @todo Reserach coeffs for different vehicles
         switch (GetId())
         {
             case SPELL_GEAR_SCALING:
                 factor = 1.0f;
-                baseItemLevel = 205.0f;
+                baseItemLevel = 205;
                 break;
             default:
                 factor = 1.0f;
-                baseItemLevel = 170.0f;
+                baseItemLevel = 170;
                 break;
         }
 
@@ -3657,7 +3569,7 @@ class spell_gen_vehicle_scaling : public AuraScript
         if (avgILvl < baseItemLevel)
             return;                     /// @todo Research possibility of scaling down
 
-        amount = (avgILvl - baseItemLevel) * factor;
+        amount = uint16((avgILvl - baseItemLevel) * factor);
     }
 
     void Register() override
@@ -3732,14 +3644,14 @@ class spell_gen_whisper_to_controller : public SpellScript
 {
     bool Validate(SpellInfo const* spellInfo) override
     {
-        return sBroadcastTextStore.HasRecord(uint32(spellInfo->GetEffect(EFFECT_0).CalcValueAsInt()));
+        return sBroadcastTextStore.HasRecord(uint32(spellInfo->GetEffect(EFFECT_0).CalcValue()));
     }
 
     void HandleScript(SpellEffIndex /*effIndex*/)
     {
         if (TempSummon* casterSummon = GetCaster()->ToTempSummon())
             if (Player* target = casterSummon->GetSummonerUnit()->ToPlayer())
-                casterSummon->Unit::Whisper(uint32(GetEffectValueAsInt()), target, false);
+                casterSummon->Unit::Whisper(uint32(GetEffectValue()), target, false);
     }
 
     void Register() override
@@ -3768,7 +3680,7 @@ private:
     void HandleScript(SpellEffIndex /*effIndex*/)
     {
         // Same for all spells
-        if (!roll_chance(20))
+        if (!roll_chance_i(20))
             return;
 
         if (Creature* target = GetHitCreature())
@@ -3783,21 +3695,6 @@ private:
     }
 
     uint32 _text;
-};
-
-// 23777 - Zero Mana/Full Health DND
-class spell_gen_zero_mana_full_health : public SpellScript
-{
-    void HandleDummy(SpellEffIndex /*effIndex*/)
-    {
-        GetCaster()->SetFullHealth();
-        GetCaster()->SetPower(POWER_MANA, 0);
-    }
-
-    void Register() override
-    {
-        OnEffectHit += SpellEffectFn(spell_gen_zero_mana_full_health::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
-    }
 };
 
 class spell_gen_eject_all_passengers : public SpellScript
@@ -3820,7 +3717,7 @@ class spell_gen_eject_passenger : public SpellScript
     {
         if (!ValidateSpellEffect({ { spellInfo->Id, EFFECT_0 } }))
             return false;
-        if (spellInfo->GetEffect(EFFECT_0).CalcValueAsInt() < 1)
+        if (spellInfo->GetEffect(EFFECT_0).CalcValue() < 1)
             return false;
         return true;
     }
@@ -3829,7 +3726,7 @@ class spell_gen_eject_passenger : public SpellScript
     {
         if (Vehicle* vehicle = GetHitUnit()->GetVehicleKit())
         {
-            if (Unit* passenger = vehicle->GetPassenger(GetEffectValueAsInt() - 1))
+            if (Unit* passenger = vehicle->GetPassenger(GetEffectValue() - 1))
                 passenger->ExitVehicle();
         }
     }
@@ -4045,7 +3942,7 @@ class spell_gen_mixology_bonus : public AuraScript
             bonus = value;
     }
 
-    void CalculateAmount(AuraEffect const* aurEff, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    void CalculateAmount(AuraEffect const* aurEff, int32& amount, bool& /*canBeRecalculated*/)
     {
         if (GetCaster()->HasAura(SPELL_MIXOLOGY) && GetCaster()->HasSpell(GetEffectInfo(EFFECT_0).TriggerSpell))
         {
@@ -4474,7 +4371,7 @@ class spell_freezing_circle : public SpellScript
 
         if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId, GetCastDifficulty()))
             if (!spellInfo->GetEffects().empty())
-                SetHitDamage(spellInfo->GetEffect(EFFECT_0).CalcValueAsInt());
+                SetHitDamage(spellInfo->GetEffect(EFFECT_0).CalcValue());
     }
 
     void Register() override
@@ -4519,7 +4416,7 @@ class spell_gen_cannon_blast : public SpellScript
     }
     void HandleScript(SpellEffIndex /*effIndex*/)
     {
-        SpellEffectValue bp = GetEffectValue();
+        int32 bp = GetEffectValue();
         Unit* target = GetHitUnit();
         CastSpellExtraArgs args(TRIGGERED_FULL_MASK);
         args.AddSpellBP0(bp);
@@ -4567,7 +4464,7 @@ class spell_gen_anetheron_summon_towering_infernal : public SpellScript
 {
     void HandleDummy(SpellEffIndex /* effIndex */)
     {
-        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValueAsInt()), true);
+        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValue()), true);
     }
 
     void Register() override
@@ -4635,7 +4532,7 @@ class spell_gen_azgalor_rain_of_fire_hellfire_citadel : public SpellScript
 {
     void HandleDummy(SpellEffIndex /* effIndex */)
     {
-        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValueAsInt()), true);
+        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValue()), true);
     }
 
     void Register() override
@@ -4716,7 +4613,7 @@ class spell_gen_boost_2_0_paladin_priest_watch_for_shield : public AuraScript
 // 282559 - Enlisted
 class spell_gen_war_mode_enlisted : public AuraScript
 {
-    void CalcWarModeBonus(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    void CalcWarModeBonus(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
         Player* target = GetUnitOwner()->ToPlayer();
         if (!target)
@@ -4725,10 +4622,10 @@ class spell_gen_war_mode_enlisted : public AuraScript
         switch (target->GetTeamId())
         {
             case TEAM_ALLIANCE:
-                amount = WorldStateMgr::GetValue(WS_WAR_MODE_ALLIANCE_BUFF_VALUE, target->GetMap());
+                amount = sWorldStateMgr->GetValue(WS_WAR_MODE_ALLIANCE_BUFF_VALUE, target->GetMap());
                 break;
             case TEAM_HORDE:
-                amount = WorldStateMgr::GetValue(WS_WAR_MODE_HORDE_BUFF_VALUE, target->GetMap());
+                amount = sWorldStateMgr->GetValue(WS_WAR_MODE_HORDE_BUFF_VALUE, target->GetMap());
                 break;
             default:
                 break;
@@ -4867,7 +4764,7 @@ class spell_summon_battle_pet : public SpellScript
 
     void Register() override
     {
-        OnEffectLaunch += SpellEffectFn(spell_summon_battle_pet::HandleSummon, EFFECT_0, SPELL_EFFECT_SUMMON);
+        OnEffectHit += SpellEffectFn(spell_summon_battle_pet::HandleSummon, EFFECT_0, SPELL_EFFECT_SUMMON);
     }
 };
 
@@ -5024,13 +4921,12 @@ class spell_gen_eject_passengers_3_8 : public SpellScript
 };
 
 // 83781 - Reverse Cast Ride Vehicle
-// 85299 - Reverse Cast Ride Seat 1
 // 258344 - Reverse Cast Ride Vehicle
 class spell_gen_reverse_cast_target_to_caster_triggered: public SpellScript
 {
     void HandleScript(SpellEffIndex effIndex)
     {
-        GetHitUnit()->CastSpell(GetCaster(), GetSpellInfo()->GetEffect(effIndex).CalcValueAsInt(), true);
+        GetHitUnit()->CastSpell(GetCaster(), GetSpellInfo()->GetEffect(effIndex).CalcValue(), true);
     }
 
     void Register() override
@@ -5162,7 +5058,6 @@ enum BloodlustExhaustionSpell : uint32
 // 256740 - Drums of the Maelstrom
 // 309658 - Drums of Deathly Ferocity
 // 381301 - Feral Hide Drums
-// 466904 - Harrier's Cry
 class spell_gen_bloodlust : public SpellScript
 {
 public:
@@ -5332,7 +5227,7 @@ enum MajorHealingCooldownSpell
 
 namespace MajorPlayerHealingCooldownHelpers
 {
-SpellEffectValue GetBonusMultiplier(Unit const* unit, uint32 spellId)
+float GetBonusMultiplier(Unit const* unit, uint32 spellId)
 {
     // Note: if caster is not in a raid setting, is in PvP or while in arena combat with 5 or less allied players.
     if (!unit->GetMap()->IsRaid() || !unit->GetMap()->IsBattleground())
@@ -5375,7 +5270,7 @@ SpellEffectValue GetBonusMultiplier(Unit const* unit, uint32 spellId)
         return sSpellMgr->AssertSpellInfo(bonusSpellId, DIFFICULTY_NONE)->GetEffect(effIndex).CalcValue(unit);
     }
 
-    return 0.0;
+    return 0.0f;
 }
 }
 
@@ -5660,126 +5555,33 @@ struct at_gen_spatial_rift : AreaTriggerAI
     }
 };
 
-class spell_gen_force_phase_update : public AuraScript
+// 76143 - Low Health
+class spell_gen_low_health : public AuraScript
 {
-    void AfterApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) const
+    void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        PhasingHandler::OnConditionChange(GetTarget());
-    }
-
-    void AfterRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) const
-    {
-        PhasingHandler::OnConditionChange(GetTarget());
-    }
-
-    void Register() override
-    {
-        AfterEffectApply += AuraEffectApplyFn(spell_gen_force_phase_update::AfterApply, EFFECT_FIRST_FOUND, SPELL_AURA_ANY, AURA_EFFECT_HANDLE_REAL);
-        AfterEffectRemove += AuraEffectRemoveFn(spell_gen_force_phase_update::AfterRemove, EFFECT_FIRST_FOUND, SPELL_AURA_ANY, AURA_EFFECT_HANDLE_REAL);
-    }
-};
-
-class spell_gen_no_npc_damage_below_override : public AuraScript
-{
-public:
-    spell_gen_no_npc_damage_below_override(float healthPct) : _healthPct(healthPct) {}
-
-    static void CalculateAmount(AuraScript const&, AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
-    {
-        amount = -1;
-    }
-
-    void HandleAbsorb(AuraEffect const* /*aurEff*/, DamageInfo const& dmgInfo, uint32& absorbAmount)
-    {
-        if (!dmgInfo.GetAttacker() || !dmgInfo.GetAttacker()->IsCreature())
+        Unit* target = GetTarget();
+        if (Creature* creature = target->ToCreature())
         {
-            PreventDefaultAction();
-            return;
+            creature->SetRegenerateHealth(false);
+            creature->SetHealth(target->CountPctFromMaxHealth(10));
         }
-
-        if (GetTarget()->GetHealthPct() <= _healthPct)
-            absorbAmount = dmgInfo.GetDamage();
-        else
-            PreventDefaultAction();
     }
 
-    void Register() override
+    void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_no_npc_damage_below_override::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
-        OnEffectAbsorb += AuraEffectAbsorbFn(spell_gen_no_npc_damage_below_override::HandleAbsorb, EFFECT_0);
-    }
-
-private:
-    float _healthPct;
-};
-
-// 92678 - Abandon Vehicle
-class spell_gen_abandon_vehicle : public SpellScript
-{
-    void HandleHitTarget(SpellEffIndex /*effIndex*/) const
-    {
-        GetHitUnit()->ExitVehicle();
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(spell_gen_abandon_vehicle::HandleHitTarget, EFFECT_FIRST_FOUND, SPELL_EFFECT_SCRIPT_EFFECT);
-    }
-};
-
-// 374763 - Lift Off
-// 372610 - Skyward Ascent
-// 372608 - Surge Forward
-// Thrust is SMSG_MOVE_ADD_IMPULSE.
-class spell_gen_skyriding_impulse : public SpellScript
-{
-    static constexpr float LIFT_OFF_VERTICAL = 45.0f;
-    static constexpr float SKYWARD_ASCENT_HORIZONTAL = 12.25f;
-    static constexpr float SKYWARD_ASCENT_VERTICAL = 49.0f;
-    static constexpr float SURGE_FORWARD_SPEED = 18.0f;
-
-    void HandleDummy(SpellEffIndex /*effIndex*/) const
-    {
-        Unit* caster = GetCaster();
-        Player* mover = Object::ToPlayer(caster->GetUnitBeingMoved());
-        if (!mover)
-            return;
-
-        float horizontal = 0.0f;
-        float vertical = 0.0f;
-        float orientation = caster->GetOrientation();
-        switch (GetSpellInfo()->Id)
+        Unit* target = GetTarget();
+        if (Creature* creature = target->ToCreature())
         {
-            case SPELL_LIFT_OFF:
-                vertical = LIFT_OFF_VERTICAL;
-                break;
-            case SPELL_SKYWARD_ASCENT:
-                horizontal = SKYWARD_ASCENT_HORIZONTAL;
-                vertical = SKYWARD_ASCENT_VERTICAL;
-                break;
-            case SPELL_SURGE_FORWARD:
-            {
-                // Surge Forward follows the full look direction, pitch included.
-                float pitch = caster->m_movementInfo.pitch;
-                horizontal = std::cos(pitch) * SURGE_FORWARD_SPEED;
-                vertical = std::sin(pitch) * SURGE_FORWARD_SPEED;
-                break;
-            }
-            default:
-                return;
+            creature->SetRegenerateHealth(true);
         }
-
-        caster->SendMoveAddImpulse(mover, std::cos(orientation) * horizontal, std::sin(orientation) * horizontal, vertical);
     }
 
     void Register() override
     {
-        OnEffectHit += SpellEffectFn(spell_gen_skyriding_impulse::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+        OnEffectApply += AuraEffectApplyFn(spell_gen_low_health::OnApply, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+        OnEffectRemove += AuraEffectRemoveFn(spell_gen_low_health::OnRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
     }
-
-    static constexpr uint32 SPELL_LIFT_OFF = 374763;
-    static constexpr uint32 SPELL_SKYWARD_ASCENT = 372610;
-    static constexpr uint32 SPELL_SURGE_FORWARD = 372608;
 };
 
 void AddSC_generic_spell_scripts()
@@ -5799,11 +5601,9 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScriptWithArgs(spell_gen_break_shield, "spell_gen_break_shield");
     RegisterSpellScriptWithArgs(spell_gen_break_shield, "spell_gen_tournament_counterattack");
     RegisterSpellScript(spell_gen_burning_depths_necrolyte_image);
-    RegisterSpellScript(spell_gen_cancel_aura);
-    RegisterSpellScript(spell_gen_cast_caster_to_target);
-    RegisterSpellScript(spell_gen_cast_target_to_target);
     RegisterSpellScript(spell_gen_cannibalize);
     RegisterSpellScript(spell_gen_chains_of_ice);
+    RegisterSpellScript(spell_gen_chaos_blast);
     RegisterSpellScript(spell_clear_all);
     RegisterSpellScript(spell_gen_clone);
     RegisterSpellScript(spell_gen_clone_weapon);
@@ -5821,7 +5621,6 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScript(spell_gen_despawn_self);
     RegisterSpellScript(spell_gen_despawn_target);
     RegisterSpellScript(spell_gen_divine_storm_cd_reset);
-    RegisterSpellScript(spell_gen_dreaming_glory);
     RegisterSpellScript(spell_gen_ds_flush_knockback);
     RegisterSpellScript(spell_ethereal_pet_aura);
     RegisterSpellScript(spell_ethereal_pet_onsummon);
@@ -5844,15 +5643,13 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScript(spell_gen_hate_to_zero_caster_target);
     RegisterSpellScript(spell_gen_hate_to_50);
     RegisterSpellScript(spell_gen_hate_to_75);
-    RegisterSpellScriptWithArgs(spell_gen_knock_away_threat_reduction, "spell_gen_knock_away_threat_reduction_100", 100);   // 10101
-    RegisterSpellScriptWithArgs(spell_gen_knock_away_threat_reduction, "spell_gen_knock_away_threat_reduction_50", 50);     // 18670, 18945
-    RegisterSpellScriptWithArgs(spell_gen_knock_away_threat_reduction, "spell_gen_knock_away_threat_reduction_25", 25);     // 18813, 25778
     RegisterSpellScriptWithArgs(spell_gen_increase_stats_buff, "spell_pal_blessing_of_kings");
     RegisterSpellScriptWithArgs(spell_gen_increase_stats_buff, "spell_pal_blessing_of_might");
     RegisterSpellScriptWithArgs(spell_gen_increase_stats_buff, "spell_dru_mark_of_the_wild");
     RegisterSpellScriptWithArgs(spell_gen_increase_stats_buff, "spell_pri_power_word_fortitude");
     RegisterSpellScriptWithArgs(spell_gen_increase_stats_buff, "spell_pri_shadow_protection");
     RegisterSpellScript(spell_gen_interrupt);
+    RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_hexlord_lifebloom", SPELL_HEXLORD_MALACRASS_LIFEBLOOM_FINAL_HEAL);
     RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_tur_ragepaw_lifebloom", SPELL_TUR_RAGEPAW_LIFEBLOOM_FINAL_HEAL);
     RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_cenarion_scout_lifebloom", SPELL_CENARION_SCOUT_LIFEBLOOM_FINAL_HEAL);
     RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_twisted_visage_lifebloom", SPELL_TWISTED_VISAGE_LIFEBLOOM_FINAL_HEAL);
@@ -5892,7 +5689,6 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScript(spell_gen_remove_on_health_pct);
     RegisterSpellScript(spell_gen_remove_on_full_health);
     RegisterSpellScript(spell_gen_remove_on_full_health_pct);
-    RegisterSpellScript(spell_gen_revive_self);
     RegisterSpellScript(spell_gen_seaforium_blast);
     RegisterSpellScript(spell_gen_spectator_cheer_trigger);
     RegisterSpellScript(spell_gen_spirit_healer_res);
@@ -5916,7 +5712,6 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScriptWithArgs(spell_gen_whisper_to_controller_random, "spell_future_you_whisper_to_controller_random", WHISPER_FUTURE_YOU);
     RegisterSpellScriptWithArgs(spell_gen_whisper_to_controller_random, "spell_wyrmrest_defender_whisper_to_controller_random", WHISPER_DEFENDER);
     RegisterSpellScriptWithArgs(spell_gen_whisper_to_controller_random, "spell_past_you_whisper_to_controller_random", WHISPER_PAST_YOU);
-    RegisterSpellScript(spell_gen_zero_mana_full_health);
     RegisterSpellScript(spell_gen_eject_all_passengers);
     RegisterSpellScript(spell_gen_eject_passenger);
     RegisterSpellScriptWithArgs(spell_gen_eject_passenger_with_seatId, "spell_gen_eject_passenger_1", 0);
@@ -5957,7 +5752,6 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScriptWithArgs(spell_gen_bloodlust, "spell_sha_heroism", SPELL_SHAMAN_EXHAUSTION);
     RegisterSpellScriptWithArgs(spell_gen_bloodlust, "spell_mage_time_warp", SPELL_MAGE_TEMPORAL_DISPLACEMENT);
     RegisterSpellScriptWithArgs(spell_gen_bloodlust, "spell_hun_primal_rage", SPELL_HUNTER_FATIGUED);
-    RegisterSpellScriptWithArgs(spell_gen_bloodlust, "spell_hun_harriers_cry", SPELL_HUNTER_FATIGUED);
     RegisterSpellScriptWithArgs(spell_gen_bloodlust, "spell_evo_fury_of_the_aspects", SPELL_EVOKER_EXHAUSTION);
     RegisterSpellScriptWithArgs(spell_gen_bloodlust, "spell_item_bloodlust_drums", SPELL_SHAMAN_EXHAUSTION);
     RegisterSpellScript(spell_gen_spirit_heal_aoe);
@@ -5975,8 +5769,5 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScript(spell_gen_saddlechute);
     RegisterSpellScript(spell_gen_spatial_rift);
     RegisterAreaTriggerAI(at_gen_spatial_rift);
-    RegisterSpellScript(spell_gen_force_phase_update);
-    RegisterSpellScriptWithArgs(spell_gen_no_npc_damage_below_override, "spell_gen_no_npc_damage_below_override_70", 70.0f);
-    RegisterSpellScript(spell_gen_abandon_vehicle);
-    RegisterSpellScript(spell_gen_skyriding_impulse);
+    RegisterSpellScript(spell_gen_low_health);
 }

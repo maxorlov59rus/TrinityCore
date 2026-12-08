@@ -24,18 +24,14 @@
 #include "DB2Stores.h"
 #include "GameObject.h"
 #include "GameObjectAI.h"
-#include "GameTime.h"
 #include "GossipDef.h"
 #include "Group.h"
 #include "Log.h"
-#include "Memory.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
-#include "PlayerChoice.h"
 #include "PoolMgr.h"
 #include "QuestDef.h"
-#include "QuestMgr.h"
 #include "QuestPackets.h"
 #include "QuestPools.h"
 #include "ReputationMgr.h"
@@ -82,8 +78,8 @@ void WorldSession::HandleQuestgiverHelloOpcode(WorldPackets::Quest::QuestGiverHe
     if (creature->AI()->OnGossipHello(_player))
         return;
 
-    _player->PrepareQuestMenu(creature->GetGUID());
-    _player->SendPreparedQuest(creature);
+    _player->PrepareGossipMenu(creature, _player->GetGossipMenuForSource(creature), true);
+    _player->SendPreparedGossip(creature);
 }
 
 void WorldSession::HandleQuestgiverAcceptQuestOpcode(WorldPackets::Quest::QuestGiverAcceptQuest& packet)
@@ -96,103 +92,129 @@ void WorldSession::HandleQuestgiverAcceptQuestOpcode(WorldPackets::Quest::QuestG
     else
         object = ObjectAccessor::FindPlayer(packet.QuestGiverGUID);
 
-    auto CLOSE_GOSSIP_CLEAR_SHARING_INFO = Trinity::make_unique_ptr_with_deleter(_player, [](Player* player)
+    auto CLOSE_GOSSIP_CLEAR_SHARING_INFO = ([this]()
     {
-        player->PlayerTalkClass->SendCloseGossip();
-        player->ClearQuestSharingInfo();
+        _player->PlayerTalkClass->SendCloseGossip();
+        _player->ClearQuestSharingInfo();
     });
 
     // no or incorrect quest giver
     if (!object)
+    {
+        CLOSE_GOSSIP_CLEAR_SHARING_INFO();
         return;
+    }
 
     if (Player* playerQuestObject = object->ToPlayer())
     {
-        if ((_player->GetPlayerSharingQuest().IsEmpty() && _player->GetPlayerSharingQuest() != packet.QuestGiverGUID) || !playerQuestObject->CanShareQuest(packet.QuestID))
-            return;
-
-        if (!_player->IsInSameRaidWith(playerQuestObject))
-            return;
+        if (_player != playerQuestObject)
+        {
+            if ((_player->GetPlayerSharingQuest().IsEmpty() && _player->GetPlayerSharingQuest() != packet.QuestGiverGUID) || !playerQuestObject->CanShareQuest(packet.QuestID))
+            {
+                CLOSE_GOSSIP_CLEAR_SHARING_INFO();
+                return;
+            }
+            if (!_player->IsInSameRaidWith(playerQuestObject))
+            {
+                CLOSE_GOSSIP_CLEAR_SHARING_INFO();
+                return;
+            }
+        }
+        else
+        {
+            if (_player->GetSelfOfferQuest() != packet.QuestID)
+            {
+                CLOSE_GOSSIP_CLEAR_SHARING_INFO();
+                return;
+            }
+        }
     }
     else
     {
         if (!object->hasQuest(packet.QuestID))
+        {
+            CLOSE_GOSSIP_CLEAR_SHARING_INFO();
             return;
+        }
     }
 
     // some kind of WPE protection
     if (!_player->CanInteractWithQuestGiver(object))
-        return;
-
-    Quest const* quest = sObjectMgr->GetQuestTemplate(packet.QuestID);
-    if (!quest)
-        return;
-
-    // prevent cheating
-    if (!GetPlayer()->CanTakeQuest(quest, true))
-        return;
-
-    if (!_player->GetPlayerSharingQuest().IsEmpty())
     {
-        Player* player = ObjectAccessor::FindPlayer(_player->GetPlayerSharingQuest());
-        if (player)
-        {
-            player->SendPushToPartyResponse(_player, QuestPushReason::Accepted);
-            _player->ClearQuestSharingInfo();
-        }
+        CLOSE_GOSSIP_CLEAR_SHARING_INFO();
+        return;
     }
 
-    if (!_player->CanAddQuest(quest, true))
-        return;
-
-    (void)CLOSE_GOSSIP_CLEAR_SHARING_INFO.release();
-
-    _player->AddQuestAndCheckCompletion(quest, object);
-
-    if (quest->IsPushedToPartyOnAccept())
+    if (Quest const* quest = sObjectMgr->GetQuestTemplate(packet.QuestID))
     {
-        if (Group* group = _player->GetGroup())
+        // prevent cheating
+        if (!GetPlayer()->CanTakeQuest(quest, true))
         {
-            for (GroupReference const& itr : group->GetMembers())
+            CLOSE_GOSSIP_CLEAR_SHARING_INFO();
+            return;
+        }
+
+        if (!_player->GetPlayerSharingQuest().IsEmpty())
+        {
+            Player* player = ObjectAccessor::FindPlayer(_player->GetPlayerSharingQuest());
+            if (player)
             {
-                Player* player = itr.GetSource();
-
-                if (player == _player || !player->IsInMap(_player))     // not self and in same map
-                    continue;
-
-                if (player->CanTakeQuest(quest, true))
-                {
-                    player->SetQuestSharingInfo(_player->GetGUID(), quest->GetQuestId());
-
-                    // need confirmation that any gossip window will close
-                    player->PlayerTalkClass->SendCloseGossip();
-
-                    _player->SendQuestConfirmAccept(quest, player);
-                }
+                player->SendPushToPartyResponse(_player, QuestPushReason::Accepted);
+                _player->ClearQuestSharingInfo();
             }
         }
-    }
 
-    if (quest->HasFlag(QUEST_FLAGS_LAUNCH_GOSSIP_ACCEPT) && !quest->HasFlagEx(QUEST_FLAGS_EX_SUPPRESS_GOSSIP_ACCEPT))
-    {
-        auto launchGossip = [&](WorldObject* worldObject)
+        if (_player->CanAddQuest(quest, true))
         {
-            _player->PlayerTalkClass->ClearMenus();
-            _player->PrepareGossipMenu(worldObject, _player->GetGossipMenuForSource(worldObject), true);
-            _player->SendPreparedGossip(worldObject);
-            _player->PlayerTalkClass->GetInteractionData().IsLaunchedByQuest = true;
-        };
+            _player->AddQuestAndCheckCompletion(quest, object);
 
-        if (Creature* creature = object->ToCreature())
-            launchGossip(creature);
-        else if (GameObject* go = object->ToGameObject())
-            launchGossip(go);
+            if (quest->IsPushedToPartyOnAccept())
+            {
+                if (Group* group = _player->GetGroup())
+                {
+                    for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
+                    {
+                        Player* player = itr->GetSource();
+
+                        if (!player || player == _player || !player->IsInMap(_player))     // not self and in same map
+                            continue;
+
+                        if (player->CanTakeQuest(quest, true))
+                        {
+                            player->SetQuestSharingInfo(_player->GetGUID(), quest->GetQuestId());
+
+                            // need confirmation that any gossip window will close
+                            player->PlayerTalkClass->SendCloseGossip();
+
+                            _player->SendQuestConfirmAccept(quest, player);
+                        }
+                    }
+                }
+            }
+
+            if (quest->HasFlag(QUEST_FLAGS_LAUNCH_GOSSIP_ACCEPT) && !quest->HasFlagEx(QUEST_FLAGS_EX_SUPPRESS_GOSSIP_ACCEPT))
+            {
+                auto launchGossip = [&](WorldObject* worldObject)
+                {
+                    _player->PlayerTalkClass->ClearMenus();
+                    _player->PrepareGossipMenu(worldObject, _player->GetGossipMenuForSource(worldObject), true);
+                    _player->SendPreparedGossip(worldObject);
+                    _player->PlayerTalkClass->GetInteractionData().IsLaunchedByQuest = true;
+                };
+
+                if (Creature* creature = object->ToCreature())
+                    launchGossip(creature);
+                else if (GameObject* go = object->ToGameObject())
+                    launchGossip(go);
+            }
+            else
+                _player->PlayerTalkClass->SendCloseGossip();
+
+            return;
+        }
     }
-    // do not close gossip if quest accept script started a new interaction
-    else if (!_player->PlayerTalkClass->GetInteractionData().IsInteractingWith(object->GetGUID(), PlayerInteractionType::QuestGiver))
-        _player->PlayerTalkClass->GetInteractionData().IsLaunchedByQuest = true;
-    else
-        _player->PlayerTalkClass->SendCloseGossip();
+
+    CLOSE_GOSSIP_CLEAR_SHARING_INFO();
 }
 
 void WorldSession::HandleQuestgiverQueryQuestOpcode(WorldPackets::Quest::QuestGiverQueryQuest& packet)
@@ -417,8 +439,6 @@ void WorldSession::HandleQuestLogRemoveQuest(WorldPackets::Quest::QuestLogRemove
             Quest const* quest = sObjectMgr->GetQuestTemplate(questId);
             QuestStatus oldStatus = _player->GetQuestStatus(questId);
 
-            _player->RemoveActiveQuest(questId);
-
             if (quest)
             {
                 if (quest->HasFlagEx(QUEST_FLAGS_EX_NO_ABANDON_ONCE_BEGUN))
@@ -437,8 +457,10 @@ void WorldSession::HandleQuestLogRemoveQuest(WorldPackets::Quest::QuestLogRemove
             }
 
             _player->SendForceSpawnTrackingUpdate(questId);
+            _player->SetQuestSlot(packet.Entry, 0);
             _player->TakeQuestSourceItem(questId, true); // remove quest src item from player
             _player->AbandonQuest(questId); // remove all quest items player received before abandoning quest. Note, this does not remove normal drop items that happen to be quest requirements.
+            _player->RemoveActiveQuest(questId);
             _player->DespawnPersonalSummonsForQuest(questId);
 
             TC_LOG_INFO("network", "Player {} abandoned quest {}", _player->GetGUID().ToString(), questId);
@@ -596,11 +618,11 @@ void WorldSession::HandlePushQuestToParty(WorldPackets::Quest::PushQuestToParty&
         return;
     }
 
-    for (GroupReference const& itr : group->GetMembers())
+    for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
     {
-        Player* receiver = itr.GetSource();
+        Player* receiver = itr->GetSource();
 
-        if (receiver == sender)
+        if (!receiver || receiver == sender)
             continue;
 
         if (!receiver->GetPlayerSharingQuest().IsEmpty())
@@ -757,35 +779,12 @@ void WorldSession::HandleRequestWorldQuestUpdate(WorldPackets::Quest::RequestWor
     SendPacket(response.Write());
 }
 
-void WorldSession::HandlePlayerChoiceResponse(WorldPackets::Quest::ChoiceResponse const& choiceResponse)
+void WorldSession::HandlePlayerChoiceResponse(WorldPackets::Quest::ChoiceResponse& choiceResponse)
 {
-    PlayerChoiceData const* playerChoiceData = _player->PlayerTalkClass->GetInteractionData().GetPlayerChoice();
-    if (!playerChoiceData)
+    if (_player->PlayerTalkClass->GetInteractionData().PlayerChoiceId != uint32(choiceResponse.ChoiceID))
     {
-        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to respond to invalid player choice {} (none allowed)",
-            GetPlayerInfo(), choiceResponse.ChoiceID);
-        return;
-    }
-
-    if (playerChoiceData->GetChoiceId() != uint32(choiceResponse.ChoiceID))
-    {
-        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to respond to invalid player choice {} ({} allowed)",
-            GetPlayerInfo(), choiceResponse.ChoiceID, playerChoiceData->GetChoiceId());
-        return;
-    }
-
-    if (playerChoiceData->GetExpireTime() && playerChoiceData->GetExpireTime() < GameTime::GetSystemTime())
-    {
-        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to respond to expired player choice {})",
-            GetPlayerInfo(), choiceResponse.ChoiceID);
-        return;
-    }
-
-    Optional<uint32> responseId = playerChoiceData->FindIdByClientIdentifier(choiceResponse.ResponseIdentifier);
-    if (!responseId)
-    {
-        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to select invalid player choice response identifier {}",
-            GetPlayerInfo(), choiceResponse.ResponseIdentifier);
+        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to respond to invalid player choice {} (allowed {}) (possible packet-hacking detected)",
+            GetPlayerInfo(), choiceResponse.ChoiceID, _player->PlayerTalkClass->GetInteractionData().PlayerChoiceId);
         return;
     }
 
@@ -793,23 +792,52 @@ void WorldSession::HandlePlayerChoiceResponse(WorldPackets::Quest::ChoiceRespons
     if (!playerChoice)
         return;
 
-    PlayerChoiceResponse const* playerChoiceResponse = playerChoice->GetResponse(*responseId);
+    PlayerChoiceResponse const* playerChoiceResponse = playerChoice->GetResponseByIdentifier(choiceResponse.ResponseIdentifier);
     if (!playerChoiceResponse)
     {
-        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to select invalid player choice response {}",
-            GetPlayerInfo(), *responseId);
+        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to select invalid player choice response {} (possible packet-hacking detected)",
+            GetPlayerInfo(), choiceResponse.ResponseIdentifier);
         return;
     }
 
-    if (playerChoiceResponse->Flags.HasFlag(PlayerChoiceResponseFlags::DisabledButton | PlayerChoiceResponseFlags::DisabledOption | PlayerChoiceResponseFlags::HideButtonShowText))
+    sScriptMgr->OnPlayerChoiceResponse(GetPlayer(), choiceResponse.ChoiceID, choiceResponse.ResponseIdentifier);
+
+    if (playerChoiceResponse->Reward)
     {
-        TC_LOG_ERROR("entities.player.cheat", "Error in CMSG_CHOICE_RESPONSE: {} tried to select disabled player choice response {}",
-            GetPlayerInfo(), *responseId);
-        return;
-    }
+        if (playerChoiceResponse->Reward->TitleId)
+            _player->SetTitle(sCharTitlesStore.AssertEntry(playerChoiceResponse->Reward->TitleId), false);
 
-    sScriptMgr->OnPlayerChoiceResponse(ObjectAccessor::GetWorldObject(*_player, _player->PlayerTalkClass->GetInteractionData().SourceGuid), _player,
-        playerChoice, playerChoiceResponse, choiceResponse.ResponseIdentifier);
+        if (playerChoiceResponse->Reward->PackageId)
+            _player->RewardQuestPackage(playerChoiceResponse->Reward->PackageId, ItemContext::NONE);
+
+        if (playerChoiceResponse->Reward->SkillLineId && _player->HasSkill(playerChoiceResponse->Reward->SkillLineId))
+            _player->UpdateSkillPro(playerChoiceResponse->Reward->SkillLineId, 1000, playerChoiceResponse->Reward->SkillPointCount);
+
+        if (playerChoiceResponse->Reward->HonorPointCount)
+            _player->AddHonorXP(playerChoiceResponse->Reward->HonorPointCount);
+
+        if (playerChoiceResponse->Reward->Money)
+            _player->ModifyMoney(playerChoiceResponse->Reward->Money, false);
+
+        if (playerChoiceResponse->Reward->Xp)
+            _player->GiveXP(playerChoiceResponse->Reward->Xp, nullptr, 0.0f);
+
+        for (PlayerChoiceResponseRewardItem const& item : playerChoiceResponse->Reward->Items)
+        {
+            ItemPosCountVec dest;
+            if (_player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, item.Id, item.Quantity) == EQUIP_ERR_OK)
+            {
+                Item* newItem = _player->StoreNewItem(dest, item.Id, true, GenerateItemRandomBonusListId(item.Id), {}, ItemContext::Quest_Reward, &item.BonusListIDs);
+                _player->SendNewItem(newItem, item.Quantity, true, false);
+            }
+        }
+
+        for (PlayerChoiceResponseRewardEntry const& currency : playerChoiceResponse->Reward->Currency)
+            _player->ModifyCurrency(currency.Id, currency.Quantity);
+
+        for (PlayerChoiceResponseRewardEntry const& faction : playerChoiceResponse->Reward->Faction)
+            _player->GetReputationMgr().ModifyReputation(sFactionStore.AssertEntry(faction.Id), faction.Quantity);
+    }
 }
 
 void WorldSession::HandleUiMapQuestLinesRequest(WorldPackets::Quest::UiMapQuestLinesRequest& uiMapQuestLinesRequest)
@@ -825,12 +853,12 @@ void WorldSession::HandleUiMapQuestLinesRequest(WorldPackets::Quest::UiMapQuestL
     {
         for (uint32 questLineId : *questLines)
         {
-            std::span<QuestLineXQuestEntry const* const> questLineQuests = QuestMgr::GetQuestsForQuestLine(questLineId);
-            if (questLineQuests.empty())
+            std::vector<QuestLineXQuestEntry const*> const* questLineQuests = sDB2Manager.GetQuestsForQuestLine(questLineId);
+            if (!questLineQuests)
                 continue;
 
             bool isQuestLineCompleted = true;
-            for (QuestLineXQuestEntry const* questLineQuest : questLineQuests)
+            for (QuestLineXQuestEntry const* questLineQuest : *questLineQuests)
             {
                 if (Quest const* quest = sObjectMgr->GetQuestTemplate(questLineQuest->QuestID))
                 {
@@ -862,24 +890,24 @@ void WorldSession::HandleSpawnTrackingUpdate(WorldPackets::Quest::SpawnTrackingU
 {
     WorldPackets::Quest::QuestPOIUpdateResponse response;
 
-    auto spawnTypeForObjectType = [](TypeMask objectTypeMask) -> SpawnObjectType
+    auto hasObjectTypeRequested = [](TypeMask objectTypeMask, SpawnObjectType objectType) -> bool
     {
         if (objectTypeMask & TYPEMASK_UNIT)
-            return SPAWN_TYPE_CREATURE;
-        if (objectTypeMask & TYPEMASK_GAMEOBJECT)
-            return SPAWN_TYPE_GAMEOBJECT;
+            return objectType == SPAWN_TYPE_CREATURE;
+        else if (objectTypeMask & TYPEMASK_GAMEOBJECT)
+            return objectType == SPAWN_TYPE_GAMEOBJECT;
 
-        return NUM_SPAWN_TYPES;
+        return false;
     };
 
     for (WorldPackets::Quest::SpawnTrackingRequestInfo const& requestInfo : spawnTrackingUpdate.SpawnTrackingRequests)
     {
-        WorldPackets::Quest::SpawnTrackingResponseInfo& responseInfo = response.SpawnTrackingResponses.emplace_back();
+        WorldPackets::Quest::SpawnTrackingResponseInfo responseInfo;
         responseInfo.SpawnTrackingID = requestInfo.SpawnTrackingID;
         responseInfo.ObjectID = requestInfo.ObjectID;
 
         SpawnTrackingTemplateData const* spawnTrackingTemplateData = sObjectMgr->GetSpawnTrackingData(requestInfo.SpawnTrackingID);
-        QuestObjective const* activeQuestObjective = _player->GetActiveQuestObjectiveForSpawnTracking(requestInfo.SpawnTrackingID);
+        QuestObjective const* activeQuestObjective = _player->GetActiveQuestObjectiveForForSpawnTracking(requestInfo.SpawnTrackingID);
 
         // Send phase info if map is the same or spawn tracking related quests are taken or completed
         if (spawnTrackingTemplateData && (_player->GetMapId() == spawnTrackingTemplateData->MapId || activeQuestObjective))
@@ -889,8 +917,7 @@ void WorldSession::HandleSpawnTrackingUpdate(WorldPackets::Quest::SpawnTrackingU
             responseInfo.PhaseUseFlags = spawnTrackingTemplateData->PhaseUseFlags;
 
             // Send spawn visibility data if available
-            SpawnObjectType spawnType = spawnTypeForObjectType(TypeMask(requestInfo.ObjectTypeMask));
-            if (spawnType != NUM_SPAWN_TYPES)
+            if (requestInfo.ObjectTypeMask && requestInfo.ObjectTypeMask & (TYPEMASK_UNIT | TYPEMASK_GAMEOBJECT))
             {
                 // There should only be one entity
                 for (auto const& [spawnTrackingId, data] : sObjectMgr->GetSpawnMetadataForSpawnTracking(requestInfo.SpawnTrackingID))
@@ -899,21 +926,23 @@ void WorldSession::HandleSpawnTrackingUpdate(WorldPackets::Quest::SpawnTrackingU
                     if (!spawnData)
                         continue;
 
-                    if (spawnData->id != uint32(requestInfo.ObjectID))
+                    if (spawnData->id != (uint32)requestInfo.ObjectID)
                         continue;
 
-                    if (spawnType != data->type)
+                    if (!hasObjectTypeRequested(TypeMask(requestInfo.ObjectTypeMask), data->type))
                         continue;
 
                     if (activeQuestObjective)
                     {
-                        SpawnTrackingState state = _player->GetSpawnTrackingStateByObjectives(spawnTrackingId, data->spawnTrackingQuestObjectives);
+                        SpawnTrackingState state = _player->GetSpawnTrackingStateByObjective(spawnTrackingId, activeQuestObjective->ID);
                         responseInfo.Visible = data->spawnTrackingStates[AsUnderlyingType(state)].Visible;
                         break;
                     }
                 }
             }
         }
+
+        response.SpawnTrackingResponses.push_back(std::move(responseInfo));
     }
 
     SendPacket(response.Write());
