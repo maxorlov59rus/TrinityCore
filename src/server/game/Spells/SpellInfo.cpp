@@ -3035,18 +3035,6 @@ void SpellInfo::_LoadSpellDiminishInfo()
             return DIMINISHING_NONE;
 
         // DiminishType is a mask of SpellDiminish.db2 ids, bit 0 is id 1
-        static constexpr std::array<DiminishingGroup, 8> SpellDiminishGroups =
-        {
-            DIMINISHING_ROOT,
-            DIMINISHING_TAUNT,
-            DIMINISHING_STUN,
-            DIMINISHING_AOE_KNOCKBACK,
-            DIMINISHING_INCAPACITATE,
-            DIMINISHING_DISORIENT,
-            DIMINISHING_SILENCE,
-            DIMINISHING_DISARM
-        };
-
         for (std::size_t i = 0; i < SpellDiminishGroups.size(); ++i)
             if (DiminishTypeMask & (1u << i))
                 return SpellDiminishGroups[i];
