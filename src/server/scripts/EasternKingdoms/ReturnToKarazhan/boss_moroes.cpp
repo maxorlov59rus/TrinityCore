@@ -80,6 +80,15 @@ enum eEvents
 {
     EVENT_VANISH                = 1,
     EVENT_COAT_CHECK            = 2,
+
+    EVENT_1 = 100,
+    EVENT_2 = 101,
+    EVENT_3 = 102,
+    EVENT_4 = 103,
+    EVENT_5 = 104,
+    EVENT_6 = 105,
+    EVENT_7 = 106,
+    EVENT_8 = 107
 };
 
 //SMSG_SET_AI_ANIM_KIT
@@ -104,13 +113,11 @@ public:
     {
         boss_rtk_moroesAI(Creature* creature) : BossAI(creature, DATA_MOROES)
         {
-            group_member = sFormationMgr->CreateCustomFormation(me);
             helpersList = {NPC_BARONESS_DOROTHEA, NPC_LADY_CATRIONA, NPC_BARON_RAFE, NPC_LADY_KEIRA, NPC_LORD_ROBIN, NPC_LORD_CRISPIN};
-            Trinity::Containers::RandomResizeList(helpersList, 4);
+            Trinity::Containers::RandomResize(helpersList, 4);
         }
 
         std::vector<uint32> helpersList;
-        FormationInfo* group_member;
         uint8 healthPct;
 
         void Reset() override
@@ -118,28 +125,23 @@ public:
             _Reset();
             healthPct = 51;
 
-            if (!helpersList.empty())
-            {
-                for (uint8 i = 0; i < 4; i++)
-                    if (Creature* helper = me->SummonCreature(helpersList[i], helperPos[i]))
-                        if (CreatureGroup* f = me->GetFormation())
-                            f->AddMember(helper, group_member);
-            }
+            for (uint32 helperEntry : helpersList)
+                me->SummonCreature(helperEntry, me->GetPosition());
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         //41:14
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(me->GetVictim());
 
             events.RescheduleEvent(EVENT_VANISH, 7000ms); //41:21, 41:42 42:02
             events.RescheduleEvent(EVENT_COAT_CHECK, 30000ms); //41:44 42:20
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            BossAI::EnterEvadeMode();
+            BossAI::EnterEvadeMode(why);
             me->NearTeleportTo(me->GetHomePosition());
         }
 
@@ -149,20 +151,20 @@ public:
             Talk(SAY_DEATH + 1);
             _JustDied();
 
-            if (GetDifficultyID() == DIFFICULTY_HEROIC || GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON)
+            if (me->GetMap()->GetDifficultyID() == DIFFICULTY_HEROIC || me->GetMap()->GetDifficultyID() == DIFFICULTY_MYTHIC)
                 DoCast(me, SPELL_SUMMON_KEYS, true);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_VANISH)
-                DoCast(target, SPELL_GARROTE, true);
+                DoCast(target->ToUnit(), SPELL_GARROTE, true);
 
             if (spell->Id == SPELL_COAT_CHECK)
-                DoCast(target, SPELL_COAT_CHECK_RESIST, true);
+                DoCast(target->ToUnit(), SPELL_COAT_CHECK_RESIST, true);
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (me->HealthBelowPct(healthPct)) //51%
             {
@@ -180,9 +182,6 @@ public:
             events.Update(diff);
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 70.0f))
                 return;
 
             if (uint32 eventId = events.ExecuteEvent())
@@ -228,7 +227,7 @@ public:
             DoCast(me, SPELL_DINNER_PARTY, true);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         //41:14
         {
             DoCast(me, SPELL_DINNER_PARTY_AT, true);
@@ -256,7 +255,7 @@ public:
                     events.RescheduleEvent(EVENT_8, 11000ms); //41:25
                     break;
             }
-            DoZoneInCombat(me, 100.0f);
+            DoZoneInCombat(me);
         }
 
         void UpdateAI(uint32 diff) override
@@ -287,7 +286,7 @@ public:
                         GetPlayerListInGrid(playersList, me, 80.0f);
                         if (!playersList.empty())
                         {
-                            Trinity::Containers::RandomResizeList(playersList, 1);
+                            Trinity::Containers::RandomResize(playersList, 1);
                             for (auto const& player : playersList)
                                 if (player->GetPower(POWER_MANA) > 0)
                                     DoCast(player, SPELL_MANA_DRAIN);
@@ -314,8 +313,8 @@ public:
                     case EVENT_7:
                         if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 80.0f, true))
                         {
-                            if (Unit* owner = me->GetAnyOwner())
-                                me->CastSpell(target, SPELL_WHIRLING_EDGE, false, nullptr, nullptr, owner->GetGUID());
+                            if (Unit* owner = me->GetOwner())
+                                me->CastSpell(target, SPELL_WHIRLING_EDGE, CastSpellExtraArgs().SetOriginalCaster(owner->GetGUID()));
                         }
                         events.RescheduleEvent(EVENT_7, 18000ms);
                         break;
@@ -345,21 +344,17 @@ class npc_moroes_whirling_edge : public CreatureScript
 public:
     npc_moroes_whirling_edge() : CreatureScript("npc_moroes_whirling_edge") {}
 
-    struct npc_moroes_whirling_edgeAI : public Scripted_NoMovementAI
+    struct npc_moroes_whirling_edgeAI : public ScriptedAI
     {
-        npc_moroes_whirling_edgeAI(Creature* creature) : Scripted_NoMovementAI(creature) 
+        npc_moroes_whirling_edgeAI(Creature* creature) : ScriptedAI(creature) 
         {
             me->SetReactState(REACT_PASSIVE);
         }
 
-        void Reset() override {}
-
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(me, SPELL_WHIRLING_EDGE_AT, true);
         }
-
-        void UpdateAI(uint32 diff) override {}
     };
 
     CreatureAI* GetAI(Creature* creature) const override
@@ -394,17 +389,17 @@ public:
                 events.RescheduleEvent(EVENT_2, 500ms);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_UNLEASHED_POWER && target->GetEntry() == NPC_NIELAS_ARAN)
             {
                 me->RemoveAurasDueToSpell(SPELL_UNCONTROLLABLE_ENERGY);
                 me->RemoveAurasDueToSpell(SPELL_UNLEASHED_POWER);
-                target->SetAnimKitId(0);
+                target->ToUnit()->SetAIAnimKitId(0);
                 target->CastSpell(target, SPELL_FEIGN_DEATH, true);
-                target->SetFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_FEIGN_DEATH);
+                target->ToUnit()->SetUnitFlag2(UNIT_FLAG2_FEIGN_DEATH);
                 DoCast(me, SPELL_KNOCKBACK_SELF, true);
-                me->SetAnimKitId(ANIM_MEDIVH_2);
+                me->SetAIAnimKitId(ANIM_MEDIVH_2);
                 events.RescheduleEvent(EVENT_4, 3000ms);
             }
             if (spell->Id == SPELL_PLAY_SCENE)
@@ -426,31 +421,31 @@ public:
                 switch (eventId)
                 {
                     case EVENT_1: //42:56
-                        me->SetAnimKitId(ANIM_NIELAS_1);
+                        me->SetAIAnimKitId(ANIM_NIELAS_1);
                         DoCast(me, SPELL_PLAY_SCENE, true);
-                        DelayTalk(9, 0);
+                        Talk(9);
                         break;
                     case EVENT_2: //42:56
-                        me->SetAnimKitId(ANIM_MEDIVH_1);
+                        me->SetAIAnimKitId(ANIM_MEDIVH_1);
                         DoCast(me, SPELL_UNCONTROLLABLE_ENERGY, true);
-                        DelayTalk(13, 0);
+                        Talk(13);
                         events.RescheduleEvent(EVENT_3, 17000ms);
                         break;
                     case EVENT_3:
-                        me->SetAnimKitId(0);
+                        me->SetAIAnimKitId(0);
                         DoCast(SPELL_UNLEASHED_POWER);
                         break;
                     case EVENT_4:
-                        DelayTalk(1, 1);
-                        me->SetAnimKitId(0);
-                        me->PlayOneShotAnimKit(12312); //One Shot
+                        Talk(1);
+                        me->SetAIAnimKitId(0);
+                        me->PlayOneShotAnimKitId(12312); //One Shot
                         events.RescheduleEvent(EVENT_5, 3500ms);
                         break;
                     case EVENT_5:
                         me->GetMotionMaster()->MovePoint(1, -10983.81f, -1882.08f, 81.72f);
                         break;
                     case EVENT_6:
-                        me->SetAnimKitId(ANIM_MEDIVH_3);
+                        me->SetAIAnimKitId(ANIM_MEDIVH_3);
                         break;
                 }
             }

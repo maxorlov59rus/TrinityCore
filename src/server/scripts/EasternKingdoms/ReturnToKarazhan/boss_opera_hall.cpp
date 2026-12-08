@@ -203,6 +203,23 @@ enum eFaction
     WEST_FACTION_AGGRESSIVE         = 16,
 };
 
+enum Actions
+{
+    ACTION_1                        = 1,
+    ACTION_2                        = 2,
+    ACTION_3                        = 3,
+};
+
+enum eLocalEvents
+{
+    EVENT_1                         = 100,
+    EVENT_2                         = 101,
+    EVENT_3                         = 102,
+    EVENT_4                         = 103,
+    EVENT_5                         = 104,
+    EVENT_6                         = 105,
+};
+
 //114339
 class npc_rtk_barnes_encounter_starter : public CreatureScript
 {
@@ -223,40 +240,41 @@ public:
 
         bool startEvent = false;
 
-        void sGossipSelect(Player* player, uint32 sender, uint32 action) override
+        bool OnGossipSelect(Player* player, uint32 sender, uint32 action) override
         {
             if (!startEvent && sender == 20468)
             {
                 startEvent = true;
-                me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+                me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
                 instance->SetData(DATA_OPERA_HALL_INTRO, SPECIAL);
             //> DEBUG!!!
                 //instance->SetData(DATA_OPERA_HALL_INTRO, IN_PROGRESS);
                 //return;
             //< DEBUG!!!
-                events.RescheduleEvent(EVENT_START_TALK, 1 * IN_MILLISECONDS);
+                events.RescheduleEvent(EVENT_START_TALK, 1000ms);
 
                 switch (instance->GetData(DATA_OPERA_HALL_SCENE))
                 {
                     case DATA_OPERA_HALL_WIKKET:
-                        events.RescheduleEvent(EVENT_WIKKET_1, 10 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_WIKKET_1, 10000ms);
                         break;
                     case DATA_OPERA_HALL_WESTFALL:
-                        events.RescheduleEvent(EVENT_WESTFALL, 10 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_WESTFALL, 10000ms);
                         break;
                     case DATA_OPERA_HALL_BEAUTIFUL_BEAST:
-                        events.RescheduleEvent(EVENT_BEAUTIFUL_BEAST, 10 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_BEAUTIFUL_BEAST, 10000ms);
                         break;
                     default:
                         break;
                 }
             }
+            return false;
         }
 
         void Reset() override
         {
             if (instance->GetBossState(DATA_OPERA_HALL) == DONE)
-                me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+                me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
         }
 
         void MovementInform(uint32 type, uint32 id) override
@@ -266,7 +284,7 @@ public:
                 if (id == 1)
                 {
                     DoCast(me, SPELL_BLINK_VISUAL, true);
-                    events.RescheduleEvent(EVENT_TELEPORT, 1 * IN_MILLISECONDS);
+                    events.RescheduleEvent(EVENT_TELEPORT, 1000ms);
                 }
             }
         }
@@ -274,7 +292,7 @@ public:
         // Summon Spotlight and text delay event
         void TextEvent(uint32 spotlightTimer, uint8 textIdx)
         {
-            if (Creature* spotlight = me->SummonCreature(NPC_THEATRE_SPOTLIGHT, me->GetPosition(), TEMPSUMMON_TIMED_DESPAWN, spotlightTimer))
+            if (Creature* spotlight = me->SummonCreature(NPC_THEATRE_SPOTLIGHT, me->GetPosition(), TEMPSUMMON_TIMED_DESPAWN, Milliseconds(spotlightTimer)))
                 spotlight->CastSpell(spotlight, 25824, true);
 
             // Only Opera scene: "Westfall" and "Beautiful Beast".
@@ -284,9 +302,9 @@ public:
             bool westfall = instance->GetData(DATA_OPERA_HALL_SCENE) == DATA_OPERA_HALL_WESTFALL;
 
             for (uint8 i = 0; i < 4; ++i)
-                DelayTalk((westfall ? 8 : 12) * i, i + textIdx);
+                Talk(textIdx + i);
 
-            events.RescheduleEvent(EVENT_END_TALK, (westfall ? 38 : 44) * IN_MILLISECONDS);
+            events.RescheduleEvent(EVENT_END_TALK, (westfall ? 38 : 44) * 1000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -303,15 +321,15 @@ public:
                     case EVENT_WIKKET_1:
                         me->SummonCreature(NPC_THE_MONKEY_KING, -10897.90f, -1805.59f, 91.55f, 1.46f);
                         TextEvent(5000, 0);
-                        events.RescheduleEvent(EVENT_WIKKET_2, 1 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_WIKKET_2, 1000ms);
                         break;
                     case EVENT_WIKKET_2:
                         Talk(1); // Welcome, ladies and gentlemen, to our--OOF!
-                        events.RescheduleEvent(EVENT_WIKKET_3, 4 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_WIKKET_3, 4000ms);
                         break;
                     case EVENT_WIKKET_3:
                         DoCast(me, SPELL_FEIGN_DEATH, true);
-                        me->SetFlag(UNIT_FIELD_FLAGS_2, UNIT_FLAG2_FEIGN_DEATH);
+                        me->SetUnitFlag2(UNIT_FLAG2_FEIGN_DEATH);
                         break;
                     case EVENT_WESTFALL:
                         TextEvent(40000, 2);
@@ -356,10 +374,10 @@ public:
 
         void Reset() override {}
 
-        void IsSummonedBy(Unit* summoner) override
+        void IsSummonedBy(WorldObject* /*summoner*/) override
         {
             DoCast(me, SPELL_SHADOWSTEP, true);
-            events.RescheduleEvent(EVENT_1, 1 * IN_MILLISECONDS);
+            events.RescheduleEvent(EVENT_1, 1000ms);
         }
 
         void MovementInform(uint32 type, uint32 id) override
@@ -369,23 +387,23 @@ public:
                 switch (id)
                 {
                     case 1:
-                        events.RescheduleEvent(EVENT_2, 1 * IN_MILLISECONDS);
-                        events.RescheduleEvent(EVENT_3, 2 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_2, 1000ms);
+                        events.RescheduleEvent(EVENT_3, 2000ms);
                         break;
                     case 2:
                     {
                         for (uint8 i = 0; i < 5; ++i)
                         {
-                            me->AddDelayedEvent(i * 6000, [this, i]() -> void
+                            me->m_Events.AddEventAtOffset([this, i]() -> void
                             {
                                 Talk(i);
-                            });
+                            }, i * 6000ms);
                         }
-                        events.RescheduleEvent(EVENT_5, 30 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_5, 30000ms);
                         break;
                     }
                     case 3:
-                        events.RescheduleEvent(EVENT_6, 2 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_6, 2000ms);
                         break;
                 }
             }
@@ -406,20 +424,20 @@ public:
                 switch (eventId)
                 {
                     case EVENT_1:
-                        me->GetMotionMaster()->MoveJump(-10894.74f, -1778.19f, 90.47f, 20.0f, 10.0f, 1);
+                        me->GetMotionMaster()->MoveJump(1, Position(-10894.74f, -1778.19f, 90.47f), 20.0f, 10.0f);
                         break;
                     case EVENT_2:
                         me->SetFacingTo(4.62f);
                         break;
                     case EVENT_3:
-                        me->PlayOneShotAnimKit(MONKEY_KING_PUNCH_ANIM);
-                        events.RescheduleEvent(EVENT_4, 2 * IN_MILLISECONDS);
+                        me->PlayOneShotAnimKitId(MONKEY_KING_PUNCH_ANIM);
+                        events.RescheduleEvent(EVENT_4, 2000ms);
                         break;
                     case EVENT_4:
-                        me->GetMotionMaster()->MoveJump(-10895.53f, -1785.79f, 92.34f, 10.0f, 10.0f, 2);
+                        me->GetMotionMaster()->MoveJump(2, Position(-10895.53f, -1785.79f, 92.34f), 10.0f, 10.0f);
                         break;
                     case EVENT_5:
-                        me->GetMotionMaster()->MoveJump(-10896.03f, -1792.25f, 78.39f, 15.0f, 15.0f, 3);
+                        me->GetMotionMaster()->MoveJump(3, Position(-10896.03f, -1792.25f, 78.39f), 15.0f, 15.0f);
                         break;
                     case EVENT_6:
                         instance->SetData(DATA_OPERA_HALL_INTRO, IN_PROGRESS);
@@ -445,14 +463,14 @@ struct boss_opera_encounters : public BossAI
         _Reset();
     }
 
-    void EnterCombat(Unit* who) override
+    void JustEngagedWith(Unit* who) override
     {
-        _EnterCombat();
+        _JustEngagedWith(who);
     }
 
-    void EnterEvadeMode() override
+    void EnterEvadeMode(EvadeReason why) override
     {
-        BossAI::EnterEvadeMode();
+        BossAI::EnterEvadeMode(why);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -473,13 +491,13 @@ struct boss_opera_encounters : public BossAI
         if (action == ACTION_1)
         {
             summons.DespawnAll();
-            me->DespawnOrUnsummon(100);
+            me->DespawnOrUnsummon(100ms);
         }
 
         // Westfall event
         if (action == ACTION_2)
         {
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetFaction(WEST_FACTION_AGGRESSIVE);
             me->SetReactState(REACT_AGGRESSIVE);
             DoZoneInCombat();
@@ -509,9 +527,9 @@ public:
 
             if (instance->GetData(DATA_OPERA_HALL_INTRO) != IN_PROGRESS)
             {
-                SetFlyMode(true);
+                me->SetCanFly(true);
                 me->SetReactState(REACT_PASSIVE);
-                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
                 DoCast(me, SPELL_MAGIC_MAGNIFICENT, true);
 
                 events.RescheduleEvent(EVENT_WIK_GALINDRE_1, 500ms);
@@ -519,9 +537,9 @@ public:
             }
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
 
             events.RescheduleEvent(EVENT_WIK_GALINDRE_AGGRO_TALK, 3000ms);
             events.RescheduleEvent(EVENT_WIK_GALINDRE_FLASHY_BOLT, 1000ms);
@@ -529,14 +547,14 @@ public:
             events.RescheduleEvent(EVENT_WIK_GALINDRE_MAGIC_MAGNIFICENT, 48000ms);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
         }
 
-        void JustDied(Unit* /*killer*/) override
+        void JustDied(Unit* killer) override
         {
-            boss_opera_encounters::JustDied(NULL);
+            boss_opera_encounters::JustDied(killer);
         }
 
         void MovementInform(uint32 type, uint32 id) override
@@ -555,7 +573,7 @@ public:
         {
             me->NearTeleportTo(-10892.7f, -1762.93f, 90.47f, me->GetOrientation());
 
-            me->AddDelayedEvent(100, [this]() -> void
+            me->m_Events.AddEventAtOffset([this]() -> void
             {
                 if (me && me->IsAlive())
                 {
@@ -564,14 +582,14 @@ public:
                     DoCast(me, SPELL_MAGIC_MAGNIFICENT_IMMUNE, true);
                     DoCast(SPELL_MAGIC_MAGNIFICENT_DMG);
                 }
-            });
+            }, 100ms);
 
             // Remove Immune
-            me->AddDelayedEvent(5000, [this]() -> void
+            me->m_Events.AddEventAtOffset([this]() -> void
             {
                 if (me && me->IsAlive())
                     me->RemoveAurasDueToSpell(SPELL_MAGIC_MAGNIFICENT_IMMUNE);
-            });
+            }, 5000ms);
         }
 
         void UpdateAI(uint32 diff) override
@@ -584,9 +602,6 @@ public:
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
 
-            if (CheckHomeDistToEvade(diff, 25.0f, -10893.10f, -1763.78f, 90.47f))
-                return;
-
             if (uint32 eventId = events.ExecuteEvent())
             {
                 switch (eventId)
@@ -595,10 +610,10 @@ public:
                         DoCast(me, SPELL_NAUGHTY_INTRO_CONVERS, true);
                         break;
                     case EVENT_WIK_GALINDRE_2:
-                        me->GetMotionMaster()->MoveTakeoff(1, -10891.55f, -1761.89f, 90.47f);
+                        me->GetMotionMaster()->MoveTakeoff(1, Position(-10891.55f, -1761.89f, 90.47f));
                         break;
                     case EVENT_WIK_GALINDRE_3:
-                        SetFlyMode(false);
+                        me->SetCanFly(false);
                         me->RemoveAurasDueToSpell(SPELL_MAGIC_MAGNIFICENT);
                         events.RescheduleEvent(EVENT_WIK_GALINDRE_4, 10000ms);
                         break;
@@ -656,24 +671,24 @@ public:
             if (instance->GetData(DATA_OPERA_HALL_INTRO) != IN_PROGRESS)
             {
                 me->SetReactState(REACT_PASSIVE);
-                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
 
                 //Summon Vehicle
-                me->AddDelayedEvent(100, [this]() -> void
+                me->m_Events.AddEventAtOffset([this]() -> void
                 {
                     if (Creature* broom = me->SummonCreature(NPC_CRONE_BROOM, me->GetPosition()))
                     {
                         DoCast(me, SPELL_RIDE_VEH_BROOM, true);
-                        broom->AI()->SetFlyMode(true);
+                        broom->SetCanFly(true);
                         broom->GetMotionMaster()->MovePath(11448600, false);
                     }
-                });
+                }, 100ms);
             }
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
             Talk(SAY_ELFYRA_AGGRO);
 
             events.RescheduleEvent(EVENT_WIK_ELFYRA_DREARY_BOLT, 4000ms);
@@ -681,15 +696,14 @@ public:
             events.RescheduleEvent(EVENT_WIK_ELFYRA_DEFY_GRAVITY, 11000ms);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
         }
 
-        void JustDied(Unit* /*killer*/) override
+        void JustDied(Unit* killer) override
         {
-            boss_opera_encounters::JustDied(NULL);
-            me->RemoveFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+            boss_opera_encounters::JustDied(killer);
             Talk(SAY_ELFYRA_DEATH);
         }
 
@@ -701,9 +715,6 @@ public:
             events.Update(diff);
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 25.0f, -10893.10f, -1763.78f, 90.47f))
                 return;
 
             if (uint32 eventId = events.ExecuteEvent())
@@ -722,15 +733,14 @@ public:
                         break;
                     case EVENT_WIK_ELFYRA_SUM_ASSISTANTS_2:
                     {
-                        Position pos;
                         for (uint8 i = 0; i < 3; i++)
                         {
-                            me->GetRandomNearPosition(pos, frand(5.0f, 10.0f));
+                            Position pos = me->GetRandomNearPosition(frand(5.0f, 10.0f));
 
                             if (Creature* assistants = me->SummonCreature(NPC_WINGED_ASSISTANT, pos))
                             {
                                 assistants->CastSpell(assistants, SPELL_MODSCALE, true);
-                                assistants->AI()->DoZoneInCombat(assistants, 60.0f);
+                                assistants->AI()->DoZoneInCombat(assistants);
                             }
                         }
                         break;
@@ -773,9 +783,9 @@ public:
             boss_opera_encounters::Reset();
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
             summons.DoZoneInCombat(NPC_GANG_RUFFIAN);
 
             Talk(SAY_TOE_AGGRO);
@@ -788,9 +798,9 @@ public:
             events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE, 22000ms);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -799,7 +809,6 @@ public:
             instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
 
             Talk(SAY_TOE_DEATH);
-            me->RemoveFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
 
             if (Creature* Mrrgria = instance->instance->GetCreature(instance->GetGuidData(NPC_MRRGRIA)))
                 Mrrgria->AI()->DoAction(ACTION_3);
@@ -811,28 +820,28 @@ public:
                 me->SetStandState(UNIT_STAND_STATE_KNEEL);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             switch (spell->Id)
             {
                 case SPELL_DASHING_FLAME_GALE_FILTER:
-                    DoCast(target, SPELL_DASHING_FLAME_GALE_CHARGE, true);
+                    DoCast(target->ToUnit(), SPELL_DASHING_FLAME_GALE_CHARGE, true);
                     break;
                 case SPELL_DASHING_FLAME_GALE_CHARGE:
-                    DoCast(target, SPELL_DASHING_FLAME_GALE_AT, true);
+                    DoCast(target->ToUnit(), SPELL_DASHING_FLAME_GALE_AT, true);
                     events.RescheduleEvent(EVENT_TOE_DASHING_FLAME_GALE_CHARGE, 100ms);
                     break;
             }
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (me->HealthBelowPct(limitHealthPct))
             {
                 limitHealthPct = 0;
                 events.Reset();
-                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                me->StopAttack();
+                me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                me->AttackStop();
                 me->GetMotionMaster()->MoveTargetedHome();
                 Talk(SAY_TOE_TIME_OUT);
 
@@ -857,8 +866,7 @@ public:
 
             if (action == ACTION_3)
             {
-                boss_opera_encounters::JustDied(NULL);
-                me->SetFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+                boss_opera_encounters::JustDied(nullptr);
             }
         }
 
@@ -870,9 +878,6 @@ public:
             events.Update(diff);
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 25.0f, -10893.10f, -1763.78f, 90.47f))
                 return;
 
             if (uint32 eventId = events.ExecuteEvent())
@@ -925,13 +930,14 @@ public:
         {
             boss_opera_encounters::Reset();
 
-            for (uint8 i = 22; i < 33; i++)
-                me->SummonCreature(NPC_WASH_AWAY, operaSpawnPos[i]);
+            // Wash Away wave positions unavailable (legacy source removed); phase disabled.
+            // for (uint8 i = 22; i < 33; i++)
+            //     me->SummonCreature(NPC_WASH_AWAY, operaSpawnPos[i]);
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
 
             EntryCheckPredicate pred(NPC_SHORELINE_TIDESPEAKER);
             summons.DoAction(ACTION_2, pred); //Go Fight
@@ -940,9 +946,9 @@ public:
             events.RescheduleEvent(EVENT_MRRG_WASH_AWAY, 16000ms);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
         }
 
         void JustDied(Unit* /*killer*/) override {}
@@ -955,17 +961,16 @@ public:
             {
                 if (Creature* Toe = instance->instance->GetCreature(instance->GetGuidData(NPC_TOE_KNEE)))
                 {
-                    Toe->SetFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
-                    boss_opera_encounters::JustDied(NULL);
+                    boss_opera_encounters::JustDied(nullptr);
                 }
 
                 me->RemoveAurasDueToSpell(SPELL_STUN);
                 summons.DespawnAll();
-                me->DespawnOrUnsummon(500);
+                me->DespawnOrUnsummon(500ms);
             }
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (me->HealthBelowPct(limitHealthPct))
             {
@@ -983,8 +988,8 @@ public:
                 {
                     surrend = true;
                     events.Reset();
-                    me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                    me->StopAttack();
+                    me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->AttackStop();
                     DoCast(me, SPELL_STUN, true);
                     EntryCheckPredicate pred(NPC_SHORELINE_TIDESPEAKER);
                     summons.DoAction(ACTION_1, pred); //GoHome
@@ -996,19 +1001,19 @@ public:
                             Toe->AI()->DoAction(ACTION_3);
                             me->RemoveAurasDueToSpell(SPELL_STUN);
                             summons.DespawnAll();
-                            me->DespawnOrUnsummon(500);
+                            me->DespawnOrUnsummon(500ms);
                         }
                     }
                 }
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             switch (spell->Id)
             {
                 case SPELL_WASH_AWAY_FILTER:
-                    target->CastSpell(target, SPELL_WASH_AWAY_AT, true, nullptr, nullptr, me->GetGUID());
+                    target->ToUnit()->CastSpell(target, SPELL_WASH_AWAY_AT, CastSpellExtraArgs().SetOriginalCaster(me->GetGUID()));
                     break;
             }
         }
@@ -1021,9 +1026,6 @@ public:
             events.Update(diff);
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 25.0f, -10893.10f, -1763.78f, 90.47f))
                 return;
 
             if (uint32 eventId = events.ExecuteEvent())
@@ -1072,9 +1074,9 @@ public:
             diedCountBB = 0;
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
 
             DoCast(me, SPELL_SPECTRAL_SERVICE, true);
             Talk(SAY_COGGLESTON_AGGRO);
@@ -1083,37 +1085,37 @@ public:
             {
                 if (Creature* brute = me->FindNearestCreature(NPC_BRUTE, 50.0f, true))
                 {                   
-                    bella->AddDelayedEvent(1000, [bella] () -> void
+                    bella->m_Events.AddEventAtOffset([bella] () -> void
                     {
                         bella->AI()->Talk(0);
-                    });
+                    }, 1000ms);
                     
-                    brute->AddDelayedEvent(6000, [brute] () -> void
+                    brute->m_Events.AddEventAtOffset([brute] () -> void
                     {
                         brute->AI()->Talk(0);
-                    });
+                    }, 6000ms);
                     
-                    bella->AddDelayedEvent(12000, [bella] () -> void
+                    bella->m_Events.AddEventAtOffset([bella] () -> void
                     {
                         bella->AI()->Talk(1);
-                    });
+                    }, 12000ms);
                     
-                    brute->AddDelayedEvent(16000, [brute] () -> void // Помирай с голоду!
+                    brute->m_Events.AddEventAtOffset([brute] () -> void // Помирай с голоду!
                     {
                         brute->AI()->Talk(1);
-                    });
+                    }, 16000ms);
                 }
             }
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
             
             if (Creature* bella = me->FindNearestCreature(NPC_BELLA, 50.0f, true))
-                bella->KillAllDelayedEvents();
+                bella->m_Events.KillAllEvents(true);
             if (Creature* brute = me->FindNearestCreature(NPC_BRUTE, 50.0f, true))
-                brute->KillAllDelayedEvents();
+                brute->m_Events.KillAllEvents(true);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -1124,36 +1126,36 @@ public:
             {
                 if (Creature* brute = me->FindNearestCreature(NPC_BRUTE, 50.0f, true))
                 {              
-                    brute->AddDelayedEvent(2000, [brute] () -> void
+                    brute->m_Events.AddEventAtOffset([brute] () -> void
                     {
                         brute->AI()->Talk(4);
-                    });
+                    }, 2000ms);
                     
-                    bella->AddDelayedEvent(6000, [bella] () -> void
+                    bella->m_Events.AddEventAtOffset([bella] () -> void
                     {
                         bella->AI()->Talk(5);
-                    });
+                    }, 6000ms);
                     
-                    brute->AddDelayedEvent(14000, [brute] () -> void 
+                    brute->m_Events.AddEventAtOffset([brute] () -> void 
                     {
                         brute->AI()->Talk(5);
-                    });
+                    }, 14000ms);
                     
-                    bella->AddDelayedEvent(19000, [bella, brute] () -> void
+                    bella->m_Events.AddEventAtOffset([bella, brute] () -> void
                     {
                         bella->AI()->Talk(6);
                         brute->UpdateEntry(NPC_ADEM);
-                    });
+                    }, 19000ms);
                     
-                    brute->AddDelayedEvent(25000, [brute] () -> void
+                    brute->m_Events.AddEventAtOffset([brute] () -> void
                     {
                         brute->AI()->Talk(6);
-                    });
+                    }, 25000ms);
                     
-                    bella->AddDelayedEvent(30000, [bella] () -> void
+                    bella->m_Events.AddEventAtOffset([bella] () -> void
                     {
                         bella->AI()->Talk(7);
-                    }); 
+                    }, 30000ms); 
                 }
             }
         }
@@ -1180,30 +1182,30 @@ public:
                         if (Creature* brute = me->FindNearestCreature(NPC_BRUTE, 50.0f, true))
                         {
                             
-                            bella->AddDelayedEvent(1000, [bella] () -> void
+                            bella->m_Events.AddEventAtOffset([bella] () -> void
                             {
                                 bella->AI()->Talk(2);
-                            });
+                            }, 1000ms);
                             
-                            brute->AddDelayedEvent(6000, [brute] () -> void
+                            brute->m_Events.AddEventAtOffset([brute] () -> void
                             {
                                 brute->AI()->Talk(2);
-                            });
+                            }, 6000ms);
                             
-                            bella->AddDelayedEvent(12000, [bella] () -> void
+                            bella->m_Events.AddEventAtOffset([bella] () -> void
                             {
                                 bella->AI()->Talk(3);
-                            });
+                            }, 12000ms);
                             
-                            brute->AddDelayedEvent(16000, [brute] () -> void 
+                            brute->m_Events.AddEventAtOffset([brute] () -> void 
                             {
                                 brute->AI()->Talk(3);
-                            });
+                            }, 16000ms);
                             
-                            bella->AddDelayedEvent(20000, [bella] () -> void
+                            bella->m_Events.AddEventAtOffset([bella] () -> void
                             {
                                 bella->AI()->Talk(4);
-                            });
+                            }, 20000ms);
                         }
                     }
                 }
@@ -1223,7 +1225,7 @@ public:
             }
         }
 
-        void SpellFinishCast(const SpellInfo* spell) override
+        void OnSpellCast(SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_KARA_KAZHAM)
                 Talk(SAY_COGGLESTON_SUMMON);
@@ -1290,22 +1292,22 @@ public:
             DoCast(me, SPELL_CANDLE_HAT, true);
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
 
             events.RescheduleEvent(EVENT_LUMINORE_BURNING_BLAZE, 2000ms);
             events.RescheduleEvent(EVENT_LUMINORE_HEAT_WAVE, 30000ms);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
         }
 
-        void JustDied(Unit* /*killer*/) override
+        void JustDied(Unit* killer) override
         {
-            boss_opera_encounters::JustDied(NULL);
+            boss_opera_encounters::JustDied(killer);
             Talk(SAY_LUMINORE_DEATH);
         }
 
@@ -1376,23 +1378,23 @@ public:
             DoCast(me, SPELL_MAID_ATTIRE, true);
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
 
             DoCast(me, SPELL_SEVERE_DUSTING, true);
 
             events.RescheduleEvent(EVENT_BABBLET_FIXATE, 1000ms);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
         }
 
-        void JustDied(Unit* /*killer*/) override
+        void JustDied(Unit* killer) override
         {
-            boss_opera_encounters::JustDied(NULL);
+            boss_opera_encounters::JustDied(killer);
             Talk(SAY_BABBLET_DEATH);
         }
 
@@ -1467,32 +1469,32 @@ public:
             DoCast(me, SPELL_CAULDRON_DRESSING, true);
         }
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* who) override
         {
-            boss_opera_encounters::EnterCombat(who);
+            boss_opera_encounters::JustEngagedWith(who);
 
             events.RescheduleEvent(EVENT_CAULDRON_SOUP_SPRAY, 1000ms);
             events.RescheduleEvent(EVENT_CAULDRON_LEFTOVERS, 8000ms);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            boss_opera_encounters::EnterEvadeMode();
+            boss_opera_encounters::EnterEvadeMode(why);
         }
 
-        void JustDied(Unit* /*killer*/) override
+        void JustDied(Unit* killer) override
         {
-            boss_opera_encounters::JustDied(NULL);
+            boss_opera_encounters::JustDied(killer);
             Talk(SAY_CAULDRONS_DEATH);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_SOUP_SPRAY)
-                DoCast(target, SPELL_DRENCHED, true);
+                DoCast(target->ToUnit(), SPELL_DRENCHED, true);
         }
 
-        void SpellFinishCast(const SpellInfo* spell) override
+        void OnSpellCast(SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_LEFTOVERS)
             {
@@ -1559,21 +1561,24 @@ public:
 
         void Reset() override {}
 
-        void EnterCombat(Unit* who) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             if (me->GetEntry() == NPC_GANG_RUFFIAN)
-                events.RescheduleEvent(EVENT_1, urand(5,8) * IN_MILLISECONDS);
+                events.RescheduleEvent(EVENT_1, urand(5, 8) * 1000ms);
             else if (me->GetEntry() == NPC_SHORELINE_TIDESPEAKER)
-                events.RescheduleEvent(EVENT_2, 5 * IN_MILLISECONDS);
+                events.RescheduleEvent(EVENT_2, 5000ms);
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* targetProbe, SpellInfo const* spell) override
         {
             switch (spell->Id)
             {
                 case SPELL_POISONOUS_SHANK_FILTER:
-                    DoCast(target, SPELL_POISONOUS_SHANK_TP, true);
-                    DoCast(target, SPELL_POISONOUS_SHANK_DMG, true);
+                    if (Unit* target = targetProbe->ToUnit())
+                    {
+                        DoCast(target, SPELL_POISONOUS_SHANK_TP, true);
+                        DoCast(target, SPELL_POISONOUS_SHANK_DMG, true);
+                    }
                     break;
             }
         }
@@ -1589,15 +1594,15 @@ public:
             {
                 if (me->GetEntry() == NPC_SHORELINE_TIDESPEAKER)
                 {
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                    me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
                     me->SetFaction(WEST_FACTION_AGGRESSIVE);
                     me->SetReactState(REACT_AGGRESSIVE);
-                    DoZoneInCombat(me, 60.0f);
+                    DoZoneInCombat(me);
                 }
             }
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (damage >= me->GetHealth())
             {
@@ -1612,8 +1617,8 @@ public:
         {
             surrend = true;
             events.Reset();
-            me->StopAttack();
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->AttackStop();
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->GetMotionMaster()->MoveTargetedHome();
         }
 
@@ -1641,17 +1646,17 @@ public:
                 {
                     case EVENT_1:
                         DoCast(SPELL_POISONOUS_SHANK_FILTER);
-                        events.RescheduleEvent(EVENT_1, 10 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_1, 10000ms);
                         break;
                     case EVENT_2:
                         if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 50.0f, true))
                         {
-                            DoResetThreat();
-                            me->AddThreat(target, 10000.0f);
+                            me->GetThreatManager().ResetAllThreat();
+                            AddThreat(target, 10000.0f);
                             me->SetFacingToObject(target);
                             DoCast(target, SPELL_BUBBLE_BLAST, true);
                         }
-                        events.RescheduleEvent(EVENT_2, 5 * IN_MILLISECONDS);
+                        events.RescheduleEvent(EVENT_2, 5000ms);
                         break;
                 }
             }
@@ -1675,22 +1680,7 @@ public:
     {
         PrepareSpellScript(spell_rtk_bubble_blast_SpellScript);
 
-        void HandleBeforeCast()
-        {
-            GetSpell()->destAtTarget = *GetExplTargetUnit();
-        }
-
-        void HandleOnHit(SpellEffIndex /*effIndex*/)
-        {
-            if (Unit* caster = GetCaster())
-                GetSpell()->destTarget = &*caster;
-        }
-
-        void Register() override
-        {
-            BeforeCast += SpellCastFn(spell_rtk_bubble_blast_SpellScript::HandleBeforeCast);
-            OnEffectHit += SpellEffectFn(spell_rtk_bubble_blast_SpellScript::HandleOnHit, EFFECT_0, SPELL_EFFECT_CREATE_AREATRIGGER);
-        }
+        void Register() override { }
     };
 
     SpellScript* GetSpellScript() const override

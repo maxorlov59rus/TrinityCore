@@ -1,3 +1,4 @@
+#if 0 // TEMPORARILY EXCLUDED (legacy non-ported; re-enable in follow-up task)
 /* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -57,18 +58,18 @@ public:
 
     struct boss_maiden_of_virtue_legionAI : public BossAI
     {
-        boss_maiden_of_virtue_legionAI(Creature* creature) : BossAI(creature, DATA_MAIDEN_VIRTUE) {}
+        boss_maiden_of_virtue_legionAI(Creature* creature) : BossAI(creature, DATA_MAIDEN_OF_VIRTUE_RTK) {}
 
         void Reset() override
         {
             _Reset();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* who) override
         //52:10
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(who);
 
             DefaultEvents();
         }
@@ -89,11 +90,11 @@ public:
             {
                 lotar->CastSpell(lotar, 229485);
                 lotar->CastSpell(lotar, 231195);
-                lotar->AddDelayedEvent(35000, [lotar] () -> void
+                me->m_Events.AddEventAtOffset([lotar]()
                 {
                     lotar->CastSpell(lotar, 231496);
-                });
-                
+                }, 35000ms);
+
                 lotar->GetMotionMaster()->MovePoint(0, -10850.92f, -2106.76f, 92.16f);
             }
             
@@ -109,21 +110,19 @@ public:
                 mediv->CastSpell(mediv, 229596);
                 mediv->CastSpell(mediv, 107674);
             }
-            me->AddDelayedEvent(3000, [this] () -> void
+            me->m_Events.AddEventAtOffset([this]()
             {
                 Map::PlayerList const& players = me->GetMap()->GetPlayers();
-                if (!players.isEmpty())
+                for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
                 {
-                    for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-                    {
-                        if (Player* pPlayer = itr->getSource())
+                    if (Player* pPlayer = itr->GetSource())
+                        if (pPlayer->IsInWorld())
                             pPlayer->CastSpell(pPlayer, 232516);
-                    }
                 }
-            });
+            }, 3000ms);
         }
 
-        void SpellFinishCast(const SpellInfo* spell) override
+        void OnSpellCast(SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_MASS_REPENTANCE)
                 events.RescheduleEvent(EVENT_HOLY_BULWARK, 100ms);
@@ -140,9 +139,6 @@ public:
             events.Update(diff);
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 40.0f))
                 return;
 
             if (uint32 eventId = events.ExecuteEvent())
@@ -172,7 +168,7 @@ public:
                     case EVENT_MASS_REPENTANCE:
                         Talk(SAY_MASS_REPENTANCE);
                         Talk(SAY_MASS_REPENTANCE_WARN);
-                        events.DelayEvents(6000);
+                        events.DelayEvents(6000ms);
                         DoCast(SPELL_MASS_REPENTANCE);
                         events.RescheduleEvent(EVENT_MASS_REPENTANCE, 50000ms);
                         break;
@@ -200,3 +196,5 @@ void AddSC_boss_maiden_of_virtue_legion()
 {
     new boss_maiden_of_virtue_legion();
 }
+
+#endif // TEMPORARILY EXCLUDED

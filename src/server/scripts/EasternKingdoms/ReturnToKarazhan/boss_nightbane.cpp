@@ -83,25 +83,24 @@ public:
             flyphase = false;
             
             events.Reset();
-            SetFlyMode(false);
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->SetCanFly(false);
+            me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetReactState(REACT_AGGRESSIVE);
             instance->DoRemoveAurasDueToSpellOnPlayers(228834);
-            me->RemoveAllAreaObjects();
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             Talk(SAY_AGGRO);
-            _EnterCombat();
+            _JustEngagedWith(me->GetVictim());
 
             DefaultEvents(1);
             flyphase = false;
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason why) override
         {
-            BossAI::EnterEvadeMode();
+            BossAI::EnterEvadeMode(why);
             instance->SetBossState(DATA_NIGHTBANE, SPECIAL);
         }
 
@@ -110,7 +109,6 @@ public:
             _JustDied();
             Talk(SAY_DEATH);
             instance->DoRemoveAurasDueToSpellOnPlayers(228834);
-            me->RemoveAllAreaObjects();
         }
 
         void DefaultEvents(uint8 phase)
@@ -139,23 +137,23 @@ public:
             if (summon->GetEntry() != 114903)
                 return;
             
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+            me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
             me->SetReactState(REACT_AGGRESSIVE);
             DefaultEvents(2);
             Talk(SAY_GROUND);
-            SetFlyMode(false);
+            me->SetCanFly(false);
             me->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), 91.4f);
         }
         
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType, SpellInfo const* /*spellInfo*/) override
         {
             if (!flyphase && me->HealthBelowPct(50))
             {
                 flyphase = true;
                 events.Reset();
                 Talk(SAY_FLY);
-                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                SetFlyMode(true);
+                me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
+                me->SetCanFly(true);
                 me->SetReactState(REACT_PASSIVE);
                 me->GetMotionMaster()->MovePoint(1, me->GetPositionX(), me->GetPositionY(), 111.0f);
             }
@@ -189,7 +187,7 @@ public:
                         if (Unit* target = SelectTarget(SelectTargetMethod::Random, 1, 70.0f, true))
                         {
                             me->CastSpell(target, SPELL_IGNITE_SOUL);
-                            Talk(SAY_SOUL, target->GetGUID());
+                            Talk(SAY_SOUL, target);
                             Talk(SAY_SOUL_1);
                         }
                         events.RescheduleEvent(EVENT_IGNITE_SOUL, 25000ms);
@@ -247,13 +245,13 @@ public:
 
         bool click = false;
 
-        void OnSpellClick(Unit* clicker) override
+        void OnSpellClick(Unit* clicker, bool /*repeatClick*/) override
         {
             if (!clicker->IsPlayer() || click)
                 return;
 
             click = true;
-            me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_SPELLCLICK);
+            me->RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK);
 
             if (InstanceScript* instance = me->GetInstanceScript())
             {
@@ -261,17 +259,16 @@ public:
                 {                  
                     instance->SetData(DATA_TIMER_BONUS_BOSS, 0);   
 
-                    Map::PlayerList const &PlList = me->GetMap()->GetPlayers();
-                    if (PlList.isEmpty())
-                        return;
-
-                    for (Map::PlayerList::const_iterator i = PlList.begin(); i != PlList.end(); ++i)
-                        if (Player* player = i->getSource())
+                    Map::PlayerList const& players = me->GetMap()->GetPlayers();
+                    for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
+                    {
+                        if (Player* player = itr->GetSource())
                         {
                             player->CastSpell(player, 229074, true);
                             if (player->GetAuraCount(229074) >= 5)
                                 player->CastSpell(player, 229077, true);
                         }
+                    }
                 }
             }
             // me->DespawnOrUnsummon(1);
@@ -297,111 +294,108 @@ public:
 
         EventMap events;
 
-        void sGossipSelect(Player* player, uint32 sender, uint32 action) override
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 /*gossipListId*/) override
         {
             if (!player->HasAura(229077))
-                return;
+                return false;
 
             if (player->GetGroup() && !player->GetGroup()->IsLeader(player->GetGUID()))
-                return;
+                return false;
             
-            if (me->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC_DUNGEON)
-                return;
+            if (me->GetMap()->GetDifficultyID() != DIFFICULTY_MYTHIC)
+                return false;
             
-            Map::PlayerList const &PlList = me->GetMap()->GetPlayers();
-
-            if (PlList.isEmpty())
-                return;
-            
-            for (Map::PlayerList::const_iterator i = PlList.begin(); i != PlList.end(); ++i)
-                if (Player* pPlayer = i->getSource())
+            Map::PlayerList const& plist = me->GetMap()->GetPlayers();
+            for (Map::PlayerList::const_iterator itr = plist.begin(); itr != plist.end(); ++itr)
+                if (Player* pPlayer = itr->GetSource())
                     pPlayer->CastSpell(pPlayer, 232663); // achieve
             
-            me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+            me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
             if (Creature* nightbane = me->SummonCreature(115213, -11170.30f, -1868.32f, 106.51f, 5.37f, TEMPSUMMON_DEAD_DESPAWN))
             {
-                nightbane->AI()->SetFlyMode(true);
+                nightbane->SetCanFly(true);
                 nightbane->AI()->Talk(0);
-                me->AddDelayedEvent(10000, [this] () -> void
+                me->m_Events.AddEventAtOffset([this] () -> void
                 {
                     Talk(1);
-                });
+                }, 10000ms);
                 
-                nightbane->AddDelayedEvent(20000, [nightbane] () -> void
+                nightbane->m_Events.AddEventAtOffset([nightbane] () -> void
                 {
                     nightbane->AI()->Talk(1);
-                });
+                }, 20000ms);
                 
-                me->AddDelayedEvent(33000, [this] () -> void
+                me->m_Events.AddEventAtOffset([this] () -> void
                 {
                     Talk(2);
-                });
+                }, 33000ms);
                 
-                nightbane->AddDelayedEvent(45000, [nightbane] () -> void
+                nightbane->m_Events.AddEventAtOffset([nightbane] () -> void
                 {
                     nightbane->AI()->Talk(2);
-                });
+                }, 45000ms);
                 
-                me->AddDelayedEvent(59000, [this] () -> void
+                me->m_Events.AddEventAtOffset([this] () -> void
                 {
                     Talk(3);
-                });
+                }, 59000ms);
                 
-                nightbane->AddDelayedEvent(70000, [nightbane] () -> void
+                nightbane->m_Events.AddEventAtOffset([nightbane] () -> void
                 {
                     nightbane->AI()->Talk(3);
-                });
+                }, 70000ms);
                 
-                me->AddDelayedEvent(75000, [this, nightbane] () -> void
+                me->m_Events.AddEventAtOffset([this, nightbane] () -> void
                 {
                     me->CastSpell(nightbane, 30971);
                     nightbane->CastSpell(nightbane, 30969);
-                    nightbane->AddDelayedEvent(1000, [this, nightbane] () -> void
+                    nightbane->m_Events.AddEventAtOffset([this, nightbane] () -> void
                     {
                         nightbane->CastSpell(me, 30971);
                         me->CastSpell(me, 30973);
                         nightbane->CastSpell(me, 30930);
                         me->CastSpell(me, 15041);
-                    });
-                });
+                    }, 1000ms);
+                }, 75000ms);
                 
-                me->AddDelayedEvent(79000, [this] () -> void
+                me->m_Events.AddEventAtOffset([this] () -> void
                 {
                     me->CastSpell(me, 30972);
                     Talk(4);
-                });
+                }, 79000ms);
                 
-                me->AddDelayedEvent(81000, [this, nightbane] () -> void
+                me->m_Events.AddEventAtOffset([this, nightbane] () -> void
                 {
                     me->RemoveAura(30972);
                     me->CastSpell(nightbane, 30977);
                     nightbane->AI()->Talk(4);
                     nightbane->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
-                    me->AddDelayedEvent(4000, [this] () -> void
+                    me->m_Events.AddEventAtOffset([this] () -> void
                     {
                         me->SetWalk(true);
                         me->GetMotionMaster()->MovePoint(0, -11115.24f, -1885.48f, 91.47f); 
-                    });
-                    me->DespawnOrUnsummon(4000);
-                });
+                    }, 4000ms);
+                    me->DespawnOrUnsummon(4000ms);
+                }, 81000ms);
                 
-                nightbane->AddDelayedEvent(87000, [nightbane] () -> void
+                nightbane->m_Events.AddEventAtOffset([nightbane] () -> void
                 {
                     nightbane->CastSpell(nightbane, 229226);
-                    nightbane->DespawnOrUnsummon(3000);
-                    nightbane->AddDelayedEvent(2000, [nightbane] ()-> void
+                    nightbane->DespawnOrUnsummon(3000ms);
+                    nightbane->m_Events.AddEventAtOffset([nightbane] ()-> void
                     {
                         if(Creature* boss = nightbane->SummonCreature(NPC_NIGHTBANE, nightbane->GetPositionX(), nightbane->GetPositionY(), nightbane->GetPositionZ(), nightbane->GetOrientation(), TEMPSUMMON_DEAD_DESPAWN))
                         {
                             boss->AI()->Talk(0);
-                            boss->AddDelayedEvent(7000, [boss] () -> void
+                            boss->m_Events.AddEventAtOffset([boss] () -> void
                             {
                                 boss->AI()->Talk(1);
-                            });
+                            }, 7000ms);
                         }
-                    });
-                });
+                    }, 2000ms);
+                }, 87000ms);
             }
+            return false;
         }
     };
 

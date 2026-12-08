@@ -79,6 +79,15 @@ enum ePhase
     PHASE_2
 };
 
+enum Actions
+{
+    ACTION_1 = 1,
+    ACTION_2,
+    ACTION_3,
+    ACTION_4,
+    ACTION_5
+};
+
 //114264
 class boss_rtk_midnight : public CreatureScript
 {
@@ -102,20 +111,19 @@ public:
             attumenSpawnRide = false;
             phaseRiderless = false;
             attumenDied = false;
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_UNINTERACTIBLE);
             me->SetReactState(REACT_PASSIVE);
 
-            AddDelayedEvent(500, [this] () -> void
+            me->m_Events.AddEventAtOffset([this]()
             {
                 if (me)
-                    if (auto attumen = me->SummonCreature(NPC_ATTUMEN_THE_HUNTSMAN, me->GetPosition()))
+                    if (Creature* attumen = me->SummonCreature(NPC_ATTUMEN_THE_HUNTSMAN, me->GetPosition()))
                         attumen->EnterVehicle(me);
-            });
+            }, 500ms);
         }
 
-        void EnterCombat(Unit* /*who*/) override //58:42
+        void JustEngagedWith(Unit* /*who*/) override //58:42
         {
-            _EnterCombat();
             DefaultEvents(PHASE_1);
         }
 
@@ -128,9 +136,9 @@ public:
             summons.DoAction(ACTION_5, pred);
         }
 
-        void EnterEvadeMode() override
+        void EnterEvadeMode(EvadeReason /*why*/) override
         {
-            BossAI::EnterEvadeMode();
+            BossAI::EnterEvadeMode(EvadeReason::Other);
             me->NearTeleportTo(me->GetHomePosition());
             me->RemoveAurasDueToSpell(SPELL_ENRAGE);
             me->RemoveAurasDueToSpell(SPELL_RIDERLESS);
@@ -149,7 +157,7 @@ public:
             if (!attumenSpawnRide && passenger->GetEntry() == NPC_ATTUMEN_THE_HUNTSMAN)
             {
                 attumenSpawnRide = true;
-                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_UNINTERACTIBLE);
+                me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_UNINTERACTIBLE);
                 me->SetReactState(REACT_AGGRESSIVE);
             }
         }
@@ -172,7 +180,7 @@ public:
             }
         }
 
-        void SpellFinishCast(const SpellInfo* spell) override
+        void OnSpellCast(SpellInfo const* spell) override
         {
             if (spectralCount < 3 && spell->Id == SPELL_SPECTRAL_CHARGE)
             {
@@ -186,21 +194,21 @@ public:
 
                 for (uint8 i = 0; i < 11; i++)
                 {
-                    me->GetNearPosition(pos1, dist, angle + frand(-M_PI/2, M_PI/2));
+                    pos1 = me->GetNearPosition(dist, angle + frand(-M_PI/2, M_PI/2));
                     me->CastSpell(pos1, SPELL_SPECTRAL_CHARGE_AT, true);
                     dist += 4;
                 }
 
                 for (uint8 i = 0; i < 6; i++)
                 {
-                    me->GetNearPosition(pos2, dist, angle2 + frand(-M_PI/2, M_PI/2));
+                    pos2 = me->GetNearPosition(dist2, angle2 + frand(-M_PI/2, M_PI/2));
                     me->CastSpell(pos2, SPELL_SPECTRAL_CHARGE_AT, true);
                     dist2 += 4;
                 }
             }
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
         {
             if ((me->HealthBelowPct(51) || damage >= me->GetHealth()) && !attumenDied)
             {
@@ -210,7 +218,7 @@ public:
                 if (!phaseRiderless)
                 {
                     phaseRiderless = true;
-                    me->StopAttack();
+                    me->AttackStop();
                     DoCast(me, SPELL_RIDERLESS, true);
                     DefaultEvents(PHASE_2);
                     EntryCheckPredicate pred(NPC_ATTUMEN_THE_HUNTSMAN);
@@ -221,7 +229,7 @@ public:
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_INTANGIBLE_PRESENCE_VIS_1)
             {
@@ -261,9 +269,6 @@ public:
             events.Update(diff);
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            if (CheckHomeDistToEvade(diff, 40.0f))
                 return;
 
             if (uint32 eventId = events.ExecuteEvent())
@@ -318,8 +323,7 @@ public:
                     case EVENT_MOVING_TO_HUNTSMAN:
                         if (Creature* huntsman = me->FindNearestCreature(NPC_ATTUMEN_THE_HUNTSMAN, 80.0f))
                         {
-                            Position pos;
-                            huntsman->GetNearPosition(pos, 6.0f, frand(0.0f, 6.28f));
+                            Position pos = huntsman->GetNearPosition(6.0f, frand(0.0f, 6.28f));
                             me->GetMotionMaster()->MovePoint(1, pos);
                         }
                         break;
@@ -358,10 +362,10 @@ public:
             events.Reset();
             ride = true;
             fakeDied = false;
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         }
 
-        void EnterCombat(Unit* /*who*/) override
+        void JustEngagedWith(Unit* /*who*/) override
         {
             Talk(SAY_AGGRO);
             events.RescheduleEvent(EVENT_CHECK_VICTIM, 1000ms);
@@ -375,15 +379,15 @@ public:
                     if (me->IsAlive())
                         Talk(SAY_RIDERLESS);
                     ride = false;
-                    me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
+                    me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                     events.RescheduleEvent(EVENT_MORTAL_STRIKE, 10000ms);
                     events.RescheduleEvent(EVENT_SHARED_SUFFERING, 18000ms);
                     break;
                 case ACTION_2:
                     ride = true;
                     events.Reset();
-                    me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNINTERACTIBLE);
-                    if (Unit* owner = me->GetAnyOwner())
+                    me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+                    if (Unit* owner = me->GetOwner())
                         DoCast(owner, 46598, true); //Ride veh
                     break;
                 case ACTION_3:
@@ -396,18 +400,18 @@ public:
                     break;
                 case ACTION_5:
                     Talk(SAY_DEATH);
-                    me->Kill(me);
+                    Unit::Kill(me, me);
                     break;
             }
         }
 
-        void SpellHitTarget(Unit* target, const SpellInfo* spell) override
+        void SpellHitTarget(WorldObject* target, SpellInfo const* spell) override
         {
             if (spell->Id == SPELL_MOUNTED_STRIKE)
                 me->CastSpell(target, SPELL_STAMP, TriggerCastFlags(TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE));
         }
 
-        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
+        void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/, SpellInfo const* /*spellInfo*/) override
         {
             if (damage >= me->GetHealth())
             {
@@ -417,12 +421,12 @@ public:
                 if (!fakeDied)
                 {
                     fakeDied = true;
-                    me->StopAttack();
-                    me->RemoveAurasAllDots();
-                    me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE);
+                    me->AttackStop();
+                    me->RemoveAllAuras();
+                    me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NON_ATTACKABLE);
                     DoCast(me, SPELL_FEIGN_DEATH, true);
 
-                    if (auto owner = me->GetAnyOwner())
+                    if (Unit* owner = me->GetOwner())
                     {
                         if (owner->IsAlive())
                             owner->GetAI()->DoAction(ACTION_1);
@@ -456,12 +460,12 @@ public:
                     case EVENT_CHECK_VICTIM:
                         if (ride)
                         {
-                            if (Unit* owner = me->GetAnyOwner())
+                            if (Unit* owner = me->GetOwner())
                             {
                                 if (owner->GetVictim() && me->GetVictim() && owner->GetVictim() != me->GetVictim())
                                 {
-                                    DoResetThreat();
-                                    me->AddThreat(owner->GetVictim(), 10000.0f);
+                                    me->GetThreatManager().ResetAllThreat();
+                                    AddThreat(owner->GetVictim(), 10000.0f);
                                 }
                             }
                         }
@@ -471,7 +475,7 @@ public:
             }
 
             if (me->GetVehicleCreatureBase())
-                DoSpellAttackIfReady(SPELL_MOUNTED_STRIKE, TRIGGERED_IGNORE_CASTER_MOUNTED_OR_ON_VEHICLE);
+                DoSpellAttackIfReady(SPELL_MOUNTED_STRIKE);
             else
                 me->DoMeleeAttackIfReady();
         }
@@ -499,6 +503,11 @@ public:
 
         InstanceScript* instance;
         EventMap events;
+        enum eEvents
+        {
+            EVENT_1 = 1,
+            EVENT_2 = 2
+        };
 
         void Reset() override
         {
@@ -522,7 +531,7 @@ public:
                         if (!me->GetVehicleBase())
                         {
                             instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_INTANGIBLE_PRESENCE);
-                            me->DespawnOrUnsummon(100);
+                            me->DespawnOrUnsummon(100ms);
                             break;
                         }
                         events.RescheduleEvent(EVENT_2, 500ms);

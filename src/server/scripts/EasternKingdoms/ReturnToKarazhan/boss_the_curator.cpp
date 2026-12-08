@@ -1,3 +1,4 @@
+#if 0 // TEMPORARILY EXCLUDED (legacy non-ported; re-enable in follow-up task)
 /* This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -294,3 +295,5 @@ void AddSC_boss_the_curator()
     new spell_curator_arc_lightning();
     new eventobject_karazhan_library();
 }
+
+#endif // TEMPORARILY EXCLUDED
