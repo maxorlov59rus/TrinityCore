@@ -305,7 +305,7 @@ void WorldSession::HandleAutoEquipItemOpcode(WorldPackets::Item::AutoEquipItem& 
 
         // if inventory item was moved, check if we can remove dependent auras, because they were not removed in Player::RemoveItem (update was set to false)
         // do this after swaps are done, we pass nullptr because both weapons could be swapped and none of them should be ignored
-        if ((autoEquipItem.PackSlot == INVENTORY_SLOT_BAG_0 && autoEquipItem.Slot < INVENTORY_SLOT_BAG_END) || (dstbag == INVENTORY_SLOT_BAG_0 && dstslot < INVENTORY_SLOT_BAG_END))
+        if ((autoEquipItem.PackSlot == INVENTORY_SLOT_BAG_0 && autoEquipItem.Slot < REAGENT_BAG_SLOT_END) || (dstbag == INVENTORY_SLOT_BAG_0 && dstslot < REAGENT_BAG_SLOT_END))
             _player->ApplyItemDependentAuras((Item*)nullptr, false);
     }
 }
@@ -342,10 +342,7 @@ void WorldSession::HandleDestroyItemOpcode(WorldPackets::Item::DestroyItem& dest
     }
 
     if (destroyItem.Count)
-    {
-        uint32 i_count = destroyItem.Count;
-        _player->DestroyItemCount(item, i_count, true);
-    }
+        _player->DestroyItemCount(item, destroyItem.Count, true);
     else
         _player->DestroyItem(destroyItem.ContainerId, destroyItem.SlotNum, true);
 }
@@ -381,25 +378,64 @@ void WorldSession::HandleReadItem(WorldPackets::Item::ReadItem& readItem)
         _player->SendEquipError(EQUIP_ERR_ITEM_NOT_FOUND, nullptr, nullptr);
 }
 
-void WorldSession::HandleSellItemOpcode(WorldPackets::Item::SellItem& packet)
+void WorldSession::HandleSellItemOpcode(WorldPackets::Item::SellItem const& sellItem)
 {
     TC_LOG_DEBUG("network", "WORLD: Received CMSG_SELL_ITEM: Vendor {}, Item {}, Amount: {}",
-        packet.VendorGUID.ToString(), packet.ItemGUID.ToString(), packet.Amount);
+        sellItem.VendorGUID, sellItem.ItemGUID, sellItem.Amount);
 
-    if (packet.ItemGUID.IsEmpty())
-        return;
-
-    Creature* creature = GetPlayer()->GetNPCIfCanInteractWith(packet.VendorGUID, UNIT_NPC_FLAG_VENDOR, UNIT_NPC_FLAG_2_NONE);
+    Creature* creature = GetPlayer()->GetNPCIfCanInteractWith(sellItem.VendorGUID, UNIT_NPC_FLAG_VENDOR, UNIT_NPC_FLAG_2_NONE);
     if (!creature)
     {
-        TC_LOG_DEBUG("network", "WORLD: HandleSellItemOpcode - {} not found or you can not interact with him.", packet.VendorGUID.ToString());
-        _player->SendSellError(SELL_ERR_CANT_FIND_VENDOR, nullptr, packet.ItemGUID);
+        TC_LOG_DEBUG("network", "WORLD: HandleSellItemOpcode - {} not found or you can not interact with him.", sellItem.VendorGUID);
+        _player->SendSellError(SELL_ERR_CANT_FIND_VENDOR, nullptr, sellItem.ItemGUID);
         return;
     }
 
     if ((creature->GetCreatureTemplate()->flags_extra & CREATURE_FLAG_EXTRA_NO_SELL_VENDOR) != 0)
     {
-        _player->SendSellError(SELL_ERR_CANT_SELL_TO_THIS_MERCHANT, creature, packet.ItemGUID);
+        _player->SendSellError(SELL_ERR_CANT_SELL_TO_THIS_MERCHANT, creature, sellItem.ItemGUID);
+        return;
+    }
+
+    Item* pItem = _player->GetItemByGuid(sellItem.ItemGUID);
+    if (!pItem)
+    {
+        _player->SendSellError(SELL_ERR_CANT_FIND_ITEM, creature, sellItem.ItemGUID);
+        return;
+    }
+
+    // prevent selling item for sellprice when the item is still refundable
+    // this probably happens when right clicking a refundable item, the client sends both
+    // CMSG_SELL_ITEM and CMSG_REFUND_ITEM (unverified)
+    if (pItem->IsRefundable())
+        return;
+
+    // remove fake death
+    if (GetPlayer()->HasUnitState(UNIT_STATE_DIED))
+        GetPlayer()->RemoveAurasByType(SPELL_AURA_FEIGN_DEATH);
+
+    uint32 amount = sellItem.Amount ? sellItem.Amount : pItem->GetCount();
+
+    Optional<SellResult> sellResult = _player->CanSellItemToVendor(pItem, amount);
+    if (!sellResult)
+        sellResult = _player->SellItemToVendor(pItem, amount);
+
+    if (sellResult)
+        _player->SendSellError(*sellResult, creature, sellItem.ItemGUID);
+}
+
+void WorldSession::HandleSellAllJunkItems(WorldPackets::Item::SellAllJunkItems const& sellAllJunkItems)
+{
+    Creature* creature = GetPlayer()->GetNPCIfCanInteractWith(sellAllJunkItems.VendorGUID, UNIT_NPC_FLAG_VENDOR, UNIT_NPC_FLAG_2_NONE);
+    if (!creature)
+    {
+        _player->SendSellError(SELL_ERR_CANT_FIND_VENDOR, nullptr, ObjectGuid::Empty);
+        return;
+    }
+
+    if ((creature->GetCreatureTemplate()->flags_extra & CREATURE_FLAG_EXTRA_NO_SELL_VENDOR) != 0)
+    {
+        _player->SendSellError(SELL_ERR_CANT_SELL_TO_THIS_MERCHANT, creature, ObjectGuid::Empty);
         return;
     }
 
@@ -407,103 +443,44 @@ void WorldSession::HandleSellItemOpcode(WorldPackets::Item::SellItem& packet)
     if (GetPlayer()->HasUnitState(UNIT_STATE_DIED))
         GetPlayer()->RemoveAurasByType(SPELL_AURA_FEIGN_DEATH);
 
-    Item* pItem = _player->GetItemByGuid(packet.ItemGUID);
-    if (pItem)
+    // collect junk items first
+    std::vector<Item*> junkItems;
+    _player->ForEachItem(ItemSearchLocation::Inventory, [this, &junkItems](Item* item)
     {
-        // prevent sell not owner item
-        if (_player->GetGUID() != pItem->GetOwnerGUID())
+        if (item->GetQuality() != ITEM_QUALITY_POOR)
+            return ItemSearchCallbackResult::Continue;
+
+        if (item->IsRefundable())
+            return ItemSearchCallbackResult::Continue;
+
+        // check per-bag junk sell exclusion
+        if (item->GetBagSlot() == INVENTORY_SLOT_BAG_0)
         {
-            _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-            return;
-        }
-
-        // prevent sell non empty bag by drag-and-drop at vendor's item list
-        if (pItem->IsNotEmptyBag())
-        {
-            _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-            return;
-        }
-
-        // prevent sell currently looted item
-        if (_player->GetLootGUID() == pItem->GetGUID())
-        {
-            _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-            return;
-        }
-
-        // prevent selling item for sellprice when the item is still refundable
-        // this probably happens when right clicking a refundable item, the client sends both
-        // CMSG_SELL_ITEM and CMSG_REFUND_ITEM (unverified)
-        if (pItem->IsRefundable())
-            return; // Therefore, no feedback to client
-
-        // special case at auto sell (sell all)
-        if (packet.Amount == 0)
-            packet.Amount = pItem->GetCount();
-        else
-        {
-            // prevent sell more items that exist in stack (possible only not from client)
-            if (packet.Amount > pItem->GetCount())
-            {
-                _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-                return;
-            }
-        }
-
-        if (uint32 sellPrice = pItem->GetSellPrice(_player); sellPrice > 0)
-        {
-            uint64 money = uint64(sellPrice) * packet.Amount;
-
-            using BuybackStorageType = std::remove_cvref_t<decltype(_player->m_activePlayerData->BuybackPrice[0])>;
-            if (money > std::numeric_limits<BuybackStorageType>::max()) // ensure sell price * amount doesn't overflow buyback price
-            {
-                _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-                return;
-            }
-
-            if (!_player->ModifyMoney(money)) // ensure player doesn't exceed gold limit
-            {
-                _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-                return;
-            }
-
-            _player->UpdateCriteria(CriteriaType::MoneyEarnedFromSales, money);
-            _player->UpdateCriteria(CriteriaType::SellItemsToVendors, 1);
-
-            if (packet.Amount < pItem->GetCount())               // need split items
-            {
-                Item* pNewItem = pItem->CloneItem(packet.Amount, _player);
-                if (!pNewItem)
-                {
-                    TC_LOG_ERROR("network", "WORLD: HandleSellItemOpcode - could not create clone of item {}; count = {}", pItem->GetEntry(), packet.Amount);
-                    _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-                    return;
-                }
-
-                pItem->SetCount(pItem->GetCount() - packet.Amount);
-                _player->ItemRemovedQuestCheck(pItem->GetEntry(), packet.Amount);
-                if (_player->IsInWorld())
-                    pItem->SendUpdateToPlayer(_player);
-                pItem->SetState(ITEM_CHANGED, _player);
-
-                _player->AddItemToBuyBackSlot(pNewItem);
-                if (_player->IsInWorld())
-                    pNewItem->SendUpdateToPlayer(_player);
-            }
-            else
-            {
-                _player->RemoveItem(pItem->GetBagSlot(), pItem->GetSlot(), true);
-                _player->ItemRemovedQuestCheck(pItem->GetEntry(), pItem->GetCount());
-                RemoveItemFromUpdateQueueOf(pItem, _player);
-                _player->AddItemToBuyBackSlot(pItem);
-            }
+            if (_player->IsBackpackSellJunkDisabled())
+                return ItemSearchCallbackResult::Continue;
         }
         else
-            _player->SendSellError(SELL_ERR_CANT_SELL_ITEM, creature, packet.ItemGUID);
-        return;
-    }
-    _player->SendSellError(SELL_ERR_CANT_FIND_ITEM, creature, packet.ItemGUID);
-    return;
+        {
+            uint32 bagIndex = item->GetBagSlot() - INVENTORY_SLOT_BAG_START;
+            if (bagIndex < _player->m_activePlayerData->BagSlotFlags.size()
+                && _player->GetBagSlotFlags(bagIndex).HasFlag(BagSlotFlags::ExcludeJunkSell))
+                return ItemSearchCallbackResult::Continue;
+        }
+
+        Optional<SellResult> sellError = _player->CanSellItemToVendor(item, item->GetCount());
+        if (!sellError)
+            junkItems.push_back(item);
+
+        return ItemSearchCallbackResult::Continue;
+    });
+
+    auto itr = junkItems.begin();
+    auto end = junkItems.end();
+    Optional<SellResult> sellError;
+
+    // stop on first sell failure (gold cap reached)
+    for (; itr != end && !sellError; ++itr)
+        sellError = _player->SellItemToVendor(*itr, (*itr)->GetCount());
 }
 
 void WorldSession::HandleBuybackItem(WorldPackets::Item::BuyBackItem& packet)
@@ -528,7 +505,7 @@ void WorldSession::HandleBuybackItem(WorldPackets::Item::BuyBackItem& packet)
         uint32 price = _player->m_activePlayerData->BuybackPrice[packet.Slot - BUYBACK_SLOT_START];
         if (!_player->HasEnoughMoney(uint64(price)))
         {
-            _player->SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, creature, pItem->GetEntry(), 0);
+            _player->SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, creature, 0);
             return;
         }
 
@@ -546,7 +523,7 @@ void WorldSession::HandleBuybackItem(WorldPackets::Item::BuyBackItem& packet)
         return;
     }
     else
-        _player->SendBuyError(BUY_ERR_CANT_FIND_ITEM, creature, 0, 0);
+        _player->SendBuyError(BUY_ERR_CANT_FIND_ITEM, creature, 0);
 }
 
 void WorldSession::HandleBuyItemOpcode(WorldPackets::Item::BuyItem& packet)
@@ -561,13 +538,11 @@ void WorldSession::HandleBuyItemOpcode(WorldPackets::Item::BuyItem& packet)
     {
         case ITEM_VENDOR_TYPE_ITEM:
         {
-            Item* bagItem = _player->GetItemByGuid(packet.ContainerGUID);
-
             uint8 bag = NULL_BAG;
-            if (bagItem && bagItem->IsBag())
-                bag = bagItem->GetSlot();
-            else if (packet.ContainerGUID == GetPlayer()->GetGUID()) // The client sends the player guid when trying to store an item in the default backpack
+            if (packet.ContainerGUID == GetPlayer()->GetGUID()) // The client sends the player guid when trying to store an item in the default backpack
                 bag = INVENTORY_SLOT_BAG_0;
+            else if (Item* bagItem = _player->GetItemByGuid(packet.ContainerGUID))
+                bag = bagItem->GetSlot();
 
             GetPlayer()->BuyItemFromVendorSlot(packet.VendorGUID, packet.Muid, packet.Item.ItemID,
                 packet.Quantity, bag, packet.Slot);
@@ -608,6 +583,8 @@ void WorldSession::SendListInventory(ObjectGuid vendorGuid)
     if (GetPlayer()->HasUnitState(UNIT_STATE_DIED))
         GetPlayer()->RemoveAurasByType(SPELL_AURA_FEIGN_DEATH);
 
+    GetPlayer()->PlayerTalkClass->GetInteractionData().StartInteraction(vendorGuid, PlayerInteractionType::Vendor);
+
     // Stop the npc if moving
     if (uint32 pause = vendor->GetMovementTemplate().GetInteractionPauseTimer())
         vendor->PauseMovement(pause);
@@ -640,7 +617,7 @@ void WorldSession::SendListInventory(ObjectGuid vendorGuid)
             if (!itemTemplate)
                 continue;
 
-            int32 leftInStock = !vendorItem->maxcount ? -1 : vendor->GetVendorItemCurrentCount(vendorItem);
+            int32 leftInStock = !vendorItem->maxcount ? -1 : int32(vendor->GetVendorItemCurrentCount(vendorItem));
             if (!_player->IsGameMaster()) // ignore conditions if GM on
             {
                 // Respect allowed class
@@ -663,28 +640,33 @@ void WorldSession::SendListInventory(ObjectGuid vendorGuid)
                 continue;
             }
 
-            uint64 price = uint64(floor(itemTemplate->GetBuyPrice() * discountMod));
-            price = itemTemplate->GetBuyPrice() > 0 ? std::max(uint64(1), price) : price;
+            uint64 basePrice = itemTemplate->GetBuyPrice();
+            if (ItemExtendedCostEntry const* iece = sItemExtendedCostStore.LookupEntry(vendorItem->ExtendedCost))
+                basePrice = iece->Money;
 
-            if (int32 priceMod = _player->GetTotalAuraModifier(SPELL_AURA_MOD_VENDOR_ITEMS_PRICES))
+            uint64 price = uint64(floor(basePrice * discountMod));
+
+            if (float priceMod = _player->GetTotalAuraModifier(SPELL_AURA_MOD_VENDOR_ITEMS_PRICES))
                 price -= CalculatePct(price, priceMod);
 
-            item.MuID = slot + 1; // client expects counting to start at 1
-            item.Durability = itemTemplate->MaxDurability;
-            item.ExtendedCostID = vendorItem->ExtendedCost;
-            item.Type = vendorItem->Type;
-            item.Quantity = leftInStock;
-            item.StackCount = itemTemplate->GetBuyCount();
-            item.Price = price;
-            item.DoNotFilterOnVendor = vendorItem->IgnoreFiltering;
-            item.Refundable = itemTemplate->HasFlag(ITEM_FLAG_ITEM_PURCHASE_RECORD) && vendorItem->ExtendedCost && itemTemplate->GetMaxStackSize() == 1;
+            if (basePrice > 0)
+                price = std::max(uint64(1), price);
 
+            item.MuID = slot + 1; // client expects counting to start at 1
+            item.Type = vendorItem->Type;
             item.Item.ItemID = vendorItem->item;
             if (!vendorItem->BonusListIDs.empty())
             {
                 item.Item.ItemBonus.emplace();
                 item.Item.ItemBonus->BonusListIDs = vendorItem->BonusListIDs;
             }
+            item.Quantity = leftInStock;
+            item.Price = price;
+            item.StackCount = itemTemplate->GetBuyCount();
+            item.ExtendedCostID = vendorItem->ExtendedCost;
+            item.DoNotFilterOnVendor = vendorItem->IgnoreFiltering;
+            item.Refundable = itemTemplate->HasFlag(ITEM_FLAG_ITEM_PURCHASE_RECORD) && vendorItem->ExtendedCost && itemTemplate->GetMaxStackSize() == 1;
+
         }
         else if (vendorItem->Type == ITEM_VENDOR_TYPE_CURRENCY)
         {
@@ -696,10 +678,10 @@ void WorldSession::SendListInventory(ObjectGuid vendorGuid)
                 continue; // there's no price defined for currencies, only extendedcost is used
 
             item.MuID = slot + 1; // client expects counting to start at 1
-            item.ExtendedCostID = vendorItem->ExtendedCost;
-            item.Item.ItemID = vendorItem->item;
             item.Type = vendorItem->Type;
+            item.Item.ItemID = vendorItem->item;
             item.StackCount = vendorItem->maxcount;
+            item.ExtendedCostID = vendorItem->ExtendedCost;
             item.DoNotFilterOnVendor = vendorItem->IgnoreFiltering;
         }
         else
@@ -885,27 +867,28 @@ void WorldSession::HandleWrapItem(WorldPackets::Item::WrapItem& packet)
 
     item->SetEntry(gift->GetEntry());
 
-    //Replace 'magic value' by enum value
     switch (item->GetEntry())
     {
-    case ITEM_RED_RIBBONED_WRAPPING_PAPER:
-        item->SetEntry(ITEM_RED_RIBBONED_GIFT);
-        break;
-    case ITEM_BLUE_RIBBONED_WRAPPING_PAPER:
-        item->SetEntry(ITEM_BLUE_RIBBONED_GIFT);
-        break;
-    case ITEM_BLUE_RIBBONED_HOLIDAY_WRAPPING_PAPER:
-        item->SetEntry(ITEM_BLUE_RIBBONED_HOLIDAY_GIFT);
-        break;
-    case ITEM_GREEN_RIBBONED_WRAPPING_PAPER:
-        item->SetEntry(ITEM_GREEN_RIBBONED_HOLIDAY_GIFT);
-        break;
-    case ITEM_PURPLE_RIBBONED_WRAPPING_PAPER:
-        item->SetEntry(ITEM_PURPLE_RIBBONED_HOLIDAY_GIFT);
-        break;
-    case ITEM_EMPTY_WRAPPER:
-        item->SetEntry(ITEM_WRAPPED_GIFT);
-        break;
+        case ITEM_RED_RIBBONED_WRAPPING_PAPER:
+            item->SetEntry(ITEM_RED_RIBBONED_GIFT);
+            break;
+        case ITEM_BLUE_RIBBONED_WRAPPING_PAPER:
+            item->SetEntry(ITEM_BLUE_RIBBONED_GIFT);
+            break;
+        case ITEM_BLUE_RIBBONED_HOLIDAY_WRAPPING_PAPER:
+            item->SetEntry(ITEM_BLUE_RIBBONED_HOLIDAY_GIFT);
+            break;
+        case ITEM_GREEN_RIBBONED_WRAPPING_PAPER:
+            item->SetEntry(ITEM_GREEN_RIBBONED_HOLIDAY_GIFT);
+            break;
+        case ITEM_PURPLE_RIBBONED_WRAPPING_PAPER:
+            item->SetEntry(ITEM_PURPLE_RIBBONED_HOLIDAY_GIFT);
+            break;
+        case ITEM_EMPTY_WRAPPER:
+            item->SetEntry(ITEM_WRAPPED_GIFT);
+            break;
+        default:
+            break;
     }
 
     item->SetGiftCreator(_player->GetGUID());
@@ -979,24 +962,35 @@ void WorldSession::HandleSocketGems(WorldPackets::Item::SocketGems& socketGems)
         if (!gemProperties[i])
             continue;
 
+        uint32 acceptableGemTypeMask = SocketColorToGemTypeMask[itemTarget->GetSocketColor(i)];
         // tried to put gem in socket where no socket exists (take care about prismatic sockets)
-        if (!itemTarget->GetSocketColor(i))
+        switch (itemTarget->GetSocketColor(i))
         {
-            // no prismatic socket
-            if (!itemTarget->GetEnchantmentId(PRISMATIC_ENCHANTMENT_SLOT))
-                return;
+            case 0:
+            {
+                // no prismatic socket
+                if (!itemTarget->GetEnchantmentId(PRISMATIC_ENCHANTMENT_SLOT))
+                    return;
 
-            if (i != firstPrismatic)
-                return;
+                if (i != firstPrismatic)
+                    return;
+
+                acceptableGemTypeMask = SOCKET_COLOR_RED | SOCKET_COLOR_YELLOW | SOCKET_COLOR_BLUE;
+                break;
+            }
+            case 2:
+            case 3:
+            case 4:
+                // red, blue and yellow sockets accept any red/blue/yellow gem
+                acceptableGemTypeMask = SOCKET_COLOR_RED | SOCKET_COLOR_YELLOW | SOCKET_COLOR_BLUE;
+                break;
+            default:
+                break;
         }
 
         // Gem must match socket color
-        if (SocketColorToGemTypeMask[itemTarget->GetSocketColor(i)] != gemProperties[i]->Type)
-        {
-            // unless its red, blue, yellow or prismatic
-            if (!(SocketColorToGemTypeMask[itemTarget->GetSocketColor(i)] & SOCKET_COLOR_PRISMATIC) || !(gemProperties[i]->Type & SOCKET_COLOR_PRISMATIC))
-                return;
-        }
+        if (!(acceptableGemTypeMask & gemProperties[i]->Type))
+            return;
     }
 
     // check unique-equipped conditions
@@ -1037,9 +1031,9 @@ void WorldSession::HandleSocketGems(WorldPackets::Item::SocketGems& socketGems)
 
         // unique limit type item
         int32 limit_newcount = 0;
-        if (iGemProto->GetItemLimitCategory())
+        if (gems[i]->GetItemLimitCategory())
         {
-            if (ItemLimitCategoryEntry const* limitEntry = sItemLimitCategoryStore.LookupEntry(iGemProto->GetItemLimitCategory()))
+            if (ItemLimitCategoryEntry const* limitEntry = sItemLimitCategoryStore.LookupEntry(gems[i]->GetItemLimitCategory()))
             {
                 // NOTE: limitEntry->Flags is not checked because if item has limit then it is applied in equip case
                 for (int j = 0; j < MAX_GEM_SOCKETS; ++j)
@@ -1047,15 +1041,23 @@ void WorldSession::HandleSocketGems(WorldPackets::Item::SocketGems& socketGems)
                     if (gems[j])
                     {
                         // new gem
-                        if (iGemProto->GetItemLimitCategory() == gems[j]->GetTemplate()->GetItemLimitCategory())
+                        if (gems[i]->GetItemLimitCategory() == gems[j]->GetItemLimitCategory())
                             ++limit_newcount;
                     }
                     else if (oldGemData[j])
                     {
                         // existing gem
                         if (ItemTemplate const* jProto = sObjectMgr->GetItemTemplate(oldGemData[j]->ItemID))
-                            if (iGemProto->GetItemLimitCategory() == jProto->GetItemLimitCategory())
+                        {
+                            BonusData oldGemBonus;
+                            oldGemBonus.Initialize(jProto);
+
+                            for (uint16 bonusListID : oldGemData[j]->BonusListIDs)
+                                oldGemBonus.AddBonusList(bonusListID);
+
+                            if (gems[i]->GetItemLimitCategory() == oldGemBonus.LimitCategory)
                                 ++limit_newcount;
+                        }
                     }
                 }
 
@@ -1182,24 +1184,6 @@ void WorldSession::HandleItemRefund(WorldPackets::Item::ItemPurchaseRefund& pack
     GetPlayer()->RefundItem(item);
 }
 
-bool WorldSession::CanUseBank(ObjectGuid bankerGUID) const
-{
-    // bankerGUID parameter is optional, set to 0 by default.
-    if (!bankerGUID)
-        bankerGUID = _player->PlayerTalkClass->GetInteractionData().SourceGuid;
-
-    bool isUsingBankCommand = (bankerGUID == GetPlayer()->GetGUID() && bankerGUID == _player->PlayerTalkClass->GetInteractionData().SourceGuid);
-
-    if (!isUsingBankCommand)
-    {
-        Creature* creature = GetPlayer()->GetNPCIfCanInteractWith(bankerGUID, UNIT_NPC_FLAG_BANKER, UNIT_NPC_FLAG_2_NONE);
-        if (!creature)
-            return false;
-    }
-
-    return true;
-}
-
 void WorldSession::HandleUseCritterItem(WorldPackets::Item::UseCritterItem& useCritterItem)
 {
     Item* item = _player->GetItemByGuid(useCritterItem.ItemGuid);
@@ -1228,468 +1212,15 @@ void WorldSession::HandleSortAccountBankBags(WorldPackets::Item::SortAccountBank
 
 void WorldSession::HandleSortBags(WorldPackets::Item::SortBags& /*sortBags*/)
 {
-    std::multimap<uint64, Item*> items;
-    uint32 sortOrderHi;
-    uint32 sortOrderLo;
-    uint64 sortOrder;
-    uint8 endbackpackSlot = INVENTORY_SLOT_ITEM_START + _player->GetInventorySlotCount();
-    /*
-    * The sorting order is:
-    * 1 - the special Items (hearthstones, etc.)
-    * 2 - Consumables ordered by subclass then item id
-    * 3 - Weapons and Shield
-    * 4 - Armor ordered by item level in descending order
-    *  4.01 - Head
-    *  4.02 - Shoulders
-    *  4.03 - Chest and Robe
-    *  4.04 - Wrists
-    *  4.05 - Hands
-    *  4.06 - Waist
-    *  4.07 - Legs
-    *  4.08 - Feet
-    *  4.09 - Cloak
-    *  4.10 - Accessory (Neck, finger then trinkets)
-    *  4.11 - Shirt and Tabard (order by item id)
-    * 5 - All other items order by class (ascending) and subclass (descending) then item id (descending)
-    */
-
-    if (!_player->IsBackpackAutoSortDisabled())
-        for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < endbackpackSlot; slot++)
-        {
-            if (Item* item = _player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
-            {
-                if (item->GetEntry() == ITEM_HEARTHSTONE || item->GetEntry() == ITEM_GARRISON_HEARTHSTONE
-                    || item->GetEntry() == ITEM_DALARAN_HEARTHSTONE || item->GetEntry() == ITEM_FLIGHT_MASTER_WHISTLE)
-                {
-                    sortOrderLo = item->GetEntry();
-                    sortOrderHi = ITEM_SORT_SPECIAL_ITEM << 24;
-                }
-                else
-                {
-                    switch (item->GetTemplate()->GetClass())
-                    {
-                    case (ITEM_CLASS_ARMOR):
-                        switch (item->GetTemplate()->GetInventoryType())
-                        {
-                        case (INVTYPE_SHIELD):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_SHIELD << 24 ;
-                            break;
-                        case (INVTYPE_HEAD):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_HEAD << 24;
-                            break;
-                        case (INVTYPE_SHOULDERS):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_SHOULDERS << 24;
-                            break;
-                        case (INVTYPE_ROBE):
-                        case (INVTYPE_CHEST):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_CHEST << 24;
-                            break;
-                        case (INVTYPE_WRISTS):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_WRISTS << 24;
-                            break;
-                        case (INVTYPE_HANDS):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_HANDS << 24;
-                            break;
-                        case (INVTYPE_WAIST):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_WAIST << 24;
-                            break;
-                        case (INVTYPE_LEGS):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_LEGS << 24;
-                            break;
-                        case (INVTYPE_FEET):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_FEET << 24;
-                            break;
-                        case (INVTYPE_CLOAK):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_CLOAK << 24;
-                            break;
-                        case (INVTYPE_NECK):
-                        case (INVTYPE_FINGER):
-                        case (INVTYPE_TRINKET):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                            sortOrderHi = ITEM_SORT_ACCESSORY << 24;
-                            break;
-                        case (INVTYPE_BODY):
-                        case (INVTYPE_TABARD):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                            sortOrderHi = ITEM_SORT_BODY_TABARD << 24;
-                            break;
-                        default:
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24;
-                            break;
-                        }
-                        break;
-                    case (ITEM_CLASS_WEAPON):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_WEAPON << 24;
-                        break;
-                    case (ITEM_CLASS_CONSUMABLE):
-                        sortOrderLo = item->GetEntry();
-                        sortOrderHi = ITEM_SORT_CONSUMABLE << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                        break;
-                    default:
-                        sortOrderLo = (UINT32_MAX - item->GetEntry());
-                        sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                        break;
-                    }
-                }
-                sortOrder = (static_cast<uint64>(sortOrderHi) << 32) | sortOrderLo;
-                items.insert(std::make_pair(sortOrder, item));
-                _player->RemoveItem(INVENTORY_SLOT_BAG_0, slot, true);
-            }
-        }
-
-    for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; i++)
-    {
-        if (Bag* bag = _player->GetBagByPos(i))
-        {
-            if (!_player->GetBagSlotFlags(i - INVENTORY_SLOT_BAG_START).HasFlag(BagSlotFlags::DisableAutoSort))
-                for (uint32 j = 0; j < GetBagSize(bag); j++)
-                {
-                    if (Item* item = GetItemInBag(bag, j))
-                    {
-                        if (item->GetEntry() == ITEM_HEARTHSTONE || item->GetEntry() == ITEM_GARRISON_HEARTHSTONE
-                            || item->GetEntry() == ITEM_DALARAN_HEARTHSTONE || item->GetEntry() == ITEM_FLIGHT_MASTER_WHISTLE)
-                        {
-                            sortOrderLo = item->GetEntry();
-                            sortOrderHi = ITEM_SORT_SPECIAL_ITEM << 24;
-                        }
-                        else
-                        {
-                            switch (item->GetTemplate()->GetClass())
-                            {
-                            case (ITEM_CLASS_ARMOR):
-                                switch (item->GetTemplate()->GetInventoryType())
-                                {
-                                case (INVTYPE_SHIELD):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_SHIELD << 24;
-                                    break;
-                                case (INVTYPE_HEAD):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_HEAD << 24;
-                                    break;
-                                case (INVTYPE_SHOULDERS):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_SHOULDERS << 24;
-                                    break;
-                                case (INVTYPE_ROBE):
-                                case (INVTYPE_CHEST):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_CHEST << 24;
-                                    break;
-                                case (INVTYPE_WRISTS):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_WRISTS << 24;
-                                    break;
-                                case (INVTYPE_HANDS):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_HANDS << 24;
-                                    break;
-                                case (INVTYPE_WAIST):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_WAIST << 24;
-                                    break;
-                                case (INVTYPE_LEGS):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_LEGS << 24;
-                                    break;
-                                case (INVTYPE_FEET):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_FEET << 24;
-                                    break;
-                                case (INVTYPE_CLOAK):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_CLOAK << 24;
-                                    break;
-                                case (INVTYPE_NECK):
-                                case (INVTYPE_FINGER):
-                                case (INVTYPE_TRINKET):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                                    sortOrderHi = ITEM_SORT_ACCESSORY << 24;
-                                    break;
-                                case (INVTYPE_BODY):
-                                case (INVTYPE_TABARD):
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                                    sortOrderHi = ITEM_SORT_BODY_TABARD << 24;
-                                    break;
-                                default:
-                                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                    sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24;
-                                    break;
-                                }
-                                break;
-                            case (ITEM_CLASS_WEAPON):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_WEAPON << 24;
-                                break;
-                            case (ITEM_CLASS_CONSUMABLE):
-                                sortOrderLo = item->GetEntry();
-                                sortOrderHi = ITEM_SORT_CONSUMABLE << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                                break;
-                            default:
-                                sortOrderLo = (UINT32_MAX - item->GetEntry());
-                                sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                                break;
-                            }
-                        }
-                        sortOrder = (static_cast<uint64>(sortOrderHi) << 32) | sortOrderLo;
-                        items.insert(std::make_pair(sortOrder, item));
-                        _player->RemoveItem(item->GetBagSlot(), item->GetSlot(), true);
-                    }
-                }
-        }
-    }
-
-    for (auto itr = std::begin(items); itr != std::end(items); ++itr)
-        _player->StoreItemInBag(itr->second);
-
+    // TODO: Implement sorting
+    // Placeholder to prevent completely locking out bags clientside
     SendPacket(WorldPackets::Item::BagCleanupFinished().Write());
 }
 
 void WorldSession::HandleSortBankBags(WorldPackets::Item::SortBankBags& /*sortBankBags*/)
 {
-    std::multimap<uint64, Item*> items;
-    uint32 sortOrderHi;
-    uint32 sortOrderLo;
-    uint64 sortOrder;
-
-    //save all the items in all bags into a multimap: items and remove items from bank
-    for (uint8 slot = BANK_SLOT_ITEM_START; slot < BANK_SLOT_ITEM_END; slot++)
-    {
-        if (Item* item = _player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
-        {
-            if (item->GetEntry() == ITEM_HEARTHSTONE || item->GetEntry() == ITEM_GARRISON_HEARTHSTONE
-                || item->GetEntry() == ITEM_DALARAN_HEARTHSTONE || item->GetEntry() == ITEM_FLIGHT_MASTER_WHISTLE)
-            {
-                sortOrderLo = item->GetEntry();
-                sortOrderHi = ITEM_SORT_SPECIAL_ITEM << 24;
-            }
-            else
-            {
-                switch (item->GetTemplate()->GetClass())
-                {
-                case (ITEM_CLASS_ARMOR):
-                    switch (item->GetTemplate()->GetInventoryType())
-                    {
-                    case (INVTYPE_SHIELD):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_SHIELD << 24;
-                        break;
-                    case (INVTYPE_HEAD):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_HEAD << 24;
-                        break;
-                    case (INVTYPE_SHOULDERS):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_SHOULDERS << 24;
-                        break;
-                    case (INVTYPE_ROBE):
-                    case (INVTYPE_CHEST):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_CHEST << 24;
-                        break;
-                    case (INVTYPE_WRISTS):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_WRISTS << 24;
-                        break;
-                    case (INVTYPE_HANDS):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_HANDS << 24;
-                        break;
-                    case (INVTYPE_WAIST):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_WAIST << 24;
-                        break;
-                    case (INVTYPE_LEGS):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_LEGS << 24;
-                        break;
-                    case (INVTYPE_FEET):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_FEET << 24;
-                        break;
-                    case (INVTYPE_CLOAK):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_CLOAK << 24;
-                        break;
-                    case (INVTYPE_NECK):
-                    case (INVTYPE_FINGER):
-                    case (INVTYPE_TRINKET):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                        sortOrderHi = ITEM_SORT_ACCESSORY << 24;
-                        break;
-                    case (INVTYPE_BODY):
-                    case (INVTYPE_TABARD):
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                        sortOrderHi = ITEM_SORT_BODY_TABARD << 24;
-                        break;
-                    default:
-                        sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                        sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24;
-                        break;
-                    }
-                    break;
-                case (ITEM_CLASS_WEAPON):
-                    sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                    sortOrderHi = ITEM_SORT_WEAPON << 24;
-                    break;
-                case (ITEM_CLASS_CONSUMABLE):
-                    sortOrderLo = item->GetEntry();
-                    sortOrderHi = ITEM_SORT_CONSUMABLE << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                    break;
-                default:
-                    sortOrderLo = (UINT32_MAX - item->GetEntry());
-                    sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                    break;
-                }
-            }
-            sortOrder = (static_cast<uint64>(sortOrderHi) << 32) | sortOrderLo;
-            items.insert(std::make_pair(sortOrder, item));
-            _player->RemoveItem(INVENTORY_SLOT_BAG_0, item->GetSlot(), true);
-        }
-    }
-
-    for (uint8 i = BANK_SLOT_BAG_START; i < BANK_SLOT_BAG_END; i++)
-    {
-        if (Bag* bag = _player->GetBagByPos(i))
-        {
-            for (uint32 j = 0; j < GetBagSize(bag); j++)
-            {
-                if (Item* item = GetItemInBag(bag, j))
-                {
-                    if (item->GetEntry() == ITEM_HEARTHSTONE || item->GetEntry() == ITEM_GARRISON_HEARTHSTONE
-                        || item->GetEntry() == ITEM_DALARAN_HEARTHSTONE || item->GetEntry() == ITEM_FLIGHT_MASTER_WHISTLE)
-                    {
-                        sortOrderLo = item->GetEntry();
-                        sortOrderHi = ITEM_SORT_SPECIAL_ITEM << 24;
-                    }
-                    else
-                    {
-                        switch (item->GetTemplate()->GetClass())
-                        {
-                        case (ITEM_CLASS_ARMOR):
-                            switch (item->GetTemplate()->GetInventoryType())
-                            {
-                            case (INVTYPE_SHIELD):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_SHIELD << 24;
-                                break;
-                            case (INVTYPE_HEAD):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_HEAD << 24;
-                                break;
-                            case (INVTYPE_SHOULDERS):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_SHOULDERS << 24;
-                                break;
-                            case (INVTYPE_ROBE):
-                            case (INVTYPE_CHEST):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_CHEST << 24;
-                                break;
-                            case (INVTYPE_WRISTS):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_WRISTS << 24;
-                                break;
-                            case (INVTYPE_HANDS):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_HANDS << 24;
-                                break;
-                            case (INVTYPE_WAIST):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_WAIST << 24;
-                                break;
-                            case (INVTYPE_LEGS):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_LEGS << 24;
-                                break;
-                            case (INVTYPE_FEET):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_FEET << 24;
-                                break;
-                            case (INVTYPE_CLOAK):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_CLOAK << 24;
-                                break;
-                            case (INVTYPE_NECK):
-                            case (INVTYPE_FINGER):
-                            case (INVTYPE_TRINKET):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                                sortOrderHi = ITEM_SORT_ACCESSORY << 24;
-                                break;
-                            case (INVTYPE_BODY):
-                            case (INVTYPE_TABARD):
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetEntry());
-                                sortOrderHi = ITEM_SORT_BODY_TABARD << 24;
-                                break;
-                            default:
-                                sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                                sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24;
-                                break;
-                            }
-                            break;
-                        case (ITEM_CLASS_WEAPON):
-                            sortOrderLo = (MAX_ITEM_LEVEL - item->GetItemLevel(_player));
-                            sortOrderHi = ITEM_SORT_WEAPON << 24;
-                            break;
-                        case (ITEM_CLASS_CONSUMABLE):
-                            sortOrderLo = item->GetEntry();
-                            sortOrderHi = ITEM_SORT_CONSUMABLE << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                            break;
-                        default:
-                            sortOrderLo = (UINT32_MAX - item->GetEntry());
-                            sortOrderHi = ITEM_SORT_OTHER_ITEMS << 24 | item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_CONSUMABLE - item->GetTemplate()->GetSubClass());
-                            break;
-                        }
-                    }
-                    sortOrder = (static_cast<uint64>(sortOrderHi) << 32) | sortOrderLo;
-                    items.insert(std::make_pair(sortOrder, item));
-                    _player->RemoveItem(item->GetBagSlot(), item->GetSlot(), true);
-                }
-            }
-        }
-    }
-
-    for (auto itr = std::begin(items); itr != std::end(items); ++itr)
-        _player->StoreItemInBank(itr->second);
-
-    SendPacket(WorldPackets::Item::BagCleanupFinished().Write());
-}
-
-void WorldSession::HandleSortReagentBankBags(WorldPackets::Item::SortReagentBankBags& /*sortReagentBankBags*/)
-{
-    std::multimap<uint64, Item*> items;
-    uint32 sortOrderHi;
-    uint32 sortOrderLo;
-    uint64 sortOrder;
-
-    //save all the items in all bags into a multimap: items and remove items from bank
-    for (uint8 slot = REAGENT_SLOT_START; slot < REAGENT_SLOT_END; ++slot)
-    {
-        if (Item* item = _player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
-        {
-            sortOrderLo = (UINT32_MAX - item->GetEntry());
-            sortOrderHi = item->GetTemplate()->GetClass() << 16 | (MAX_ITEM_SUBCLASS_TRADE_GOODS - item->GetTemplate()->GetSubClass());
-            sortOrder = (static_cast<uint64>(sortOrderHi) << 32) | sortOrderLo;
-            items.insert(std::make_pair(sortOrder, item));
-            _player->RemoveItem(INVENTORY_SLOT_BAG_0, item->GetSlot(), true);
-        }
-    }
-
-    for (auto itr = std::begin(items); itr != std::end(items); ++itr)
-        _player->StoreItemInReagentBank(itr->second);
-
+    // TODO: Implement sorting
+    // Placeholder to prevent completely locking out bags clientside
     SendPacket(WorldPackets::Item::BagCleanupFinished().Write());
 }
 
@@ -1715,45 +1246,9 @@ void WorldSession::HandleChangeBagSlotFlag(WorldPackets::Item::ChangeBagSlotFlag
         return;
 
     if (changeBagSlotFlag.On)
-    {
-        //Only one priority can be available at the same time so we have to remove all flags (except Ignore Cleanup & Ignore Junk)
-        if (_player->GetBagSlotFlags(changeBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityEquipment))
-            _player->RemoveBagSlotFlag(changeBagSlotFlag.BagIndex, BagSlotFlags::PriorityEquipment);
-        if (_player->GetBagSlotFlags(changeBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityConsumables))
-            _player->RemoveBagSlotFlag(changeBagSlotFlag.BagIndex, BagSlotFlags::PriorityConsumables);
-        if (_player->GetBagSlotFlags(changeBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityTradeGoods))
-            _player->RemoveBagSlotFlag(changeBagSlotFlag.BagIndex, BagSlotFlags::PriorityTradeGoods);
-        if (_player->GetBagSlotFlags(changeBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityJunk))
-            _player->RemoveBagSlotFlag(changeBagSlotFlag.BagIndex, BagSlotFlags::PriorityJunk);
-        if (_player->GetBagSlotFlags(changeBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityQuestItems))
-            _player->RemoveBagSlotFlag(changeBagSlotFlag.BagIndex, BagSlotFlags::PriorityQuestItems);
         _player->SetBagSlotFlag(changeBagSlotFlag.BagIndex, changeBagSlotFlag.FlagToChange);
-    }
     else
         _player->RemoveBagSlotFlag(changeBagSlotFlag.BagIndex, changeBagSlotFlag.FlagToChange);
-}
-
-void WorldSession::HandleChangeBankBagSlotFlag(WorldPackets::Item::ChangeBankBagSlotFlag const& changeBankBagSlotFlag)
-{
-    if (changeBankBagSlotFlag.BagIndex >= _player->m_activePlayerData->BankBagSlotFlags.size())
-        return;
-
-    if (changeBankBagSlotFlag.On)
-    {
-        if (_player->GetBankBagSlotFlags(changeBankBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityConsumables))
-            _player->RemoveBankBagSlotFlag(changeBankBagSlotFlag.BagIndex, BagSlotFlags::PriorityConsumables);
-        if (_player->GetBankBagSlotFlags(changeBankBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityEquipment))
-            _player->RemoveBankBagSlotFlag(changeBankBagSlotFlag.BagIndex, BagSlotFlags::PriorityEquipment);
-        if (_player->GetBankBagSlotFlags(changeBankBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityJunk))
-            _player->RemoveBankBagSlotFlag(changeBankBagSlotFlag.BagIndex, BagSlotFlags::PriorityJunk);
-        if (_player->GetBankBagSlotFlags(changeBankBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityQuestItems))
-            _player->RemoveBankBagSlotFlag(changeBankBagSlotFlag.BagIndex, BagSlotFlags::PriorityQuestItems);
-        if (_player->GetBankBagSlotFlags(changeBankBagSlotFlag.BagIndex).HasFlag(BagSlotFlags::PriorityTradeGoods))
-            _player->RemoveBankBagSlotFlag(changeBankBagSlotFlag.BagIndex, BagSlotFlags::PriorityTradeGoods);
-        _player->SetBankBagSlotFlag(changeBankBagSlotFlag.BagIndex, changeBankBagSlotFlag.FlagToChange);
-    }
-    else
-        _player->RemoveBankBagSlotFlag(changeBankBagSlotFlag.BagIndex, changeBankBagSlotFlag.FlagToChange);
 }
 
 void WorldSession::HandleSetBackpackAutosortDisabled(WorldPackets::Item::SetBackpackAutosortDisabled const& setBackpackAutosortDisabled)
