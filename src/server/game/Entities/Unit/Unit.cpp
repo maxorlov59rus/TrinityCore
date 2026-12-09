@@ -1719,6 +1719,10 @@ void Unit::HandleEmoteCommand(Emote emoteId, Player* target /*=nullptr*/, Trinit
                 armor = std::floor(AddPct(armor, -aurEff->GetAmount()));
         }
 
+        // armor is normal school partial resist, level based resist is elemental resist and is not affected by SPELL_ATTR5_NO_PARTIAL_RESISTS
+        if (spellInfo && spellInfo->HasAttribute(SPELL_ATTR5_NO_PARTIAL_RESISTS))
+            armor = 0.0f;
+
         // Apply Player CR_ARMOR_PENETRATION rating and buffs from stances\specializations etc.
         if (attacker->GetTypeId() == TYPEID_PLAYER)
         {
