@@ -1207,6 +1207,17 @@ bool Player::TeleportTo(TeleportLocation const& teleportLocation, TeleportToOpti
     if (GetTeleportState() != TeleportState::NotTeleporting)
         return false;
 
+    // Auras flagged to be removed outside dungeons and raids drop when leaving instance maps
+    if (MapEntry const* mapEntry = sMapStore.LookupEntry(teleportLocation.Location.GetMapId()))
+    {
+        bool isEnteringInstance = mapEntry->IsDungeon() || mapEntry->IsRaid();
+        RemoveAppliedAuras([isEnteringInstance](AuraApplication const* aurApp) -> bool
+        {
+            bool removeOutsideInstance = aurApp->GetBase()->GetSpellInfo()->HasAttribute(SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS);
+            return removeOutsideInstance && !isEnteringInstance;
+        });
+    }
+
     // preparing unsummon pet if lost (we must get pet before teleportation or will not find it later)
     Pet* pet = GetPet();
 
