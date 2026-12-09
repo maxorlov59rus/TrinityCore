@@ -4755,6 +4755,9 @@ bool Player::CanJoinConstantChannelInZone(ChatChannelsEntry const* channel, Area
     if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneBased) && zone->GetFlags().HasFlag(AreaFlags::NoChatChannels))
         return false;
 
+    if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneAttackAlerts) && zone->GetFlags().HasFlag(AreaFlags::NoLocalDefenseChannel))
+        return false;
+
     if (channel->GetFlags().HasFlag(ChatChannelFlags::OnlyInCities) && !zone->GetFlags().HasFlag(AreaFlags::AllowTradeChannel))
         return false;
 
@@ -7510,6 +7513,8 @@ void Player::UpdateArea(uint32 newArea)
     else
         _restMgr->RemoveRestFlag(REST_FLAG_IN_FACTION_AREA);
 
+    UpdateCityRestFlag();
+
     PushQuests();
 
     UpdateMountCapability();
@@ -7521,8 +7526,19 @@ void Player::UpdateArea(uint32 newArea)
     if (oldArea != newArea)
     {
         UpdateCriteria(CriteriaType::EnterArea, newArea);
-        UpdateCriteria(CriteriaType::LeaveArea, oldArea);
+        UpdateCriteria(CriteriaType::LeaveArea, oldArea, newArea);
     }
+}
+
+void Player::UpdateCityRestFlag()
+{
+    AreaTableEntry const* zone = sAreaTableStore.LookupEntry(m_zoneUpdateId);
+    AreaTableEntry const* area = sAreaTableStore.LookupEntry(m_areaUpdateId);
+    if (zone && zone->GetFlags().HasFlag(AreaFlags::LinkedChat) && (!pvpInfo.IsHostile || zone->IsSanctuary())
+        && !(area && area->GetFlags2().HasFlag(AreaFlags2::ForceNoResting)))
+        _restMgr->SetRestFlag(REST_FLAG_IN_CITY);
+    else
+        _restMgr->RemoveRestFlag(REST_FLAG_IN_CITY);
 }
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea)
@@ -7567,13 +7583,9 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea)
     UpdateHostileAreaState(zone);
 
     if (zone->GetFlags().HasFlag(AreaFlags::LinkedChat)) // Is in a capital city
-    {
-        if (!pvpInfo.IsHostile || zone->IsSanctuary())
-            _restMgr->SetRestFlag(REST_FLAG_IN_CITY);
         pvpInfo.IsInNoPvPArea = true;
-    }
-    else
-        _restMgr->RemoveRestFlag(REST_FLAG_IN_CITY);
+
+    UpdateCityRestFlag();
 
     UpdatePvPState();
 
@@ -8372,6 +8384,10 @@ void Player::ApplyEquipSpell(SpellInfo const* spellInfo, Item* item, bool apply,
     {
         // Cannot be used in this stance/form
         if (spellInfo->CheckShapeshift(GetShapeshiftForm()) != SPELL_CAST_OK)
+            return;
+
+        // Cannot be used above this level
+        if (spellInfo->MaxPassiveAuraLevel && GetLevel() > spellInfo->MaxPassiveAuraLevel)
             return;
 
         if (formChange)                                    // check aura active state from other form
@@ -14708,10 +14724,11 @@ void Player::AddQuestAndCheckCompletion(Quest const* quest, Object* questGiver)
             Item* item = static_cast<Item*>(questGiver);
             sScriptMgr->OnQuestAccept(this, item, quest);
 
-            // There are two cases where the source item is not destroyed when the quest is accepted:
+            // There are three cases where the source item is not destroyed when the quest is accepted:
+            // - It is flagged ITEM_FLAG3_DONT_DESTROY_ON_QUEST_ACCEPT
             // - It is required to finish the quest, and is an unique item
             // - It is the same item present in the source item field (item that would be given on quest accept)
-            bool destroyItem = true;
+            bool destroyItem = !item->GetTemplate()->HasFlag(ITEM_FLAG3_DONT_DESTROY_ON_QUEST_ACCEPT);
 
             for (QuestObjective const& obj : quest->GetObjectives())
             {
@@ -17392,7 +17409,7 @@ void Player::SendQuestReward(Quest const* quest, Creature const* questGiver, uin
             if (Quest const* rewardQuest = GetNextQuest(questGiver, quest))
                 packet.UseQuestReward = CanTakeQuest(rewardQuest, false);
 
-        if (questGiver->IsQuestGiver())
+        if (questGiver->IsQuestGiver() && !quest->HasFlagEx(QUEST_FLAGS_EX_SUPPRESS_GOSSIP_COMPLETE))
             packet.LaunchQuest = !packet.UseQuestReward && (GetQuestDialogStatus(questGiver) & ~QuestGiverStatusFutureMask) != QuestGiverStatus::None;
     }
 
@@ -23231,6 +23248,10 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc 
         // not let cheating with start flight mounted
         RemoveAurasByType(SPELL_AURA_MOUNTED);
 
+        if (SpellShapeshiftFormEntry const* shapeshift = sSpellShapeshiftFormStore.LookupEntry(GetShapeshiftForm()))
+            if (shapeshift->GetFlags().HasFlag(SpellShapeshiftFormFlags::StanceCancelsAtFlightmaster))
+                RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
+
         if (GetDisplayId() != GetNativeDisplayId())
             RestoreDisplayId(true);
 
@@ -25915,10 +25936,12 @@ float Player::GetReputationPriceDiscount(Creature const* creature) const
 
 float Player::GetReputationPriceDiscount(FactionTemplateEntry const* factionTemplate) const
 {
-    if (!factionTemplate || !factionTemplate->Faction)
-        return 1.0f;
+    ReputationRank rank = REP_NEUTRAL;
+    if (sChrRacesStore.AssertEntry(GetRace())->GetFlags().HasFlag(ChrRacesFlag::ExaltedWithAllVendors))
+        rank = REP_EXALTED;
+    else if (factionTemplate && factionTemplate->Faction)
+        rank = GetReputationRank(factionTemplate->Faction);
 
-    ReputationRank rank = GetReputationRank(factionTemplate->Faction);
     if (rank <= REP_NEUTRAL)
         return 1.0f;
 
