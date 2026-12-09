@@ -385,9 +385,11 @@ class TC_GAME_API SpellInfo
         float ProcBasePPM = 0.0f;
         std::vector<SpellProcsPerMinuteModEntry const*> ProcPPMMods;
         uint32 MaxLevel = 0;
+        uint32 MaxPassiveAuraLevel = 0;
         uint32 BaseLevel = 0;
         uint32 SpellLevel = 0;
         SpellDurationEntry const* DurationEntry = nullptr;
+        SpellDurationEntry const* PvPDurationEntry = nullptr;
         std::array<SpellPowerEntry const*, MAX_POWERS_PER_SPELL> PowerCosts = {};
         SpellRangeEntry const* RangeEntry = nullptr;
         float Speed = 0.0f;
@@ -416,6 +418,8 @@ class TC_GAME_API SpellInfo
         uint32 DmgClass = 0;
         uint32 PreventionType = 0;
         int32 RequiredAreasID = -1;
+        uint32 MinFactionID = 0;
+        int32 MinReputation = 0;
         uint32 SchoolMask = 0;
         uint32 ChargeCategoryId = 0;
         std::unordered_set<uint32> Labels;

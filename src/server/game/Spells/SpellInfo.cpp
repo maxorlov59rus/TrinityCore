@@ -1370,6 +1370,7 @@ SpellInfo::SpellInfo(SpellNameEntry const* spellName, ::Difficulty difficulty, S
         AttributesEx16 = _misc->Attributes[16];
         CastTimeEntry = sSpellCastTimesStore.LookupEntry(_misc->CastingTimeIndex);
         DurationEntry = sSpellDurationStore.LookupEntry(_misc->DurationIndex);
+        PvPDurationEntry = sSpellDurationStore.LookupEntry(_misc->PvPDurationIndex);
         RangeEntry = sSpellRangeStore.LookupEntry(_misc->RangeIndex);
         Speed = _misc->Speed;
         LaunchDelay = _misc->LaunchDelay;
@@ -1426,6 +1427,8 @@ SpellInfo::SpellInfo(SpellNameEntry const* spellName, ::Difficulty difficulty, S
         RequiresSpellFocus = _castreq->RequiresSpellFocus;
         FacingCasterFlags = _castreq->FacingCasterFlags;
         RequiredAreasID = _castreq->RequiredAreasID;
+        MinFactionID = _castreq->MinFactionID;
+        MinReputation = _castreq->MinReputation;
     }
 
     // SpellCategoriesEntry
@@ -1484,6 +1487,7 @@ SpellInfo::SpellInfo(SpellNameEntry const* spellName, ::Difficulty difficulty, S
     if (SpellLevelsEntry const* _levels = data.Levels)
     {
         MaxLevel = _levels->MaxLevel;
+        MaxPassiveAuraLevel = _levels->MaxPassiveAuraLevel;
         BaseLevel = _levels->BaseLevel;
         SpellLevel = _levels->SpellLevel;
     }
@@ -2234,6 +2238,13 @@ SpellCastResult SpellInfo::CheckLocation(uint32 map_id, uint32 zone_id, uint32 a
             return SPELL_FAILED_NOT_IN_BATTLEGROUND;
     }
 
+    if (HasAttribute(SPELL_ATTR12_NOT_IN_PROVING_GROUNDS))
+    {
+        MapEntry const* mapEntry = sMapStore.LookupEntry(map_id);
+        if (mapEntry && mapEntry->GetFlags().HasFlag(MapFlags::ProvingGrounds))
+            return SPELL_FAILED_NOT_HERE;
+    }
+
     // DB base check (if non empty then must fit at least single for allow)
     SpellAreaMapBounds saBounds = sSpellMgr->GetSpellAreaMapBounds(Id);
     if (saBounds.first != saBounds.second)
@@ -2593,8 +2604,8 @@ SpellCastResult SpellInfo::CheckVehicle(Unit const* caster) const
             if (effect.IsAura(SPELL_AURA_MOD_SHAPESHIFT))
             {
                 SpellShapeshiftFormEntry const* shapeShiftFromEntry = sSpellShapeshiftFormStore.LookupEntry(effect.MiscValue);
-                if (shapeShiftFromEntry && (shapeShiftFromEntry->Flags & 1) == 0)  // unk flag
-                    checkMask |= VEHICLE_SEAT_FLAG_UNCONTROLLED;
+                if (shapeShiftFromEntry && !shapeShiftFromEntry->GetFlags().HasFlag(SpellShapeshiftFormFlags::Stance))
+                    checkMask |= VEHICLE_SEAT_FLAG_PASSENGER_MAY_SHAPESHIFT;
                 break;
             }
         }
@@ -3407,56 +3418,8 @@ void SpellInfo::_LoadSpellDiminishInfo()
 
     auto diminishingLimitDurationCompute = [this]() -> int32
     {
-        // Explicit diminishing duration
-        switch (SpellFamilyName)
-        {
-            case SPELLFAMILY_MAGE:
-            {
-                // Dragon's Breath - 3 seconds in PvP
-                if (SpellFamilyFlags[0] & 0x800000)
-                    return 3 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_WARLOCK:
-            {
-                // Cripple - 4 seconds in PvP
-                if (Id == 170995)
-                    return 4 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_HUNTER:
-            {
-                // Binding Shot - 3 seconds in PvP
-                if (Id == 117526)
-                    return 3 * IN_MILLISECONDS;
-
-                // Wyvern Sting - 6 seconds in PvP
-                if (SpellFamilyFlags[1] & 0x1000)
-                    return 6 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_MONK:
-            {
-                // Paralysis - 4 seconds in PvP regardless of if they are facing you
-                if (SpellFamilyFlags[2] & 0x800000)
-                    return 4 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_DEMON_HUNTER:
-            {
-                switch (Id)
-                {
-                    case 217832: // Imprison
-                    case 221527: // Imprison
-                        return 4 * IN_MILLISECONDS;
-                    default:
-                        break;
-                }
-                break;
-            }
-            default:
-                break;
-        }
+        if (PvPDurationEntry)
+            return PvPDurationEntry->MaxDuration;
 
         return 8 * IN_MILLISECONDS;
     };
