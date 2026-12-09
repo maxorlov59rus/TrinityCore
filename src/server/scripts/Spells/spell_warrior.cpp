@@ -58,6 +58,7 @@ enum WarriorSpells
     SPELL_WARRIOR_DEFT_EXPERIENCE                   = 383295,
     SPELL_WARRIOR_ENRAGE                            = 184362,
     SPELL_WARRIOR_EXECUTE                           = 20647,
+    SPELL_WARRIOR_FERVOR_OF_BATTLE                  = 202316,
     SPELL_WARRIOR_FRENZIED_ENRAGE                   = 383848,
     SPELL_WARRIOR_FRESH_MEAT_DEBUFF                 = 316044,
     SPELL_WARRIOR_FRESH_MEAT_TALENT                 = 215568,
@@ -101,6 +102,7 @@ enum WarriorSpells
     SPELL_WARRIOR_SHIELD_SLAM_MARKER                = 224324,
     SPELL_WARRIOR_SHIELD_WALL                       = 871,
     SPELL_WARRIOR_SHOCKWAVE_STUN                    = 132168,
+    SPELL_WARRIOR_SLAM                              = 1464,
     SPELL_WARRIOR_SLAUGHTERING_STRIKES              = 388004,
     SPELL_WARRIOR_SLAUGHTERING_STRIKES_BUFF         = 393931,
     SPELL_WARRIOR_STOICISM                          = 70845,
@@ -858,6 +860,43 @@ class spell_warr_execute_refund_rage : public SpellScript
     {
         // abuse OnCalculateResistAbsorb to determine if this spell will kill target or not (its still not perfect - happens before absorbs are applied)
         OnCalculateResistAbsorb += SpellOnResistAbsorbCalculateFn(spell_warr_execute_refund_rage::DetermineKillStatus);
+    }
+};
+
+// 202316 - Fervor of Battle (attached to 845 - Cleave and 199658 - Whirlwind)
+class spell_warr_fervor_of_battle : public SpellScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_WARRIOR_SLAM, SPELL_WARRIOR_FERVOR_OF_BATTLE });
+    }
+
+    void HandleSlam(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        if (!caster || !caster->HasAura(SPELL_WARRIOR_FERVOR_OF_BATTLE))
+            return;
+
+        SpellInfo const* fervorInfo = sSpellMgr->GetSpellInfo(SPELL_WARRIOR_FERVOR_OF_BATTLE, GetCastDifficulty());
+        int32 fervorBP0 = fervorInfo->GetEffect(EFFECT_0).CalcValue(caster);
+
+        int64 const targetsHit = GetUnitTargetCountForEffect(EFFECT_0);
+        if (targetsHit < fervorBP0)
+            return;
+
+        Unit* target = GetExplTargetUnit();
+        caster->CastSpell(target, SPELL_WARRIOR_SLAM, CastSpellExtraArgsInit{
+            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS
+                          | TRIGGERED_DONT_REPORT_CAST_ERROR
+                          | TRIGGERED_IGNORE_POWER_COST
+                          | TRIGGERED_CAST_DIRECTLY,
+            .TriggeringSpell = GetSpell()
+        });
+    }
+
+    void Register() override
+    {
+        OnEffectHit += SpellEffectFn(spell_warr_fervor_of_battle::HandleSlam, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
@@ -2370,6 +2409,7 @@ void AddSC_warrior_spell_scripts()
     RegisterSpellScript(spell_warr_execute);
     RegisterSpellScript(spell_warr_execute_damage);
     RegisterSpellScript(spell_warr_execute_refund_rage);
+    RegisterSpellScript(spell_warr_fervor_of_battle);
     RegisterSpellScript(spell_warr_frenzied_enrage);
     RegisterSpellScript(spell_warr_frothing_berserker);
     RegisterSpellScript(spell_warr_fueled_by_violence);
