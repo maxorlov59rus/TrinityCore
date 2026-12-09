@@ -4701,11 +4701,13 @@ void Player::RepopAtGraveyard()
     // note: this can be called also when the player is alive
     // for example from WorldSession::HandleMovementOpcodes
 
-    AreaTableEntry const* zone = sAreaTableStore.LookupEntry(GetAreaId());
+    bool noGhostOnRelease = false;
+    for (AreaTableEntry const* area = sAreaTableStore.LookupEntry(GetAreaId()); area && !noGhostOnRelease; area = sAreaTableStore.LookupEntry(area->ParentAreaID))
+        noGhostOnRelease = area->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease);
 
     bool shouldResurrect = false;
     // Such zones are considered unreachable as a ghost and the player must be automatically revived
-    if ((!IsAlive() && zone && zone->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease)) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
+    if ((!IsAlive() && noGhostOnRelease) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
     {
         shouldResurrect = true;
         SpawnCorpseBones();
@@ -6351,8 +6353,24 @@ void Player::UpdateZoneAndAreaId()
 
 void Player::UpdateIndoorsOutdoorsAuras()
 {
-    if (sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
-        RemoveAurasWithAttribute(IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS);
+    if (!sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
+        return;
+
+    SpellAttr0 const flags = IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS;
+    RemoveAppliedAuras([this, flags](AuraApplication const* aurApp)
+    {
+        Aura const* aura = aurApp->GetBase();
+        if (!aura->GetSpellInfo()->HasAttribute(flags))
+            return false;
+
+        // A ride aura cast by a passenger (a mount vendor) has to survive this check.
+        // Stripping it ejects them. The mount aura itself is self-cast and still drops.
+        if (Unit* caster = aura->GetCaster())
+            if (caster->GetVehicleBase() == this)
+                return false;
+
+        return true;
+    });
 }
 
 void Player::UpdateTavernRestingState()
