@@ -141,11 +141,11 @@ INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry
 (13, 1, 66612, 0, 2, 31, 0, 3, 34959, 0, 0, 0, 0, '', 'Spell "Rolling with my Homies: Despawn Summoned Friends can hit Izzy');
 
 DELETE FROM `creature_template_addon` WHERE `entry` IN (34840, 34957, 34958, 34959);
-INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatureID`, `bytes1`, `bytes2`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
-(34840, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, '66148'),
-(34957, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, '66617'),
-(34958, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, '66617'),
-(34959, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, '66617');
+INSERT INTO `creature_template_addon` (`entry`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(34840, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '66148'),
+(34957, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '66617'),
+(34958, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '66617'),
+(34959, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '66617');
 
 UPDATE `creature_template` SET `unit_flags` = 16392, `unit_flags2` = 2162688, `VehicleID` = 448 WHERE `entry` = 34840;
 

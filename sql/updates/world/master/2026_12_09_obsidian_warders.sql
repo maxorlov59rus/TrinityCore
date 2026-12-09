@@ -40,7 +40,7 @@ INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `IconNa
 (466766, 22, 77931, 'Portal to the Dragon Isles', '', '', '', 0.5, 464137, -1, 0, 0, 0, 128099, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64978); -- Portal to the Dragon Isles
 
 DELETE FROM `quest_objectives` WHERE `ID`=431790;
-INSERT INTO `quest_objectives` (`ID`, `QuestID`, `Type`, `Order`, `StorageIndex`, `ObjectID`, `Amount`, `SecondaryAmount`, `Flags`, `Flags2`, `ProgressBarWeight`, `ParentObjectiveID`, `Visible`, `Description`, `VerifiedBuild`) VALUES 
+INSERT INTO `quest_objectives` (`ID`, `QuestID`, `Type`, `Order`, `StorageIndex`, `ObjectID`, `Amount`, `ConditionalAmount`, `Flags`, `Flags2`, `ProgressBarWeight`, `ParentObjectiveID`, `Visible`, `Description`, `VerifiedBuild`) VALUES 
 (431790, 72240, 0, 0, 3, 198401, 1, 0, 0, 0, 0, 0, 1, 'Orders delivered to Dervishian', 64978); -- Obsidian Warders - Orders delivered to Dervishian
 
 UPDATE `quest_offer_reward` SET `VerifiedBuild`=64978 WHERE `ID`=72240;

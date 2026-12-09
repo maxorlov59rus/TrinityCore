@@ -10,9 +10,9 @@ INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficult
 UPDATE `creature` SET `PhaseId`=15286 WHERE `guid`=1050189; -- Trall
 
 DELETE FROM `creature_addon` WHERE `guid` BETWEEN @CGUID+1 AND @CGUID+2;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvpFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
-(@CGUID+1, 0, 0, 0, 3, 0, 1, 0, 0, 18508, 0, 0, 0, ''), -- Гневион
-(@CGUID+2, 0, 0, 0, 3, 0, 1, 0, 0, 18518, 0, 0, 0, ''); -- Калесгос
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@CGUID+1, 0, 0, 0, 0, 3, 0, 1, 0, 0, 18508, 0, 0, 0, ''),
+(@CGUID+2, 0, 0, 0, 0, 3, 0, 1, 0, 0, 18518, 0, 0, 0, ''); -- Калесгос
 
 DELETE FROM `creature_equip_template` WHERE (`ID`=1 AND `CreatureID` IN (166827,166814,166824,166573,245248));
 INSERT INTO `creature_equip_template` (`CreatureID`, `ID`, `ItemID1`, `AppearanceModID1`, `ItemVisual1`, `ItemID2`, `AppearanceModID2`, `ItemVisual2`, `ItemID3`, `AppearanceModID3`, `ItemVisual3`, `VerifiedBuild`) VALUES

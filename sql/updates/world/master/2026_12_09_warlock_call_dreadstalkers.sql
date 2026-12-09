@@ -1,7 +1,7 @@
 -- Jump params
 DELETE FROM `jump_charge_params` WHERE `id`=19;
-INSERT INTO `jump_charge_params` (`id`, `speed`, `treatSpeedAsMoveTimeSeconds`, `jumpGravity`, `spellVisualId`, `progressCurveId`, `parabolicCurveId`) VALUES
-(19, 40.37, 0, 41.8931, NULL, NULL, NULL);
+INSERT INTO `jump_charge_params` (`id`, `speed`, `treatSpeedAsMoveTimeSeconds`, `unlimitedSpeed`, `minHeight`, `maxHeight`, `spellVisualId`, `progressCurveId`, `parabolicCurveId`, `triggerSpellId`) VALUES
+(19, 40.37, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
 
 -- Serverside spell
 DELETE FROM `serverside_spell` WHERE `Id`=193325 AND `DifficultyID`=0;

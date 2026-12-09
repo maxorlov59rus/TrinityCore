@@ -34,12 +34,12 @@ INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficult
 (@CGUID+26, 229378, 2552, 14717, 14784, '0', '0', 0, 0, 0, 3595.48779296875, -3090.7900390625, 155.8663787841796875, 4.80206298828125, 120, 0, 0, 0, NULL, 768, 1, 8192, 64978); -- Cascade Guardian (Area: Rambleshire - Difficulty: 0) CreateObject1
 
 DELETE FROM `creature_addon` WHERE `guid` BETWEEN @CGUID+0 AND @CGUID+26;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvpFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
-(@CGUID+3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ''), -- Shadow Vanguard Soldier
-(@CGUID+7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ''), -- Shadow Vanguard Soldier
-(@CGUID+13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ''), -- Shadow Vanguard Soldier
-(@CGUID+19, 0, 0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, ''), -- Shadow Vanguard Scout
-(@CGUID+20, 0, 0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, ''); -- Shadow Vanguard Scout
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@CGUID+3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ''),
+(@CGUID+7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ''),
+(@CGUID+13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ''),
+(@CGUID+19, 0, 0, 0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, ''),
+(@CGUID+20, 0, 0, 0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, ''); -- Shadow Vanguard Scout
 
 DELETE FROM `creature_template_addon` WHERE `entry` IN (212435 /*212435 (Shadow Vanguard Magus)*/, 212436 /*212436 (Shadow Vanguard Soldier)*/, 212425 /*212425 (Shadow Vanguard Scout)*/, 229378 /*229378 (Cascade Guardian)*/);
 INSERT INTO `creature_template_addon` (`entry`, `PathId`, `mount`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvpFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
@@ -90,8 +90,8 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3487.272, `position_y`=-3097.598, `position_z`=162.02759, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');
 
 -- Shadow Vanguard Scout
 SET @MOVERGUID := @CGUID+20;
@@ -115,8 +115,8 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3487.272, `position_y`=-3097.598, `position_z`=162.02759, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');
 
 -- Clawbreaker K'zithix
 SET @MOVERGUID := @CGUID+9;
@@ -147,8 +147,8 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3610.5918, `position_y`=-3097.871, `position_z`=159.44656, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');
 
 -- Shadow Vanguard Soldier
 SET @MOVERGUID := @CGUID+21;
@@ -178,8 +178,8 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3453.5676, `position_y`=-3107.996, `position_z`=156.74683, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');
 
 -- Shadow Vanguard Magus
 SET @MOVERGUID := @CGUID+7;
@@ -207,8 +207,8 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3435.3801, `position_y`=-3156.894, `position_z`=156.68648, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');
 
 -- Shadow Vanguard Soldier
 SET @MOVERGUID := @CGUID+3;
@@ -236,8 +236,8 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3435.3801, `position_y`=-3156.894, `position_z`=156.68648, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');
 
 -- Shadow Vanguard Soldier
 SET @MOVERGUID := @CGUID+13;
@@ -265,8 +265,8 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3435.3801, `position_y`=-3156.894, `position_z`=156.68648, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');
 
 -- Cart
 SET @MOVERGUID := @CGUID+2;
@@ -294,5 +294,5 @@ INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, 
 
 UPDATE `creature` SET `position_x`=3504.4558, `position_y`=-3159.4844, `position_z`=198.46745, `orientation`=0, `wander_distance`=0, `MovementType`=2 WHERE `guid`=@MOVERGUID;
 DELETE FROM `creature_addon` WHERE `guid`=@MOVERGUID;
-INSERT INTO `creature_addon` (`guid`, `PathId`, `SheathState`) VALUES
-(@MOVERGUID, @PATH, 1);
+INSERT INTO `creature_addon` (`guid`, `PathId`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `aiAnimKit`, `movementAnimKit`, `meleeAnimKit`, `visibilityDistanceType`, `auras`) VALUES
+(@MOVERGUID, @PATH, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '');

@@ -14,21 +14,21 @@ INSERT INTO `spell_area` (`spell`, `area`, `quest_start`, `quest_end`, `aura_spe
 
 -- Veteran Forsaken Trooper
 DELETE FROM `creature` WHERE `guid` IN (@CGUID+0, @CGUID+1, @CGUID+2, @CGUID+3, @CGUID+4, @CGUID+5, @CGUID+6);
-INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficulties`, `phaseUseFlags`, `PhaseId`, `PhaseGroup`, `terrainSwapMap`, `modelid`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curhealth`, `curmana`, `MovementType`, `npcflag`, `unit_flags`, `unit_flags2`, `unit_flags3`, `dynamicflags`, `ScriptName`, `VerifiedBuild`) VALUES 
-(@CGUID+0, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 364.993, 1093.53, 106.096, 5.32325, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745),
-(@CGUID+1, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 372.582, 1096.04, 106.233, 4.97419, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745),
-(@CGUID+2, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 376.009, 1096.43, 106.276, 5.00909, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745),
-(@CGUID+3, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 373.549, 1098.99, 106.346, 4.97419, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745),
-(@CGUID+4, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 369.517, 1098.67, 106.282, 5.07891, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745),
-(@CGUID+5, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 365.075, 1097.21, 106.212, 5.27089, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745),
-(@CGUID+6, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 368.543, 1095.05, 106.191, 4.97419, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745);
+INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficulties`, `phaseUseFlags`, `PhaseId`, `PhaseGroup`, `terrainSwapMap`, `modelid`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curHealthPct`, `MovementType`, `npcflag`, `unit_flags`, `unit_flags2`, `unit_flags3`, `ScriptName`, `StringId`, `VerifiedBuild`) VALUES
+(@CGUID+0, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 364.993, 1093.53, 106.096, 5.32325, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745),
+(@CGUID+1, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 372.582, 1096.04, 106.233, 4.97419, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745),
+(@CGUID+2, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 376.009, 1096.43, 106.276, 5.00909, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745),
+(@CGUID+3, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 373.549, 1098.99, 106.346, 4.97419, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745),
+(@CGUID+4, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 369.517, 1098.67, 106.282, 5.07891, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745),
+(@CGUID+5, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 365.075, 1097.21, 106.212, 5.27089, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745),
+(@CGUID+6, 45225, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 368.543, 1095.05, 106.191, 4.97419, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745);
 
 -- Master Forteski
 UPDATE `creature_template` SET `ScriptName`= 'npc_silverpine_master_forteski' WHERE `entry` = 45228;
 
 DELETE FROM `creature` WHERE `guid` = @CGUID+7;
-INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficulties`, `phaseUseFlags`, `PhaseId`, `PhaseGroup`, `terrainSwapMap`, `modelid`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curhealth`, `curmana`, `MovementType`, `npcflag`, `unit_flags`, `unit_flags2`, `unit_flags3`, `dynamicflags`, `ScriptName`, `VerifiedBuild`) VALUES 
-(@CGUID+7, 45228, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 368.99, 1102.56, 106.350, 5.16617, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '', 45745);
+INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficulties`, `phaseUseFlags`, `PhaseId`, `PhaseGroup`, `terrainSwapMap`, `modelid`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curHealthPct`, `MovementType`, `npcflag`, `unit_flags`, `unit_flags2`, `unit_flags3`, `ScriptName`, `StringId`, `VerifiedBuild`) VALUES
+(@CGUID+7, 45228, 0, 130, 213, '0', 0, 169, 0, -1, 0, 1, 368.99, 1102.56, 106.350, 5.16617, 10, 0, 0, NULL, 0, 0, 0, 0, 0, '', '', 45745);
 
 DELETE FROM `creature_text` WHERE `CreatureID` = 45228;
 INSERT INTO `creature_text` (`CreatureID`, `GroupID`, `ID`, `Text`, `Type`, `Language`, `Probability`, `Emote`, `Duration`, `Sound`, `SoundPlayType`, `BroadcastTextId`, `TextRange`, `comment`) VALUES 
@@ -40,27 +40,31 @@ INSERT INTO `creature_text` (`CreatureID`, `GroupID`, `ID`, `Text`, `Type`, `Lan
 
 UPDATE `creature_template_addon` SET `auras` = '84449' WHERE `entry` IN (45225, 45228);
 
-DELETE FROM `waypoint_data` WHERE `id` = 452280;
-INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES 
-(452280, 1, 379.951, 1067.22, 107.7871, NULL, 0, 1, 0, 0, 0),
-(452280, 2, 382.743, 1057.77, 107.2116, NULL, 0, 1, 0, 0, 0),
-(452280, 3, 388.151, 1045.16, 106.4566, NULL, 0, 1, 0, 0, 0),
-(452280, 4, 395.875, 1039.82, 106.9294, NULL, 0, 1, 0, 0, 0),
-(452280, 5, 408.738, 1036.37, 107.0776, NULL, 0, 1, 0, 0, 0),
-(452280, 6, 414.747, 1028.35, 107.0137, NULL, 0, 1, 0, 0, 0),
-(452280, 7, 412.75, 1017.73, 108.0727, NULL, 0, 1, 0, 0, 0),
-(452280, 8, 408.139, 1006.64, 107.5482, NULL, 0, 1, 0, 0, 0);
+DELETE FROM `waypoint_path` WHERE `PathId` = 452280;
+DELETE FROM `waypoint_path_node` WHERE `PathId` = 452280;
+INSERT INTO `waypoint_path` (`PathId`, `MoveType`, `Flags`, `Velocity`, `Comment`) VALUES (452280, 1, 0, NULL, '') ON DUPLICATE KEY UPDATE `MoveType` = VALUES(`MoveType`);
+INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, `PositionZ`, `Orientation`, `Delay`) VALUES
+(452280, 1, 379.951, 1067.22, 107.7871, NULL, 0),
+(452280, 2, 382.743, 1057.77, 107.2116, NULL, 0),
+(452280, 3, 388.151, 1045.16, 106.4566, NULL, 0),
+(452280, 4, 395.875, 1039.82, 106.9294, NULL, 0),
+(452280, 5, 408.738, 1036.37, 107.0776, NULL, 0),
+(452280, 6, 414.747, 1028.35, 107.0137, NULL, 0),
+(452280, 7, 412.75, 1017.73, 108.0727, NULL, 0),
+(452280, 8, 408.139, 1006.64, 107.5482, NULL, 0);
 
 -- Packleader Ivar Bloodfang
 DELETE FROM `creature_text` WHERE `CreatureID` = 45236;
 INSERT INTO `creature_text` (`CreatureID`, `GroupID`, `ID`, `Text`, `Type`, `Language`, `Probability`, `Emote`, `Duration`, `Sound`, `SoundPlayType`, `BroadcastTextId`, `TextRange`, `comment`) VALUES 
 (45236, 0, 0, "Your doom!", 12, 0, 100, 11, 0, 0, 0, 45389, 0, "Packleader Ivar Bloodfang");
 
-DELETE FROM `waypoint_data` WHERE `id` = 452360;
-INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES 
-(452360, 0, 414.84198, 1028.08, 107.175674, NULL, 0, 1, 0, 0, 0),
-(452360, 1, 410.59198, 1036.08, 107.175674, NULL, 0, 1, 0, 0, 0),
-(452360, 2, 410.59198, 1036.08, 107.175674, NULL, 0, 1, 0, 0, 0);
+DELETE FROM `waypoint_path` WHERE `PathId` = 452360;
+DELETE FROM `waypoint_path_node` WHERE `PathId` = 452360;
+INSERT INTO `waypoint_path` (`PathId`, `MoveType`, `Flags`, `Velocity`, `Comment`) VALUES (452360, 1, 0, NULL, '') ON DUPLICATE KEY UPDATE `MoveType` = VALUES(`MoveType`);
+INSERT INTO `waypoint_path_node` (`PathId`, `NodeId`, `PositionX`, `PositionY`, `PositionZ`, `Orientation`, `Delay`) VALUES
+(452360, 0, 414.84198, 1028.08, 107.175674, NULL, 0),
+(452360, 1, 410.59198, 1036.08, 107.175674, NULL, 0),
+(452360, 2, 410.59198, 1036.08, 107.175674, NULL, 0);
 
 -- Reverse Cast Ride Vehicle
 DELETE FROM `spell_script_names` WHERE `spell_id` = 84470 AND `ScriptName` = 'spell_gen_reverse_cast_target_to_caster_triggered';

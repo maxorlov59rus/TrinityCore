@@ -41,5 +41,6 @@ DELETE FROM `quest_request_items` WHERE `ID`=29422;
 INSERT INTO `quest_request_items` (`ID`, `EmoteOnComplete`, `EmoteOnIncomplete`, `EmoteOnCompleteDelay`, `EmoteOnIncompleteDelay`, `VerifiedBuild`) VALUES
 (29422, 0, 1, 0, 0, 64978); -- Huo, the Spirit of Fire
 
+DELETE FROM `gameobject_template_locale` WHERE `locale` = 'ruRU' AND `entry` IN (210005);
 INSERT INTO `gameobject_template_locale` (`entry`, `locale`, `name`, `castBarCaption`, `unk1`, `VerifiedBuild`) VALUES
 (210005, 'ruRU', 'Оружейная стойка', '', NULL, 64978);
