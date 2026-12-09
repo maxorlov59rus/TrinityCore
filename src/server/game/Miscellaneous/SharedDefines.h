@@ -812,7 +812,7 @@ enum SpellAttr10 : uint32
     SPELL_ATTR10_UNK6                            = 0x00000040, // TITLE Unknown attribute 6@Attr10
     SPELL_ATTR10_TELEPORT_PLAYER                 = 0x00000080, // TITLE Ignore instance lock and farm limit on teleport
     SPELL_ATTR10_UNK8                            = 0x00000100, // TITLE Unknown attribute 8@Attr10
-    SPELL_ATTR10_UNK9                            = 0x00000200, // TITLE Unknown attribute 9@Attr10
+    SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED = 0x00000200, // TITLE Charge/JumpCharge - use absolute speed DESCRIPTION EffectAmplitude is the movement speed in yards per second instead of a multiplier of the caster's base run speed
     SPELL_ATTR10_UNK10                           = 0x00000400, // TITLE Unknown attribute 10@Attr10
     SPELL_ATTR10_HERB_GATHERING_MINING           = 0x00000800, // TITLE Lock chest at precast
     SPELL_ATTR10_USE_SPELL_BASE_LEVEL_FOR_SCALING= 0x00001000, // TITLE Use Spell Base Level For Scaling
@@ -820,8 +820,8 @@ enum SpellAttr10 : uint32
     SPELL_ATTR10_ROLLING_PERIODIC                = 0x00004000, // TITLE Rolling Periodic DESCRIPTION Add remaining periodic damage to new aura when refreshed
     SPELL_ATTR10_UNK15                           = 0x00008000, // TITLE Unknown attribute 15@Attr10
     SPELL_ATTR10_UNK16                           = 0x00010000, // TITLE Unknown attribute 16@Attr10
-    SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING   = 0x00020000, // TITLE Allow Defense While Casting
-    SPELL_ATTR10_UNK18                           = 0x00040000, // TITLE Unknown attribute 18@Attr10
+    SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING     = 0x00020000, // TITLE Allow Defense While Casting
+    SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING  = 0x00040000, // TITLE Allow Defense While Channeling
     SPELL_ATTR10_UNK19                           = 0x00080000, // TITLE Unknown attribute 19@Attr10
     SPELL_ATTR10_UNK20                           = 0x00100000, // TITLE Unknown attribute 20@Attr10
     SPELL_ATTR10_UNK21                           = 0x00200000, // TITLE Unknown attribute 21@Attr10
@@ -894,7 +894,7 @@ enum SpellAttr12 : uint32
     SPELL_ATTR12_UNK14                           = 0x00004000, // TITLE Unknown attribute 14@Attr12
     SPELL_ATTR12_UNK15                           = 0x00008000, // TITLE Unknown attribute 15@Attr12
     SPELL_ATTR12_UNK16                           = 0x00010000, // TITLE Unknown attribute 16@Attr12
-    SPELL_ATTR12_UNK17                           = 0x00020000, // TITLE Unknown attribute 17@Attr12
+    SPELL_ATTR12_NOT_IN_PROVING_GROUNDS          = 0x00020000, // TITLE Not In Proving Grounds
     SPELL_ATTR12_UNK18                           = 0x00040000, // TITLE Unknown attribute 18@Attr12
     SPELL_ATTR12_UNK19                           = 0x00080000, // TITLE Unknown attribute 19@Attr12
     SPELL_ATTR12_UNK20                           = 0x00100000, // TITLE Unknown attribute 20@Attr12
@@ -1026,7 +1026,7 @@ enum SpellAttr15 : uint32
 enum SpellAttr16 : uint32
 {
     SPELL_ATTR16_UNK0                            = 0x00000001, // TITLE Unknown attribute 0@Attr16
-    SPELL_ATTR16_UNK1                            = 0x00000002, // TITLE Unknown attribute 1@Attr16
+    SPELL_ATTR16_DEADLY                          = 0x00000002, // TITLE Deadly (client only) DESCRIPTION Damage is marked deadly in client damage events
     SPELL_ATTR16_UNK2                            = 0x00000004, // TITLE Unknown attribute 2@Attr16
     SPELL_ATTR16_UNK3                            = 0x00000008, // TITLE Unknown attribute 3@Attr16
     SPELL_ATTR16_UNK4                            = 0x00000010, // TITLE Unknown attribute 4@Attr16

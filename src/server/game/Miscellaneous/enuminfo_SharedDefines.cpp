@@ -1576,7 +1576,7 @@ TC_API_EXPORT EnumText EnumUtils<SpellAttr10>::ToString(SpellAttr10 value)
         case SPELL_ATTR10_UNK6: return { "SPELL_ATTR10_UNK6", "Unknown attribute 6@Attr10", "" };
         case SPELL_ATTR10_TELEPORT_PLAYER: return { "SPELL_ATTR10_TELEPORT_PLAYER", "Ignore instance lock and farm limit on teleport", "" };
         case SPELL_ATTR10_UNK8: return { "SPELL_ATTR10_UNK8", "Unknown attribute 8@Attr10", "" };
-        case SPELL_ATTR10_UNK9: return { "SPELL_ATTR10_UNK9", "Unknown attribute 9@Attr10", "" };
+        case SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED: return { "SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED", "Charge/JumpCharge - use absolute speed", "EffectAmplitude is the movement speed in yards per second instead of a multiplier of the caster's base run speed" };
         case SPELL_ATTR10_UNK10: return { "SPELL_ATTR10_UNK10", "Unknown attribute 10@Attr10", "" };
         case SPELL_ATTR10_HERB_GATHERING_MINING: return { "SPELL_ATTR10_HERB_GATHERING_MINING", "Lock chest at precast", "" };
         case SPELL_ATTR10_USE_SPELL_BASE_LEVEL_FOR_SCALING: return { "SPELL_ATTR10_USE_SPELL_BASE_LEVEL_FOR_SCALING", "Use Spell Base Level For Scaling", "" };
@@ -1584,8 +1584,8 @@ TC_API_EXPORT EnumText EnumUtils<SpellAttr10>::ToString(SpellAttr10 value)
         case SPELL_ATTR10_ROLLING_PERIODIC: return { "SPELL_ATTR10_ROLLING_PERIODIC", "Rolling Periodic", "Add remaining periodic damage to new aura when refreshed" };
         case SPELL_ATTR10_UNK15: return { "SPELL_ATTR10_UNK15", "Unknown attribute 15@Attr10", "" };
         case SPELL_ATTR10_UNK16: return { "SPELL_ATTR10_UNK16", "Unknown attribute 16@Attr10", "" };
-        case SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING: return { "SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING", "Allow Defense While Casting", "" };
-        case SPELL_ATTR10_UNK18: return { "SPELL_ATTR10_UNK18", "Unknown attribute 18@Attr10", "" };
+        case SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING: return { "SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING", "Allow Defense While Casting", "" };
+        case SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING: return { "SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING", "Allow Defense While Channeling", "" };
         case SPELL_ATTR10_UNK19: return { "SPELL_ATTR10_UNK19", "Unknown attribute 19@Attr10", "" };
         case SPELL_ATTR10_UNK20: return { "SPELL_ATTR10_UNK20", "Unknown attribute 20@Attr10", "" };
         case SPELL_ATTR10_UNK21: return { "SPELL_ATTR10_UNK21", "Unknown attribute 21@Attr10", "" };
@@ -1620,7 +1620,7 @@ TC_API_EXPORT SpellAttr10 EnumUtils<SpellAttr10>::FromIndex(size_t index)
         case 6: return SPELL_ATTR10_UNK6;
         case 7: return SPELL_ATTR10_TELEPORT_PLAYER;
         case 8: return SPELL_ATTR10_UNK8;
-        case 9: return SPELL_ATTR10_UNK9;
+        case 9: return SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED;
         case 10: return SPELL_ATTR10_UNK10;
         case 11: return SPELL_ATTR10_HERB_GATHERING_MINING;
         case 12: return SPELL_ATTR10_USE_SPELL_BASE_LEVEL_FOR_SCALING;
@@ -1628,8 +1628,8 @@ TC_API_EXPORT SpellAttr10 EnumUtils<SpellAttr10>::FromIndex(size_t index)
         case 14: return SPELL_ATTR10_ROLLING_PERIODIC;
         case 15: return SPELL_ATTR10_UNK15;
         case 16: return SPELL_ATTR10_UNK16;
-        case 17: return SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING;
-        case 18: return SPELL_ATTR10_UNK18;
+        case 17: return SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING;
+        case 18: return SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING;
         case 19: return SPELL_ATTR10_UNK19;
         case 20: return SPELL_ATTR10_UNK20;
         case 21: return SPELL_ATTR10_UNK21;
@@ -1661,7 +1661,7 @@ TC_API_EXPORT size_t EnumUtils<SpellAttr10>::ToIndex(SpellAttr10 value)
         case SPELL_ATTR10_UNK6: return 6;
         case SPELL_ATTR10_TELEPORT_PLAYER: return 7;
         case SPELL_ATTR10_UNK8: return 8;
-        case SPELL_ATTR10_UNK9: return 9;
+        case SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED: return 9;
         case SPELL_ATTR10_UNK10: return 10;
         case SPELL_ATTR10_HERB_GATHERING_MINING: return 11;
         case SPELL_ATTR10_USE_SPELL_BASE_LEVEL_FOR_SCALING: return 12;
@@ -1669,8 +1669,8 @@ TC_API_EXPORT size_t EnumUtils<SpellAttr10>::ToIndex(SpellAttr10 value)
         case SPELL_ATTR10_ROLLING_PERIODIC: return 14;
         case SPELL_ATTR10_UNK15: return 15;
         case SPELL_ATTR10_UNK16: return 16;
-        case SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING: return 17;
-        case SPELL_ATTR10_UNK18: return 18;
+        case SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING: return 17;
+        case SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING: return 18;
         case SPELL_ATTR10_UNK19: return 19;
         case SPELL_ATTR10_UNK20: return 20;
         case SPELL_ATTR10_UNK21: return 21;
@@ -1842,7 +1842,7 @@ TC_API_EXPORT EnumText EnumUtils<SpellAttr12>::ToString(SpellAttr12 value)
         case SPELL_ATTR12_UNK14: return { "SPELL_ATTR12_UNK14", "Unknown attribute 14@Attr12", "" };
         case SPELL_ATTR12_UNK15: return { "SPELL_ATTR12_UNK15", "Unknown attribute 15@Attr12", "" };
         case SPELL_ATTR12_UNK16: return { "SPELL_ATTR12_UNK16", "Unknown attribute 16@Attr12", "" };
-        case SPELL_ATTR12_UNK17: return { "SPELL_ATTR12_UNK17", "Unknown attribute 17@Attr12", "" };
+        case SPELL_ATTR12_NOT_IN_PROVING_GROUNDS: return { "SPELL_ATTR12_NOT_IN_PROVING_GROUNDS", "Not In Proving Grounds", "" };
         case SPELL_ATTR12_UNK18: return { "SPELL_ATTR12_UNK18", "Unknown attribute 18@Attr12", "" };
         case SPELL_ATTR12_UNK19: return { "SPELL_ATTR12_UNK19", "Unknown attribute 19@Attr12", "" };
         case SPELL_ATTR12_UNK20: return { "SPELL_ATTR12_UNK20", "Unknown attribute 20@Attr12", "" };
@@ -1886,7 +1886,7 @@ TC_API_EXPORT SpellAttr12 EnumUtils<SpellAttr12>::FromIndex(size_t index)
         case 14: return SPELL_ATTR12_UNK14;
         case 15: return SPELL_ATTR12_UNK15;
         case 16: return SPELL_ATTR12_UNK16;
-        case 17: return SPELL_ATTR12_UNK17;
+        case 17: return SPELL_ATTR12_NOT_IN_PROVING_GROUNDS;
         case 18: return SPELL_ATTR12_UNK18;
         case 19: return SPELL_ATTR12_UNK19;
         case 20: return SPELL_ATTR12_UNK20;
@@ -1927,7 +1927,7 @@ TC_API_EXPORT size_t EnumUtils<SpellAttr12>::ToIndex(SpellAttr12 value)
         case SPELL_ATTR12_UNK14: return 14;
         case SPELL_ATTR12_UNK15: return 15;
         case SPELL_ATTR12_UNK16: return 16;
-        case SPELL_ATTR12_UNK17: return 17;
+        case SPELL_ATTR12_NOT_IN_PROVING_GROUNDS: return 17;
         case SPELL_ATTR12_UNK18: return 18;
         case SPELL_ATTR12_UNK19: return 19;
         case SPELL_ATTR12_UNK20: return 20;
@@ -2342,7 +2342,7 @@ TC_API_EXPORT EnumText EnumUtils<SpellAttr16>::ToString(SpellAttr16 value)
     switch (value)
     {
         case SPELL_ATTR16_UNK0: return { "SPELL_ATTR16_UNK0", "Unknown attribute 0@Attr16", "" };
-        case SPELL_ATTR16_UNK1: return { "SPELL_ATTR16_UNK1", "Unknown attribute 1@Attr16", "" };
+        case SPELL_ATTR16_DEADLY: return { "SPELL_ATTR16_DEADLY", "Deadly (client only)", "Damage is marked deadly in client damage events" };
         case SPELL_ATTR16_UNK2: return { "SPELL_ATTR16_UNK2", "Unknown attribute 2@Attr16", "" };
         case SPELL_ATTR16_UNK3: return { "SPELL_ATTR16_UNK3", "Unknown attribute 3@Attr16", "" };
         case SPELL_ATTR16_UNK4: return { "SPELL_ATTR16_UNK4", "Unknown attribute 4@Attr16", "" };
@@ -2386,7 +2386,7 @@ TC_API_EXPORT SpellAttr16 EnumUtils<SpellAttr16>::FromIndex(size_t index)
     switch (index)
     {
         case 0: return SPELL_ATTR16_UNK0;
-        case 1: return SPELL_ATTR16_UNK1;
+        case 1: return SPELL_ATTR16_DEADLY;
         case 2: return SPELL_ATTR16_UNK2;
         case 3: return SPELL_ATTR16_UNK3;
         case 4: return SPELL_ATTR16_UNK4;
@@ -2427,7 +2427,7 @@ TC_API_EXPORT size_t EnumUtils<SpellAttr16>::ToIndex(SpellAttr16 value)
     switch (value)
     {
         case SPELL_ATTR16_UNK0: return 0;
-        case SPELL_ATTR16_UNK1: return 1;
+        case SPELL_ATTR16_DEADLY: return 1;
         case SPELL_ATTR16_UNK2: return 2;
         case SPELL_ATTR16_UNK3: return 3;
         case SPELL_ATTR16_UNK4: return 4;
