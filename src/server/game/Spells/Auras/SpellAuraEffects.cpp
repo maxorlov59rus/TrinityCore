@@ -6433,7 +6433,10 @@ void AuraEffect::HandleEnableAltPower(AuraApplication const* aurApp, uint8 mode,
         return;
 
     if (apply)
+    {
         aurApp->GetTarget()->SetMaxPower(POWER_ALTERNATE_POWER, powerEntry->MaxPower);
+        aurApp->GetTarget()->SetPower(POWER_ALTERNATE_POWER, powerEntry->StartPower);
+    }
     else
         aurApp->GetTarget()->SetMaxPower(POWER_ALTERNATE_POWER, 0);
 }
@@ -6489,7 +6492,7 @@ void AuraEffect::HandleModRecoveryRateBySpellLabel(AuraApplication const* aurApp
     aurApp->GetTarget()->GetSpellHistory()->UpdateCooldownRecoveryRate([&](SpellHistory::CooldownEntry const& cooldown)
     {
         SpellInfo const* spellInfo = sSpellMgr->AssertSpellInfo(cooldown.SpellId, DIFFICULTY_NONE);
-        return spellInfo->HasLabel(GetMiscValue()) || (GetMiscValueB() && spellInfo->HasLabel(GetMiscValueB()));
+        return spellInfo->HasLabel(GetMiscValue()) && (!GetMiscValueB() || !spellInfo->HasLabel(GetMiscValueB()));
     }, rate, apply);
 }
 
