@@ -18,6 +18,11 @@
 // This is where scripts' loading functions should be declared:
 void AddSC_zone_exiles_reach();
 void AddSC_exiles_reach_repair();
+void AddSC_exiles_reach_art_of_taming();
+void AddSC_exiles_reach_hunting_the_stalker();
+void AddSC_exiles_reach_cocoons();
+void AddSC_exiles_reach_totems();
+void AddSC_exiles_reach_hunters_trap();
 
 // Darkmaul Citacel
 void AddSC_instance_darkmaul_citadel();
@@ -29,6 +34,11 @@ void AddExilesReachScripts()
 {
     AddSC_zone_exiles_reach();
     AddSC_exiles_reach_repair();
+    AddSC_exiles_reach_art_of_taming();
+    AddSC_exiles_reach_hunting_the_stalker();
+    AddSC_exiles_reach_cocoons();
+    AddSC_exiles_reach_totems();
+    AddSC_exiles_reach_hunters_trap();
 
     // Darkmaul Citacel
     AddSC_instance_darkmaul_citadel();
