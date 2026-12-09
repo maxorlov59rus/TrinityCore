@@ -494,7 +494,10 @@ void SmartScript::ProcessAction(SmartScriptHolder& e, Unit* unit, uint32 var0, u
                         {
                             if (player->CanTakeQuest(q, true))
                             {
-                                player->PlayerTalkClass->SendQuestGiverQuestDetails(q, me->GetGUID(), true, false);
+                                if (e.action.questOffer.playerMenu)
+                                    player->SetSelfOfferQuest(e.action.questOffer.questID);
+
+                                player->PlayerTalkClass->SendQuestGiverQuestDetails(q, e.action.questOffer.playerMenu ? player->GetGUID() : me->GetGUID(), true, false);
                                 TC_LOG_DEBUG("scripts.ai", "SmartScript::ProcessAction:: SMART_ACTION_OFFER_QUEST: Player {} - offering quest {}", player->GetGUID(), e.action.questOffer.questID);
                             }
                         }
@@ -2451,8 +2454,13 @@ void SmartScript::ProcessAction(SmartScriptHolder& e, Unit* unit, uint32 var0, u
             {
                 if (Player* playerTarget = target->ToPlayer())
                 {
+                    ConversationActorMap dynamicActors;
+
+                    if (baseObject && e.action.conversation.baseObjectDynamicActorIdx > 0)
+                        dynamicActors[e.action.conversation.baseObjectDynamicActorIdx - 1] = baseObject->GetGUID();
+
                     Conversation* conversation = Conversation::CreateConversation(e.action.conversation.id, playerTarget,
-                        *playerTarget, playerTarget->GetGUID(), nullptr);
+                        *playerTarget, playerTarget->GetGUID(), nullptr, true, dynamicActors);
                     if (!conversation)
                         TC_LOG_WARN("scripts.ai", "SmartScript::ProcessAction:: SMART_ACTION_CREATE_CONVERSATION: id {}, baseObject {}, target {} - failed to create conversation",
                             e.action.conversation.id, !baseObject ? "" : baseObject->GetName().c_str(), playerTarget->GetName());

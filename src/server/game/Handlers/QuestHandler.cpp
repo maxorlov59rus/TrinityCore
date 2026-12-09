@@ -108,10 +108,15 @@ void WorldSession::HandleQuestgiverAcceptQuestOpcode(WorldPackets::Quest::QuestG
 
     if (Player* playerQuestObject = object->ToPlayer())
     {
-        if ((_player->GetPlayerSharingQuest().IsEmpty() && _player->GetPlayerSharingQuest() != packet.QuestGiverGUID) || !playerQuestObject->CanShareQuest(packet.QuestID))
-            return;
+        if (_player != playerQuestObject)
+        {
+            if ((_player->GetPlayerSharingQuest().IsEmpty() && _player->GetPlayerSharingQuest() != packet.QuestGiverGUID) || !playerQuestObject->CanShareQuest(packet.QuestID))
+                return;
 
-        if (!_player->IsInSameRaidWith(playerQuestObject))
+            if (!_player->IsInSameRaidWith(playerQuestObject))
+                return;
+        }
+        else if (_player->GetSelfOfferQuest() != packet.QuestID)
             return;
     }
     else

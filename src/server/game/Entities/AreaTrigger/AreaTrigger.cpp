@@ -1819,6 +1819,11 @@ bool AreaTrigger::IsNeverVisibleFor(WorldObject const* seer, bool allowServersid
     return false;
 }
 
+void AreaTrigger::DoAction(AreaTriggerActions action, Unit* /*triggeringUnit*/, AreaTriggerActionParam const& /*param*/)
+{
+    TC_LOG_WARN("entities.areatrigger", "AreaTrigger {} tried to execute unsupported action {}", GetEntry(), AsUnderlyingType(action));
+}
+
 void AreaTrigger::BuildValuesCreate(UF::UpdateFieldFlag flags, ByteBuffer& data, Player const* target) const
 {
     m_objectData->WriteCreate(flags, data, target, this);
