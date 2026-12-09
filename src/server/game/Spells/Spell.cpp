@@ -2987,7 +2987,7 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
         {
             if (Unit* unitCaster = spell->m_caster->ToUnit())
             {
-                unitCaster->AtTargetAttacked(unit, spell->m_spellInfo->HasInitialAggro());
+                unitCaster->AtTargetAttacked(unit, spell->m_spellInfo->HasInitialAggro(MissCondition));
 
                 if (spell->m_spellInfo->HasAttribute(SPELL_ATTR6_TAPS_IMMEDIATELY))
                     if (Creature* targetCreature = unit->ToCreature())
@@ -3934,6 +3934,8 @@ void Spell::_cast(bool skipCheck)
         m_immediateHandled = false;
         SetDelayStart(0);
 
+        ResetSwingTimer(false);
+
         if (Unit* unitCaster = m_caster->ToUnit())
             if (unitCaster->HasUnitState(UNIT_STATE_CASTING) && !unitCaster->IsNonMeleeSpellCast(false, false, true, false, true, true))
                 unitCaster->ClearUnitState(UNIT_STATE_CASTING);
@@ -4666,8 +4668,44 @@ void Spell::SendMountResult(MountResult result)
     caster->SendDirectMessage(packet.Write());
 }
 
+void Spell::ResetSwingTimer(bool onCastStart)
+{
+    if (onCastStart != m_spellInfo->HasAttribute(SPELL_ATTR7_RESET_SWING_TIMER_AT_SPELL_START))
+        return;
+
+    if (_isSwingTimerReseted)
+        return;
+
+    _isSwingTimerReseted = true;
+
+    int32 originalCastTime = m_spellInfo->CastTimeEntry ? m_spellInfo->CastTimeEntry->Base : 0;
+    bool isCastTimeCancel = !m_casttime && originalCastTime;
+
+    if (isCastTimeCancel && m_spellInfo->HasAttribute(SPELL_ATTR6_DOESNT_RESET_SWING_TIMER_IF_INSTANT))
+        return;
+
+    if (IsTriggered())
+        return;
+
+    if (!originalCastTime)
+        return;
+
+    if (Unit* unitCaster = m_caster->ToUnit())
+    {
+        if (!m_spellInfo->HasAttribute(SPELL_ATTR2_DO_NOT_RESET_COMBAT_TIMERS))
+        {
+            unitCaster->resetAttackTimer(BASE_ATTACK);
+            if (unitCaster->haveOffhandWeapon())
+                unitCaster->resetAttackTimer(OFF_ATTACK);
+            unitCaster->resetAttackTimer(RANGED_ATTACK);
+        }
+    }
+}
+
 void Spell::SendSpellStart()
 {
+    ResetSwingTimer(true);
+
     if (!IsNeedSendToClient())
         return;
 
@@ -5679,10 +5717,17 @@ void Spell::HandleThreatSpells()
     // since 2.0.1 threat from positive effects also is distributed among all targets, so the overall caused threat is at most the defined bonus
     threat /= m_UniqueTargetInfo.size();
 
+    bool isMissed = false;
+    for (auto ihit = m_UniqueTargetInfo.begin(); ihit != m_UniqueTargetInfo.end() && !isMissed; ++ihit)
+        isMissed = ihit->MissCondition != SPELL_MISS_NONE;
+
+    if (m_spellInfo->HasAttribute(SPELL_ATTR1_THREAT_ONLY_ON_MISS) && !isMissed)
+        return;
+
     for (auto ihit = m_UniqueTargetInfo.begin(); ihit != m_UniqueTargetInfo.end(); ++ihit)
     {
         float threatToAdd = threat;
-        if (ihit->MissCondition != SPELL_MISS_NONE)
+        if (ihit->MissCondition != SPELL_MISS_NONE && !m_spellInfo->HasAttribute(SPELL_ATTR1_THREAT_ONLY_ON_MISS))
             threatToAdd = 0.0f;
 
         Unit* target = ObjectAccessor::GetUnit(*unitCaster, ihit->TargetGUID);

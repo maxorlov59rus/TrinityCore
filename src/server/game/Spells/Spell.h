@@ -509,6 +509,7 @@ class TC_GAME_API Spell
         void cast(bool skipCheck = false);
         void finish(SpellCastResult result = SPELL_CAST_OK);
         void TakePower();
+        void ResetSwingTimer(bool onCastStart);
         void RefundPower();
 
         void TakeRunePower(bool didHit);
@@ -1002,6 +1003,8 @@ class TC_GAME_API Spell
         std::unique_ptr<PathGenerator> m_preGeneratedPath;
 
         std::vector<SpellLogEffect> _executeLogEffects;
+
+        bool _isSwingTimerReseted = false;
 
         Spell(Spell const& right) = delete;
         Spell& operator=(Spell const& right) = delete;

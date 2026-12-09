@@ -578,6 +578,9 @@ SpellEffectValue SpellEffectInfo::CalcValue(WorldObject const* caster /*= nullpt
         if (casterUnit && basePointsPerLevel != 0.0)
         {
             int32 level = int32(casterUnit->GetLevel());
+            if (target && _spellInfo->HasAttribute(SPELL_ATTR8_USE_TARGETS_LEVEL_FOR_SPELL_SCALING))
+                level = target->GetLevel();
+
             if (level > int32(_spellInfo->MaxLevel) && _spellInfo->MaxLevel > 0)
                 level = int32(_spellInfo->MaxLevel);
 
@@ -1928,8 +1931,11 @@ bool SpellInfo::IsEmpowerSpell() const
     return !EmpowerStageThresholds.empty();
 }
 
-bool SpellInfo::HasInitialAggro() const
+bool SpellInfo::HasInitialAggro(SpellMissInfo missCondition) const
 {
+    if (HasAttribute(SPELL_ATTR1_THREAT_ONLY_ON_MISS))
+        return missCondition != SPELL_MISS_NONE;
+
     return !(HasAttribute(SPELL_ATTR1_NO_THREAT) || HasAttribute(SPELL_ATTR2_NO_INITIAL_THREAT) || HasAttribute(SPELL_ATTR4_NO_HARMFUL_THREAT));
 }
 
