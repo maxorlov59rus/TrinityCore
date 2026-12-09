@@ -5864,6 +5864,127 @@ class spell_silverpine_summon_lordaeron_actors : public SpellScript
     }
 };
 
+enum BloodfangStalker
+{
+    QUEST_EXCISING_THE_TAINT                    = 27181,
+
+    NPC_DARKTUSK_BOAR                           = 46575,
+    NPC_BERARD_THE_MOON_CRAZY                   = 46992,
+
+    SPELL_STALKING                              = 86237,
+    SPELL_SHADOWSTEP                            = 79864,
+    SPELL_KILL_ME_QUEST                         = 86559,
+    SPELL_BLOODY_STRIKE                         = 87359,
+    SPELL_PERMANENT_FEIGN_DEATH_BLOODFANG       = 80636,
+
+    EVENT_SNIFFING                              = 1,
+    EVENT_STRIKE_BOAR                           = 2,
+    EVENT_SHADOWSTEP                            = 4
+};
+
+// 45195 - Bloodfang Stalker
+struct npc_silverpine_bloodfang_stalker : public ScriptedAI
+{
+    npc_silverpine_bloodfang_stalker(Creature* creature) : ScriptedAI(creature)
+    {
+        _isRare = me->GetEntry() == NPC_BERARD_THE_MOON_CRAZY;
+    }
+
+    void JustAppeared() override
+    {
+        StartStalking(_isRare);
+    }
+
+    void Reset() override
+    {
+        _events.Reset();
+
+        StartStalking(_isRare);
+    }
+
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        me->RemoveAura(SPELL_STALKING);
+        me->RemoveAura(SPELL_KILL_ME_QUEST);
+
+        _events.Reset();
+        _events.ScheduleEvent(EVENT_SHADOWSTEP, 250ms);
+        _events.ScheduleEvent(EVENT_SINISTER_STRIKE, 6s, 8s);
+    }
+
+    void JustDied(Unit* killer) override
+    {
+        if (me->GetEntry() == NPC_BERARD_THE_MOON_CRAZY)
+            return;
+
+        if (Player* player = killer->ToPlayer())
+        {
+            if (player->GetQuestStatus(QUEST_EXCISING_THE_TAINT) == QUEST_STATUS_NONE)
+            {
+                if (Quest const* excisingTheTaint = sObjectMgr->GetQuestTemplate(QUEST_EXCISING_THE_TAINT))
+                    player->AddQuest(excisingTheTaint, nullptr);
+            }
+        }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _events.Update(diff);
+
+        while (uint32 eventId = _events.ExecuteEvent())
+        {
+            switch (eventId)
+            {
+                case EVENT_SNIFFING:
+                    me->HandleEmoteCommand(EMOTE_ONESHOT_SNIFF);
+                    _events.Repeat(18s, 25s);
+                    break;
+
+                case EVENT_STRIKE_BOAR:
+                    if (Creature* deadBoar = me->FindNearestCreatureWithOptions(10.0f, { .StringId = "darktusk_boar_dead" }))
+                        me->CastSpell(deadBoar, SPELL_BLOODY_STRIKE, true);
+                    _events.Repeat(5s, 7s);
+                    break;
+
+                case EVENT_SHADOWSTEP:
+                    DoCastVictim(SPELL_SHADOWSTEP);
+                    _events.Repeat(14s, 15s);
+                    break;
+
+                case EVENT_SINISTER_STRIKE:
+                    DoCastVictim(SPELL_SINISTER_STRIKE);
+                    _events.Repeat(6s, 8s);
+                    break;
+
+                default:
+                    break;
+            }
+        }
+
+        if (!UpdateVictim())
+            return;
+
+        me->DoMeleeAttackIfReady();
+    }
+
+    void StartStalking(bool isRare = false)
+    {
+        DoCastSelf(SPELL_STALKING);
+
+        if (!isRare)
+            DoCastSelf(SPELL_KILL_ME_QUEST);
+
+        if (me->FindNearestCreatureWithOptions(10.0f, { .StringId = "darktusk_boar_dead" }))
+            _events.ScheduleEvent(EVENT_STRIKE_BOAR, 2s, 12s);
+        else
+            _events.ScheduleEvent(EVENT_SNIFFING, 2s, 12s);
+    }
+
+private:
+    EventMap _events;
+    bool _isRare;
+};
+
 void AddSC_silverpine_forest()
 {
     /* Vehicles */
