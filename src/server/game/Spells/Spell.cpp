@@ -559,6 +559,7 @@ m_spellValue(new SpellValue(m_spellInfo, caster)), _spellEvent(nullptr)
     memset(m_misc.Raw.Data, 0, sizeof(m_misc.Raw.Data));
     m_SpellVisual.SpellXSpellVisualID = caster->GetCastSpellXSpellVisualId(m_spellInfo);
     m_triggeredByAuraSpell  = nullptr;
+    m_extraProcFlags = PROC_EXTRA_FLAG_NONE;
     m_procChainLength = caster->IsUnit() ? caster->ToUnit()->GetProcChainLength() : 0;
     _spellAura = nullptr;
     _dynObjAura = nullptr;
@@ -2884,6 +2885,7 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
 
             healInfo = std::make_unique<HealInfo>(caster, spell->unitTarget, addhealth, spell->m_spellInfo, spell->m_spellInfo->GetSchoolMask());
             caster->HealBySpell(*healInfo, IsCrit);
+            caster->LeechLife(healInfo->GetHeal(), spell->m_spellInfo);
             spell->unitTarget->GetThreatManager().ForwardThreatForAssistingMe(caster, float(healInfo->GetEffectiveHeal()) * 0.5f, spell->m_spellInfo);
             spell->m_healing = healInfo->GetEffectiveHeal();
 
@@ -2911,7 +2913,9 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
                 caster->SetLastDamagedTargetGuid(spell->unitTarget->GetGUID());
 
                 // Add bonuses and fill damageInfo struct
-                caster->CalculateSpellDamageTaken(&damageInfo, spell->m_damage, spell->m_spellInfo, spell->m_attackType, IsCrit, MissCondition == SPELL_MISS_BLOCK, spell);
+                damageInfo.critical = IsCrit;
+                damageInfo.blocked = MissCondition == SPELL_MISS_BLOCK;
+                caster->CalculateSpellDamageTaken(&damageInfo, spell);
                 Unit::DealDamageMods(damageInfo.attacker, damageInfo.target, damageInfo.damage, &damageInfo.absorb);
 
                 ProcHitMask |= createProcHitMask(&damageInfo, MissCondition);
@@ -2926,6 +2930,7 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
                 spell->m_damage = damageInfo.damage;
 
                 caster->DealSpellDamage(&damageInfo, true);
+                caster->LeechLife(damageInfo.damage, spell->m_spellInfo);
 
                 // Send log damage message to client
                 caster->SendSpellNonMeleeDamageLog(&damageInfo);
@@ -2987,7 +2992,7 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
         {
             if (Unit* unitCaster = spell->m_caster->ToUnit())
             {
-                unitCaster->AtTargetAttacked(unit, spell->m_spellInfo->HasInitialAggro());
+                unitCaster->AtTargetAttacked(unit, spell->m_spellInfo->HasInitialAggro(MissCondition));
 
                 if (spell->m_spellInfo->HasAttribute(SPELL_ATTR6_TAPS_IMMEDIATELY))
                     if (Creature* targetCreature = unit->ToCreature())
@@ -3934,6 +3939,8 @@ void Spell::_cast(bool skipCheck)
         m_immediateHandled = false;
         SetDelayStart(0);
 
+        ResetSwingTimer(false);
+
         if (Unit* unitCaster = m_caster->ToUnit())
             if (unitCaster->HasUnitState(UNIT_STATE_CASTING) && !unitCaster->IsNonMeleeSpellCast(false, false, true, false, true, true))
                 unitCaster->ClearUnitState(UNIT_STATE_CASTING);
@@ -4666,8 +4673,44 @@ void Spell::SendMountResult(MountResult result)
     caster->SendDirectMessage(packet.Write());
 }
 
+void Spell::ResetSwingTimer(bool onCastStart)
+{
+    if (onCastStart != m_spellInfo->HasAttribute(SPELL_ATTR7_RESET_SWING_TIMER_AT_SPELL_START))
+        return;
+
+    if (_isSwingTimerReseted)
+        return;
+
+    _isSwingTimerReseted = true;
+
+    int32 originalCastTime = m_spellInfo->CastTimeEntry ? m_spellInfo->CastTimeEntry->Base : 0;
+    bool isCastTimeCancel = !m_casttime && originalCastTime;
+
+    if (isCastTimeCancel && m_spellInfo->HasAttribute(SPELL_ATTR6_DOESNT_RESET_SWING_TIMER_IF_INSTANT))
+        return;
+
+    if (IsTriggered())
+        return;
+
+    if (!originalCastTime)
+        return;
+
+    if (Unit* unitCaster = m_caster->ToUnit())
+    {
+        if (!m_spellInfo->HasAttribute(SPELL_ATTR2_DO_NOT_RESET_COMBAT_TIMERS))
+        {
+            unitCaster->resetAttackTimer(BASE_ATTACK);
+            if (unitCaster->haveOffhandWeapon())
+                unitCaster->resetAttackTimer(OFF_ATTACK);
+            unitCaster->resetAttackTimer(RANGED_ATTACK);
+        }
+    }
+}
+
 void Spell::SendSpellStart()
 {
+    ResetSwingTimer(true);
+
     if (!IsNeedSendToClient())
         return;
 
@@ -5679,10 +5722,17 @@ void Spell::HandleThreatSpells()
     // since 2.0.1 threat from positive effects also is distributed among all targets, so the overall caused threat is at most the defined bonus
     threat /= m_UniqueTargetInfo.size();
 
+    bool isMissed = false;
+    for (auto ihit = m_UniqueTargetInfo.begin(); ihit != m_UniqueTargetInfo.end() && !isMissed; ++ihit)
+        isMissed = ihit->MissCondition != SPELL_MISS_NONE;
+
+    if (m_spellInfo->HasAttribute(SPELL_ATTR1_THREAT_ONLY_ON_MISS) && !isMissed)
+        return;
+
     for (auto ihit = m_UniqueTargetInfo.begin(); ihit != m_UniqueTargetInfo.end(); ++ihit)
     {
         float threatToAdd = threat;
-        if (ihit->MissCondition != SPELL_MISS_NONE)
+        if (ihit->MissCondition != SPELL_MISS_NONE && !m_spellInfo->HasAttribute(SPELL_ATTR1_THREAT_ONLY_ON_MISS))
             threatToAdd = 0.0f;
 
         Unit* target = ObjectAccessor::GetUnit(*unitCaster, ihit->TargetGUID);
@@ -6072,6 +6122,11 @@ SpellCastResult Spell::CheckCast(bool strict, int32* param1 /*= nullptr*/, int32
                 return SPELL_FAILED_REQUIRES_SPELL_FOCUS;
         }
     }
+
+    if (m_spellInfo->MinFactionID && !IsTriggered())
+        if (Player const* playerCaster = m_caster->ToPlayer())
+            if (playerCaster->GetReputationRank(m_spellInfo->MinFactionID) < ReputationRank(m_spellInfo->MinReputation))
+                return SPELL_FAILED_REPUTATION;
 
     SpellCastResult castResult = SPELL_CAST_OK;
 
@@ -6487,11 +6542,11 @@ SpellCastResult Spell::CheckCast(bool strict, int32* param1 /*= nullptr*/, int32
                         if (info.first->Type == HUNTER_PET)
                         {
                             CreatureTemplate const* creatureInfo = sObjectMgr->GetCreatureTemplate(info.first->CreatureId);
-                            CreatureDifficulty const* creatureDifficulty = creatureInfo->GetDifficulty(DIFFICULTY_NONE);
-                            if (!creatureInfo || !creatureInfo->IsTameable(playerCaster->CanTameExoticPets(), creatureDifficulty))
+                            CreatureDifficulty const* creatureDifficulty = creatureInfo ? creatureInfo->GetDifficulty(DIFFICULTY_NONE) : nullptr;
+                            if (!creatureInfo || !creatureInfo->IsTameable(playerCaster->CanTameExoticPets(), playerCaster->CanTameMechanicalPets(), creatureDifficulty))
                             {
                                 // if problem in exotic pet
-                                if (creatureInfo && creatureInfo->IsTameable(true, creatureDifficulty))
+                                if (creatureInfo && creatureInfo->IsTameable(true, playerCaster->CanTameMechanicalPets(), creatureDifficulty))
                                     playerCaster->SendTameFailure(PetTameResult::CantControlExotic);
                                 else
                                     playerCaster->SendTameFailure(PetTameResult::NoPetAvailable);
@@ -6538,6 +6593,10 @@ SpellCastResult Spell::CheckCast(bool strict, int32* param1 /*= nullptr*/, int32
 
                 if (target->HasSummonPending())
                     return SPELL_FAILED_SUMMON_PENDING;
+
+                for (AreaTableEntry const* area = sAreaTableStore.LookupEntry(m_caster->GetAreaId()); area; area = sAreaTableStore.LookupEntry(area->ParentAreaID))
+                    if (area->GetFlags().HasFlag(AreaFlags::NoPlayerSummoning))
+                        return SPELL_FAILED_NOT_HERE;
 
                 // check if our map is dungeon
                 if (InstanceMap const* map = m_caster->GetMap()->ToInstanceMap())

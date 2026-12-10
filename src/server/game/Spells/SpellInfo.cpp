@@ -578,6 +578,9 @@ SpellEffectValue SpellEffectInfo::CalcValue(WorldObject const* caster /*= nullpt
         if (casterUnit && basePointsPerLevel != 0.0)
         {
             int32 level = int32(casterUnit->GetLevel());
+            if (target && _spellInfo->HasAttribute(SPELL_ATTR8_USE_TARGETS_LEVEL_FOR_SPELL_SCALING))
+                level = target->GetLevel();
+
             if (level > int32(_spellInfo->MaxLevel) && _spellInfo->MaxLevel > 0)
                 level = int32(_spellInfo->MaxLevel);
 
@@ -1367,6 +1370,7 @@ SpellInfo::SpellInfo(SpellNameEntry const* spellName, ::Difficulty difficulty, S
         AttributesEx16 = _misc->Attributes[16];
         CastTimeEntry = sSpellCastTimesStore.LookupEntry(_misc->CastingTimeIndex);
         DurationEntry = sSpellDurationStore.LookupEntry(_misc->DurationIndex);
+        PvPDurationEntry = sSpellDurationStore.LookupEntry(_misc->PvPDurationIndex);
         RangeEntry = sSpellRangeStore.LookupEntry(_misc->RangeIndex);
         Speed = _misc->Speed;
         LaunchDelay = _misc->LaunchDelay;
@@ -1423,6 +1427,8 @@ SpellInfo::SpellInfo(SpellNameEntry const* spellName, ::Difficulty difficulty, S
         RequiresSpellFocus = _castreq->RequiresSpellFocus;
         FacingCasterFlags = _castreq->FacingCasterFlags;
         RequiredAreasID = _castreq->RequiredAreasID;
+        MinFactionID = _castreq->MinFactionID;
+        MinReputation = _castreq->MinReputation;
     }
 
     // SpellCategoriesEntry
@@ -1434,6 +1440,7 @@ SpellInfo::SpellInfo(SpellNameEntry const* spellName, ::Difficulty difficulty, S
         StartRecoveryCategory = _categories->StartRecoveryCategory;
         DmgClass = _categories->DefenseType;
         PreventionType = _categories->PreventionType;
+        DiminishTypeMask = _categories->DiminishType;
         ChargeCategoryId = _categories->ChargeCategory;
     }
 
@@ -1481,6 +1488,7 @@ SpellInfo::SpellInfo(SpellNameEntry const* spellName, ::Difficulty difficulty, S
     if (SpellLevelsEntry const* _levels = data.Levels)
     {
         MaxLevel = _levels->MaxLevel;
+        MaxPassiveAuraLevel = _levels->MaxPassiveAuraLevel;
         BaseLevel = _levels->BaseLevel;
         SpellLevel = _levels->SpellLevel;
     }
@@ -1928,8 +1936,11 @@ bool SpellInfo::IsEmpowerSpell() const
     return !EmpowerStageThresholds.empty();
 }
 
-bool SpellInfo::HasInitialAggro() const
+bool SpellInfo::HasInitialAggro(SpellMissInfo missCondition) const
 {
+    if (HasAttribute(SPELL_ATTR1_THREAT_ONLY_ON_MISS))
+        return missCondition != SPELL_MISS_NONE;
+
     return !(HasAttribute(SPELL_ATTR1_NO_THREAT) || HasAttribute(SPELL_ATTR2_NO_INITIAL_THREAT) || HasAttribute(SPELL_ATTR4_NO_HARMFUL_THREAT));
 }
 
@@ -2226,6 +2237,13 @@ SpellCastResult SpellInfo::CheckLocation(uint32 map_id, uint32 zone_id, uint32 a
         MapEntry const* mapEntry = sMapStore.LookupEntry(map_id);
         if (!mapEntry || mapEntry->IsBattleground())
             return SPELL_FAILED_NOT_IN_BATTLEGROUND;
+    }
+
+    if (HasAttribute(SPELL_ATTR12_NOT_IN_PROVING_GROUNDS))
+    {
+        MapEntry const* mapEntry = sMapStore.LookupEntry(map_id);
+        if (mapEntry && mapEntry->GetFlags().HasFlag(MapFlags::ProvingGrounds))
+            return SPELL_FAILED_NOT_HERE;
     }
 
     // DB base check (if non empty then must fit at least single for allow)
@@ -2587,8 +2605,8 @@ SpellCastResult SpellInfo::CheckVehicle(Unit const* caster) const
             if (effect.IsAura(SPELL_AURA_MOD_SHAPESHIFT))
             {
                 SpellShapeshiftFormEntry const* shapeShiftFromEntry = sSpellShapeshiftFormStore.LookupEntry(effect.MiscValue);
-                if (shapeShiftFromEntry && (shapeShiftFromEntry->Flags & 1) == 0)  // unk flag
-                    checkMask |= VEHICLE_SEAT_FLAG_UNCONTROLLED;
+                if (shapeShiftFromEntry && !shapeShiftFromEntry->GetFlags().HasFlag(SpellShapeshiftFormFlags::Stance))
+                    checkMask |= VEHICLE_SEAT_FLAG_PASSENGER_MAY_SHAPESHIFT;
                 break;
             }
         }
@@ -2993,12 +3011,39 @@ void SpellInfo::_LoadSpellSpecific()
     }();
 }
 
+// SpellDiminish.db2 ids, index 0 is id 1
+static constexpr std::array<DiminishingGroup, 8> SpellDiminishGroups =
+{
+    DIMINISHING_ROOT,
+    DIMINISHING_TAUNT,
+    DIMINISHING_STUN,
+    DIMINISHING_AOE_KNOCKBACK,
+    DIMINISHING_INCAPACITATE,
+    DIMINISHING_DISORIENT,
+    DIMINISHING_SILENCE,
+    DIMINISHING_DISARM
+};
+
+SpellDiminishEntry const* SpellInfo::GetSpellDiminishEntry(DiminishingGroup group)
+{
+    auto itr = std::ranges::find(SpellDiminishGroups, group);
+    if (itr == SpellDiminishGroups.end())
+        return nullptr;
+
+    return sSpellDiminishStore.LookupEntry(uint32(std::distance(SpellDiminishGroups.begin(), itr)) + 1);
+}
+
 void SpellInfo::_LoadSpellDiminishInfo()
 {
     auto diminishingGroupCompute = [this]() -> DiminishingGroup
     {
         if (IsPositive())
             return DIMINISHING_NONE;
+
+        // DiminishType is a mask of SpellDiminish.db2 ids, bit 0 is id 1
+        for (std::size_t i = 0; i < SpellDiminishGroups.size(); ++i)
+            if (DiminishTypeMask & (1u << i))
+                return SpellDiminishGroups[i];
 
         if (HasAura(SPELL_AURA_MOD_TAUNT))
             return DIMINISHING_TAUNT;
@@ -3388,69 +3433,16 @@ void SpellInfo::_LoadSpellDiminishInfo()
 
     auto diminishingMaxLevelCompute = [](DiminishingGroup group) -> DiminishingLevels
     {
-        switch (group)
-        {
-            case DIMINISHING_TAUNT:
-                return DIMINISHING_LEVEL_TAUNT_IMMUNE;
-            case DIMINISHING_AOE_KNOCKBACK:
-                return DIMINISHING_LEVEL_2;
-            default:
-                return DIMINISHING_LEVEL_IMMUNE;
-        }
+        if (SpellDiminishEntry const* spellDiminish = GetSpellDiminishEntry(group))
+            return DiminishingLevels(std::max(spellDiminish->ImmunityStacks, spellDiminish->MaxStacks));
+
+        return DIMINISHING_LEVEL_IMMUNE;
     };
 
     auto diminishingLimitDurationCompute = [this]() -> int32
     {
-        // Explicit diminishing duration
-        switch (SpellFamilyName)
-        {
-            case SPELLFAMILY_MAGE:
-            {
-                // Dragon's Breath - 3 seconds in PvP
-                if (SpellFamilyFlags[0] & 0x800000)
-                    return 3 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_WARLOCK:
-            {
-                // Cripple - 4 seconds in PvP
-                if (Id == 170995)
-                    return 4 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_HUNTER:
-            {
-                // Binding Shot - 3 seconds in PvP
-                if (Id == 117526)
-                    return 3 * IN_MILLISECONDS;
-
-                // Wyvern Sting - 6 seconds in PvP
-                if (SpellFamilyFlags[1] & 0x1000)
-                    return 6 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_MONK:
-            {
-                // Paralysis - 4 seconds in PvP regardless of if they are facing you
-                if (SpellFamilyFlags[2] & 0x800000)
-                    return 4 * IN_MILLISECONDS;
-                break;
-            }
-            case SPELLFAMILY_DEMON_HUNTER:
-            {
-                switch (Id)
-                {
-                    case 217832: // Imprison
-                    case 221527: // Imprison
-                        return 4 * IN_MILLISECONDS;
-                    default:
-                        break;
-                }
-                break;
-            }
-            default:
-                break;
-        }
+        if (PvPDurationEntry)
+            return PvPDurationEntry->MaxDuration;
 
         return 8 * IN_MILLISECONDS;
     };

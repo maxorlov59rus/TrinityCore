@@ -3002,6 +3002,9 @@ uint32 FillMaxDurability(uint32 itemClass, uint32 itemSubClass, uint32 inventory
     if (itemClass != ITEM_CLASS_ARMOR && itemClass != ITEM_CLASS_WEAPON)
         return 0;
 
+    if (itemClass == ITEM_CLASS_ARMOR && itemSubClass == ITEM_SUBCLASS_ARMOR_COSMETIC)
+        return 0;
+
     static float const qualityMultipliers[MAX_ITEM_QUALITY] =
     {
         0.92f, 0.92f, 0.92f, 1.11f, 1.32f, 1.61f, 0.0f, 0.0f
@@ -3311,7 +3314,7 @@ void ObjectMgr::LoadItemTemplates()
         itemTemplate.BasicData = db2Data;
         itemTemplate.ExtendedData = sparse;
 
-        itemTemplate.MaxDurability = FillMaxDurability(db2Data->ClassID, db2Data->SubclassID, sparse->InventoryType, sparse->OverallQualityID, sparse->ItemLevel);
+        itemTemplate.MaxDurability = itemTemplate.HasFlag(ITEM_FLAG2_NO_DURABILITY) ? 0 : FillMaxDurability(db2Data->ClassID, db2Data->SubclassID, sparse->InventoryType, sparse->OverallQualityID, sparse->ItemLevel);
         itemTemplate.ScriptId = 0;
         itemTemplate.FoodType = 0;
         itemTemplate.MinMoneyLoot = 0;
@@ -10638,6 +10641,50 @@ VehicleAccessoryList const* ObjectMgr::GetVehicleAccessoryList(Vehicle* veh) con
     if (itr != _vehicleTemplateAccessoryStore.end())
         return &itr->second;
     return nullptr;
+}
+
+uint32 ObjectMgr::GetMountVehicleCreature(uint32 mountId) const
+{
+    auto itr = _mountVehicleByMountId.find(mountId);
+    if (itr == _mountVehicleByMountId.end())
+        return 0;
+
+    return itr->second;
+}
+
+void ObjectMgr::LoadMountVehicles()
+{
+    uint32 oldMSTime = getMSTime();
+
+    _mountVehicleByMountId.clear();
+
+    QueryResult result = WorldDatabase.Query("SELECT MountId, VehicleCreatureId FROM mount_vehicle");
+    if (!result)
+    {
+        TC_LOG_INFO("server.loading", ">> Loaded 0 mount vehicles. DB table `mount_vehicle` is empty.");
+        return;
+    }
+
+    uint32 count = 0;
+    do
+    {
+        Field* fields = result->Fetch();
+        uint32 mountId = fields[0].GetUInt32();
+        uint32 creatureId = fields[1].GetUInt32();
+
+        CreatureTemplate const* creatureInfo = GetCreatureTemplate(creatureId);
+        if (!creatureInfo || !creatureInfo->VehicleId)
+        {
+            TC_LOG_ERROR("sql.sql", "Table `mount_vehicle` mount {} points at creature {} which has no VehicleId. Skipped.", mountId, creatureId);
+            continue;
+        }
+
+        _mountVehicleByMountId[mountId] = creatureId;
+        ++count;
+    }
+    while (result->NextRow());
+
+    TC_LOG_INFO("server.loading", ">> Loaded {} mount vehicles in {} ms", count, GetMSTimeDiffToNow(oldMSTime));
 }
 
 PlayerInfo const* ObjectMgr::GetPlayerInfo(uint32 race, uint32 class_) const
