@@ -40,6 +40,7 @@
 
 class BlackMarketEntry;
 class CollectionMgr;
+class WarbandGroupMgr;
 class Creature;
 class InstanceLock;
 class Item;
@@ -261,6 +262,7 @@ namespace WorldPackets
         class GenerateRandomCharacterName;
         class GetUndeleteCharacterCooldownStatus;
         class ReorderCharacters;
+        class SetupWarbandGroups;
         class UndeleteCharacter;
         class PlayerLogin;
         class LogoutRequest;
@@ -556,6 +558,7 @@ namespace WorldPackets
         class SummonResponse;
         class MoveSplineDone;
         class SuspendTokenResponse;
+        class MoveAddImpulseAck;
         class MoveApplyMovementForceAck;
         class MoveRemoveMovementForceAck;
         class MoveApplyInertiaAck;
@@ -687,6 +690,7 @@ namespace WorldPackets
         class ChoiceResponse;
         class UiMapQuestLinesRequest;
         class SpawnTrackingUpdate;
+        class QueryQuestItemUsability;
     }
 
     namespace RaF
@@ -1233,6 +1237,7 @@ class TC_GAME_API WorldSession
         BattlePets::BattlePetMgr* GetBattlePetMgr() const { return _battlePetMgr.get(); }
 
         CollectionMgr* GetCollectionMgr() const { return _collectionMgr.get(); }
+        WarbandGroupMgr* GetWarbandGroupMgr() const { return _warbandGroupMgr.get(); }
 
     public:                                                 // opcodes handlers
 
@@ -1242,6 +1247,7 @@ class TC_GAME_API WorldSession
 
         void HandleCharEnum(CharacterDatabaseQueryHolder const& holder);
         void HandleCharEnumOpcode(WorldPackets::Character::EnumCharacters& enumCharacters);
+        void HandleSetupWarbandGroups(WorldPackets::Character::SetupWarbandGroups& setupWarbandGroups);
         void HandleCharUndeleteEnumOpcode(WorldPackets::Character::EnumCharacters& enumCharacters);
         void HandleCharDeleteOpcode(WorldPackets::Character::CharDelete& charDelete);
         void HandleCharCreateOpcode(WorldPackets::Character::CreateCharacter& charCreate);
@@ -1308,6 +1314,7 @@ class TC_GAME_API WorldSession
         void HandleSetCollisionHeightAck(WorldPackets::Movement::MoveSetCollisionHeightAck& setCollisionHeightAck);
 
         // Movement forces
+        void HandleMoveAddImpulseAck(WorldPackets::Movement::MoveAddImpulseAck& moveAddImpulseAck);
         void HandleMoveApplyMovementForceAck(WorldPackets::Movement::MoveApplyMovementForceAck& moveApplyMovementForceAck);
         void HandleMoveRemoveMovementForceAck(WorldPackets::Movement::MoveRemoveMovementForceAck& moveRemoveMovementForceAck);
         void HandleMoveSetModMovementForceMagnitudeAck(WorldPackets::Movement::MovementSpeedAck& setModMovementForceMagnitudeAck);
@@ -1628,6 +1635,7 @@ class TC_GAME_API WorldSession
         void HandleUiMapQuestLinesRequest(WorldPackets::Quest::UiMapQuestLinesRequest& uiMapQuestLinesRequest);
         void HandleQueryTreasurePicker(WorldPackets::Query::QueryTreasurePicker const& queryTreasurePicker);
         void HandleSpawnTrackingUpdate(WorldPackets::Quest::SpawnTrackingUpdate& spawnTrackingUpdate);
+        void HandleQueryQuestItemUsability(WorldPackets::Quest::QueryQuestItemUsability& packet);
 
         void HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage& chatMessage);
         void HandleChatMessageWhisperOpcode(WorldPackets::Chat::ChatMessageWhisper& chatMessageWhisper);
@@ -2058,6 +2066,7 @@ class TC_GAME_API WorldSession
         std::unique_ptr<BattlePets::BattlePetMgr> _battlePetMgr;
 
         std::unique_ptr<CollectionMgr> _collectionMgr;
+        std::unique_ptr<WarbandGroupMgr> _warbandGroupMgr;
 
         ConnectToKey _instanceConnectKey;
 

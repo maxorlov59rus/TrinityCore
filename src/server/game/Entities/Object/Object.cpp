@@ -1437,6 +1437,7 @@ TempSummon* WorldObject::SummonPersonalClone(Position const& pos, TempSummonType
 
             if (Creature* thisCreature = ToCreature())
                 summon->InheritStringIds(thisCreature);
+            privateObjectOwner->AddPersonalSummon(summon->GetGUID());
             return summon;
         }
     }
@@ -2258,6 +2259,7 @@ SpellCastResult WorldObject::CastSpell(CastSpellTargetArg const& targets, uint32
     }
 
     spell->m_customArg = args.CustomArg;
+    spell->m_extraProcFlags = args.ExtraProcFlags;
     spell->m_scriptResult = args.ScriptResult;
     spell->m_scriptWaitsForSpellHit = args.ScriptWaitsForSpellHit;
 

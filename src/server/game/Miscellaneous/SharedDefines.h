@@ -812,7 +812,7 @@ enum SpellAttr10 : uint32
     SPELL_ATTR10_UNK6                            = 0x00000040, // TITLE Unknown attribute 6@Attr10
     SPELL_ATTR10_TELEPORT_PLAYER                 = 0x00000080, // TITLE Ignore instance lock and farm limit on teleport
     SPELL_ATTR10_UNK8                            = 0x00000100, // TITLE Unknown attribute 8@Attr10
-    SPELL_ATTR10_UNK9                            = 0x00000200, // TITLE Unknown attribute 9@Attr10
+    SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED = 0x00000200, // TITLE Charge/JumpCharge - use absolute speed DESCRIPTION EffectAmplitude is the movement speed in yards per second instead of a multiplier of the caster's base run speed
     SPELL_ATTR10_UNK10                           = 0x00000400, // TITLE Unknown attribute 10@Attr10
     SPELL_ATTR10_HERB_GATHERING_MINING           = 0x00000800, // TITLE Lock chest at precast
     SPELL_ATTR10_USE_SPELL_BASE_LEVEL_FOR_SCALING= 0x00001000, // TITLE Use Spell Base Level For Scaling
@@ -820,8 +820,8 @@ enum SpellAttr10 : uint32
     SPELL_ATTR10_ROLLING_PERIODIC                = 0x00004000, // TITLE Rolling Periodic DESCRIPTION Add remaining periodic damage to new aura when refreshed
     SPELL_ATTR10_UNK15                           = 0x00008000, // TITLE Unknown attribute 15@Attr10
     SPELL_ATTR10_UNK16                           = 0x00010000, // TITLE Unknown attribute 16@Attr10
-    SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING   = 0x00020000, // TITLE Allow Defense While Casting
-    SPELL_ATTR10_UNK18                           = 0x00040000, // TITLE Unknown attribute 18@Attr10
+    SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING     = 0x00020000, // TITLE Allow Defense While Casting
+    SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING  = 0x00040000, // TITLE Allow Defense While Channeling
     SPELL_ATTR10_UNK19                           = 0x00080000, // TITLE Unknown attribute 19@Attr10
     SPELL_ATTR10_UNK20                           = 0x00100000, // TITLE Unknown attribute 20@Attr10
     SPELL_ATTR10_UNK21                           = 0x00200000, // TITLE Unknown attribute 21@Attr10
@@ -894,7 +894,7 @@ enum SpellAttr12 : uint32
     SPELL_ATTR12_UNK14                           = 0x00004000, // TITLE Unknown attribute 14@Attr12
     SPELL_ATTR12_UNK15                           = 0x00008000, // TITLE Unknown attribute 15@Attr12
     SPELL_ATTR12_UNK16                           = 0x00010000, // TITLE Unknown attribute 16@Attr12
-    SPELL_ATTR12_UNK17                           = 0x00020000, // TITLE Unknown attribute 17@Attr12
+    SPELL_ATTR12_NOT_IN_PROVING_GROUNDS          = 0x00020000, // TITLE Not In Proving Grounds
     SPELL_ATTR12_UNK18                           = 0x00040000, // TITLE Unknown attribute 18@Attr12
     SPELL_ATTR12_UNK19                           = 0x00080000, // TITLE Unknown attribute 19@Attr12
     SPELL_ATTR12_UNK20                           = 0x00100000, // TITLE Unknown attribute 20@Attr12
@@ -922,7 +922,7 @@ enum SpellAttr13 : uint32
     SPELL_ATTR13_UNK5                            = 0x00000020, // TITLE Unknown attribute 5@Attr13
     SPELL_ATTR13_UNK6                            = 0x00000040, // TITLE Unknown attribute 6@Attr13
     SPELL_ATTR13_UNK7                            = 0x00000080, // TITLE Unknown attribute 7@Attr13
-    SPELL_ATTR13_UNK8                            = 0x00000100, // TITLE Unknown attribute 8@Attr13
+    SPELL_ATTR13_CANNOT_LIFESTEAL_LEECH                             = 0x00000100, // TITLE Cannot Lifesteal/Leech
     SPELL_ATTR13_UNK9                            = 0x00000200, // TITLE Unknown attribute 9@Attr13
     SPELL_ATTR13_UNK10                           = 0x00000400, // TITLE Unknown attribute 10@Attr13
     SPELL_ATTR13_UNK11                           = 0x00000800, // TITLE Unknown attribute 11@Attr13
@@ -1026,7 +1026,7 @@ enum SpellAttr15 : uint32
 enum SpellAttr16 : uint32
 {
     SPELL_ATTR16_UNK0                            = 0x00000001, // TITLE Unknown attribute 0@Attr16
-    SPELL_ATTR16_UNK1                            = 0x00000002, // TITLE Unknown attribute 1@Attr16
+    SPELL_ATTR16_DEADLY                          = 0x00000002, // TITLE Deadly (client only) DESCRIPTION Damage is marked deadly in client damage events
     SPELL_ATTR16_UNK2                            = 0x00000004, // TITLE Unknown attribute 2@Attr16
     SPELL_ATTR16_UNK3                            = 0x00000008, // TITLE Unknown attribute 3@Attr16
     SPELL_ATTR16_UNK4                            = 0x00000010, // TITLE Unknown attribute 4@Attr16
@@ -3568,7 +3568,7 @@ enum TextEmotes
     TEXT_EMOTE_LEAN                 = 633,
 };
 
-// Emotes.db2 (12.0.7.68453)
+// Emotes.db2 (12.1.5.70961)
 // EnumUtils: DESCRIBE THIS
 enum Emote : uint32
 {
@@ -3792,7 +3792,6 @@ enum Emote : uint32
     EMOTE_ONESHOT_FLYCOMBATWOUND                 = 552,
     EMOTE_ONESHOT_MOUNTSELFSPECIAL               = 553,
     EMOTE_ONESHOT_ATTACKUNARMED_NOSOUND          = 554,
-    EMOTE_STATE_WOUNDCRITICAL_DOESNT_WORK        = 555,
     EMOTE_ONESHOT_ATTACK1H_NO_SOUND              = 556,
     EMOTE_STATE_MOUNT_SELF_IDLE                  = 557,
     EMOTE_ONESHOT_WALK                           = 558,
@@ -3815,7 +3814,6 @@ enum Emote : uint32
     EMOTE_ONESHOT_SPECIALATTACK2H                = 587,
     EMOTE_STATE_READ_AND_TALK                    = 588,
     EMOTE_ONESHOT_STAND_VAR1                     = 589,
-    EMOTE_REXXAR_STRANGLES_GOBLIN                = 590,
     EMOTE_ONESHOT_STAND_VAR2                     = 591,
     EMOTE_ONESHOT_DEATH                          = 592,
     EMOTE_STATE_TALKONCE                         = 595,
@@ -4058,7 +4056,14 @@ enum Emote : uint32
     EMOTE_STATE_WORK_ZULAMAN_BLACKSMITTING       = 1129,
     EMOTE_STATE_WORK_ZULAMAN_HAMMERING_SOUND     = 1131,
     EMOTE_ATTACK1H_ZONE2_BREAKING_STUFF_SOUND    = 1132,
+    EMOTE_STATE_WASTIRRING_UNSHEATH              = 1133,
+    EMOTE_STATE_FLYATTACKUNARMED                 = 1140,
     EMOTE_ONESHOT_OFFER_LOOP                     = 1141,
+    EMOTE_ONESHOT_EXCLAMATION_NOSHEATHE          = 1145,
+    EMOTE_ONESHOT_QUESTION_NOSHEATHE             = 1146,
+    EMOTE_STATE_MOUNTSPECIAL                     = 1149,
+    EMOTE_STATE_WORK_CHOPMEAT_NOSHEATHE_HOUSING  = 1151,
+    EMOTE_STATE_WORK_CHOP                        = 1152,
 };
 
 // AnimationData.db2 (6.0.2.18988)
@@ -6659,6 +6664,7 @@ enum DiminishingGroup : uint16
     DIMINISHING_AOE_KNOCKBACK    = 6,
     DIMINISHING_TAUNT            = 7,
     DIMINISHING_LIMITONLY        = 8,
+    DIMINISHING_DISARM           = 9,
 
     DIMINISHING_MAX
 };
@@ -7425,14 +7431,10 @@ enum PartyResult
     ERR_PARTY_LFG_TELEPORT_IN_COMBAT    = 30
 };
 
-enum DiminishingLevels
+enum DiminishingLevels : uint8
 {
     DIMINISHING_LEVEL_1             = 0,
-    DIMINISHING_LEVEL_2             = 1,
-    DIMINISHING_LEVEL_3             = 2,
-    DIMINISHING_LEVEL_IMMUNE        = 3,
-    DIMINISHING_LEVEL_4             = 3,
-    DIMINISHING_LEVEL_TAUNT_IMMUNE  = 4
+    DIMINISHING_LEVEL_IMMUNE        = 3
 };
 
 enum WeaponAttackType : uint8

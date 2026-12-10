@@ -1207,6 +1207,17 @@ bool Player::TeleportTo(TeleportLocation const& teleportLocation, TeleportToOpti
     if (GetTeleportState() != TeleportState::NotTeleporting)
         return false;
 
+    // Auras flagged to be removed outside dungeons and raids drop when leaving instance maps
+    if (MapEntry const* mapEntry = sMapStore.LookupEntry(teleportLocation.Location.GetMapId()))
+    {
+        bool isEnteringInstance = mapEntry->IsDungeon() || mapEntry->IsRaid();
+        RemoveAppliedAuras([isEnteringInstance](AuraApplication const* aurApp) -> bool
+        {
+            bool removeOutsideInstance = aurApp->GetBase()->GetSpellInfo()->HasAttribute(SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS);
+            return removeOutsideInstance && !isEnteringInstance;
+        });
+    }
+
     // preparing unsummon pet if lost (we must get pet before teleportation or will not find it later)
     Pet* pet = GetPet();
 
@@ -1374,6 +1385,9 @@ bool Player::TeleportTo(TeleportLocation const& teleportLocation, TeleportToOpti
         // remove all areatriggers entities
         RemoveAllAreaTriggers();
 
+        // despawn all personal summons
+        DespawnAllPersonalSummons();
+
         // stop spellcasting
         // not attempt interrupt teleportation spell at caster teleport
         if (!(options & TELE_TO_SPELL))
@@ -1524,6 +1538,9 @@ void Player::RemoveFromWorld()
     ///- It will crash when updating the ObjectAccessor
     ///- The player should only be removed when logging out
     Unit::RemoveFromWorld();
+
+    // despawn personal summons
+    DespawnAllPersonalSummons();
 
     for (ItemMap::iterator iter = mMitems.begin(); iter != mMitems.end(); ++iter)
         iter->second->RemoveFromWorld();
@@ -4690,11 +4707,13 @@ void Player::RepopAtGraveyard()
     // note: this can be called also when the player is alive
     // for example from WorldSession::HandleMovementOpcodes
 
-    AreaTableEntry const* zone = sAreaTableStore.LookupEntry(GetAreaId());
+    bool noGhostOnRelease = false;
+    for (AreaTableEntry const* area = sAreaTableStore.LookupEntry(GetAreaId()); area && !noGhostOnRelease; area = sAreaTableStore.LookupEntry(area->ParentAreaID))
+        noGhostOnRelease = area->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease);
 
     bool shouldResurrect = false;
     // Such zones are considered unreachable as a ghost and the player must be automatically revived
-    if ((!IsAlive() && zone && zone->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease)) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
+    if ((!IsAlive() && noGhostOnRelease) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
     {
         shouldResurrect = true;
         SpawnCorpseBones();
@@ -4734,6 +4753,9 @@ void Player::RepopAtGraveyard()
 bool Player::CanJoinConstantChannelInZone(ChatChannelsEntry const* channel, AreaTableEntry const* zone) const
 {
     if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneBased) && zone->GetFlags().HasFlag(AreaFlags::NoChatChannels))
+        return false;
+
+    if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneAttackAlerts) && zone->GetFlags().HasFlag(AreaFlags::NoLocalDefenseChannel))
         return false;
 
     if (channel->GetFlags().HasFlag(ChatChannelFlags::OnlyInCities) && !zone->GetFlags().HasFlag(AreaFlags::AllowTradeChannel))
@@ -5297,7 +5319,9 @@ void Player::UpdateRating(CombatRating cr)
         case CR_SPEED:
         case CR_RESILIENCE_PLAYER_DAMAGE:
         case CR_RESILIENCE_CRIT_TAKEN:
+            break;
         case CR_LIFESTEAL:
+            UpdateLeech();
             break;
         case CR_HASTE_MELEE:
         case CR_HASTE_RANGED:
@@ -6340,8 +6364,24 @@ void Player::UpdateZoneAndAreaId()
 
 void Player::UpdateIndoorsOutdoorsAuras()
 {
-    if (sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
-        RemoveAurasWithAttribute(IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS);
+    if (!sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
+        return;
+
+    SpellAttr0 const flags = IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS;
+    RemoveAppliedAuras([this, flags](AuraApplication const* aurApp)
+    {
+        Aura const* aura = aurApp->GetBase();
+        if (!aura->GetSpellInfo()->HasAttribute(flags))
+            return false;
+
+        // A ride aura cast by a passenger (a mount vendor) has to survive this check.
+        // Stripping it ejects them. The mount aura itself is self-cast and still drops.
+        if (Unit* caster = aura->GetCaster())
+            if (caster->GetVehicleBase() == this)
+                return false;
+
+        return true;
+    });
 }
 
 void Player::UpdateTavernRestingState()
@@ -7475,6 +7515,8 @@ void Player::UpdateArea(uint32 newArea)
     else
         _restMgr->RemoveRestFlag(REST_FLAG_IN_FACTION_AREA);
 
+    UpdateCityRestFlag();
+
     PushQuests();
 
     UpdateMountCapability();
@@ -7486,8 +7528,19 @@ void Player::UpdateArea(uint32 newArea)
     if (oldArea != newArea)
     {
         UpdateCriteria(CriteriaType::EnterArea, newArea);
-        UpdateCriteria(CriteriaType::LeaveArea, oldArea);
+        UpdateCriteria(CriteriaType::LeaveArea, oldArea, newArea);
     }
+}
+
+void Player::UpdateCityRestFlag()
+{
+    AreaTableEntry const* zone = sAreaTableStore.LookupEntry(m_zoneUpdateId);
+    AreaTableEntry const* area = sAreaTableStore.LookupEntry(m_areaUpdateId);
+    if (zone && zone->GetFlags().HasFlag(AreaFlags::LinkedChat) && (!pvpInfo.IsHostile || zone->IsSanctuary())
+        && !(area && area->GetFlags2().HasFlag(AreaFlags2::ForceNoResting)))
+        _restMgr->SetRestFlag(REST_FLAG_IN_CITY);
+    else
+        _restMgr->RemoveRestFlag(REST_FLAG_IN_CITY);
 }
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea)
@@ -7532,13 +7585,9 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea)
     UpdateHostileAreaState(zone);
 
     if (zone->GetFlags().HasFlag(AreaFlags::LinkedChat)) // Is in a capital city
-    {
-        if (!pvpInfo.IsHostile || zone->IsSanctuary())
-            _restMgr->SetRestFlag(REST_FLAG_IN_CITY);
         pvpInfo.IsInNoPvPArea = true;
-    }
-    else
-        _restMgr->RemoveRestFlag(REST_FLAG_IN_CITY);
+
+    UpdateCityRestFlag();
 
     UpdatePvPState();
 
@@ -8337,6 +8386,10 @@ void Player::ApplyEquipSpell(SpellInfo const* spellInfo, Item* item, bool apply,
     {
         // Cannot be used in this stance/form
         if (spellInfo->CheckShapeshift(GetShapeshiftForm()) != SPELL_CAST_OK)
+            return;
+
+        // Cannot be used above this level
+        if (spellInfo->MaxPassiveAuraLevel && GetLevel() > spellInfo->MaxPassiveAuraLevel)
             return;
 
         if (formChange)                                    // check aura active state from other form
@@ -14673,10 +14726,11 @@ void Player::AddQuestAndCheckCompletion(Quest const* quest, Object* questGiver)
             Item* item = static_cast<Item*>(questGiver);
             sScriptMgr->OnQuestAccept(this, item, quest);
 
-            // There are two cases where the source item is not destroyed when the quest is accepted:
+            // There are three cases where the source item is not destroyed when the quest is accepted:
+            // - It is flagged ITEM_FLAG3_DONT_DESTROY_ON_QUEST_ACCEPT
             // - It is required to finish the quest, and is an unique item
             // - It is the same item present in the source item field (item that would be given on quest accept)
-            bool destroyItem = true;
+            bool destroyItem = !item->GetTemplate()->HasFlag(ITEM_FLAG3_DONT_DESTROY_ON_QUEST_ACCEPT);
 
             for (QuestObjective const& obj : quest->GetObjectives())
             {
@@ -16297,22 +16351,48 @@ void Player::SkipQuests(std::span<uint32 const> questIds)
         UpdateObjectVisibility();
 }
 
+void Player::AddPersonalSummon(ObjectGuid guid)
+{
+    _personalSummonGUIDs.push_back(guid);
+}
+
+void Player::DespawnAllPersonalSummons()
+{
+    for (ObjectGuid const& guid : _personalSummonGUIDs)
+    {
+        if (Creature* creature = ObjectAccessor::GetCreature(*this, guid))
+            creature->DespawnOrUnsummon();
+    }
+    _personalSummonGUIDs.clear();
+}
+
 void Player::DespawnPersonalSummonsForQuest(uint32 questId)
 {
-    std::list<Creature*> creatureList;
-    GetCreatureListWithOptionsInGrid(creatureList, 100.0f, { .IgnorePhases = true, .PrivateObjectOwnerGuid = GetGUID() }); // we might want to replace this with SummonList in Player at some point
-
-    for (Creature* creature : creatureList)
+    GuidVector personalSummonGUIDsCopy = _personalSummonGUIDs;
+    for (auto itr = _personalSummonGUIDs.begin(); itr != _personalSummonGUIDs.end(); )
     {
-        CreatureSummonedData const* summonedData = sObjectMgr->GetCreatureSummonedData(creature->GetEntry());
-        if (!summonedData)
-            continue;
-
-        if (summonedData->DespawnOnQuestsRemoved)
+        Creature* creature = ObjectAccessor::GetCreature(*this, *itr);
+        if (!creature)
         {
-            if (std::find(summonedData->DespawnOnQuestsRemoved->begin(), summonedData->DespawnOnQuestsRemoved->end(), questId) != summonedData->DespawnOnQuestsRemoved->end())
-                creature->DespawnOrUnsummon();
+            itr++;
+            continue;
         }
+
+        CreatureSummonedData const* summonedData = sObjectMgr->GetCreatureSummonedData(creature->GetEntry());
+        if (!summonedData || !summonedData->DespawnOnQuestsRemoved)
+        {
+            itr++;
+            continue;
+        }
+
+        if (std::find(summonedData->DespawnOnQuestsRemoved->begin(), summonedData->DespawnOnQuestsRemoved->end(), questId) == summonedData->DespawnOnQuestsRemoved->end())
+        {
+            itr++;
+            continue;
+        }
+
+        creature->DespawnOrUnsummon();
+        itr = _personalSummonGUIDs.erase(itr);
     }
 }
 
@@ -17331,7 +17411,7 @@ void Player::SendQuestReward(Quest const* quest, Creature const* questGiver, uin
             if (Quest const* rewardQuest = GetNextQuest(questGiver, quest))
                 packet.UseQuestReward = CanTakeQuest(rewardQuest, false);
 
-        if (questGiver->IsQuestGiver())
+        if (questGiver->IsQuestGiver() && !quest->HasFlagEx(QUEST_FLAGS_EX_SUPPRESS_GOSSIP_COMPLETE))
             packet.LaunchQuest = !packet.UseQuestReward && (GetQuestDialogStatus(questGiver) & ~QuestGiverStatusFutureMask) != QuestGiverStatus::None;
     }
 
@@ -23170,6 +23250,10 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc 
         // not let cheating with start flight mounted
         RemoveAurasByType(SPELL_AURA_MOUNTED);
 
+        if (SpellShapeshiftFormEntry const* shapeshift = sSpellShapeshiftFormStore.LookupEntry(GetShapeshiftForm()))
+            if (shapeshift->GetFlags().HasFlag(SpellShapeshiftFormFlags::StanceCancelsAtFlightmaster))
+                RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
+
         if (GetDisplayId() != GetNativeDisplayId())
             RestoreDisplayId(true);
 
@@ -25854,10 +25938,12 @@ float Player::GetReputationPriceDiscount(Creature const* creature) const
 
 float Player::GetReputationPriceDiscount(FactionTemplateEntry const* factionTemplate) const
 {
-    if (!factionTemplate || !factionTemplate->Faction)
-        return 1.0f;
+    ReputationRank rank = REP_NEUTRAL;
+    if (sChrRacesStore.AssertEntry(GetRace())->GetFlags().HasFlag(ChrRacesFlag::ExaltedWithAllVendors))
+        rank = REP_EXALTED;
+    else if (factionTemplate && factionTemplate->Faction)
+        rank = GetReputationRank(factionTemplate->Faction);
 
-    ReputationRank rank = GetReputationRank(factionTemplate->Faction);
     if (rank <= REP_NEUTRAL)
         return 1.0f;
 
@@ -29691,7 +29777,7 @@ void Player::SetPetSlot(uint32 petNumber, PetSaveMode dstPetSlot)
         if (dstPet)
         {
             CreatureTemplate const* creatureInfo = sObjectMgr->GetCreatureTemplate(dstPet->CreatureId);
-            if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
+            if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), CanTameMechanicalPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
             {
                 sess->SendPetStableResult(StableResult::CantControlExotic);
                 return;
@@ -29717,7 +29803,7 @@ void Player::SetPetSlot(uint32 petNumber, PetSaveMode dstPetSlot)
         }
 
         CreatureTemplate const* creatureInfo = sObjectMgr->GetCreatureTemplate(srcPet->CreatureId);
-        if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
+        if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), CanTameMechanicalPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
         {
             sess->SendPetStableResult(StableResult::CantControlExotic);
             return;
