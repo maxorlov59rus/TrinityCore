@@ -1448,6 +1448,12 @@ void Aura::HandleAuraSpecificMods(AuraApplication const* aurApp, Unit* caster, b
 {
     Unit* target = aurApp->GetTarget();
     AuraRemoveMode removeMode = aurApp->GetRemoveMode();
+
+    // SPELL_AURA_OVERRIDE_ACTIONBAR_SPELLS: resend action bars so overridden spells show up without relog (issue 30648)
+    if (!onReapply && (HasEffectType(SPELL_AURA_OVERRIDE_ACTIONBAR_SPELLS) || HasEffectType(SPELL_AURA_OVERRIDE_ACTIONBAR_SPELLS_TRIGGERED)))
+        if (Player* player = target->ToPlayer())
+            player->SendActionButtons(1);
+
     // handle spell_area table
     SpellAreaForAreaMapBounds saBounds = sSpellMgr->GetSpellAreaForAuraMapBounds(GetId());
     if (saBounds.first != saBounds.second)
