@@ -119,6 +119,8 @@ struct MorchokBaseEventsAI : public BossAI
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
         }
+
+        me->DoMeleeAttackIfReady();
     }
 
     void ExecuteEvent(uint32 eventId) override
