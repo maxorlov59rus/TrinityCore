@@ -65,6 +65,7 @@ void AddSC_instance_dragon_soul();
 void AddSC_boss_morchok();
 void AddSC_dragon_soul_zonozz();
 void AddSC_boss_hagara();
+void AddSC_boss_yorsahj();
 // Ragefire Chasm
 void AddSC_boss_adarogg();
 void AddSC_boss_dark_shaman_koranthal();
@@ -216,6 +217,7 @@ void AddKalimdorScripts()
     AddSC_boss_morchok();
     AddSC_dragon_soul_zonozz();
     AddSC_boss_hagara();
+    AddSC_boss_yorsahj();
     // Ragefire Chasm
     AddSC_boss_adarogg();
     AddSC_boss_dark_shaman_koranthal();

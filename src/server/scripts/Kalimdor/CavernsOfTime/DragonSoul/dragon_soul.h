@@ -43,6 +43,7 @@ enum DSDataTypes
 enum DSCreatureIds
 {
     BOSS_MORCHOK = 55265,
+    BOSS_YORSAHJ = 55312,
     BOSS_KOHCROM = 57773
 };
 
