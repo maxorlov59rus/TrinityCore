@@ -38,6 +38,7 @@
 #define ARTIFACTS_ALL_WEAPONS_GENERAL_WEAPON_EQUIPPED_PASSIVE 197886
 #define SPELL_DH_DOUBLE_JUMP 196055
 #define DISPLAYID_HIDDEN_MOUNT 73200
+#define SPELL_LEECH 143924
 
 #define WARMODE_ENLISTED_SPELL_OUTSIDE 269083
 
@@ -514,6 +515,7 @@ class TC_GAME_API ProcEventInfo
         Unit* GetActionTarget() const { return _actionTarget; }
 
         ProcFlagsInit GetTypeMask() const { return _typeMask; }
+        ProcExtraFlags GetExtraProcFlags() const { return _extraProcFlags; }
         ProcFlagsSpellType GetSpellTypeMask() const { return _spellTypeMask; }
         ProcFlagsSpellPhase GetSpellPhaseMask() const { return _spellPhaseMask; }
         ProcFlagsHit GetHitMask() const { return _hitMask; }
@@ -530,6 +532,7 @@ class TC_GAME_API ProcEventInfo
         Unit* const _actor;
         Unit* const _actionTarget;
         ProcFlagsInit _typeMask;
+        ProcExtraFlags _extraProcFlags;
         ProcFlagsSpellType _spellTypeMask;
         ProcFlagsSpellPhase _spellPhaseMask;
         ProcFlagsHit _hitMask;
@@ -585,6 +588,7 @@ struct TC_GAME_API SpellNonMeleeDamage
     uint32 cleanDamage;
     bool   fullBlock;
     uint32 preHitHealth;
+    bool   critical;
 };
 
 struct SpellPeriodicAuraLogInfo
@@ -950,6 +954,7 @@ class TC_GAME_API Unit : public WorldObject
         static void Kill(Unit* attacker, Unit* victim, bool durabilityLoss = true, bool skipSettingDeathState = false);
         void KillSelf(bool durabilityLoss = true, bool skipSettingDeathState = false) { Unit::Kill(this, this, durabilityLoss, skipSettingDeathState); }
         static void DealHeal(HealInfo& healInfo);
+        int32 LeechLife(uint32 amount, SpellInfo const* spellInfo = nullptr);
 
         static void ProcSkillsAndAuras(Unit* actor, Unit* actionTarget, ProcFlagsInit const& typeMaskActor, ProcFlagsInit const& typeMaskActionTarget,
                                 ProcFlagsSpellType spellTypeMask, ProcFlagsSpellPhase spellPhaseMask, ProcFlagsHit hitMask, Spell* spell,
@@ -976,7 +981,7 @@ class TC_GAME_API Unit : public WorldObject
         void SetLastDamagedTargetGuid(ObjectGuid guid) { _lastDamagedTargetGuid = guid; }
         ObjectGuid GetLastDamagedTargetGuid() const { return _lastDamagedTargetGuid; }
 
-        void CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 damage, SpellInfo const* spellInfo, WeaponAttackType attackType = BASE_ATTACK, bool crit = false, bool blocked = false, Spell* spell = nullptr);
+        void CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, Spell* spell = nullptr);
         void DealSpellDamage(SpellNonMeleeDamage const* damageInfo, bool durabilityLoss);
 
         // player or player's pet resilience (-1%)
@@ -1152,6 +1157,7 @@ class TC_GAME_API Unit : public WorldObject
         void UpdateHeight(float newZ);
 
         void SendMoveKnockBack(Player* player, float speedXY, float speedZ, float vcos, float vsin);
+        void SendMoveAddImpulse(Player* player, float x, float y, float z);
         void KnockbackFrom(Position const& origin, float speedXY, float speedZ, float angle = M_PI, Movement::SpellEffectExtraData const* spellEffectExtraData = nullptr);
 
         void MonsterMoveWithSpeed(float x, float y, float z, float speed, bool generatePath = false, bool forceDestination = false);
@@ -1178,6 +1184,9 @@ class TC_GAME_API Unit : public WorldObject
         bool SetEnableFullSpeedTurning(bool enable);
         bool SetEnableFullSpeedPitching(bool enable);
         bool SetAlwaysAllowPitching(bool enable);
+        // Player mounts keep a vehicle only so passengers have seats. The vehicle
+        // record's locomotion flags must not stay on the player after dismount.
+        void ClearVehicleLocomotionFlags();
         bool SetCanTransitionBetweenSwimAndFly(bool enable);
         bool SetCanTurnWhileFalling(bool enable);
         bool SetCanDoubleJump(bool enable);
@@ -1482,6 +1491,7 @@ class TC_GAME_API Unit : public WorldObject
         // we can skip channeled or delayed checks using flags
         bool IsNonMeleeSpellCast(bool withDelayed, bool skipChanneled = false, bool skipAutorepeat = false, bool isAutoshoot = false,
             bool skipInstant = true, bool skipChanneledAllowingActions = false) const;
+        bool CanDefendWhileCasting() const;
 
         // set withDelayed to true to interrupt delayed spells too
         // delayed+channeled spells are always interrupted
