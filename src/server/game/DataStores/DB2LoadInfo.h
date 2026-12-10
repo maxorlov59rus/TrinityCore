@@ -5342,6 +5342,23 @@ struct SpellCooldownsLoadInfo
     static constexpr DB2LoadInfo Instance{ Fields, 7, &SpellCooldownsMeta::Instance, HOTFIX_SEL_SPELL_COOLDOWNS };
 };
 
+struct SpellDiminishLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[8] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Name" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Duration" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Multiplier" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Unknown1200" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ImmunityStacks" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "MaxStacks" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "IconFileDataID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 8, &SpellDiminishMeta::Instance, HOTFIX_SEL_SPELL_DIMINISH };
+};
+
 struct SpellDurationLoadInfo
 {
     static constexpr DB2FieldMeta Fields[4] =
@@ -7118,6 +7135,28 @@ struct WarbandSceneLoadInfo
     };
 
     static constexpr DB2LoadInfo Instance{ Fields, 17, &WarbandSceneMeta::Instance, HOTFIX_SEL_WARBAND_SCENE };
+};
+
+struct WarbandScenePlacementLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[13] =
+    {
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "PositionX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "PositionY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "PositionZ" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "WarbandSceneID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "SlotType" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Rotation" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Scale" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "Unknown1100_1" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "Unknown1100_2" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Unknown1200_1" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "SlotID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Unknown1200_2" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 13, &WarbandScenePlacementMeta::Instance, HOTFIX_SEL_WARBAND_SCENE_PLACEMENT };
 };
 
 struct WmoAreaTableLoadInfo

@@ -1742,6 +1742,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SendQuestUpdate(uint32 questId, bool updateInteractions = true, bool updateGameObjectQuestGiverStatus = false);
         QuestGiverStatus GetQuestDialogStatus(Object const* questGiver) const;
         void SkipQuests(std::span<uint32 const> questIds); // removes quest from log, flags rewarded, but does not give any rewards to player
+        void AddPersonalSummon(ObjectGuid guid);
+        void DespawnAllPersonalSummons();
         void DespawnPersonalSummonsForQuest(uint32 questId);
 
         void SetDailyQuestStatus(uint32 quest_id);
@@ -2111,6 +2113,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void UpdatePvP(bool state, bool override = false);
         void UpdateZone(uint32 newZone, uint32 newArea);
         void UpdateArea(uint32 newArea);
+        void UpdateCityRestFlag();
         void UpdateHostileAreaState(AreaTableEntry const* area);
         void UpdateZoneDependentAuras(uint32 zone_id);    // zones
         void UpdateAreaDependentAuras(uint32 area_id);    // subzones
@@ -2239,6 +2242,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void ApplyManaRegenBonus(int32 amount, bool apply);
         void ApplyHealthRegenBonus(int32 amount, bool apply);
         void UpdatePowerRegen(Powers power);
+        void UpdateLeech();
         float GetPowerRegen(Powers power) const;
 
         void SetPetSpellPower(uint32 spellPower) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::PetSpellPower), spellPower); }
@@ -2480,6 +2484,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SetCanTitanGrip(bool value, uint32 penaltySpellId = 0, int32 allowedItemClass = 0, int32 allowedItemSubClassMask = 0);
         void CheckTitanGripPenalty();
         bool CanTameExoticPets() const { return IsGameMaster() || HasAuraType(SPELL_AURA_ALLOW_TAME_PET_TYPE); }
+        bool CanTameMechanicalPets() const
+        {
+            return IsGameMaster() || GetRace() == RACE_GNOME || GetRace() == RACE_GOBLIN
+                || GetRace() == RACE_MECHAGNOME || HasSpell(205154); // Mecha-Bond Imprint Matrix
+        }
 
         void SetRegularAttackTime();
 
@@ -3405,6 +3414,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
         bool _usePvpItemLevels;
         ObjectGuid _areaSpiritHealerGUID;
+
+        GuidVector _personalSummonGUIDs;
 
         // Spell cast request handling
     public:

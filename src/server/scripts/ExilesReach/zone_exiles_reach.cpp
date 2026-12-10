@@ -22,6 +22,7 @@
 #include "CombatAI.h"
 #include "Containers.h"
 #include "Conversation.h"
+#include "ConversationAI.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "MapUtils.h"
@@ -38,6 +39,10 @@
 #include "TemporarySummon.h"
 #include "VehicleDefines.h"
 #include "WorldStateMgr.h"
+#include <vector>
+#include <algorithm>
+#include <G3D/Vector3.h>
+#include "MoveSplineInit.h"
 
 template<class privateAI, class publicAI>
 CreatureAI* GetPrivatePublicPairAISelector(Creature* creature)
@@ -150,27 +155,42 @@ public:
 
 enum WarmingUpCaptainData
 {
-    NPC_WARLORD_BREKA_GRIMAXE2      = 166824,
-    NPC_WARLORD_BREKA_GRIMAXE3      = 166827,
-    NPC_CAPTAIN_GARRICK             = 156280,
+    NPC_WARLORD_BREKA_GRIMAXE2          = 166824,
+    NPC_WARLORD_BREKA_GRIMAXE3          = 166827,
+    NPC_CAPTAIN_GARRICK                 = 156280,
+    NPC_KALECGOS                        = 248565,
+    NPC_WRATHION                        = 248563,
 
-    PATH_GARRICK_TO_COLE            = 10501450,
-    PATH_GARRICK_TO_UPPER_DECK      = 10501451,
-    PATH_GRIMAXE_TO_THROG           = 10501900,
-    PATH_GRIMAXE_TO_UPPER_DECK      = 10501901,
+    PATH_GARRICK_TO_COLE                = 10501450,
+    PATH_GARRICK_TO_UPPER_DECK          = 10501451,
+    PATH_GRIMAXE_TO_THROG               = 10501900,
+    PATH_GRIMAXE_TO_UPPER_DECK          = 10501901,
+    PATH_KALECGOS_FLY_FORWARD_HORDE     = 100000000,
+    PATH_WRATHION_FLY_FORWARD_HORDE     = 100000001,
+    PATH_KALECGOS_FLY_FORWARD_ALLIANCE  = 100000002,
+    PATH_WRATHION_FLY_FORWARD_ALLIANCE  = 100000003,
 
-    EVENT_SHIP_CAPTAIN1_SCRIPT1     = 1,
+    EVENT_SHIP_CAPTAIN1_SCRIPT1         = 1,
     EVENT_SHIP_CAPTAIN1_SCRIPT2,
     EVENT_SHIP_CAPTAIN1_SCRIPT3,
+    EVENT_MOVE_FORWARD,
 
-    SAY_SPAR                        = 0,
+    CONVERSATION_SPAR_HORDE             = 30361,
+    ACTOR_0_HORDE                       = 109403,
+    ACTOR_1_HORDE                       = 64220,
+    TRALL_LINE                          = 83721,
+
+    CONVERSATION_SPAR_ALLIANCE          = 30343,
+    ACTOR_0_ALLIANCE                    = 109370,
+    ACTOR_1_ALLIANCE                    = 64220,
+    JAINA_LINE                          = 83683,
 };
 
-// 156280 - Captain Garrick
-// 166824 - Warlord Breka Grimaxe
+// 156280 - Lady Jaina Proudmoore
+// 166824 - Thrall
 struct npc_ship_captain_warming_up_private : public ScriptedAI
 {
-    npc_ship_captain_warming_up_private(Creature* creature) : ScriptedAI(creature), _pathToSparringPartner(0), _pathToUpperDeck(0) { }
+    npc_ship_captain_warming_up_private(Creature* creature) : ScriptedAI(creature), _pathToSparringPartner(0), _pathToUpperDeck(0), _conversation(0), _actor0(0), _actor1(0){ }
 
     void InitializeAI() override
     {
@@ -183,13 +203,18 @@ struct npc_ship_captain_warming_up_private : public ScriptedAI
         {
             _pathToSparringPartner = PATH_GARRICK_TO_COLE;
             _pathToUpperDeck = PATH_GARRICK_TO_UPPER_DECK;
+            _conversation = CONVERSATION_SPAR_ALLIANCE;
+            _actor0 = ACTOR_0_ALLIANCE;
+            _actor1 = ACTOR_1_ALLIANCE;
         }
         else if (me->GetEntry() == NPC_WARLORD_BREKA_GRIMAXE2)
         {
             _pathToSparringPartner = PATH_GRIMAXE_TO_THROG;
             _pathToUpperDeck = PATH_GRIMAXE_TO_UPPER_DECK;
+            _conversation = CONVERSATION_SPAR_HORDE;
+            _actor0 = ACTOR_0_HORDE;
+            _actor1 = ACTOR_1_HORDE;
         }
-
         _events.ScheduleEvent(EVENT_SHIP_CAPTAIN1_SCRIPT1, 1s);
     }
 
@@ -210,7 +235,12 @@ struct npc_ship_captain_warming_up_private : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_SHIP_CAPTAIN1_SCRIPT1:
-                    Talk(SAY_SPAR);
+                    if (Unit* owner = me->GetDemonCreator())
+                    {
+                        Conversation* conversation = Conversation::CreateConversation(_conversation, owner, *owner, owner->GetGUID(), nullptr, false);
+                        conversation->AddActor(_actor0, 0, me->GetGUID());
+                        conversation->Start();
+                    }
                     me->GetMotionMaster()->MovePath(_pathToSparringPartner, false);
                     break;
                 case EVENT_SHIP_CAPTAIN1_SCRIPT2:
@@ -229,6 +259,97 @@ private:
     EventMap _events;
     uint32 _pathToSparringPartner;
     uint32 _pathToUpperDeck;
+    uint32 _conversation;
+    uint32 _actor0;
+    uint32 _actor1;
+};
+
+// 30361, 30343 - Conversation
+class conversation_spar_ship : public ConversationAI
+{
+public:
+    conversation_spar_ship(Conversation* conversation) : ConversationAI(conversation) {}
+
+    void OnCreate(Unit* creator) override
+    {
+        Creature* kalecgos = creator->FindNearestCreatureWithOptions(100.0f, { .CreatureId = NPC_KALECGOS, .IgnorePhases = true });
+        Creature* wrathion = creator->FindNearestCreatureWithOptions(100.0f, { .CreatureId = NPC_WRATHION, .IgnorePhases = true });
+
+        if (!kalecgos || !wrathion)
+            return;
+
+        TempSummon* kalecgosClone = kalecgos->SummonPersonalClone(kalecgos->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, creator->ToPlayer());
+        TempSummon* wrathionClone = wrathion->SummonPersonalClone(wrathion->GetPosition(), TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, creator->ToPlayer());
+
+        if (!kalecgosClone || !wrathionClone)
+            return;
+
+        kalecgosClone->SetAIAnimKitId(kalecgos->GetAIAnimKitId());
+        wrathionClone->SetAIAnimKitId(wrathion->GetAIAnimKitId());
+
+        _kalecgosCloneGUID = kalecgosClone->GetGUID();
+        _wrathionCloneGUID = wrathionClone->GetGUID();
+    };
+
+    void OnStart() override
+    {
+        LocaleConstant privateOwnerLocale = conversation->GetPrivateObjectOwnerLocale();
+
+        Player* privateObjectOwner = ObjectAccessor::GetPlayer(*conversation, conversation->GetPrivateObjectOwner());
+        if (!privateObjectOwner)
+            return;
+
+        if (privateObjectOwner->GetTeamId() == TEAM_ALLIANCE)
+        {
+            _events.ScheduleEvent(EVENT_MOVE_FORWARD, conversation->GetLineEndTime(privateOwnerLocale, JAINA_LINE));
+        }
+        else if (privateObjectOwner->GetTeamId() == TEAM_HORDE)
+        {
+            _events.ScheduleEvent(EVENT_MOVE_FORWARD, conversation->GetLineEndTime(privateOwnerLocale, TRALL_LINE));
+        }
+    }
+
+    void OnUpdate(uint32 diff) override
+    {
+        _events.Update(diff);
+
+        switch (_events.ExecuteEvent())
+        {
+        case EVENT_MOVE_FORWARD:
+        {
+            Player* player = ObjectAccessor::GetPlayer(*conversation, conversation->GetPrivateObjectOwner());
+            if (!player)
+                return;
+
+            Creature* kalecgosClone = ObjectAccessor::GetCreature(*player, _kalecgosCloneGUID);
+            Creature* wrathionClone = ObjectAccessor::GetCreature(*player, _wrathionCloneGUID);
+
+            kalecgosClone->SetSpeed(MOVE_RUN, 30.0f);
+            wrathionClone->SetSpeed(MOVE_RUN, 30.0f);
+
+            if (player->GetTeamId() == TEAM_ALLIANCE)
+            {
+                kalecgosClone->GetMotionMaster()->MovePath(PATH_KALECGOS_FLY_FORWARD_ALLIANCE, false);
+                wrathionClone->GetMotionMaster()->MovePath(PATH_WRATHION_FLY_FORWARD_ALLIANCE, false);
+            }
+            else if (player->GetTeamId() == TEAM_HORDE)
+            {
+                kalecgosClone->GetMotionMaster()->MovePath(PATH_KALECGOS_FLY_FORWARD_HORDE, false);
+                wrathionClone->GetMotionMaster()->MovePath(PATH_WRATHION_FLY_FORWARD_HORDE, false);
+            }
+
+            kalecgosClone->DespawnOrUnsummon(14s);
+            wrathionClone->DespawnOrUnsummon(14s);
+            break;
+        }
+        default:
+            break;
+        }
+    }
+private:
+    ObjectGuid _kalecgosCloneGUID;
+    ObjectGuid _wrathionCloneGUID;
+    EventMap _events;
 };
 
 enum StandYourGroundData
@@ -1011,6 +1132,11 @@ public:
     }
 
     void OnSceneComplete(Player* player, uint32 /*sceneInstanceID*/, SceneTemplate const* /*sceneTemplate*/) override
+    {
+        player->CastSpell(player, player->GetTeam() == ALLIANCE ? SPELL_CRASHED_LANDED_ALLIANCE : SPELL_CRASHED_LANDED_HORDE, true);
+    }
+
+    void OnSceneCancel(Player* player, uint32 /*sceneInstanceID*/, SceneTemplate const* /*sceneTemplate*/) override
     {
         player->CastSpell(player, player->GetTeam() == ALLIANCE ? SPELL_CRASHED_LANDED_ALLIANCE : SPELL_CRASHED_LANDED_HORDE, true);
     }
@@ -4377,12 +4503,60 @@ private:
 enum BriarpatchPrisonerData
 {
     EVENT_RUN_TO_PLAINS = 1,
+    EVENT_LINDIE_FINAL_SPLINE,
 
     SAY_GET_OUT_OF_HERE = 0
 };
 
 static constexpr Position BriarpatchPrisonerJumpToPosition = { 19.5174f, -2513.75f, 74.0545f };
 static constexpr Position PrisonerBriarpatchDespawnPosition = { 51.005207f, -2485.644f, 78.15223f };
+
+// Alliance capture 94, build 71263: p35301 then p35335. The second spline
+// supersedes the first after 1213 ms; they are never concatenated or serialized.
+// Capture 88 has the same corridor with different retarget timing (2026 ms).
+// These are one observed playback reference, not a universal Retail timer.
+std::vector<G3D::Vector3> const LindieDepartureInitialPath = {
+    { 19.517400742f, -2513.750000000f, 74.054496765f },
+    { 19.731791496f, -2513.551269531f, 73.934848785f },
+    { 21.731791496f, -2510.051269531f, 73.934848785f },
+    { 22.481791496f, -2508.301269531f, 74.184848785f },
+    { 22.981791496f, -2507.301269531f, 74.434848785f },
+    { 23.481791496f, -2506.551269531f, 74.934848785f },
+    { 23.731791496f, -2506.051269531f, 75.184848785f },
+    { 25.481791496f, -2505.051269531f, 75.684848785f },
+    { 33.446182251f, -2499.352539062f, 75.315200806f },
+};
+std::vector<G3D::Vector3> const LindieDepartureFinalPath = {
+    { 23.515750885f, -2506.209716797f, 74.865402222f },
+    { 25.510478973f, -2504.676879883f, 75.963996887f },
+    { 33.760478973f, -2499.176879883f, 75.713996887f },
+    { 34.510478973f, -2498.426879883f, 75.963996887f },
+    { 36.010478973f, -2497.176879883f, 76.213996887f },
+    { 37.510478973f, -2495.926879883f, 76.463996887f },
+    { 38.260478973f, -2495.676879883f, 76.463996887f },
+    { 39.760478973f, -2494.426879883f, 76.713996887f },
+    { 42.010478973f, -2492.676879883f, 76.963996887f },
+    { 45.260478973f, -2490.176879883f, 77.213996887f },
+    { 47.760478973f, -2488.176879883f, 77.463996887f },
+    { 49.260478973f, -2486.926879883f, 77.713996887f },
+    { 50.010478973f, -2486.426879883f, 78.213996887f },
+    { 51.005207062f, -2485.644042969f, 78.062591553f },
+};
+
+int32 LaunchLindieDeparturePath(Creature* actor, std::vector<G3D::Vector3> const& path,
+    Milliseconds duration, bool fade)
+{
+    float length = 0.0f;
+    for (std::size_t i = 1; i < path.size(); ++i)
+        length += (path[i] - path[i - 1]).length();
+    Movement::MoveSplineInit movement(actor);
+    movement.MovebyPath(path);
+    movement.SetWalk(false);
+    movement.SetVelocity(length / std::max(0.001f, float(duration.count()) / 1000.0f));
+    if (fade)
+        movement.SetFadeObject(1s);
+    return movement.Launch();
+}
 
 // 167008 - Cork Fizzlepop
 // 154301 - Lindie Springstock
@@ -4406,7 +4580,8 @@ struct npc_briarpatch_prisoner : public ScriptedAI
             me->SetControlled(false, UNIT_STATE_ROOT);
             me->GetMotionMaster()->MoveJump(EVENT_JUMP, BriarpatchPrisonerJumpToPosition, 8.0f);
             Talk(SAY_GET_OUT_OF_HERE);
-            _events.ScheduleEvent(EVENT_RUN_TO_PLAINS, 4s);
+            // Use capture 94's 4258 ms jump-to-run interval only for observed Lindie.
+            _events.ScheduleEvent(EVENT_RUN_TO_PLAINS, me->GetEntry() == NPC_LINDIE_SPRINGSTOCK ? 4258ms : 4000ms);
         }
     }
 
@@ -4419,9 +4594,24 @@ struct npc_briarpatch_prisoner : public ScriptedAI
             switch (eventId)
             {
                 case EVENT_RUN_TO_PLAINS:
-                    me->GetMotionMaster()->MovePoint(0, PrisonerBriarpatchDespawnPosition);
-                    me->DespawnOrUnsummon(5s);
+                    if (me->GetEntry() == NPC_LINDIE_SPRINGSTOCK)
+                    {
+                        LaunchLindieDeparturePath(me, LindieDepartureInitialPath, 2702ms, false);
+                        _events.ScheduleEvent(EVENT_LINDIE_FINAL_SPLINE, 1213ms);
+                    }
+                    else
+                    {
+                        me->GetMotionMaster()->MovePoint(0, PrisonerBriarpatchDespawnPosition);
+                        me->DespawnOrUnsummon(5s);
+                    }
                     break;
+                case EVENT_LINDIE_FINAL_SPLINE:
+                {
+                    int32 duration = LaunchLindieDeparturePath(me, LindieDepartureFinalPath, 4333ms, true);
+                    // Retain the whole final spline, including its last-second fade.
+                    me->DespawnOrUnsummon(Milliseconds(std::max(duration, 1)) + 1s);
+                    break;
+                }
                 default:
                     break;
             }
@@ -6913,6 +7103,7 @@ void AddSC_zone_exiles_reach()
     new FactoryCreatureScript<CreatureAI, &CaptainGarrickAISelector>("npc_captain_garrick");
     RegisterPrivatePublicCreatureAIPair("npc_warlord_grimaxe_lower_ship", npc_ship_captain_warming_up_private, NullCreatureAI);
     RegisterPrivatePublicCreatureAIPair("npc_warlord_grimaxe_upper_ship", npc_ship_captain_brace_for_impact_private, NullCreatureAI);
+    RegisterConversationAI(conversation_spar_ship);
     RegisterPrivatePublicCreatureAIPair("npc_cole_ship", npc_first_mate_brace_for_impact_private, npc_first_mate_stand_your_ground);
     RegisterPrivatePublicCreatureAIPair("npc_throg_ship", npc_first_mate_brace_for_impact_private, npc_first_mate_stand_your_ground);
     RegisterPrivatePublicCreatureAIPair("npc_crew_ship", npc_crew_ship_private, NullCreatureAI);
