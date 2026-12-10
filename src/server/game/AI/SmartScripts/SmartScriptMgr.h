@@ -615,7 +615,8 @@ enum SMART_ACTION
     SMART_ACTION_EXIT_VEHICLE                       = 157,
     SMART_ACTION_RESUME_MOVEMENT                    = 158,    // MovementSlot (default = 0, active = 1, controlled = 2), ResumeTime (ms)
     SMART_ACTION_FALL                               = 159,    // pointId
-    SMART_ACTION_END                                = 160
+    SMART_ACTION_OPEN_PLAYER_CHOICE                 = 160,    // playerChoiceId
+    SMART_ACTION_END                                = 161
 };
 
 enum class SmartActionSummonCreatureFlags
@@ -777,6 +778,11 @@ struct SmartAction
         {
             uint32 phases[SMART_ACTION_PARAM_COUNT];
         } randomPhase;
+
+        struct
+        {
+            uint32 playerChoiceId;
+        } playerChoice;
 
         struct
         {

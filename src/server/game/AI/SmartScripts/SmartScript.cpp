@@ -1989,6 +1989,17 @@ void SmartScript::ProcessAction(SmartScriptHolder& e, Unit* unit, uint32 var0, u
             }
             break;
         }
+        case SMART_ACTION_OPEN_PLAYER_CHOICE:
+        {
+            WorldObject* baseObject = GetBaseObject();
+            if (!baseObject)
+                break;
+
+            for (WorldObject* target : targets)
+                if (Player* player = target->ToPlayer())
+                    player->SendPlayerChoice(baseObject->GetGUID(), int32(e.action.playerChoice.playerChoiceId));
+            break;
+        }
         case SMART_ACTION_SEND_GOSSIP_MENU:
         {
             if (!GetBaseObject() || !IsSmart())
