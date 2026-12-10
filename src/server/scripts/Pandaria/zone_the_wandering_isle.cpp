@@ -51,6 +51,7 @@ namespace Spells
     static constexpr uint32 CurseOfTheCrocodile = 102942;
     static constexpr uint32 RideVehiclePole = 102717;
     static constexpr uint32 TrainingBellPoleExitExclusion = 133381;
+    static constexpr uint32 SummonChild1 = 116190;
 
     // Only the Worthy Shall Pass
     static constexpr uint32 FireCrashCover = 108149;
@@ -60,14 +61,37 @@ namespace Spells
     static constexpr uint32 FlyingShadowKickJump = 108943;
     static constexpr uint32 FeetOfFury = 108958;
     static constexpr uint32 FeetOfFuryDamage = 108957;
+
+    // The Challenger's Flames
+    static constexpr uint32 SeeQuestInvis19 = 108694;
+    static constexpr uint32 SeeQuestInvis16 = 105160;
+    static constexpr uint32 SeeQuestInvis17 = 105161;
+    static constexpr uint32 SeeQuestInvis18 = 105162;
 }
 
 namespace Quests
 {
     static constexpr uint32 OnlyTheWorthyShallPass = 29421;
+    static constexpr uint32 TheSingingPools = 29521;
     static constexpr uint32 TheSourceOfLivelihood = 29680;
     static constexpr uint32 TheSpiritAndBodyOfShenzinsu = 29775;
     static constexpr uint32 NewAllies = 29800;
+}
+
+namespace QuestObjectives
+{
+    // The Challenger's Flames
+    static constexpr uint32 ChallengerTorchLit = 255751;
+    static constexpr uint32 RedBrazierLit      = 255752;
+    static constexpr uint32 BlueBrazierLit     = 255753;
+    static constexpr uint32 VioletBrazierLit   = 255754;
+};
+
+namespace Positions
+{
+    // Singing Pools
+    static constexpr Position CaiSpawnPos = { 934.0156f, 3513.154f, 188.1347f, 0.0f };
+    static constexpr Position DengSpawnPos = { 949.37f, 3510.0f, 187.7983f, 0.0f };
 }
 
 namespace Creatures
@@ -88,6 +112,15 @@ namespace Creatures
 namespace Talks
 {
     static constexpr uint32 LiFeiDefeat = 0;
+
+    // Singing Pools
+    static constexpr uint32 DengTalk0 = 0;
+    static constexpr uint32 DengTalk1 = 1;
+    static constexpr uint32 DengTalk2 = 2;
+    static constexpr uint32 CaiTalk0 = 0;
+    static constexpr uint32 CaiTalk1 = 1;
+    static constexpr uint32 CaiTalk2 = 2;
+    static constexpr uint32 CaiTalk3 = 3;
 }
 
 namespace Paths
@@ -1528,6 +1561,274 @@ class spell_flying_shadow_kick : public SpellScript
     }
 };
 
+// 7784
+class at_the_singing_pools_children_summon : public AreaTriggerScript
+{
+public:
+    at_the_singing_pools_children_summon() : AreaTriggerScript("at_the_singing_pools_children_summon") {}
+
+    bool OnTrigger(Player* player, AreaTriggerEntry const* /*areaTrigger*/) override
+    {
+        if (!player)
+            return false;
+
+        if (player->GetQuestStatus(Quests::TheSingingPools) == QUEST_STATUS_COMPLETE)
+            player->CastSpell(player, Spells::SummonChild1);
+
+        return true;
+    }
+};
+
+// 116190 - Summon Child 1
+class spell_summon_child_1 : public SpellScript
+{
+    void SetDest(SpellDestination& dest) const
+    {
+        dest.Relocate(Positions::CaiSpawnPos);
+    }
+
+    void Register() override
+    {
+        OnDestinationTargetSelect += SpellDestinationTargetSelectFn(spell_summon_child_1::SetDest, EFFECT_0, TARGET_DEST_NEARBY_ENTRY);
+    }
+};
+
+// 116191 - Summon Child 2
+class spell_summon_child_2 : public SpellScript
+{
+    void SetDest(SpellDestination& dest) const
+    {
+        dest.Relocate(Positions::DengSpawnPos);
+    }
+
+    void Register() override
+    {
+        OnDestinationTargetSelect += SpellDestinationTargetSelectFn(spell_summon_child_2::SetDest, EFFECT_0, TARGET_DEST_NEARBY_ENTRY);
+    }
+};
+
+// 60250 - Cai
+struct npc_cai : public ScriptedAI
+{
+    npc_cai(Creature* creature) : ScriptedAI(creature) {}
+
+    void IsSummonedBy(WorldObject* summoner) override
+    {
+        Player* player = summoner->ToPlayer();
+        if (!player)
+            return;
+
+        me->GetMotionMaster()->MoveFollow(player, 2.0f, M_PI / 4);
+
+        _scheduler.Schedule(7s, [this](TaskContext /*task*/)
+        {
+            me->AI()->Talk(Talks::CaiTalk0);
+        });
+        _scheduler.Schedule(21s, [this](TaskContext /*task*/)
+        {
+            me->AI()->Talk(Talks::CaiTalk1);
+        });
+        _scheduler.Schedule(37s, [this](TaskContext /*task*/)
+        {
+            me->AI()->Talk(Talks::CaiTalk2);
+        });
+        _scheduler.Schedule(45s, [this](TaskContext /*task*/)
+        {
+            TempSummon* summon = me->ToTempSummon();
+            if (!summon)
+                return;
+
+            Unit* summoner = summon->GetSummonerUnit();
+            if (!summoner)
+                return;
+
+            me->AI()->Talk(Talks::CaiTalk3);
+            me->GetMotionMaster()->MoveFleeing(summoner);
+            me->DespawnOrUnsummon(3s);
+        });
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+};
+
+// 60249 - Deng
+struct npc_deng : public ScriptedAI
+{
+    npc_deng(Creature* creature) : ScriptedAI(creature) {}
+
+    void IsSummonedBy(WorldObject* summoner) override
+    {
+        Player* player = summoner->ToPlayer();
+        if (!player)
+            return;
+
+        me->GetMotionMaster()->MoveFollow(player, 2.0f, M_PI / 2);
+
+        _scheduler.Schedule(14s, [this](TaskContext /*task*/)
+        {
+            me->AI()->Talk(Talks::DengTalk0);
+        });
+        _scheduler.Schedule(29s, [this](TaskContext /*task*/)
+        {
+            me->AI()->Talk(Talks::DengTalk1);
+        });
+        _scheduler.Schedule(45s, [this](TaskContext /*task*/)
+        {
+            TempSummon* summon = me->ToTempSummon();
+            if (!summon)
+                return;
+
+            Unit* summoner = summon->GetSummonerUnit();
+            if (!summoner)
+                return;
+
+            me->AI()->Talk(Talks::DengTalk2);
+            me->GetMotionMaster()->MoveFleeing(summoner);
+            me->DespawnOrUnsummon(3s);
+        });
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+};
+
+// Quest 29664 - The Challenger's Fires
+struct quest_the_challengers_fires : public QuestScript
+{
+public:
+    quest_the_challengers_fires() : QuestScript("quest_the_challengers_fires") { }
+
+    void OnQuestObjectiveChange(Player* player, Quest const* /*quest*/, QuestObjective const& objective, int32 /*oldAmount*/, int32 /*newAmount*/) override
+    {
+        if (objective.ID == QuestObjectives::ChallengerTorchLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis19);
+        else if (objective.ID == QuestObjectives::RedBrazierLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis16);
+        else if (objective.ID == QuestObjectives::BlueBrazierLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis17);
+        else if (objective.ID == QuestObjectives::VioletBrazierLit)
+            player->RemoveAurasDueToSpell(Spells::SeeQuestInvis18);
+    }
+};
+
+namespace Quest_29422
+{
+    namespace Spells
+    {
+        static constexpr uint32 spell_fan_the_flames_throw_wood = 109090;
+        static constexpr uint32 spell_fan_the_flames_blow_air = 109095;
+        static constexpr uint32 spell_fan_the_flames_blow_air_big = 109105;
+        static constexpr uint32 spell_fan_the_flames_blow_air_bigger = 109109;
+    }
+
+    static constexpr uint32 npc_huo = 57779;
+
+     // 29422
+ class quest_29422_huo_the_spirit_of_fire : public QuestScript
+ {
+ public:
+     quest_29422_huo_the_spirit_of_fire() : QuestScript("quest_29422_huo_the_spirit_of_fire") {}
+
+     void OnQuestStatusChange(Player* player, Quest const* /*quest*/, QuestStatus /*oldStatus*/, QuestStatus newStatus) override
+     {
+         switch (newStatus)
+         {
+         case QUEST_STATUS_NONE:
+         case QUEST_STATUS_INCOMPLETE:
+         case QUEST_STATUS_COMPLETE:
+             PhasingHandler::OnConditionChange(player);
+             break;
+         default:
+             break;
+         }
+     }
+ };
+
+     // 102522
+ class spell_fan_the_flames : public AuraScript
+ {
+     bool Validate(SpellInfo const* /*spellInfo*/) override
+     {
+         return ValidateSpellInfo({ Spells::spell_fan_the_flames_throw_wood, Spells::spell_fan_the_flames_blow_air,
+             Spells::spell_fan_the_flames_blow_air_big, Spells::spell_fan_the_flames_blow_air_bigger });
+     }
+
+     uint32 tick = 0;
+
+     void HandlePeriodic(AuraEffect const* /*aurEff*/)
+     {
+         if (!GetCaster())
+            return;
+
+         tick++;
+
+         if (Unit* target = GetTarget()->FindNearestCreature(npc_huo, GetSpellInfo()->GetMaxRange(), true))
+         {
+             switch (tick)
+             {
+             case 1: case 4: case 6:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_throw_wood);
+                 break;
+
+             case 8: case 10: case 13: case 15:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_blow_air);
+                 break;
+
+             case 12: case 14:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_blow_air_big);
+                 break;
+
+             case 16:
+                 GetCaster()->CastSpell(target, Spells::spell_fan_the_flames_blow_air_bigger);
+                 break;
+
+             default:
+                 break;
+            }
+         }
+     }
+
+     void Register() override
+     {
+         OnEffectPeriodic += AuraEffectPeriodicFn(spell_fan_the_flames::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+     }
+ };
+
+    // 109090, 109095, 109105, 109109
+    class spell_fan_the_flames_throw_wood_and_all_blow_air : public SpellScript
+    {
+        void SelectTarget(WorldObject*& target)
+        {
+            Player* caster = GetCaster()->ToPlayer();
+            if (!caster)
+                return;
+
+            Creature* huo = caster->FindNearestCreatureWithOptions(10.0f, { .StringId = "Huo_Pre_Ignition" });
+
+            if (!huo)
+                return;
+
+            target = huo;
+        }
+
+        void Register() override
+        {
+            OnObjectTargetSelect += SpellObjectTargetSelectFn(spell_fan_the_flames_throw_wood_and_all_blow_air::SelectTarget, EFFECT_0, TARGET_UNIT_NEARBY_ENTRY);
+        }
+    };
+};
+
 struct CartData
 {
     uint32 Entry = 0;
@@ -1640,6 +1941,622 @@ private:
 };
 }
 
+namespace Scripts::WanderingIsle::Quest_29662
+{
+    namespace Spells
+    {
+        static constexpr uint32 spell_curse_of_the_frog = 102938;
+        static constexpr uint32 spell_razor_beak = 109088;
+
+        static constexpr uint32 spell_jojo_headbash_reeds_cast = 129272;
+        static constexpr uint32 spell_jojo_headbash_stack_of_reeds_impact = 108798;
+    }
+
+    namespace Events
+    {
+        static constexpr uint32 event_check_players = 1;
+        static constexpr uint32 event_cast_razor_beak = 2;
+    }
+
+    namespace Talks
+    {
+        static constexpr uint32 Jojo_Talk_0 = 0;
+        static constexpr uint32 Jojo_Talk_1 = 1;
+    }
+
+    namespace Positions
+    {
+        static constexpr Position JojoSpawnPoint = { 1039.49f, 3283.11f, 129.523f, 1.81514f };
+        static constexpr Position StackOfReedsSpawnPoint = { 1038.5538330078125f, 3286.385498046875f, 128.25982666015625f, 4.921828269958496093f };
+
+        static constexpr Position JojoMovePoint = { 1039.19f, 3284.26f, 129.3971f, 0.0f };
+    }
+
+    static constexpr uint16 Jojo_AiAnimKitID = 2935;
+    static constexpr uint32 npc_Stack_of_Reeds = 57636;
+    static constexpr uint32 path_jojo = 5763800;
+
+    // 55015 aggro on frog pool
+    struct npc_whitefeather_crane : public ScriptedAI
+    {
+        npc_whitefeather_crane(Creature* creature) : ScriptedAI(creature) {}
+
+        void Reset() override
+        {
+            _events.Reset();
+            _events.RescheduleEvent(Events::event_check_players, 1s);
+        }
+
+        void EnterCombat()
+        {
+            _events.CancelEvent(Events::event_check_players);
+            _events.RescheduleEvent(Events::event_cast_razor_beak, 8s);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            _events.Update(diff);
+
+            if (!UpdateVictim())
+            {
+                if (_events.ExecuteEvent() == Events::event_check_players)
+                {
+                    if (Player* player = me->SelectNearestPlayer(10.0f))
+                    {
+                        if (player->IsAlive() && !player->IsGameMaster() && player->HasAura(Spells::spell_curse_of_the_frog))
+                        {
+                            AttackStart(player);
+                            EnterCombat();
+                            return;
+                        }
+                    }
+                    _events.RescheduleEvent(Events::event_check_players, 1s);
+                }
+                return;
+            }
+
+            if (Unit* victim = me->GetVictim())
+            {
+                if (!victim->HasAura(Spells::spell_curse_of_the_frog))
+                {
+                    if (me->IsInCombat())
+                    {
+                        EnterEvadeMode();
+                        _events.RescheduleEvent(Events::event_check_players, 1s);
+                    }
+                    return;
+                }
+            }
+
+            while (uint32 eventId = _events.ExecuteEvent())
+            {
+                switch (eventId)
+                {
+                case Events::event_cast_razor_beak:
+                    if (Unit* target = me->GetVictim())
+                    {
+                        DoCast(target, Spells::spell_razor_beak);
+                    }
+                    _events.RescheduleEvent(Events::event_cast_razor_beak, 8s);
+                    break;
+                }
+            }
+
+            me->DoMeleeAttackIfReady();
+        }
+        private:
+            EventMap _events;
+    };
+
+    // 108786
+    class spell_summon_stack_of_reeds : public SpellScript
+    {
+
+        void SetDest(SpellDestination& dest) const
+        {
+            dest.Relocate(Positions::StackOfReedsSpawnPoint);
+        }
+
+        void Register() override
+        {
+            OnDestinationTargetSelect += SpellDestinationTargetSelectFn(spell_summon_stack_of_reeds::SetDest, EFFECT_0, TARGET_DEST_NEARBY_ENTRY);
+        }
+    };
+
+    // 108808
+    class spell_summon_jojo_ironbrow : public SpellScript
+    {
+
+        void SetDest(SpellDestination& dest) const
+        {
+            dest.Relocate(Positions::JojoSpawnPoint);
+        }
+
+        void Register() override
+        {
+            OnDestinationTargetSelect += SpellDestinationTargetSelectFn(spell_summon_jojo_ironbrow::SetDest, EFFECT_0, TARGET_DEST_NEARBY_ENTRY);
+        }
+    };
+
+    // 108798 spell_jojo_headbash_stack_of_reeds_impact
+    class spell_jojo_headbash_filter : public SpellScript
+    {
+        void FilterTargets(std::list<WorldObject*>& targets)
+        {
+            targets.remove_if([](WorldObject* target)
+                {
+                    if (target->GetEntry() != npc_Stack_of_Reeds)
+                    {
+                        return true;
+                    }
+                    return false;
+                });
+        }
+
+        void Register() override
+        {
+            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_jojo_headbash_filter::FilterTargets, EFFECT_0, TARGET_UNIT_DEST_AREA_ENTRY);
+        }
+    };
+
+    // 57638
+    struct npc_jojo_ironbrow_summon : public ScriptedAI
+    {
+        npc_jojo_ironbrow_summon(Creature* creature) : ScriptedAI(creature) {}
+
+        void IsSummonedBy(WorldObject* summoner) override
+        {
+            if (Player* player = summoner->ToPlayer())
+            {
+                _playerGuid = player->GetGUID();
+
+                me->SetAIAnimKitId(Jojo_AiAnimKitID);
+
+                _scheduler.Schedule(1s, [this , player](TaskContext /*task*/)
+                    {
+                        me->AI()->Talk(Talks::Jojo_Talk_0, player);
+                    });
+                _scheduler.Schedule(3s, [this](TaskContext /*task*/)
+                    {
+                        me->SetAIAnimKitId(0);
+                    });
+                _scheduler.Schedule(4s, [this](TaskContext /*task*/)
+                    {
+                        me->GetMotionMaster()->MovePoint(1, Positions::JojoMovePoint);
+                    });
+                _scheduler.Schedule(6200ms, [this](TaskContext /*task*/)
+                    {
+                        me->CastSpell(me, Spells::spell_jojo_headbash_reeds_cast);
+                    });
+                _scheduler.Schedule(8700ms, [this, player](TaskContext /*task*/)
+                    {
+                        me->RemoveAurasDueToSpell(Spells::spell_jojo_headbash_stack_of_reeds_impact);
+                        me->AI()->Talk(Talks::Jojo_Talk_1, player);
+                    });
+                _scheduler.Schedule(14700ms, [this](TaskContext /*task*/)
+                    {
+                        me->GetMotionMaster()->MovePath(path_jojo, false);
+                    });
+            }
+        }
+
+        void WaypointPathEnded(uint32 /*nodeId*/, uint32 pathId) override
+        {
+            if (pathId == path_jojo)
+            {
+                me->DespawnOrUnsummon();
+            }
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            _scheduler.Update(diff);
+        }
+
+    private:
+        ObjectGuid _playerGuid;
+
+        TaskScheduler _scheduler;
+    };
+};
+
+namespace Scripts::WanderingIsle::Quest_29423
+{
+    static constexpr uint32 quest_the_passion_of_shen_zin_su = 29423;
+    static constexpr uint32 credit_the_passion_of_shen_zin_su = 61128;
+
+    namespace Spells
+    {
+        static constexpr uint32 spell_summon_spirit_of_fire = 128700;
+        static constexpr uint32 spell_despawn_spirit_of_fire = 109178;
+        static constexpr uint32 spell_summon_spirit_of_fire_on_relog = 102632;
+
+        static constexpr uint32 spell_start_talk_event = 116220;
+
+        static constexpr uint32 spell_fire_form = 109135;
+        static constexpr uint32 spell_forcecast_fire_turn_in_statue_brazier_change = 106665;
+    }
+
+    namespace NpcInfo
+    {
+        static constexpr uint32 npc_huo = 54958;
+
+        static constexpr uint32 npc_aysa = 61126;
+        static constexpr uint32 npc_ji = 61127;
+    }
+
+    namespace Talks
+    {
+        static constexpr uint32 chia_hui_autumnleaf_talk = 0;
+        static constexpr uint32 brewer_lin_talk = 0;
+        static constexpr uint32 shanxi_talk_0 = 0;
+        static constexpr uint32 shanxi_talk_1 = 1;
+        static constexpr uint32 shanxi_talk_2 = 2;
+        static constexpr uint32 shanxi_talk_3 = 3;
+        static constexpr uint32 shanxi_talk_4 = 4;
+        static constexpr uint32 shanxi_talk_5 = 5;
+        static constexpr uint32 shanxi_talk_6 = 6;
+        static constexpr uint32 aysa_talk = 0;
+        static constexpr uint32 ji_talk = 0;
+    }
+
+    namespace Positions
+    {
+        static constexpr Position aysaSpawnPos = { 992.00347900390625f, 3600.757080078125f, 193.11480712890625f, 3.087874650955200195f };
+        static constexpr Position jiSpawnPos = { 992.107666015625f, 3604.552978515625f, 193.1151580810546875f, 2.968008279800415039f };
+
+        static constexpr Position huoFirstPoint = { 955.1213f, 3604.0388f, 200.71686f, 6.249388f };
+        static constexpr Position huoSecondPoint = { 950.00757f, 3601.0044f, 203.8194f };
+    }
+
+    namespace Path
+    {
+        static constexpr uint32 aysa = 50000000;
+        static constexpr uint32 ji = 50000001;
+        static constexpr uint32 ji_away = 50000002;
+        static constexpr uint32 aysa_away = 50000003;
+    }
+
+    namespace Events
+    {
+        static constexpr uint32 event_delivery_huo = 1;
+        static constexpr uint32 event_second_huo_position = 2;
+    }
+
+    class quest_29423_the_passion_of_shen_zin_su : public QuestScript
+    {
+    public:
+        quest_29423_the_passion_of_shen_zin_su() : QuestScript("quest_29423_the_passion_of_shen_zin_su") {}
+
+        void OnQuestStatusChange(Player* player, Quest const* /*quest*/, QuestStatus /*oldStatus*/, QuestStatus newStatus) override
+        {
+            if (newStatus == QUEST_STATUS_NONE)
+            {
+                player->CastSpell(player, Spells::spell_despawn_spirit_of_fire, true);
+                player->RemoveAurasDueToSpell(Spells::spell_summon_spirit_of_fire);
+                player->RemoveAurasDueToSpell(Spells::spell_summon_spirit_of_fire_on_relog);
+                PhasingHandler::OnConditionChange(player);
+            }
+            else if (newStatus == QUEST_STATUS_INCOMPLETE)
+            {
+                player->CastSpell(player, Spells::spell_summon_spirit_of_fire, true);
+                PhasingHandler::OnConditionChange(player);
+            }
+        }
+    };
+
+    // 128700
+    class spell_summon_fire_spirit : public SpellScript
+    {
+        void SelectTarget(WorldObject*& target)
+        {
+            Player* caster = GetCaster()->ToPlayer();
+            if (!caster)
+                return;
+
+            Creature* huo = caster->FindNearestCreatureWithOptions(15.0f, { .StringId = "Huo_Pre_Ignition", .IgnorePhases = true });
+
+            if (!huo)
+                return;
+
+            target = huo;
+        }
+
+        void Register() override
+        {
+            OnObjectTargetSelect += SpellObjectTargetSelectFn(spell_summon_fire_spirit::SelectTarget, EFFECT_0, TARGET_DEST_NEARBY_ENTRY);
+        }
+    };
+
+    // 109178
+    class spell_despawn_fire_spirit : public SpellScript
+    {
+        void HandleHitTarget(SpellEffIndex /*effIndex*/)
+        {
+            if (Unit* huo = GetHitUnit()->FindNearestCreature(NpcInfo::npc_huo, GetSpellInfo()->GetMaxRange(), true))
+                huo->ToCreature()->DespawnOrUnsummon();
+        }
+
+        void Register() override
+        {
+            OnEffectHitTarget += SpellEffectFn(spell_despawn_fire_spirit::HandleHitTarget, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+        }
+    };
+
+    // 102632 PlayerScript On Relog
+    class player_quest_29423_summon_on_relog : public PlayerScript
+    {
+    public:
+        player_quest_29423_summon_on_relog() : PlayerScript("player_quest_29423_summon_on_relog") {}
+
+        void OnLogin(Player* player, bool /*loginFirst*/)
+        {
+            if (player->GetQuestStatus(quest_the_passion_of_shen_zin_su) == QUEST_STATUS_INCOMPLETE)
+            {
+                player->CastSpell(player, Spells::spell_summon_spirit_of_fire_on_relog, true);
+            }
+        }
+    };
+
+    //54958
+    struct npc_huo_follower : public ScriptedAI
+    {
+        npc_huo_follower(Creature* creature) : ScriptedAI(creature) {}
+
+        void IsSummonedBy(WorldObject* summoner) override
+        {
+            if (Player* player = summoner->ToPlayer())
+            {
+                _playerGuid = player->GetGUID();
+
+                me->SetFloating(false);
+                me->SetSpeed(MOVE_RUN, 7.0f);
+                me->GetMotionMaster()->MoveFollow(player, 3.0f);
+
+                _events.RescheduleEvent(Events::event_delivery_huo, 20s);
+            }
+        }
+
+        void MovementInform(uint32 type, uint32 pointId) override
+        {
+            if (type != POINT_MOTION_TYPE)
+                return;
+
+            Player* player = ObjectAccessor::GetPlayer(*me, _playerGuid);
+
+            if (pointId == 1)
+            {
+                me->CastSpell(player, Spells::spell_fire_form);
+
+                _events.RescheduleEvent(Events::event_second_huo_position, 7s);
+            }
+            else if (pointId == 2)
+            {
+                me->CastSpell(player, Spells::spell_forcecast_fire_turn_in_statue_brazier_change);
+                PhasingHandler::OnConditionChange(player);
+                me->DespawnOrUnsummon();
+            }
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            _events.Update(diff);
+            while (uint32 eventId = _events.ExecuteEvent())
+            {
+                switch (eventId)
+                {
+                case Events::event_delivery_huo:
+                {
+                    Player* player = ObjectAccessor::GetPlayer(*me, _playerGuid);
+
+                    if (player->GetDistance(973.311829f, 3603.419434f, 195.528030f) <= 7.0f)
+                    {
+                        me->GetMotionMaster()->Remove(FOLLOW_MOTION_TYPE);
+                        me->SetFloating(true);
+                        me->SetSpeed(MOVE_RUN, 3.0f);
+                        me->GetMotionMaster()->MovePoint(1, Positions::huoFirstPoint, true, { 6.249388f });
+                    }
+                    else
+                        _events.RescheduleEvent(Events::event_delivery_huo, 2s);
+                    break;
+                }
+                case Events::event_second_huo_position:
+                {
+                    me->GetMotionMaster()->MovePoint(2, Positions::huoSecondPoint);
+                }
+                }
+            }
+        }
+    private:
+        ObjectGuid _playerGuid;
+
+        EventMap _events;
+    };
+
+    // 7750
+    class at_talk_on_huo_follow_quest_29423 : public AreaTriggerScript
+    {
+    public:
+        at_talk_on_huo_follow_quest_29423() : AreaTriggerScript("at_talk_on_huo_follow_quest_29423") {}
+
+        bool OnTrigger(Player* player, AreaTriggerEntry const* /*areaTrigger*/) override
+        {
+            if (!player)
+                return false;
+
+            if (player->GetQuestStatus(quest_the_passion_of_shen_zin_su) == QUEST_STATUS_INCOMPLETE)
+            {
+                Creature* chia = player->FindNearestCreatureWithOptions(30.0f, { .StringId = "Chia_Hui_Talk_Event_Starter", .IgnorePhases = true });
+
+                if (!chia)
+                    return false;
+
+                player->CastSpell(chia, Spells::spell_start_talk_event);
+            }
+            return true;
+        }
+    };
+
+    struct npc_chia_hui_autumnleaf : public ScriptedAI
+    {
+        npc_chia_hui_autumnleaf(Creature* creature) : ScriptedAI(creature) {}
+
+        void SpellHit(WorldObject* caster, SpellInfo const* spellInfo) override
+        {
+            if (spellInfo->Id != Spells::spell_start_talk_event)
+                return;
+
+            if (Player* player = caster->ToPlayer())
+            {
+                Creature* lin = me->FindNearestCreatureWithOptions(15.0f, { .StringId = "Brewer_Lin_Talk_Event", .IgnorePhases = true });
+                Creature* zhen = me->FindNearestCreatureWithOptions(15.0f, { .StringId = "Brewer_Zhen_Talk_Event", .IgnorePhases = true });
+
+                if (!lin || !zhen)
+                    return;
+
+                me->SetFacingToObject(player);
+                lin->SetFacingToObject(player);
+                zhen->SetFacingToObject(player);
+
+                me->AI()->Talk(Talks::chia_hui_autumnleaf_talk, player);
+
+                _scheduler.Schedule(2s, [this, lin, zhen, player](TaskContext /*task*/)
+                    {
+                        me->SetFacingToObject(player);
+                        lin->SetFacingToObject(player);
+                        zhen->SetFacingToObject(player);
+
+                        lin->AI()->Talk(Talks::brewer_lin_talk);
+                    });
+                _scheduler.Schedule(4s, [this, lin, zhen](TaskContext /*task*/)
+                    {
+                        me->SetFacingTo(2.381570f);
+                        lin->SetFacingTo(5.455640f);
+                        zhen->SetFacingTo(4.906480f);
+                    });
+            }
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            _scheduler.Update(diff);
+        }
+
+    private:
+        TaskScheduler _scheduler;
+    };
+
+    // 7835
+    class at_enter_temple_quest_29423 : public AreaTriggerScript
+    {
+    public:
+        at_enter_temple_quest_29423() : AreaTriggerScript("at_enter_temple_quest_29423") {}
+
+        bool OnTrigger(Player* player, AreaTriggerEntry const* /*areaTrigger*/) override
+        {
+            if (!player)
+                return false;
+
+            if (player->GetQuestStatus(quest_the_passion_of_shen_zin_su) == QUEST_STATUS_INCOMPLETE)
+            {
+                Creature* shanxi = player->FindNearestCreatureWithOptions(30.0f, { .StringId = "ShanXi_Talk", .IgnorePhases = true });
+
+                if (!shanxi)
+                    return false;
+
+                shanxi->AI()->Talk(Talks::shanxi_talk_0);
+
+                player->KilledMonsterCredit(credit_the_passion_of_shen_zin_su);
+
+                TempSummon* aysa = player->SummonCreature(NpcInfo::npc_aysa, Positions::aysaSpawnPos, TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, player->GetGUID());
+                TempSummon* ji = player->SummonCreature(NpcInfo::npc_ji, Positions::jiSpawnPos, TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, player->GetGUID());
+
+                if (!aysa || !ji)
+                    return false;
+
+                aysa->SetSpeed(MOVE_WALK, 6.0f);
+                ji->SetSpeed(MOVE_WALK, 6.0f);
+                aysa->GetMotionMaster()->MovePath(Path::aysa, false);
+                ji->GetMotionMaster()->MovePath(Path::ji, false);
+            }
+            else if (player->GetQuestStatus(quest_the_passion_of_shen_zin_su) == QUEST_STATUS_COMPLETE)
+            {
+                TempSummon* aysa = player->SummonCreature(NpcInfo::npc_aysa, Positions::aysaSpawnPos, TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, player->GetGUID());
+                TempSummon* ji = player->SummonCreature(NpcInfo::npc_ji, Positions::jiSpawnPos, TEMPSUMMON_MANUAL_DESPAWN, 0s, 0, 0, player->GetGUID());
+
+                if (!aysa || !ji)
+                    return false;
+
+                aysa->SetSpeed(MOVE_WALK, 6.0f);
+                ji->SetSpeed(MOVE_WALK, 6.0f);
+                aysa->GetMotionMaster()->MovePath(Path::aysa, false);
+                ji->GetMotionMaster()->MovePath(Path::ji, false);
+            }
+            return true;
+        }
+    };
+
+    struct npc_shanxi_quest : public ScriptedAI
+    {
+        npc_shanxi_quest(Creature* creature) : ScriptedAI(creature) {}
+
+        void OnQuestReward(Player* player, Quest const* quest, LootItemType /*type*/, uint32 /*opt*/) override
+        {
+            if (quest->GetQuestId() == quest_the_passion_of_shen_zin_su)
+            {
+                Creature* ji = player->FindNearestCreatureWithOptions(15.0f, { .CreatureId = NpcInfo::npc_ji, .IgnorePhases = true });
+                Creature* aysa = player->FindNearestCreatureWithOptions(15.0f, { .CreatureId = NpcInfo::npc_aysa, .IgnorePhases = true });
+
+                if (!ji || !aysa)
+                    return;
+
+                me->AI()->Talk(Talks::shanxi_talk_1, player);
+
+                _scheduler.Schedule(10s, [this](TaskContext /*task*/)
+                    {
+                        me->AI()->Talk(Talks::shanxi_talk_2);
+                    });
+                _scheduler.Schedule(26s, [this](TaskContext /*task*/)
+                    {
+                        Talk(Talks::shanxi_talk_3);
+                    });
+                _scheduler.Schedule(40s, [this](TaskContext /*task*/)
+                    {
+                        Talk(Talks::shanxi_talk_4);
+                    });
+                _scheduler.Schedule(49s, [ji](TaskContext /*task*/)
+                    {
+                        ji->AI()->Talk(Talks::ji_talk);
+                        ji->GetMotionMaster()->MovePath(Path::ji_away, false);
+                        ji->DespawnOrUnsummon(20s);
+                    });
+                _scheduler.Schedule(52s, [this](TaskContext /*task*/)
+                    {
+                        Talk(Talks::shanxi_talk_5);
+                    });
+                _scheduler.Schedule(60s, [aysa](TaskContext /*task*/)
+                    {
+                        aysa->AI()->Talk(Talks::aysa_talk);
+                        aysa->GetMotionMaster()->MovePath(Path::aysa_away, false);
+                        aysa->DespawnOrUnsummon(20s);
+                    });
+                _scheduler.Schedule(63s, [this](TaskContext /*task*/)
+                    {
+                        Talk(Talks::shanxi_talk_6);
+                    });
+            }
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            _scheduler.Update(diff);
+        }
+
+    private:
+        TaskScheduler _scheduler;
+    };
+};
+
 void AddSC_zone_the_wandering_isle()
 {
     using namespace Scripts::Pandaria::TheWanderingIsle;
@@ -1677,6 +2594,37 @@ void AddSC_zone_the_wandering_isle()
     RegisterCreatureAI(npc_li_fei_combat);
     RegisterSpellScript(spell_feet_of_fury);
     RegisterSpellScript(spell_flying_shadow_kick);
+
+    new at_the_singing_pools_children_summon();
+    RegisterSpellScript(spell_summon_child_1);
+    RegisterSpellScript(spell_summon_child_2);
+    RegisterCreatureAI(npc_cai);
+    RegisterCreatureAI(npc_deng);
+
+    using namespace Scripts::WanderingIsle::Quest_29662;
+    RegisterCreatureAI(npc_whitefeather_crane);
+    RegisterSpellScript(spell_summon_stack_of_reeds);
+    RegisterSpellScript(spell_summon_jojo_ironbrow);
+    RegisterSpellScript(spell_jojo_headbash_filter);
+    RegisterCreatureAI(npc_jojo_ironbrow_summon);
+
+    new quest_the_challengers_fires();
+
+    using namespace Scripts::WanderingIsle::Quest_29423;
+    new quest_29423_the_passion_of_shen_zin_su();
+    RegisterSpellScript(spell_summon_fire_spirit);
+    RegisterSpellScript(spell_despawn_fire_spirit);
+    RegisterCreatureAI(npc_huo_follower);
+    new player_quest_29423_summon_on_relog();
+    RegisterCreatureAI(npc_chia_hui_autumnleaf);
+    new at_talk_on_huo_follow_quest_29423();
+    new at_enter_temple_quest_29423();
+    RegisterCreatureAI(npc_shanxi_quest);
+
+    using namespace Quest_29422;
+    new quest_29422_huo_the_spirit_of_fire();
+    RegisterSpellScript(spell_fan_the_flames);
+    RegisterSpellScript(spell_fan_the_flames_throw_wood_and_all_blow_air);
 
     RegisterCreatureAI(npc_delivery_cart);
 }

@@ -34,6 +34,9 @@
 #include "SpellAuraEffects.h"
 #include "SpellHistory.h"
 #include "SpellScript.h"
+#include "AreaTrigger.h"
+#include "AreaTriggerAI.h"
+#include "TaskScheduler.h"
 
 enum WarriorSpells
 {
@@ -50,6 +53,9 @@ enum WarriorSpells
     SPELL_WARRIOR_CHARGE_DROP_FIRE_PERIODIC         = 126661,
     SPELL_WARRIOR_CHARGE_EFFECT                     = 198337,
     SPELL_WARRIOR_CHARGE_ROOT_EFFECT                = 105771,
+    SPELL_WARRIOR_CHAMPIONS_SPEAR_AURA              = 376080,
+    SPELL_WARRIOR_CHAMPIONS_SPEAR_CHAIN_VISUAL      = 376085,
+    SPELL_WARRIOR_CHAMPIONS_SPEAR_PULL              = 376084,
     SPELL_WARRIOR_COLD_STEEL_HOT_BLOOD_TALENT       = 383959,
     SPELL_WARRIOR_COLOSSUS_SMASH                    = 167105,
     SPELL_WARRIOR_COLOSSUS_SMASH_AURA               = 208086,
@@ -58,6 +64,7 @@ enum WarriorSpells
     SPELL_WARRIOR_DEFT_EXPERIENCE                   = 383295,
     SPELL_WARRIOR_ENRAGE                            = 184362,
     SPELL_WARRIOR_EXECUTE                           = 20647,
+    SPELL_WARRIOR_FERVOR_OF_BATTLE                  = 202316,
     SPELL_WARRIOR_FRENZIED_ENRAGE                   = 383848,
     SPELL_WARRIOR_FRESH_MEAT_DEBUFF                 = 316044,
     SPELL_WARRIOR_FRESH_MEAT_TALENT                 = 215568,
@@ -71,6 +78,7 @@ enum WarriorSpells
     SPELL_WARRIOR_IMPROVED_EXECUTE_ARMS             = 316405,
     SPELL_WARRIOR_IMPROVED_RAGING_BLOW              = 383854,
     SPELL_WARRIOR_IMPROVED_WHIRLWIND                = 12950,
+    SPELL_WARRIOR_INDOMITABLE_HEAL                  = 316643,
     SPELL_WARRIOR_INTERVENE_AURA                    = 147833,
     SPELL_WARRIOR_INTERVENE_CHARGE                  = 316531,
     SPELL_WARRIOR_INTIMIDATING_SHOUT_MENACE_AOE     = 316595,
@@ -101,6 +109,7 @@ enum WarriorSpells
     SPELL_WARRIOR_SHIELD_SLAM_MARKER                = 224324,
     SPELL_WARRIOR_SHIELD_WALL                       = 871,
     SPELL_WARRIOR_SHOCKWAVE_STUN                    = 132168,
+    SPELL_WARRIOR_SLAM                              = 1464,
     SPELL_WARRIOR_SLAUGHTERING_STRIKES              = 388004,
     SPELL_WARRIOR_SLAUGHTERING_STRIKES_BUFF         = 393931,
     SPELL_WARRIOR_STOICISM                          = 70845,
@@ -550,6 +559,57 @@ class spell_warr_charge_effect : public SpellScript
     }
 };
 
+// 376079 - Champion's Spear
+struct at_warr_champions_spear : AreaTriggerAI
+{
+    using AreaTriggerAI::AreaTriggerAI;
+
+    void OnCreate(Spell const* /*creatingSpell*/) override
+    {
+        _scheduler.Schedule(1s, [this](TaskContext task)
+        {
+            Unit* caster = at->GetCaster();
+            if (!caster)
+            {
+                task.Repeat(1s);
+                return;
+            }
+
+            Position const center = at->GetPosition();
+
+            for (ObjectGuid const& guid : at->GetInsideUnits())
+            {
+                Unit* unit = ObjectAccessor::GetUnit(*at, guid);
+                if (!unit)
+                    continue;
+
+                if (!unit->HasAura(SPELL_WARRIOR_CHAMPIONS_SPEAR_AURA, caster->GetGUID()))
+                    continue;
+
+                unit->CastSpell(center, SPELL_WARRIOR_CHAMPIONS_SPEAR_PULL,
+                    CastSpellExtraArgsInit{
+                        .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR
+                    });
+
+                unit->CastSpell(center, SPELL_WARRIOR_CHAMPIONS_SPEAR_CHAIN_VISUAL,
+                    CastSpellExtraArgsInit{
+                        .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR
+                    });
+            }
+
+            task.Repeat(1s);
+        });
+    }
+
+    void OnUpdate(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+};
+
 // 23881 - Bloodthirst
 // 335096 - Bloodbath
 class spell_warr_cold_steel_hot_blood_bloodthirst : public SpellScript
@@ -858,6 +918,43 @@ class spell_warr_execute_refund_rage : public SpellScript
     {
         // abuse OnCalculateResistAbsorb to determine if this spell will kill target or not (its still not perfect - happens before absorbs are applied)
         OnCalculateResistAbsorb += SpellOnResistAbsorbCalculateFn(spell_warr_execute_refund_rage::DetermineKillStatus);
+    }
+};
+
+// 202316 - Fervor of Battle (attached to 845 - Cleave and 199658 - Whirlwind)
+class spell_warr_fervor_of_battle : public SpellScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_WARRIOR_SLAM, SPELL_WARRIOR_FERVOR_OF_BATTLE });
+    }
+
+    void HandleSlam(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        if (!caster || !caster->HasAura(SPELL_WARRIOR_FERVOR_OF_BATTLE))
+            return;
+
+        SpellInfo const* fervorInfo = sSpellMgr->GetSpellInfo(SPELL_WARRIOR_FERVOR_OF_BATTLE, GetCastDifficulty());
+        int32 fervorBP0 = fervorInfo->GetEffect(EFFECT_0).CalcValue(caster);
+
+        int64 const targetsHit = GetUnitTargetCountForEffect(EFFECT_0);
+        if (targetsHit < fervorBP0)
+            return;
+
+        Unit* target = GetExplTargetUnit();
+        caster->CastSpell(target, SPELL_WARRIOR_SLAM, CastSpellExtraArgsInit{
+            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS
+                          | TRIGGERED_DONT_REPORT_CAST_ERROR
+                          | TRIGGERED_IGNORE_POWER_COST
+                          | TRIGGERED_CAST_DIRECTLY,
+            .TriggeringSpell = GetSpell()
+        });
+    }
+
+    void Register() override
+    {
+        OnEffectHit += SpellEffectFn(spell_warr_fervor_of_battle::HandleSlam, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
@@ -1205,6 +1302,59 @@ class spell_warr_improved_whirlwind : public SpellScript
     {
         OnEffectHitTarget += SpellEffectFn(spell_warr_improved_whirlwind::HandleHit, EFFECT_1, SPELL_EFFECT_DUMMY);
     }
+};
+
+// 202095 - Indomitable
+class spell_warr_indomitable : public AuraScript
+{
+    bool Validate(SpellInfo const* spellInfo) override
+    {
+        return ValidateSpellInfo({ SPELL_WARRIOR_INDOMITABLE_HEAL })
+            && ValidateSpellEffect({ { spellInfo->Id, EFFECT_0 }, { spellInfo->Id, EFFECT_1 } })
+            && spellInfo->GetEffect(EFFECT_0).IsAura()
+            && spellInfo->GetEffect(EFFECT_1).IsAura();
+    }
+
+    bool CheckProc(ProcEventInfo const& eventInfo)
+    {
+        Spell const* procSpell = eventInfo.GetProcSpell();
+        if (!procSpell)
+            return false;
+
+        _rageAccumulator += procSpell->GetPowerTypeCostAmount(POWER_RAGE).value_or(0);
+        return _rageAccumulator >= GetEffect(EFFECT_1)->GetAmount();
+    }
+
+    void HandleProc(ProcEventInfo const& /*eventInfo*/)
+    {
+        Unit* target = GetTarget();
+
+        int32 threshold = GetEffect(EFFECT_1)->GetAmount();
+        if (threshold <= 0)
+            return;
+
+        int32 healPct = GetEffect(EFFECT_0)->GetAmount() / 10;
+        AuraEffect const* aurEff = GetEffect(EFFECT_0);
+
+        while (_rageAccumulator >= threshold)
+        {
+            _rageAccumulator -= threshold;
+
+            CastSpellExtraArgs args(SPELLVALUE_BASE_POINT0, healPct);
+            args.TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR;
+            args.TriggeringAura = aurEff;
+            target->CastSpell(target, SPELL_WARRIOR_INDOMITABLE_HEAL, args);
+        }
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(spell_warr_indomitable::CheckProc);
+        OnProc += AuraProcFn(spell_warr_indomitable::HandleProc);
+    }
+
+private:
+    int32 _rageAccumulator = 0;
 };
 
 /**
@@ -2361,6 +2511,7 @@ void AddSC_warrior_spell_scripts()
     RegisterSpellScript(spell_warr_charge);
     RegisterSpellScript(spell_warr_charge_drop_fire_periodic);
     RegisterSpellScript(spell_warr_charge_effect);
+    RegisterAreaTriggerAI(at_warr_champions_spear);
     RegisterSpellScript(spell_warr_cold_steel_hot_blood_bloodthirst);
     RegisterSpellScript(spell_warr_colossus_smash);
     RegisterSpellScript(spell_warr_critical_thinking);
@@ -2370,6 +2521,7 @@ void AddSC_warrior_spell_scripts()
     RegisterSpellScript(spell_warr_execute);
     RegisterSpellScript(spell_warr_execute_damage);
     RegisterSpellScript(spell_warr_execute_refund_rage);
+    RegisterSpellScript(spell_warr_fervor_of_battle);
     RegisterSpellScript(spell_warr_frenzied_enrage);
     RegisterSpellScript(spell_warr_frothing_berserker);
     RegisterSpellScript(spell_warr_fueled_by_violence);
@@ -2377,6 +2529,7 @@ void AddSC_warrior_spell_scripts()
     RegisterSpellScript(spell_warr_heroic_leap_damage);
     RegisterSpellScript(spell_warr_impending_victory);
     RegisterSpellScript(spell_warr_improved_whirlwind);
+    RegisterSpellScript(spell_warr_indomitable);
     RegisterSpellScript(spell_warr_improved_whirlwind_cleave);
     RegisterSpellScript(spell_warr_intervene);
     RegisterSpellScript(spell_warr_intervene_charge);

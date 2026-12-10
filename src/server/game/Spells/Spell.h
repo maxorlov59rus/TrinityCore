@@ -64,6 +64,7 @@ struct SummonPropertiesEntry;
 enum AuraType : uint32;
 enum CurrentSpellTypes : uint8;
 enum LootType : uint8;
+enum ProcExtraFlags : uint32;
 enum ProcFlagsHit : uint32;
 enum ProcFlagsSpellType : uint32;
 enum SpellTargetCheckTypes : uint8;
@@ -509,6 +510,7 @@ class TC_GAME_API Spell
         void cast(bool skipCheck = false);
         void finish(SpellCastResult result = SPELL_CAST_OK);
         void TakePower();
+        void ResetSwingTimer(bool onCastStart);
         void RefundPower();
 
         void TakeRunePower(bool didHit);
@@ -647,6 +649,9 @@ class TC_GAME_API Spell
             } Raw;
         } m_misc;
         std::any m_customArg;
+
+        ProcExtraFlags m_extraProcFlags;
+
         SpellCastVisual m_SpellVisual;
         SpellCastTargets m_targets;
         SpellCustomErrors m_customError;
@@ -675,6 +680,7 @@ class TC_GAME_API Spell
         bool CanReleaseEmpowerSpell() const;
 
         bool IsTriggeredByAura(SpellInfo const* auraSpellInfo) const { return (auraSpellInfo == m_triggeredByAuraSpell); }
+        ProcExtraFlags GetExtraProcFlags() const { return m_extraProcFlags; }
 
         int32 GetProcChainLength() const { return m_procChainLength; }
 
@@ -1002,6 +1008,8 @@ class TC_GAME_API Spell
         std::unique_ptr<PathGenerator> m_preGeneratedPath;
 
         std::vector<SpellLogEffect> _executeLogEffects;
+
+        bool _isSwingTimerReseted = false;
 
         Spell(Spell const& right) = delete;
         Spell& operator=(Spell const& right) = delete;
