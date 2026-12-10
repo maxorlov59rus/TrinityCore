@@ -265,6 +265,21 @@ void TempSummon::InitStats(WorldObject* summoner, Milliseconds duration)
         RemoveNpcFlag(UNIT_NPC_FLAG_WILD_BATTLE_PET);
 }
 
+bool TempSummon::SetVisibleCreatureTemplate(uint32 creatureId)
+{
+    CreatureTemplate const* creatureTemplate = sObjectMgr->GetCreatureTemplate(creatureId);
+    CreatureModel const* model = creatureTemplate ? creatureTemplate->GetFirstValidModel() : nullptr;
+    if (!model || !sObjectMgr->GetCreatureModelInfo(model->CreatureDisplayID))
+        return false;
+
+    m_creatureIdVisibleToSummoner = creatureId;
+    m_displayIdVisibleToSummoner = model->CreatureDisplayID;
+    // Viewer-dependent values can change while the underlying fields stay equal.
+    ForceUpdateFieldChange(m_values.ModifyValue(&Object::m_objectData).ModifyValue(&UF::ObjectData::EntryID));
+    ForceUpdateFieldChange(m_values.ModifyValue(&Unit::m_unitData).ModifyValue(&UF::UnitData::DisplayID));
+    return true;
+}
+
 void TempSummon::InitSummon(WorldObject* summoner)
 {
     if (summoner)
@@ -522,7 +537,8 @@ Guardian::Guardian(SummonPropertiesEntry const* properties, Unit* owner, bool is
 {
     memset(m_statFromOwner, 0, sizeof(float)*MAX_STATS);
     m_unitTypeMask |= UNIT_MASK_GUARDIAN;
-    if (properties && (SummonTitle(properties->Title) == SummonTitle::Pet || properties->Control == SUMMON_CATEGORY_PET))
+    // only the pet category makes a guardian controllable, the summon title is just the tooltip text
+    if (properties && properties->Control == SUMMON_CATEGORY_PET)
     {
         m_unitTypeMask |= UNIT_MASK_CONTROLABLE_GUARDIAN;
         InitCharmInfo();

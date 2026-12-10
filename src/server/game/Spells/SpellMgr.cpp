@@ -4656,6 +4656,33 @@ void SpellMgr::LoadSpellInfoCorrections()
     });
 
     //
+    // SILVERPINE FOREST SPELLS
+    //
+
+    // Toss Bomb
+    ApplySpellFix({ 84467 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(5); // 40 yards
+
+        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+        {
+            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
+        });
+    });
+
+    // Toss Bomb
+    ApplySpellFix({ 84468 }, [](SpellInfo* spellInfo)
+    {
+        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+        {
+            spellEffectInfo->Effect = SPELL_EFFECT_SUMMON;
+            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
+            spellEffectInfo->MiscValue = 45237;
+            spellEffectInfo->MiscValueB = 64;
+        });
+    });
+
+    //
     // FIRELANDS SPELLS
     //
     // Torment Searcher
@@ -5147,6 +5174,21 @@ void SpellMgr::LoadSpellInfoCorrections()
         });
     });
 
+    // Fel Rush
+    ApplySpellFix({ 199737, 346123 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx12 |= SPELL_ATTR12_IGNORE_CASTING_DISABLED;
+    });
+
+    // Fel Rush
+    ApplySpellFix({ 197923 }, [](SpellInfo* spellInfo)
+    {
+        ApplySpellEffectFix(spellInfo, EFFECT_6, [](SpellEffectInfo* spellEffectInfo)
+        {
+            spellEffectInfo->Effect = SPELL_EFFECT_NONE;
+        });
+    });
+
     // Headless Horseman Climax - Return Head (Hallow End)
     // Headless Horseman Climax - Body Regen (confuse only - removed on death)
     // Headless Horseman Climax - Head Is Dead
@@ -5248,6 +5290,15 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 391057, 393831 }, [](SpellInfo* spellInfo)
     {
         spellInfo->AttributesEx &= ~SPELL_ATTR1_IS_CHANNELLED;
+    });
+
+    // Hot Rod Radio
+    ApplySpellFix({ 66298 }, [](SpellInfo* spellInfo)
+    {
+        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+        {
+            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_UNIT_PASSENGER_0);
+        });
     });
 
     for (SpellInfo const& s : mSpellInfoMap)

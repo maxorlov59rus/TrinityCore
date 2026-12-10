@@ -273,7 +273,7 @@ ProcEventInfo::ProcEventInfo(Unit* actor, Unit* actionTarget,
                              Spell* spell, DamageInfo* damageInfo,
                              HealInfo* healInfo) :
     _actor(actor), _actionTarget(actionTarget),
-    _typeMask(typeMask), _spellTypeMask(spellTypeMask),
+    _typeMask(typeMask), _extraProcFlags(spell ? spell->GetExtraProcFlags() : PROC_EXTRA_FLAG_NONE), _spellTypeMask(spellTypeMask),
     _spellPhaseMask(spellPhaseMask), _hitMask(hitMask), _spell(spell),
     _damageInfo(damageInfo), _healInfo(healInfo)
 { }
@@ -595,6 +595,10 @@ void Unit::AtEndOfEncounter(EncounterType type)
 
         return false;
     }, true);
+
+    for (SpellCategoryEntry const* category : sSpellCategoryStore)
+        if (category->GetFlags().HasFlag(SpellCategoryFlags::ResetChargesUponEndingEncounter))
+            GetSpellHistory()->ResetCharges(category->ID);
 }
 
 void Unit::UpdateSplineMovement(uint32 t_diff)
@@ -1198,9 +1202,9 @@ void Unit::CastStop(uint32 except_spellid)
             InterruptSpell(CurrentSpellTypes(i), false);
 }
 
-void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 damage, SpellInfo const* spellInfo, WeaponAttackType attackType, bool crit /*= false*/, bool blocked /*= false*/, Spell* spell /*= nullptr*/)
+void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, Spell* spell /*= nullptr*/)
 {
-    if (damage < 0)
+    if (damageInfo->damage < 0)
         return;
 
     Unit* victim = damageInfo->target;
@@ -1209,20 +1213,22 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
 
     SpellSchoolMask damageSchoolMask = SpellSchoolMask(damageInfo->schoolMask);
 
+    int32 damage = damageInfo->damage;
+
     // Spells with SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS ignore resilience because their damage is based off another spell's damage.
-    if (!spellInfo->HasAttribute(SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS))
+    if (!damageInfo->Spell->HasAttribute(SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS))
     {
-        if (Unit::IsDamageReducedByArmor(damageSchoolMask, spellInfo))
-            damage = Unit::CalcArmorReducedDamage(damageInfo->attacker, victim, damage, spellInfo, attackType);
+        if (Unit::IsDamageReducedByArmor(damageSchoolMask, damageInfo->Spell))
+            damage = Unit::CalcArmorReducedDamage(damageInfo->attacker, victim, damage, damageInfo->Spell, damageInfo->Spell->GetAttackType());
 
         // Per-school calc
-        switch (spellInfo->DmgClass)
+        switch (damageInfo->Spell->DmgClass)
         {
             // Melee and Ranged Spells
             case SPELL_DAMAGE_CLASS_RANGED:
             case SPELL_DAMAGE_CLASS_MELEE:
             {
-                if (crit)
+                if (damageInfo->critical)
                 {
                     damageInfo->HitInfo |= SPELL_HIT_TYPE_CRIT;
 
@@ -1230,18 +1236,18 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
                     uint32 crit_bonus = damage;
                     // Apply crit_damage bonus for melee spells
                     if (Player* modOwner = GetSpellModOwner())
-                        modOwner->ApplySpellMod(spellInfo, SpellModOp::CritDamageAndHealing, crit_bonus);
+                        modOwner->ApplySpellMod(damageInfo->Spell, SpellModOp::CritDamageAndHealing, crit_bonus);
                     damage += crit_bonus;
 
                     // Increase crit damage from SPELL_AURA_MOD_CRIT_DAMAGE_BONUS
-                    float critPctDamageMod = (GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_CRIT_DAMAGE_BONUS, spellInfo->GetSchoolMask()) - 1.0f) * 100;
+                    float critPctDamageMod = (GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_CRIT_DAMAGE_BONUS, damageInfo->Spell->GetSchoolMask()) - 1.0f) * 100;
 
                     if (critPctDamageMod != 0)
                         AddPct(damage, critPctDamageMod);
                 }
 
                 // Spell weapon based damage CAN BE crit & blocked at same time
-                if (blocked)
+                if (damageInfo->blocked)
                 {
                     // double blocked amount if block is critical
                     uint32 value = victim->GetBlockPercent(GetLevel());
@@ -1269,10 +1275,10 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
             case SPELL_DAMAGE_CLASS_MAGIC:
             {
                 // If crit add critical bonus
-                if (crit)
+                if (damageInfo->critical)
                 {
                     damageInfo->HitInfo |= SPELL_HIT_TYPE_CRIT;
-                    damage = Unit::SpellCriticalDamageBonus(this, spellInfo, damage, victim);
+                    damage = Unit::SpellCriticalDamageBonus(this, damageInfo->Spell, damage, victim);
                 }
 
                 if (CanApplyResilience())
@@ -1286,7 +1292,7 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
     }
 
     // Script Hook For CalculateSpellDamageTaken -- Allow scripts to change the Damage post class mitigation calculations
-    sScriptMgr->ModifySpellDamageTaken(damageInfo->target, damageInfo->attacker, damage, spellInfo);
+    sScriptMgr->ModifySpellDamageTaken(damageInfo);
 
     // Calculate absorb resist
     if (damage < 0)
@@ -1718,6 +1724,10 @@ void Unit::HandleEmoteCommand(Emote emoteId, Player* target /*=nullptr*/, Trinit
             if (aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_NORMAL && aurEff->IsAffectingSpell(spellInfo))
                 armor = std::floor(AddPct(armor, -aurEff->GetAmount()));
         }
+
+        // armor is normal school partial resist, level based resist is elemental resist and is not affected by SPELL_ATTR5_NO_PARTIAL_RESISTS
+        if (spellInfo && spellInfo->HasAttribute(SPELL_ATTR5_NO_PARTIAL_RESISTS))
+            armor = 0.0f;
 
         // Apply Player CR_ARMOR_PENETRATION rating and buffs from stances\specializations etc.
         if (attacker->GetTypeId() == TYPEID_PLAYER)
@@ -2335,6 +2345,8 @@ void Unit::AttackerStateUpdate(Unit* victim, WeaponAttackType attType, bool extr
 
             DealMeleeDamage(&damageInfo, true);
 
+            LeechLife(damageInfo.Damage);
+
             DamageInfo dmgInfo(damageInfo);
             Unit::ProcSkillsAndAuras(damageInfo.Attacker, damageInfo.Target, damageInfo.ProcAttacker, damageInfo.ProcVictim, PROC_SPELL_TYPE_NONE, PROC_SPELL_PHASE_NONE, dmgInfo.GetHitMask(), nullptr, &dmgInfo, nullptr);
 
@@ -2411,7 +2423,7 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(Unit const* victim, WeaponAttackTy
     bool canDodge = victim->GetTypeId() != TYPEID_PLAYER || canParryOrBlock;
 
     // if victim is casting or cc'd it can't avoid attacks
-    if (victim->IsNonMeleeSpellCast(false, false, true) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
+    if ((victim->IsNonMeleeSpellCast(false, false, true) && !victim->CanDefendWhileCasting()) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
     {
         canDodge = false;
         canParryOrBlock = false;
@@ -2646,7 +2658,7 @@ SpellMissInfo Unit::MeleeSpellHitResult(Unit* victim, SpellInfo const* spellInfo
     bool canBlock = !spellInfo->HasAttribute(SPELL_ATTR8_NO_ATTACK_BLOCK);
 
     // if victim is casting or cc'd it can't avoid attacks
-    if (victim->IsNonMeleeSpellCast(false, false, true) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
+    if ((victim->IsNonMeleeSpellCast(false, false, true) && !victim->CanDefendWhileCasting()) || victim->HasUnitState(UNIT_STATE_CONTROLLED))
     {
         canDodge = false;
         canParry = false;
@@ -3251,6 +3263,20 @@ bool Unit::IsNonMeleeSpellCast(bool withDelayed, bool skipChanneled /*= false*/,
         return true;
 
     return false;
+}
+
+bool Unit::CanDefendWhileCasting() const
+{
+    if (Spell const* spell = m_currentSpells[CURRENT_GENERIC_SPELL])
+        if (spell->getState() != SPELL_STATE_FINISHED && spell->getState() != SPELL_STATE_LAUNCHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING))
+            return false;
+
+    if (Spell const* spell = m_currentSpells[CURRENT_CHANNELED_SPELL])
+        if (spell->getState() != SPELL_STATE_FINISHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING)
+            && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING))
+            return false;
+
+    return true;
 }
 
 void Unit::InterruptNonMeleeSpells(bool withDelayed, uint32 spell_id, bool withInstant)
@@ -6358,7 +6384,7 @@ void Unit::SetMinion(Minion *minion, bool apply)
         minion->ReplaceAllPvpFlags(GetPvpFlags());
 
         // FIXME: hack, speed must be set only at follow
-        if (GetTypeId() == TYPEID_PLAYER && minion->IsPet())
+        if (GetTypeId() == TYPEID_PLAYER && (minion->IsPet() || minion->GetGUID() == GetCritterGUID()))
             for (uint8 i = 0; i < MAX_MOVE_TYPE; ++i)
                 minion->SetSpeedRate(UnitMoveType(i), m_speed_rate[i]);
 
@@ -6834,8 +6860,12 @@ void Unit::EnergizeBySpell(Unit* victim, SpellInfo const* spellInfo, int32 damag
             if (powerTypeEntry->GetFlags().HasFlag(PowerTypeFlags::UseRegenInterrupt))
                 player->InterruptPowerRegen(powerType);
 
+    int32 generated = damage;
+    if (generated > 0)
+        generated *= victim->GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_GAIN_PCT, powerType);
+
     int32 gain = victim->ModifyPower(powerType, damage, false);
-    int32 overEnergize = damage - gain;
+    int32 overEnergize = std::max(generated - gain, 0);
     victim->GetThreatManager().ForwardThreatForAssistingMe(this, float(damage) / 2, spellInfo, true);
     SendEnergizeSpellLog(victim, spellInfo->Id, gain, overEnergize, powerType);
 }
@@ -7390,6 +7420,36 @@ int32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, int
             default:
                 break;
         }
+    }
+
+    // 77495 - Mastery: Harmony
+    if (AuraEffect const* harmonyEffect = GetAuraEffect(77495, EFFECT_0))
+    {
+        int8 healingPeriodicCount = 0;
+
+        AuraEffectList const& periodicHealingAuras = victim->GetAuraEffectsByType(SPELL_AURA_PERIODIC_HEAL);
+        for (AuraEffect const* aurEff : periodicHealingAuras)
+        {
+            if (aurEff->GetSpellInfo()->SpellFamilyName == SPELLFAMILY_DRUID && aurEff->GetCasterGUID() == GetGUID())
+                healingPeriodicCount++;
+
+            // Note: Harmonious Blooming talent.
+            if (AuraEffect const* harmoniousBloomingEffect = GetAuraEffect(392256, EFFECT_0))
+            {
+                if (spellProto->Id == 33763 || spellProto->Id == 188550)
+                    healingPeriodicCount += harmoniousBloomingEffect->GetAmount();
+            }
+        }
+
+        // Note: Wild Synthesis talent.
+        if (Aura* wildSynthesisAura = GetAura(400534))
+            DoneTotalMod += (wildSynthesisAura->GetStackAmount() * wildSynthesisAura->GetEffect(EFFECT_1)->GetAmount());
+
+        // Note: Nourish talent.
+        if (spellProto->Id == 50464)
+            DoneTotalMod = float(spellProto->GetEffect(EFFECT_1).CalcValue() / 100.0f);
+
+        DoneTotal += int32(CalculatePct(int32(healamount), float(harmonyEffect->GetAmount() * healingPeriodicCount) * DoneTotalMod));
     }
 
     // Done fixed damage bonus auras
@@ -8337,21 +8397,22 @@ void Unit::Mount(uint32 mount, uint32 VehicleId, uint32 creatureEntry)
     if (Player* player = ToPlayer())
     {
         // mount as a vehicle
-        if (VehicleId)
+        bool boardingPassengers = false;
+        if (VehicleId && CreateVehicleKit(VehicleId, creatureEntry))
         {
-            if (CreateVehicleKit(VehicleId, creatureEntry))
-            {
-                player->SendOnCancelExpectedVehicleRideAura();
-
-                // mounts can also have accessories
-                GetVehicleKit()->InstallAllAccessories(false);
-            }
+            player->SendOnCancelExpectedVehicleRideAura();
+            boardingPassengers = true;
         }
 
         // disable pet controls
         player->DisablePetControlsOnMount(REACT_PASSIVE, COMMAND_FOLLOW);
 
+        // This movement update resets passengers the client just attached, so it has to
+        // go out before the vendors board. Ordinary mounts still need it too.
         player->SendMovementSetCollisionHeight(player->GetCollisionHeight(), WorldPackets::Movement::UpdateCollisionHeightReason::Mount);
+
+        if (boardingPassengers)
+            GetVehicleKit()->InstallAllAccessories(false);
     }
 
     RemoveAurasWithInterruptFlags(SpellAuraInterruptFlags::Mount);
@@ -9022,8 +9083,14 @@ void Unit::SetSpeedRate(UnitMoveType mtype, float rate)
         ++ToPlayer()->m_forced_speed_changes[mtype];
 
         if (!IsInCombat())
+        {
             if (Pet* pet = ToPlayer()->GetPet())
                 pet->SetSpeedRate(mtype, m_speed_rate[mtype]);
+
+            // companions (critters, battle pets) keep up with their owner as well
+            if (Creature* companion = ObjectAccessor::GetCreatureOrPetOrVehicle(*this, GetCritterGUID()))
+                companion->SetSpeedRate(mtype, m_speed_rate[mtype]);
+        }
     }
 
     if (Player* playerMover = Unit::ToPlayer(GetUnitBeingMoved())) // unit controlled by a player.
@@ -9385,8 +9452,12 @@ DiminishingLevels Unit::GetDiminishing(DiminishingGroup group) const
     if (!diminish.hitCount)
         return DIMINISHING_LEVEL_1;
 
-    // If last spell was cast more than 18 seconds ago - reset level.
-    if (!diminish.stack && GetMSTimeDiffToNow(diminish.hitTime) > 18 * IN_MILLISECONDS)
+    // If the last aura of the group was removed more than the group's reset time ago - reset level.
+    uint32 resetTime = 18 * IN_MILLISECONDS;
+    if (SpellDiminishEntry const* spellDiminish = SpellInfo::GetSpellDiminishEntry(group))
+        resetTime = spellDiminish->Duration;
+
+    if (!diminish.stack && GetMSTimeDiffToNow(diminish.hitTime) > resetTime)
         return DIMINISHING_LEVEL_1;
 
     return DiminishingLevels(diminish.hitCount);
@@ -9424,63 +9495,35 @@ bool Unit::ApplyDiminishingToDuration(SpellInfo const* auraSpellInfo, int32& dur
             duration = limitDuration;
     }
 
-    float mod = 1.0f;
-    switch (group)
+    SpellDiminishEntry const* spellDiminish = SpellInfo::GetSpellDiminishEntry(group);
+    if (!spellDiminish || previousLevel == DIMINISHING_LEVEL_1)
+        return duration != 0;
+
+    bool const affectedTarget = targetOwner ? targetOwner->IsAffectedByDiminishingReturns() : IsAffectedByDiminishingReturns();
+    if (group == DIMINISHING_TAUNT)
     {
-        case DIMINISHING_TAUNT:
-        {
-            if (GetTypeId() == TYPEID_UNIT && (ToCreature()->GetCreatureTemplate()->flags_extra & CREATURE_FLAG_EXTRA_OBEYS_TAUNT_DIMINISHING_RETURNS))
-            {
-                DiminishingLevels diminish = previousLevel;
-                switch (diminish)
-                {
-                    case DIMINISHING_LEVEL_1: break;
-                    case DIMINISHING_LEVEL_2: mod = 0.65f; break;
-                    case DIMINISHING_LEVEL_3: mod = 0.4225f; break;
-                    case DIMINISHING_LEVEL_4: mod = 0.274625f; break;
-                    case DIMINISHING_LEVEL_TAUNT_IMMUNE: mod = 0.0f; break;
-                    default: break;
-                }
-            }
-            break;
-        }
-        case DIMINISHING_AOE_KNOCKBACK:
-        {
-            if (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_ALL ||
-                (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_PLAYER &&
-                    (targetOwner ? targetOwner->IsAffectedByDiminishingReturns() : IsAffectedByDiminishingReturns())))
-            {
-                DiminishingLevels diminish = previousLevel;
-                switch (diminish)
-                {
-                    case DIMINISHING_LEVEL_1: break;
-                    case DIMINISHING_LEVEL_2: mod = 0.0f; break;
-                    default: break;
-                }
-            }
-            break;
-        }
-        default:
-        {
-            if (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_ALL ||
-                (auraSpellInfo->GetDiminishingReturnsGroupType() == DRTYPE_PLAYER &&
-                    (targetOwner ? targetOwner->IsAffectedByDiminishingReturns() : IsAffectedByDiminishingReturns())))
-            {
-                DiminishingLevels diminish = previousLevel;
-                switch (diminish)
-                {
-                    case DIMINISHING_LEVEL_1: break;
-                    case DIMINISHING_LEVEL_2: mod = 0.5f; break;
-                    case DIMINISHING_LEVEL_3: mod = 0.25f; break;
-                    case DIMINISHING_LEVEL_IMMUNE: mod = 0.0f; break;
-                    default: break;
-                }
-            }
-            break;
-        }
+        if (GetTypeId() != TYPEID_UNIT || !(ToCreature()->GetCreatureTemplate()->flags_extra & CREATURE_FLAG_EXTRA_OBEYS_TAUNT_DIMINISHING_RETURNS))
+            return duration != 0;
+    }
+    else
+    {
+        DiminishingReturnsType const type = auraSpellInfo->GetDiminishingReturnsGroupType();
+        if (type != DRTYPE_ALL && (type != DRTYPE_PLAYER || !affectedTarget))
+            return duration != 0;
     }
 
-    duration = int32(duration * mod);
+    // players and units diminished like players become immune after ImmunityStacks, the others keep diminishing up to MaxStacks
+    if (affectedTarget && previousLevel >= spellDiminish->ImmunityStacks)
+        duration = 0;
+    else
+    {
+        int32 stacks = previousLevel;
+        if (spellDiminish->MaxStacks)
+            stacks = std::min(stacks, spellDiminish->MaxStacks);
+
+        duration = int32(duration * std::pow(spellDiminish->Multiplier, stacks));
+    }
+
     return (duration != 0);
 }
 
@@ -10676,18 +10719,48 @@ void Unit::TriggerAurasProcOnEvent(AuraApplicationList* myProcAuras, AuraApplica
     {
         GetProcAurasTriggeredOnEvent(myAurasTriggeringProc, myProcAuras, myProcEventInfo);
 
-        // needed for example for Cobra Strikes, pet does the attack, but aura is on owner
         if (Player* modOwner = GetSpellModOwner())
         {
-            if (modOwner != this && spell)
+            if (modOwner != this)
             {
-                AuraApplicationList modAuras;
-                for (auto itr = modOwner->GetAppliedAuras().begin(); itr != modOwner->GetAppliedAuras().end(); ++itr)
+                // Needed for examples like Cobra Strikes: pet does the attack, but aura is on owner.
+                if (spell)
                 {
-                    if (spell->m_appliedMods.count(itr->second->GetBase()) != 0)
-                        modAuras.push_front(itr->second);
+                    AuraApplicationList modAuras;
+
+                    for (auto itr = modOwner->GetAppliedAuras().begin(); itr != modOwner->GetAppliedAuras().end(); ++itr)
+                    {
+                        if (spell->m_appliedMods.contains(itr->second->GetBase()))
+                            modAuras.push_front(itr->second);
+                    }
+
+                    if (!modAuras.empty())
+                        modOwner->GetProcAurasTriggeredOnEvent(myAurasTriggeringProc, &modAuras, myProcEventInfo);
                 }
-                modOwner->GetProcAurasTriggeredOnEvent(myAurasTriggeringProc, &modAuras, myProcEventInfo);
+
+                if ((myProcEventInfo.GetExtraProcFlags() & PROC_EXTRA_FLAG_ALLOW_OWNER_PROC_ON_PET_EVENT) && GetTypeId() == TYPEID_UNIT && IsControlledByPlayer())
+                {
+                    AuraApplicationList ownerAuras;
+
+                    for (auto itr = modOwner->GetAppliedAuras().begin(); itr != modOwner->GetAppliedAuras().end(); ++itr)
+                    {
+                        Aura* ownerAura = itr->second->GetBase();
+
+                        // Already covered by spellmod-specific owner handling above.
+                        if (spell && spell->m_appliedMods.contains(ownerAura))
+                            continue;
+
+                        // Keep the controlled unit as the proc actor and only offer owner auras that explicitly opt in.
+                        SpellProcEntry const* ownerProcEntry = sSpellMgr->GetSpellProcEntry(ownerAura->GetSpellInfo());
+                        if (!ownerProcEntry || !(ownerProcEntry->AttributesMask & PROC_ATTR_ALLOW_OWNER_PROC_ON_PET_EVENT))
+                            continue;
+
+                        ownerAuras.push_front(itr->second);
+                    }
+
+                    if (!ownerAuras.empty())
+                        modOwner->GetProcAurasTriggeredOnEvent(myAurasTriggeringProc, &ownerAuras, myProcEventInfo);
+                }
             }
         }
     }
@@ -12204,12 +12277,22 @@ bool Unit::CreateVehicleKit(uint32 id, uint32 creatureEntry, bool loading /*= fa
     if (!vehInfo)
         return false;
 
+    // Mount swaps replace the kit. Destroying the old one without uninstalling leaves its
+    // passengers on a freed vehicle, and the new vendors then fail to take a seat.
+    if (m_vehicleKit)
+        RemoveVehicleKit();
+
     m_vehicleKit = Trinity::make_unique_trackable<Vehicle>(this, vehInfo, creatureEntry);
     m_updateFlag.Vehicle = true;
     m_unitTypeMask |= UNIT_MASK_VEHICLE;
 
     if (!loading)
         SendSetVehicleRecId(id);
+
+    // The client applies the vehicle record's own jump/strafe/turn limits when the
+    // rec id arrives. Push normal mount movement after that, or they latch until relog.
+    if (IsPlayer() && IsMounted())
+        ClearVehicleLocomotionFlags();
 
     return true;
 }
@@ -12228,6 +12311,13 @@ void Unit::RemoveVehicleKit(bool onRemoveFromWorld /*= false*/)
     m_updateFlag.Vehicle = false;
     m_unitTypeMask &= ~UNIT_MASK_VEHICLE;
     RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK | UNIT_NPC_FLAG_PLAYER_VEHICLE);
+
+    if (IsPlayer() && !onRemoveFromWorld)
+    {
+        ClearVehicleLocomotionFlags();
+        // A passenger aura whose rider never sat down is not removed by uninstall.
+        RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE);
+    }
 }
 
 bool Unit::IsOnVehicle(Unit const* vehicle) const
@@ -12616,6 +12706,16 @@ void Unit::SendMoveKnockBack(Player* player, float speedXY, float speedZ, float 
     player->GetSession()->SendPacket(moveKnockBack.Write());
 }
 
+// SMSG_MOVE_ADD_IMPULSE. x/y/z is the impulse vector, not a facing.
+void Unit::SendMoveAddImpulse(Player* player, float x, float y, float z)
+{
+    WorldPackets::Movement::MoveAddImpulse moveAddImpulse;
+    moveAddImpulse.MoverGUID = GetGUID();
+    moveAddImpulse.SequenceIndex = m_movementCounter++;
+    moveAddImpulse.Direction = Position(x, y, z);
+    player->GetSession()->SendPacket(moveAddImpulse.Write());
+}
+
 void Unit::KnockbackFrom(Position const& origin, float speedXY, float speedZ, float angle /*= M_PI*/, Movement::SpellEffectExtraData const* spellEffectExtraData /*= nullptr*/)
 {
     Player* player = ToPlayer();
@@ -12833,7 +12933,10 @@ bool Unit::HandleSpellClick(Unit* clicker, int8 seatId, uint32 spellId, TriggerC
             return false;
         }
 
-        if (IsInMap(caster))
+        // The ride spell's target selection drops a player-driven mount, so those passengers
+        // get the control-vehicle aura directly. HandleAuraControlVehicle boards seat
+        // (amount - 1); the cast passes seatId + 1.
+        if (IsInMap(caster) && !(IsPlayer() && IsMounted()))
         {
             CastSpellExtraArgs args(flags);
             args.OriginalCaster = origCasterGUID;
@@ -12846,7 +12949,7 @@ bool Unit::HandleSpellClick(Unit* clicker, int8 seatId, uint32 spellId, TriggerC
             for (SpellEffectInfo const& spellEffectInfo : spellEntry->GetEffects())
                 bp[spellEffectInfo.EffectIndex] = spellEffectInfo.BasePoints;
 
-            bp[effectIndex] = seatId;
+            bp[effectIndex] = seatId + 1;
 
             AuraCreateInfo createInfo(ObjectGuid::Create<HighGuid::Cast>(SPELL_CAST_SOURCE_NORMAL, GetMapId(), spellEntry->Id, GetMap()->GenerateLowGuid<HighGuid::Cast>()), spellEntry, GetMap()->GetDifficultyID(), MAX_EFFECT_MASK, this);
             createInfo
@@ -12854,7 +12957,15 @@ bool Unit::HandleSpellClick(Unit* clicker, int8 seatId, uint32 spellId, TriggerC
                 .SetBaseAmount(bp.data())
                 .SetCasterGUID(origCasterGUID);
 
-            Aura::TryRefreshStackOrCreate(createInfo);
+            if (Aura* rideAura = Aura::TryRefreshStackOrCreate(createInfo))
+            {
+                // Login applies this on the next aura update, once the player is in the world.
+                // A mounted player applies it now so the board spline leaves with the spawn.
+                if (IsInWorld())
+                    rideAura->ApplyForTargets();
+            }
+            else
+                castResult = SPELL_FAILED_DONT_REPORT;
         }
     }
     else
@@ -13950,6 +14061,39 @@ bool Unit::SetAlwaysAllowPitching(bool enable)
     return true;
 }
 
+void Unit::ClearVehicleLocomotionFlags()
+{
+    RemoveUnitMovementFlag(MOVEMENTFLAG_NO_STRAFE | MOVEMENTFLAG_NO_JUMPING
+        | MOVEMENTFLAG_FULL_SPEED_TURNING | MOVEMENTFLAG_FULL_SPEED_PITCHING | MOVEMENTFLAG_ALWAYS_ALLOW_PITCHING
+        | MOVEMENTFLAG_CAN_DRIVE | MOVEMENTFLAG_DRIVING_FORWARD | MOVEMENTFLAG_DRIVING_BACKWARD);
+
+    Player* playerMover = GetPlayerMovingMe();
+    if (!playerMover)
+        return;
+
+    OpcodeServer const opcodes[] =
+    {
+        SMSG_MOVE_ENABLE_STRAFING,
+        SMSG_MOVE_ENABLE_JUMPING,
+        SMSG_MOVE_DISABLE_FULL_SPEED_TURNING,
+        SMSG_MOVE_DISABLE_FULL_SPEED_PITCHING,
+        SMSG_MOVE_UNSET_ALWAYS_ALLOW_PITCHING,
+        SMSG_MOVE_UNSET_CAN_DRIVE,
+    };
+
+    for (OpcodeServer opcode : opcodes)
+    {
+        WorldPackets::Movement::MoveSetFlag packet(opcode);
+        packet.MoverGUID = GetGUID();
+        packet.SequenceIndex = m_movementCounter++;
+        playerMover->SendDirectMessage(packet.Write());
+    }
+
+    WorldPackets::Movement::MoveUpdate moveUpdate;
+    moveUpdate.Status = &m_movementInfo;
+    SendMessageToSet(moveUpdate.Write(), playerMover);
+}
+
 bool Unit::SetCanTransitionBetweenSwimAndFly(bool enable)
 {
     if (GetTypeId() != TYPEID_PLAYER)
@@ -14765,6 +14909,31 @@ void Unit::SetVignette(uint32 vignetteId)
 
     if (VignetteEntry const* vignette = sVignetteStore.LookupEntry(vignetteId))
         m_vignette = Vignettes::Create(vignette, this);
+}
+
+int32 Unit::LeechLife(uint32 amount, SpellInfo const* spellInfo)
+{
+    if (spellInfo && spellInfo->HasAttribute(SPELL_ATTR13_CANNOT_LIFESTEAL_LEECH))
+        return 0;
+
+    SpellInfo const* leechSpell = sSpellMgr->AssertSpellInfo(SPELL_LEECH, DIFFICULTY_NONE);
+    if (!IsAlive())
+        return 0;
+
+    float tmpMod = 0.0f;
+
+    if (Player* player = ToPlayer())
+        tmpMod += player->m_unitData->Lifesteal;
+    else
+        tmpMod += GetTotalAuraModifier(SPELL_AURA_MOD_LEECH);
+
+    ApplyPct(amount, tmpMod);
+
+    HealInfo healInfo(this, this, amount, leechSpell, leechSpell->GetSchoolMask());
+    if (healInfo.GetHeal() > 0)
+        return HealBySpell(healInfo, false);
+
+    return 0;
 }
 
 std::string Unit::GetDebugInfo() const
