@@ -349,6 +349,7 @@ const float BOUNDARY_VISUALIZE_CREATURE_SCALE = 0.25f;
 const int8 BOUNDARY_VISUALIZE_STEP_SIZE = 1;
 const int32 BOUNDARY_VISUALIZE_FAILSAFE_LIMIT = 750;
 const float BOUNDARY_VISUALIZE_SPAWN_HEIGHT = 5.0f;
+const int32 BOUNDARY_VISUALIZE_MAX_POINTS = 2000;
 int32 CreatureAI::VisualizeBoundary(Seconds duration, Unit* owner, bool fill) const
 {
     typedef std::pair<int32, int32> coordinate;
@@ -377,6 +378,7 @@ int32 CreatureAI::VisualizeBoundary(Seconds duration, Unit* owner, bool fill) co
     float spawnZ = startPosition.GetPositionZ() + BOUNDARY_VISUALIZE_SPAWN_HEIGHT;
 
     bool boundsWarning = false;
+    int32 visualizedPoints = 0;
     Q.push({ 0,0 });
     while (!Q.empty())
     {
@@ -407,8 +409,16 @@ int32 CreatureAI::VisualizeBoundary(Seconds duration, Unit* owner, bool fill) co
         }
         if (fill || hasOutOfBoundsNeighbor)
         {
+            if (visualizedPoints >= BOUNDARY_VISUALIZE_MAX_POINTS)
+            {
+                TC_LOG_WARN("scripts.ai", "CreatureAI::VisualizeBoundary: boundary too large to visualize, stopping after {} points for {}", visualizedPoints, me->GetGUID().ToString());
+                boundsWarning = true;
+                break;
+            }
+
             if (TempSummon* point = owner->SummonCreature(BOUNDARY_VISUALIZE_CREATURE, Position(startPosition.GetPositionX() + front.first * BOUNDARY_VISUALIZE_STEP_SIZE, startPosition.GetPositionY() + front.second * BOUNDARY_VISUALIZE_STEP_SIZE, spawnZ), TEMPSUMMON_TIMED_DESPAWN, duration))
             {
+                ++visualizedPoints;
                 point->SetObjectScale(BOUNDARY_VISUALIZE_CREATURE_SCALE);
                 point->SetUnitFlag(UNIT_FLAG_STUNNED);
                 point->SetImmuneToAll(true);
