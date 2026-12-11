@@ -693,6 +693,7 @@ class TC_GAME_API Spell
         uint64 GetDelayMoment() const { return m_delayMoment; }
         uint64 CalculateDelayMomentForDst(float launchDelay) const;
         void RecalculateDelayMomentForDst();
+        void OnClientTrajectoryUpdate();
         void UpdateDelayMomentForDst(uint64 hitDelay);
         void UpdateDelayMomentForUnitTarget(Unit* unit, uint64 hitDelay);
         uint8 GetRuneState() const { return m_runesState; }
@@ -793,6 +794,7 @@ class TC_GAME_API Spell
         uint64 m_delayMoment;                               // moment of next delay call, used internally
         bool m_launchHandled;                               // were launch actions handled
         bool m_immediateHandled;                            // were immediate actions handled? (used by delayed spells only)
+        bool _waitedForClientTrajectory;                    // cast time trajectory spells wait for CMSG_UPDATE_MISSILE_TRAJECTORY before launching
 
         // These vars are used in both delayed spell system and modified immediate spell system
         bool m_referencedFromCurrentSpell;                  // mark as references to prevent deleted and access by dead pointers

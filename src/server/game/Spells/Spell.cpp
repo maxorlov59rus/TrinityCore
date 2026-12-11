@@ -477,6 +477,7 @@ m_spellValue(new SpellValue(m_spellInfo, caster)), _spellEvent(nullptr)
 {
     m_customError = SPELL_CUSTOM_ERROR_NONE;
     m_fromClient = false;
+    _waitedForClientTrajectory = false;
     m_selfContainer = nullptr;
     m_referencedFromCurrentSpell = false;
     m_executedCurrently = false;
@@ -899,6 +900,13 @@ uint64 Spell::CalculateDelayMomentForDst(float launchDelay) const
 void Spell::RecalculateDelayMomentForDst()
 {
     UpdateDelayMomentForDst(CalculateDelayMomentForDst(0.0f));
+}
+
+void Spell::OnClientTrajectoryUpdate()
+{
+    // the final aim arrived, launch now if we were waiting for it
+    if (_waitedForClientTrajectory && m_spellState == SPELL_STATE_PREPARING)
+        m_timer = 0;
 }
 
 void Spell::UpdateDelayMomentForDst(uint64 hitDelay)
@@ -4275,6 +4283,16 @@ void Spell::update(uint32 difftime)
                     m_timer = 0;
                 else
                     m_timer -= difftime;
+            }
+
+            // trajectory spells with cast time (Plague Barrel of Wintergrasp Catapult) must launch with the final aim the client sends
+            // in CMSG_UPDATE_MISSILE_TRAJECTORY when its own cast bar ends, otherwise the missile keeps the aim of the cast start and
+            // the caster's client draws it towards (0, 0, 0)
+            if (m_timer == 0 && m_fromClient && m_casttime > 0 && m_targets.HasTraj() && !_waitedForClientTrajectory)
+            {
+                _waitedForClientTrajectory = true;
+                m_timer = 1000; // launch anyway if the client never sends it
+                break;
             }
 
             if (m_timer == 0 && !m_spellInfo->IsNextMeleeSwingSpell())
