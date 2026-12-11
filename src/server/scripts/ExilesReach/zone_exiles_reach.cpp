@@ -5595,7 +5595,8 @@ struct npc_re_sized_boar_q56034 : public ScriptedAI
 
     void JustAppeared() override
     {
-        _events.ScheduleEvent(EVENT_BOAR_GROW, 1s);
+        _events.ScheduleEvent(EVENT_BOAR_GROW, 2s);
+        me->DespawnOrUnsummon(16s);
     }
 
     void MovementInform(uint32 uiType, uint32 uiId) override
@@ -5608,10 +5609,8 @@ struct npc_re_sized_boar_q56034 : public ScriptedAI
 
         me->SetFacingTo(0.785398f);
 
-        if (Unit* summoner = me->GetDemonCreator())
-            summoner->CastSpell(summoner, SPELL_UPDATE_PHASE_SHIFT);
-
-        me->DespawnOrUnsummon();
+        // The player's Resizer Hit aura controls the waiting boar's phase.
+        // Keep this actor until the growth sequence has finished.
     }
 
     void UpdateAI(uint32 diff) override
@@ -5625,7 +5624,7 @@ struct npc_re_sized_boar_q56034 : public ScriptedAI
                 case EVENT_BOAR_GROW:
                     me->CastSpell(me, SPELL_GROW_Q56034);
                     me->PlayDirectSound(SOUND_GROW_Q56034);
-                    _events.ScheduleEvent(EVENT_BOAR_MOVE, 1s);
+                    _events.ScheduleEvent(EVENT_BOAR_MOVE, 3s);
                     break;
                 case EVENT_BOAR_MOVE:
                     me->SetWalk(false);
@@ -5689,6 +5688,26 @@ enum ReSizingData
     SPELL_RE_SIZER_OVERCHARGED_Q56034                = 325347
 };
 
+// Spell 305721 - Resizer Hit
+static void HandleResizerExplosion(Creature* creature)
+{
+    // Effect 1 of the removed resizing aura can still clear its root state.
+    // Wait for the complete aura removal before starting the explosion hold.
+    creature->m_Events.AddEventAtOffset([creature]
+    {
+        creature->UpdateEntry(NPC_INVIS_BUNNY_GEOLORD);
+        creature->SetDisableGravity(true, false, false);
+        creature->StopMoving(true);
+        creature->SetControlled(true, UNIT_STATE_ROOT);
+        creature->m_Events.AddEventAtOffset([creature]
+        {
+            creature->SetDisableGravity(false, false, false);
+            creature->SetControlled(false, UNIT_STATE_ROOT);
+            creature->DespawnOrUnsummon(400ms);
+        }, 6s);
+    }, 0ms);
+}
+
 // 305716 - Re-Sizing
 class spell_re_sizing_q56034 : public SpellScript
 {
@@ -5741,7 +5760,7 @@ class spell_re_sizing_aura_q56034 : public AuraScript
                 break;
             case 1:
                 player->CastSpell(creature, SPELL_RESIZER_HIT_TWO_Q56034_Q59941, true);
-                creature->DespawnOrUnsummon();
+                HandleResizerExplosion(creature);
                 break;
             case 2:
                 player->CastSpell(creature, SPELL_RESIZER_HIT_THREE_Q56034, true);
@@ -5834,6 +5853,22 @@ class spell_resizer_hit_three_q56034 : public SpellScript
     }
 };
 
+// 305742 - Resizer Hit
+class spell_resizer_hit_three_aura_q56034 : public AuraScript
+{
+    void UpdatePhase(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (Player* player = GetTarget()->ToPlayer())
+            player->CastSpell(player, SPELL_UPDATE_PHASE_SHIFT, true);
+    }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(spell_resizer_hit_three_aura_q56034::UpdatePhase, EFFECT_3, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_resizer_hit_three_aura_q56034::UpdatePhase, EFFECT_3, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
 // 325346 - Re-Sizing
 class spell_re_sizing_q59941 : public SpellScript
 {
@@ -5919,7 +5954,7 @@ class spell_re_sizing_aura_q59941 : public AuraScript
                 break;
             case 1:
                 player->CastSpell(creature, SPELL_RESIZER_HIT_TWO_Q56034_Q59941, true);
-                creature->DespawnOrUnsummon();
+                HandleResizerExplosion(creature);
                 break;
             default:
                 break;
@@ -6435,11 +6470,13 @@ struct npc_giant_boar_vehicle_q55879 : public VehicleAI
         {
             passenger->ChangeSeat(VEHICLE_BOAR_SEAT_ONE);
         }
+        else if (!apply && passenger->IsPlayer() && !_endOfScene)
+            me->DespawnOrUnsummon(1s);
     }
 
     void SpellHit(WorldObject* /*caster*/, SpellInfo const* spellInfo) override
     {
-        if (spellInfo->Id == SPELL_ENHANCED_BOAR_PING_VEHICLE)
+        if (spellInfo->Id == SPELL_ENHANCED_BOAR_PING_VEHICLE && !_endOfScene)
         {
             me->HandleEmoteCommand(EMOTE_ONESHOT_CUSTOM_SPELL_01);
             me->SetControlled(true, UNIT_STATE_ROOT);
@@ -6489,6 +6526,7 @@ struct npc_giant_boar_vehicle_q55879 : public VehicleAI
                     break;
                 case EVENT_GIANT_BOAR_UNROOT:
                     me->SetControlled(false, UNIT_STATE_ROOT);
+                    me->DespawnOrUnsummon(3500ms);
                     break;
                 default:
                     break;
@@ -7194,7 +7232,7 @@ void AddSC_zone_exiles_reach()
     RegisterSpellScript(spell_summon_guardian_q56034_q59941);
     RegisterSpellAndAuraScriptPair(spell_re_sizing_q56034, spell_re_sizing_aura_q56034);
     RegisterSpellScript(spell_resizer_hit_one_two_q56034_q59941);
-    RegisterSpellScript(spell_resizer_hit_three_q56034);
+    RegisterSpellAndAuraScriptPair(spell_resizer_hit_three_q56034, spell_resizer_hit_three_aura_q56034);
     RegisterSpellScript(spell_re_sizing_q59941);
     RegisterSpellScript(spell_re_sizing_aura_q59941);
     RegisterSpellScript(spell_re_sizer_slaughter);
