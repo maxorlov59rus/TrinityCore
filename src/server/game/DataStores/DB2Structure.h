@@ -5184,5 +5184,243 @@ struct WorldStateExpressionEntry
     char const* Expression;
 };
 
+struct DataTagXHouseDecorRecordEntry
+{
+    uint32 ID;
+    int32 DataTagID;
+    int32 HouseDecorID;
+};
+
+struct DecorCategoryEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 UiTextureAtlasElementID;
+    int32 OrderIndex;
+};
+
+struct DecorDyeSlotEntry
+{
+    uint32 ID;
+    int32 DyeColorCategoryID;
+    int32 HouseDecorID;
+    int32 OrderIndex;
+    int32 Channel;
+};
+
+struct DecorSubcategoryEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 UiTextureAtlasElementID;
+    int32 DecorCategoryID;
+    int32 OrderIndex;
+};
+
+struct DecorXDecorSubcategoryEntry
+{
+    uint32 ID;
+    int32 HouseDecorID;
+    int32 DecorSubcategoryID;
+};
+
+struct HouseDecorEntry
+{
+    LocalizedString Name;
+    DBCPosition3D InitialRotation;
+    uint32 ID;
+    int32 GameObjectID;
+    int32 Flags;
+    uint8 Type;
+    uint8 ModelType;
+    int32 ModelFileDataID;
+    int32 ThumbnailFileDataID;
+    int32 WeightCost;
+    int32 ItemID;
+    float InitialScale;
+    int32 FirstTimeAcquisitionXP;
+    int32 OrderIndex;
+    int8 Field_12_0_0_63534_015;
+    int32 StartingQuantity;
+    int32 UiModelSceneID;
+};
+
+struct HouseDecorMaterialEntry
+{
+    uint32 ID;
+    int32 WMOMaterialReference;
+    int32 MaterialTextureIndex;
+    int32 HouseThemeID;
+    int32 TextureAFileDataID;
+    int32 TextureBFileDataID;
+};
+
+struct HouseDecorThemeSetEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    int32 Field_12_0_0_63534_001;
+    int32 Field_12_0_0_63534_002;
+};
+
+struct HouseLevelDataEntry
+{
+    uint32 ID;
+    int32 Level;
+    int32 QuestID;
+    int32 Field_12_0_7_67808_003;
+};
+
+struct HouseLevelRewardInfoEntry
+{
+    LocalizedString Name;
+    LocalizedString Description;
+    uint32 ID;
+    int32 HouseLevelDataID;
+    int32 Field_12_0_0_63967_004;
+    int32 IconFileDataID;
+};
+
+struct HouseRoomEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int8 Field_12_0_0_63967_001;
+    int32 Flags;
+    int32 Field_12_0_0_63724_002;
+    int32 RoomWmoDataID;
+    int32 UiTextureAtlasElementID;
+    int32 WeightCost;
+    int32 ItemID;
+    int32 SortPriority;
+};
+
+struct HouseThemeEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Flags;
+    int32 ParentThemeID;
+};
+
+struct InitiativeCycleEntry
+{
+    uint32 ID;
+    int32 TimeEventID;
+    int32 Field_12_0_0_63534_002;
+    int32 Field_12_0_0_63534_003;
+    int32 HouseXPCap;
+    int32 NextCycleID;
+};
+
+struct InitiativeCyclePriorityEntry
+{
+    uint32 ID;
+    int32 CycleID;
+    int32 Priority;
+    int32 Field_12_0_0_63534_003;
+    int32 InitiativeID;
+};
+
+struct InitiativeMilestoneEntry
+{
+    uint32 ID;
+    int32 MilestoneOrderIndex;
+    float RequiredContributionAmount;
+    int32 Field_12_0_0_63534_003;
+    int32 NeighborhoodInitiativeID;
+};
+
+struct InitiativeRewardEntry
+{
+    int32 Money;
+    LocalizedString Title;
+    LocalizedString Description;
+    uint32 ID;
+    int32 DecorID;
+    int32 DecorQuantity;
+    int32 Field_12_0_0_63534_006;
+    int32 Favor;
+    int32 RewardQuestID;
+};
+
+struct InitiativeRewardXMilestoneEntry
+{
+    uint32 ID;
+    int32 InitiativeRewardID;
+    int32 InitiativeMilestoneID;
+};
+
+struct InitiativeTaskEntry
+{
+    LocalizedString TaskName;
+    LocalizedString Description;
+    uint32 ID;
+    int32 CriteriaTreeID;
+    int32 QuestID;
+    int32 ProgressContributionAmount;
+    int32 RepetitionContributionDampeningCurve;
+    int32 Supersedes;
+    int32 Field_12_0_0_63534_008;
+};
+
+struct InitiativeXTaskEntry
+{
+    uint32 ID;
+    int32 InitiativeTaskID;
+    int32 OrderIndex;
+    int32 NeighborhoodInitiativeID;
+};
+
+struct NeighborhoodInitiativeEntry
+{
+    LocalizedString Name;
+    LocalizedString Description;
+    uint32 ID;
+    int32 Flags;
+    int32 Field_12_0_0_63534_004;
+    int32 Field_12_0_0_63534_005;
+    int32 Field_12_0_0_63534_006;
+};
+
+struct NeighborhoodMapEntry
+{
+    DBCPosition3D EntryPosition;
+    uint32 ID;
+    int32 MapID;
+    float EntryRotation;
+    uint32 UiTextureKitID;
+    int32 Flags;
+};
+
+struct NeighborhoodNameGenEntry
+{
+    uint32 ID;
+    LocalizedString Prefix;
+    LocalizedString Middle;
+    LocalizedString Suffix;
+    int32 NeighborhoodMapID;
+};
+
+struct NeighborhoodPlotEntry
+{
+    int32 Cost;
+    int32 Name;
+    DBCPosition3D Field_12_0_0_63534_004;
+    DBCPosition3D Field_12_0_0_63534_005;
+    DBCPosition3D CornerstonePosition;
+    DBCPosition3D CornerstoneRotation;
+    DBCPosition3D TeleportPosition;
+    uint32 ID;
+    int32 NeighborhoodMapID;
+    int32 Field_12_0_0_63534_010;
+    int32 CornerstoneGameObjectID;
+    int32 PlotIndex;
+    int32 WorldState;
+    int32 PlotGameObjectID;
+    float Field_12_0_0_65028_014;
+    int32 Field_12_0_0_64741_016;
+};
+
 #pragma pack(pop)
 #endif
