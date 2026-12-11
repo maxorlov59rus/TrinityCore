@@ -5193,7 +5193,7 @@ struct DataTagXHouseDecorRecordEntry
 
 struct DecorCategoryEntry
 {
-    LocalizedString Name;
+    LocalizedString Name_lang;
     uint32 ID;
     int32 UiTextureAtlasElementID;
     int32 OrderIndex;
@@ -5210,7 +5210,7 @@ struct DecorDyeSlotEntry
 
 struct DecorSubcategoryEntry
 {
-    LocalizedString Name;
+    LocalizedString Name_lang;
     uint32 ID;
     int32 UiTextureAtlasElementID;
     int32 DecorCategoryID;
@@ -5226,7 +5226,7 @@ struct DecorXDecorSubcategoryEntry
 
 struct HouseDecorEntry
 {
-    LocalizedString Name;
+    LocalizedString Name_lang;
     DBCPosition3D InitialRotation;
     uint32 ID;
     int32 GameObjectID;
@@ -5248,7 +5248,7 @@ struct HouseDecorEntry
 struct HouseDecorMaterialEntry
 {
     uint32 ID;
-    int32 WMOMaterialReference;
+    uint64 WMOMaterialReference;
     int32 MaterialTextureIndex;
     int32 HouseThemeID;
     int32 TextureAFileDataID;
@@ -5258,7 +5258,7 @@ struct HouseDecorMaterialEntry
 struct HouseDecorThemeSetEntry
 {
     uint32 ID;
-    LocalizedString Name;
+    LocalizedString Name_lang;
     int32 Field_12_0_0_63534_001;
     int32 Field_12_0_0_63534_002;
 };
@@ -5273,8 +5273,8 @@ struct HouseLevelDataEntry
 
 struct HouseLevelRewardInfoEntry
 {
-    LocalizedString Name;
-    LocalizedString Description;
+    LocalizedString Name_lang;
+    LocalizedString Description_lang;
     uint32 ID;
     int32 HouseLevelDataID;
     int32 Field_12_0_0_63967_004;
@@ -5283,7 +5283,7 @@ struct HouseLevelRewardInfoEntry
 
 struct HouseRoomEntry
 {
-    LocalizedString Name;
+    LocalizedString Name_lang;
     uint32 ID;
     int8 Field_12_0_0_63967_001;
     int32 Flags;
@@ -5297,7 +5297,7 @@ struct HouseRoomEntry
 
 struct HouseThemeEntry
 {
-    LocalizedString Name;
+    LocalizedString Name_lang;
     uint32 ID;
     int32 Flags;
     int32 ParentThemeID;
@@ -5333,9 +5333,9 @@ struct InitiativeMilestoneEntry
 
 struct InitiativeRewardEntry
 {
-    int32 Money;
-    LocalizedString Title;
-    LocalizedString Description;
+    int64 Money;
+    LocalizedString Title_lang;
+    LocalizedString Description_lang;
     uint32 ID;
     int32 DecorID;
     int32 DecorQuantity;
@@ -5353,8 +5353,8 @@ struct InitiativeRewardXMilestoneEntry
 
 struct InitiativeTaskEntry
 {
-    LocalizedString TaskName;
-    LocalizedString Description;
+    LocalizedString TaskName_lang;
+    LocalizedString Description_lang;
     uint32 ID;
     int32 CriteriaTreeID;
     int32 QuestID;
@@ -5374,8 +5374,8 @@ struct InitiativeXTaskEntry
 
 struct NeighborhoodInitiativeEntry
 {
-    LocalizedString Name;
-    LocalizedString Description;
+    LocalizedString Name_lang;
+    LocalizedString Description_lang;
     uint32 ID;
     int32 Flags;
     int32 Field_12_0_0_63534_004;
@@ -5396,15 +5396,15 @@ struct NeighborhoodMapEntry
 struct NeighborhoodNameGenEntry
 {
     uint32 ID;
-    LocalizedString Prefix;
-    LocalizedString Middle;
-    LocalizedString Suffix;
+    LocalizedString Prefix_lang;
+    LocalizedString Middle_lang;
+    LocalizedString Suffix_lang;
     int32 NeighborhoodMapID;
 };
 
 struct NeighborhoodPlotEntry
 {
-    int32 Cost;
+    uint64 Cost;
     int32 Name;
     DBCPosition3D Field_12_0_0_63534_004;
     DBCPosition3D Field_12_0_0_63534_005;

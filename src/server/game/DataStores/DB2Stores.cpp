@@ -1078,29 +1078,29 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sWorldEffectStore);
     LOAD_DB2(sWorldMapOverlayStore);
     LOAD_DB2(sWorldStateExpressionStore);
-    // TODO(housing): LOAD_DB2(sDataTagXHouseDecorRecordStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sDecorCategoryStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sDecorDyeSlotStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sDecorSubcategoryStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sDecorXDecorSubcategoryStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sHouseDecorStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sHouseDecorMaterialStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sHouseDecorThemeSetStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sHouseLevelDataStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sHouseLevelRewardInfoStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sHouseRoomStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sHouseThemeStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sInitiativeCycleStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sInitiativeCyclePriorityStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sInitiativeMilestoneStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sInitiativeRewardStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sInitiativeRewardXMilestoneStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sInitiativeTaskStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sInitiativeXTaskStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sNeighborhoodInitiativeStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sNeighborhoodMapStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sNeighborhoodNameGenStore);  disabled until the DB2 layouts are re-verified
-    // TODO(housing): LOAD_DB2(sNeighborhoodPlotStore);  disabled until the DB2 layouts are re-verified
+    LOAD_DB2(sDataTagXHouseDecorRecordStore);
+    // TODO(housing): LOAD_DB2(sDecorCategoryStore);  localized tables need _locale statements
+    // TODO(housing): LOAD_DB2(sDecorDyeSlotStore);  bisect
+    // TODO(housing): LOAD_DB2(sDecorSubcategoryStore);  bisect
+    // TODO(housing): LOAD_DB2(sDecorXDecorSubcategoryStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseDecorStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseDecorMaterialStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseDecorThemeSetStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseLevelDataStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseLevelRewardInfoStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseRoomStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseThemeStore);  bisect
+    // TODO(housing): LOAD_DB2(sInitiativeCycleStore);  bisect
+    // TODO(housing): LOAD_DB2(sInitiativeCyclePriorityStore);  bisect
+    // TODO(housing): LOAD_DB2(sInitiativeMilestoneStore);  bisect
+    // TODO(housing): LOAD_DB2(sInitiativeRewardStore);  bisect
+    // TODO(housing): LOAD_DB2(sInitiativeRewardXMilestoneStore);  bisect
+    // TODO(housing): LOAD_DB2(sInitiativeTaskStore);  bisect
+    // TODO(housing): LOAD_DB2(sInitiativeXTaskStore);  bisect
+    // TODO(housing): LOAD_DB2(sNeighborhoodInitiativeStore);  bisect
+    // TODO(housing): LOAD_DB2(sNeighborhoodMapStore);  bisect
+    // TODO(housing): LOAD_DB2(sNeighborhoodNameGenStore);  bisect
+    // TODO(housing): LOAD_DB2(sNeighborhoodPlotStore);  bisect
 
     // error checks
 
