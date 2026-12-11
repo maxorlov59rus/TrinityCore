@@ -274,3 +274,99 @@ CREATE TABLE IF NOT EXISTS `neighborhood_plot` (
   `VerifiedBuild` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`ID`)
 );
+
+-- Localized string tables
+
+CREATE TABLE IF NOT EXISTS `decor_category_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `decor_subcategory_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `house_decor_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `house_decor_theme_set_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `house_level_reward_info_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `Description_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `house_room_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `house_theme_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `initiative_reward_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Title_lang` text NULL,
+  `Description_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `initiative_task_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `TaskName_lang` text NULL,
+  `Description_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `neighborhood_initiative_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Name_lang` text NULL,
+  `Description_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);
+
+CREATE TABLE IF NOT EXISTS `neighborhood_name_gen_locale` (
+  `ID` int unsigned NOT NULL DEFAULT 0,
+  `Prefix_lang` text NULL,
+  `Middle_lang` text NULL,
+  `Suffix_lang` text NULL,
+  `locale` varchar(4) NOT NULL,
+  `VerifiedBuild` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID`,`locale`)
+);

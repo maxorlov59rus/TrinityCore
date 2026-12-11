@@ -1079,14 +1079,14 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sWorldMapOverlayStore);
     LOAD_DB2(sWorldStateExpressionStore);
     LOAD_DB2(sDataTagXHouseDecorRecordStore);
-    // TODO(housing): LOAD_DB2(sDecorCategoryStore);  localized tables need _locale statements
-    // TODO(housing): LOAD_DB2(sDecorDyeSlotStore);  bisect
-    // TODO(housing): LOAD_DB2(sDecorSubcategoryStore);  bisect
-    // TODO(housing): LOAD_DB2(sDecorXDecorSubcategoryStore);  bisect
+    LOAD_DB2(sDecorCategoryStore);
+    LOAD_DB2(sDecorDyeSlotStore);
+    LOAD_DB2(sDecorSubcategoryStore);
+    LOAD_DB2(sDecorXDecorSubcategoryStore);
     // TODO(housing): LOAD_DB2(sHouseDecorStore);  bisect
-    // TODO(housing): LOAD_DB2(sHouseDecorMaterialStore);  bisect
-    // TODO(housing): LOAD_DB2(sHouseDecorThemeSetStore);  bisect
-    // TODO(housing): LOAD_DB2(sHouseLevelDataStore);  bisect
+    // TODO(housing): LOAD_DB2(sHouseDecorMaterialStore);  layout not verified yet
+    // TODO(housing): LOAD_DB2(sHouseDecorThemeSetStore);  layout not verified yet
+    LOAD_DB2(sHouseLevelDataStore);
     // TODO(housing): LOAD_DB2(sHouseLevelRewardInfoStore);  bisect
     // TODO(housing): LOAD_DB2(sHouseRoomStore);  bisect
     // TODO(housing): LOAD_DB2(sHouseThemeStore);  bisect
