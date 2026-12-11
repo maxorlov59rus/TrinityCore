@@ -1094,13 +1094,13 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sInitiativeCyclePriorityStore);
     LOAD_DB2(sInitiativeMilestoneStore);
     LOAD_DB2(sInitiativeRewardStore);
-    LOAD_DB2(sInitiativeRewardXMilestoneStore);
+    // TODO(housing): LOAD_DB2(sInitiativeRewardXMilestoneStore);  layout not verified yet
     LOAD_DB2(sInitiativeTaskStore);
-    LOAD_DB2(sInitiativeXTaskStore);
+    // TODO(housing): LOAD_DB2(sInitiativeXTaskStore);  layout not verified yet
     LOAD_DB2(sNeighborhoodInitiativeStore);
     LOAD_DB2(sNeighborhoodMapStore);
-    LOAD_DB2(sNeighborhoodNameGenStore);
-    LOAD_DB2(sNeighborhoodPlotStore);
+    // TODO(housing): LOAD_DB2(sNeighborhoodNameGenStore);  layout not verified yet
+    // TODO(housing): LOAD_DB2(sNeighborhoodPlotStore);  layout not verified yet
 
     // error checks
 
