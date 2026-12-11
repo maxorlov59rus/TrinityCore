@@ -1078,29 +1078,29 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sWorldEffectStore);
     LOAD_DB2(sWorldMapOverlayStore);
     LOAD_DB2(sWorldStateExpressionStore);
-    LOAD_DB2(sDataTagXHouseDecorRecordStore);
-    LOAD_DB2(sDecorCategoryStore);
-    LOAD_DB2(sDecorDyeSlotStore);
-    LOAD_DB2(sDecorSubcategoryStore);
-    LOAD_DB2(sDecorXDecorSubcategoryStore);
-    LOAD_DB2(sHouseDecorStore);
-    LOAD_DB2(sHouseDecorMaterialStore);
-    LOAD_DB2(sHouseDecorThemeSetStore);
-    LOAD_DB2(sHouseLevelDataStore);
-    LOAD_DB2(sHouseLevelRewardInfoStore);
-    LOAD_DB2(sHouseRoomStore);
-    LOAD_DB2(sHouseThemeStore);
-    LOAD_DB2(sInitiativeCycleStore);
-    LOAD_DB2(sInitiativeCyclePriorityStore);
-    LOAD_DB2(sInitiativeMilestoneStore);
-    LOAD_DB2(sInitiativeRewardStore);
-    LOAD_DB2(sInitiativeRewardXMilestoneStore);
-    LOAD_DB2(sInitiativeTaskStore);
-    LOAD_DB2(sInitiativeXTaskStore);
-    LOAD_DB2(sNeighborhoodInitiativeStore);
-    LOAD_DB2(sNeighborhoodMapStore);
-    LOAD_DB2(sNeighborhoodNameGenStore);
-    LOAD_DB2(sNeighborhoodPlotStore);
+    // TODO(housing): LOAD_DB2(sDataTagXHouseDecorRecordStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sDecorCategoryStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sDecorDyeSlotStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sDecorSubcategoryStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sDecorXDecorSubcategoryStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sHouseDecorStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sHouseDecorMaterialStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sHouseDecorThemeSetStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sHouseLevelDataStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sHouseLevelRewardInfoStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sHouseRoomStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sHouseThemeStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sInitiativeCycleStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sInitiativeCyclePriorityStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sInitiativeMilestoneStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sInitiativeRewardStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sInitiativeRewardXMilestoneStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sInitiativeTaskStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sInitiativeXTaskStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sNeighborhoodInitiativeStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sNeighborhoodMapStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sNeighborhoodNameGenStore);  disabled until the DB2 layouts are re-verified
+    // TODO(housing): LOAD_DB2(sNeighborhoodPlotStore);  disabled until the DB2 layouts are re-verified
 
     // error checks
 

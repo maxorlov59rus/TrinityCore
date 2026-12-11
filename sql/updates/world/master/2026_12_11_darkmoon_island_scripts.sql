@@ -1,4 +1,4 @@
-﻿-- Darkmoon Island: bind ported scripts (TrinityCore scripts/DarkmoonIsland)
+-- Darkmoon Island: bind ported scripts (TrinityCore scripts/DarkmoonIsland)
 -- Adapted from KamiliaBlow/RoleplayCore "DarkmoonFaire_patch.sql" to the 12.x schema.
 
 -- Creature AI
@@ -61,7 +61,7 @@ REPLACE INTO `npc_text` VALUES (24704, 1, 0, 0, 0, 0, 0, 0, 0, 87078, 0, 0, 0, 0
 -- Scene and area trigger (rebuilt with explicit columns for the 12.x schema)
 REPLACE INTO `scene_template` VALUES (2709, 17, 3193, 0, 'scene_darkmoon_dance_battle');
 REPLACE INTO `areatrigger_template` VALUES (7712, 0, 0, 0, 0, 56819);
-INSERT INTO `areatrigger_create_properties`
+REPLACE INTO `areatrigger_create_properties`
     (`Id`, `IsCustom`, `AreaTriggerId`, `IsAreatriggerCustom`, `Flags`, `ScriptName`, `VerifiedBuild`)
 VALUES
     (3069, 0, 7712, 0, 0, 'at_darkmoon_firebird_ring', 44061);
