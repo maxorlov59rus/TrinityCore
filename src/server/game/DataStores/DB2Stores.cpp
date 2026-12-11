@@ -1084,8 +1084,8 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sDecorSubcategoryStore);
     LOAD_DB2(sDecorXDecorSubcategoryStore);
     LOAD_DB2(sHouseDecorStore);
-    // TODO(housing): LOAD_DB2(sHouseDecorMaterialStore);  layout not verified yet
-    // TODO(housing): LOAD_DB2(sHouseDecorThemeSetStore);  layout not verified yet
+    // TODO(housing): LOAD_DB2(sHouseDecorMaterialStore);  non-inline ID / arrays not verified
+    // TODO(housing): LOAD_DB2(sHouseDecorThemeSetStore);  bisect
     LOAD_DB2(sHouseLevelDataStore);
     LOAD_DB2(sHouseLevelRewardInfoStore);
     LOAD_DB2(sHouseRoomStore);
@@ -1094,12 +1094,12 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sInitiativeCyclePriorityStore);
     LOAD_DB2(sInitiativeMilestoneStore);
     LOAD_DB2(sInitiativeRewardStore);
-    // TODO(housing): LOAD_DB2(sInitiativeRewardXMilestoneStore);  layout not verified yet
+    // TODO(housing): LOAD_DB2(sInitiativeRewardXMilestoneStore);  bisect
     LOAD_DB2(sInitiativeTaskStore);
-    // TODO(housing): LOAD_DB2(sInitiativeXTaskStore);  layout not verified yet
+    // TODO(housing): LOAD_DB2(sInitiativeXTaskStore);  bisect
     LOAD_DB2(sNeighborhoodInitiativeStore);
     LOAD_DB2(sNeighborhoodMapStore);
-    // TODO(housing): LOAD_DB2(sNeighborhoodNameGenStore);  layout not verified yet
+    // TODO(housing): LOAD_DB2(sNeighborhoodNameGenStore);  bisect
     // TODO(housing): LOAD_DB2(sNeighborhoodPlotStore);  layout not verified yet
 
     // error checks

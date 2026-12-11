@@ -7330,8 +7330,9 @@ struct HouseDecorLoadInfo
 
 struct HouseDecorMaterialLoadInfo
 {
-    static constexpr DB2FieldMeta Fields[5] =
+    static constexpr DB2FieldMeta Fields[6] =
     {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
         { .IsSigned = false, .Type = FT_LONG, .Name = "WMOMaterialReference" },
         { .IsSigned = true, .Type = FT_INT, .Name = "MaterialTextureIndex" },
         { .IsSigned = true, .Type = FT_INT, .Name = "HouseThemeID" },
@@ -7344,8 +7345,9 @@ struct HouseDecorMaterialLoadInfo
 
 struct HouseDecorThemeSetLoadInfo
 {
-    static constexpr DB2FieldMeta Fields[3] =
+    static constexpr DB2FieldMeta Fields[4] =
     {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
         { .IsSigned = false, .Type = FT_STRING, .Name = "Name_lang" },
         { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_001" },
         { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_002" },
@@ -7477,8 +7479,9 @@ struct InitiativeRewardLoadInfo
 
 struct InitiativeRewardXMilestoneLoadInfo
 {
-    static constexpr DB2FieldMeta Fields[2] =
+    static constexpr DB2FieldMeta Fields[3] =
     {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
         { .IsSigned = true, .Type = FT_INT, .Name = "InitiativeRewardID" },
         { .IsSigned = false, .Type = FT_INT, .Name = "InitiativeMilestoneID" },
     };
@@ -7506,8 +7509,9 @@ struct InitiativeTaskLoadInfo
 
 struct InitiativeXTaskLoadInfo
 {
-    static constexpr DB2FieldMeta Fields[3] =
+    static constexpr DB2FieldMeta Fields[4] =
     {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
         { .IsSigned = true, .Type = FT_INT, .Name = "InitiativeTaskID" },
         { .IsSigned = true, .Type = FT_INT, .Name = "OrderIndex" },
         { .IsSigned = false, .Type = FT_INT, .Name = "NeighborhoodInitiativeID" },
@@ -7551,8 +7555,9 @@ struct NeighborhoodMapLoadInfo
 
 struct NeighborhoodNameGenLoadInfo
 {
-    static constexpr DB2FieldMeta Fields[4] =
+    static constexpr DB2FieldMeta Fields[5] =
     {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
         { .IsSigned = false, .Type = FT_STRING, .Name = "Prefix_lang" },
         { .IsSigned = false, .Type = FT_STRING, .Name = "Middle_lang" },
         { .IsSigned = false, .Type = FT_STRING, .Name = "Suffix_lang" },
