@@ -410,6 +410,29 @@ DB2Storage<WMOAreaTableEntry>                   sWMOAreaTableStore("WMOAreaTable
 DB2Storage<WorldEffectEntry>                    sWorldEffectStore("WorldEffect.db2", &WorldEffectLoadInfo::Instance);
 DB2Storage<WorldMapOverlayEntry>                sWorldMapOverlayStore("WorldMapOverlay.db2", &WorldMapOverlayLoadInfo::Instance);
 DB2Storage<WorldStateExpressionEntry>           sWorldStateExpressionStore("WorldStateExpression.db2", &WorldStateExpressionLoadInfo::Instance);
+DB2Storage<DataTagXHouseDecorRecordEntry>                                 sDataTagXHouseDecorRecordStore("DataTagXHouseDecorRecord.db2", &DataTagXHouseDecorRecordLoadInfo::Instance);
+DB2Storage<DecorCategoryEntry>                                            sDecorCategoryStore("DecorCategory.db2", &DecorCategoryLoadInfo::Instance);
+DB2Storage<DecorDyeSlotEntry>                                             sDecorDyeSlotStore("DecorDyeSlot.db2", &DecorDyeSlotLoadInfo::Instance);
+DB2Storage<DecorSubcategoryEntry>                                         sDecorSubcategoryStore("DecorSubcategory.db2", &DecorSubcategoryLoadInfo::Instance);
+DB2Storage<DecorXDecorSubcategoryEntry>                                   sDecorXDecorSubcategoryStore("DecorXDecorSubcategory.db2", &DecorXDecorSubcategoryLoadInfo::Instance);
+DB2Storage<HouseDecorEntry>                                               sHouseDecorStore("HouseDecor.db2", &HouseDecorLoadInfo::Instance);
+DB2Storage<HouseDecorMaterialEntry>                                       sHouseDecorMaterialStore("HouseDecorMaterial.db2", &HouseDecorMaterialLoadInfo::Instance);
+DB2Storage<HouseDecorThemeSetEntry>                                       sHouseDecorThemeSetStore("HouseDecorThemeSet.db2", &HouseDecorThemeSetLoadInfo::Instance);
+DB2Storage<HouseLevelDataEntry>                                           sHouseLevelDataStore("HouseLevelData.db2", &HouseLevelDataLoadInfo::Instance);
+DB2Storage<HouseLevelRewardInfoEntry>                                     sHouseLevelRewardInfoStore("HouseLevelRewardInfo.db2", &HouseLevelRewardInfoLoadInfo::Instance);
+DB2Storage<HouseRoomEntry>                                                sHouseRoomStore("HouseRoom.db2", &HouseRoomLoadInfo::Instance);
+DB2Storage<HouseThemeEntry>                                               sHouseThemeStore("HouseTheme.db2", &HouseThemeLoadInfo::Instance);
+DB2Storage<InitiativeCycleEntry>                                          sInitiativeCycleStore("InitiativeCycle.db2", &InitiativeCycleLoadInfo::Instance);
+DB2Storage<InitiativeCyclePriorityEntry>                                  sInitiativeCyclePriorityStore("InitiativeCyclePriority.db2", &InitiativeCyclePriorityLoadInfo::Instance);
+DB2Storage<InitiativeMilestoneEntry>                                      sInitiativeMilestoneStore("InitiativeMilestone.db2", &InitiativeMilestoneLoadInfo::Instance);
+DB2Storage<InitiativeRewardEntry>                                         sInitiativeRewardStore("InitiativeReward.db2", &InitiativeRewardLoadInfo::Instance);
+DB2Storage<InitiativeRewardXMilestoneEntry>                               sInitiativeRewardXMilestoneStore("InitiativeRewardXMilestone.db2", &InitiativeRewardXMilestoneLoadInfo::Instance);
+DB2Storage<InitiativeTaskEntry>                                           sInitiativeTaskStore("InitiativeTask.db2", &InitiativeTaskLoadInfo::Instance);
+DB2Storage<InitiativeXTaskEntry>                                          sInitiativeXTaskStore("InitiativeXTask.db2", &InitiativeXTaskLoadInfo::Instance);
+DB2Storage<NeighborhoodInitiativeEntry>                                   sNeighborhoodInitiativeStore("NeighborhoodInitiative.db2", &NeighborhoodInitiativeLoadInfo::Instance);
+DB2Storage<NeighborhoodMapEntry>                                          sNeighborhoodMapStore("NeighborhoodMap.db2", &NeighborhoodMapLoadInfo::Instance);
+DB2Storage<NeighborhoodNameGenEntry>                                      sNeighborhoodNameGenStore("NeighborhoodNameGen.db2", &NeighborhoodNameGenLoadInfo::Instance);
+DB2Storage<NeighborhoodPlotEntry>                                         sNeighborhoodPlotStore("NeighborhoodPlot.db2", &NeighborhoodPlotLoadInfo::Instance);
 
 TaxiMask                                        sTaxiNodesMask;
 TaxiMask                                        sOldContinentsNodesMask;
@@ -1055,6 +1078,29 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sWorldEffectStore);
     LOAD_DB2(sWorldMapOverlayStore);
     LOAD_DB2(sWorldStateExpressionStore);
+    LOAD_DB2(sDataTagXHouseDecorRecordStore);
+    LOAD_DB2(sDecorCategoryStore);
+    LOAD_DB2(sDecorDyeSlotStore);
+    LOAD_DB2(sDecorSubcategoryStore);
+    LOAD_DB2(sDecorXDecorSubcategoryStore);
+    LOAD_DB2(sHouseDecorStore);
+    LOAD_DB2(sHouseDecorMaterialStore);
+    LOAD_DB2(sHouseDecorThemeSetStore);
+    LOAD_DB2(sHouseLevelDataStore);
+    LOAD_DB2(sHouseLevelRewardInfoStore);
+    LOAD_DB2(sHouseRoomStore);
+    LOAD_DB2(sHouseThemeStore);
+    LOAD_DB2(sInitiativeCycleStore);
+    LOAD_DB2(sInitiativeCyclePriorityStore);
+    LOAD_DB2(sInitiativeMilestoneStore);
+    LOAD_DB2(sInitiativeRewardStore);
+    LOAD_DB2(sInitiativeRewardXMilestoneStore);
+    LOAD_DB2(sInitiativeTaskStore);
+    LOAD_DB2(sInitiativeXTaskStore);
+    LOAD_DB2(sNeighborhoodInitiativeStore);
+    LOAD_DB2(sNeighborhoodMapStore);
+    LOAD_DB2(sNeighborhoodNameGenStore);
+    LOAD_DB2(sNeighborhoodPlotStore);
 
     // error checks
 

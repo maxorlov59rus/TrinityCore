@@ -578,6 +578,30 @@ private:
     int32 _maxHotfixId = 0;
 };
 
+TC_GAME_API extern DB2Storage<DataTagXHouseDecorRecordEntry>              sDataTagXHouseDecorRecordStore;
+TC_GAME_API extern DB2Storage<DecorCategoryEntry>                         sDecorCategoryStore;
+TC_GAME_API extern DB2Storage<DecorDyeSlotEntry>                          sDecorDyeSlotStore;
+TC_GAME_API extern DB2Storage<DecorSubcategoryEntry>                      sDecorSubcategoryStore;
+TC_GAME_API extern DB2Storage<DecorXDecorSubcategoryEntry>                sDecorXDecorSubcategoryStore;
+TC_GAME_API extern DB2Storage<HouseDecorEntry>                            sHouseDecorStore;
+TC_GAME_API extern DB2Storage<HouseDecorMaterialEntry>                    sHouseDecorMaterialStore;
+TC_GAME_API extern DB2Storage<HouseDecorThemeSetEntry>                    sHouseDecorThemeSetStore;
+TC_GAME_API extern DB2Storage<HouseLevelDataEntry>                        sHouseLevelDataStore;
+TC_GAME_API extern DB2Storage<HouseLevelRewardInfoEntry>                  sHouseLevelRewardInfoStore;
+TC_GAME_API extern DB2Storage<HouseRoomEntry>                             sHouseRoomStore;
+TC_GAME_API extern DB2Storage<HouseThemeEntry>                            sHouseThemeStore;
+TC_GAME_API extern DB2Storage<InitiativeCycleEntry>                       sInitiativeCycleStore;
+TC_GAME_API extern DB2Storage<InitiativeCyclePriorityEntry>               sInitiativeCyclePriorityStore;
+TC_GAME_API extern DB2Storage<InitiativeMilestoneEntry>                   sInitiativeMilestoneStore;
+TC_GAME_API extern DB2Storage<InitiativeRewardEntry>                      sInitiativeRewardStore;
+TC_GAME_API extern DB2Storage<InitiativeRewardXMilestoneEntry>            sInitiativeRewardXMilestoneStore;
+TC_GAME_API extern DB2Storage<InitiativeTaskEntry>                        sInitiativeTaskStore;
+TC_GAME_API extern DB2Storage<InitiativeXTaskEntry>                       sInitiativeXTaskStore;
+TC_GAME_API extern DB2Storage<NeighborhoodInitiativeEntry>                sNeighborhoodInitiativeStore;
+TC_GAME_API extern DB2Storage<NeighborhoodMapEntry>                       sNeighborhoodMapStore;
+TC_GAME_API extern DB2Storage<NeighborhoodNameGenEntry>                   sNeighborhoodNameGenStore;
+TC_GAME_API extern DB2Storage<NeighborhoodPlotEntry>                      sNeighborhoodPlotStore;
+
 #define sDB2Manager DB2Manager::Instance()
 
 #endif
