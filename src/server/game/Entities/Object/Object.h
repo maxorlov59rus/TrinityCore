@@ -168,6 +168,9 @@ class TC_GAME_API Object : public BaseEntity
 
         // Housing entity fragments (optional - only set on housing entities)
         bool HasHousingDecorData() const { return m_housingDecorData.has_value(); }
+        void SetHousingDecorDyeSlots(std::array<uint32, 3> const& dyeSlots);
+        void SetHousingDecorPet(ObjectGuid battlePetGuid, uint32 creatureId, std::string petName, uint8 petBehavior,
+            ObjectGuid spawnedPet = ObjectGuid::Empty);
         UF::OptionalUpdateField<UF::HousingDecorData, int32(WowCS::EntityFragment::FHousingDecor_C), 0> m_housingDecorData;
         UF::OptionalUpdateField<UF::HousingRoomData, int32(WowCS::EntityFragment::FHousingRoom_C), 0> m_housingRoomData;
         UF::OptionalUpdateField<UF::HousingRoomComponentMeshData, int32(WowCS::EntityFragment::FHousingRoomComponentMesh_C), 0> m_housingRoomComponentMeshData;

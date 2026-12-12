@@ -1112,6 +1112,7 @@ enum class AvgItemLevelCategory : uint32
 };
 
 class Player;
+class Housing;
 
 /// Holder for Battleground data
 struct BGData
@@ -2117,6 +2118,22 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void UpdateHostileAreaState(AreaTableEntry const* area);
         void UpdateZoneDependentAuras(uint32 zone_id);    // zones
         void UpdateAreaDependentAuras(uint32 area_id);    // subzones
+
+    // Housing (skeleton stubs)
+    Housing* GetHousing() const { return nullptr; }
+    Housing* GetHousingForNeighborhood(ObjectGuid /*neighborhoodGuid*/) const { return nullptr; }
+    Housing* GetHousingByOwner(ObjectGuid /*ownerGuid*/) const { return nullptr; }
+    Housing* GetHousingByHouseGuid(ObjectGuid /*houseGuid*/) const { return nullptr; }
+    std::vector<Housing const*> GetAllHousings() const { return {}; }
+    bool HasHouseType(uint32 /*houseType*/) const { return false; }
+    void CreateHousing(ObjectGuid /*neighborhoodGuid*/, uint8 /*plotIndex*/) { }
+    void DeleteHousing(ObjectGuid /*neighborhoodGuid*/) { }
+    void SetHousingEditorModeUpdateField(uint8 /*mode*/) { }
+    void UpdateHousingMapId(ObjectGuid /*houseGuid*/, int32 /*mapId*/) { }
+    void UpdateHousingLevelFavor(ObjectGuid /*houseGuid*/, uint32 /*level*/, uint32 /*favor*/) { }
+    bool HousingTutorialChainComplete() const { return true; }
+    void UpdateHousingTutorialCVars() { }
+    void _LoadAccountHousings() { }
 
         void UpdateAfkReport(time_t currTime);
         void UpdatePvPFlag(time_t currTime);

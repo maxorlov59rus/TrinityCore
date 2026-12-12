@@ -5529,11 +5529,11 @@ struct RoomComponentOptionEntry
 {
     uint32 ID;
     uint8 Type;
-    uint8 Field_12_0_0_63534_002;
+    uint8 SubType;
     int32 ModelFileDataID;
-    int32 SubType;
+    int32 RoomComponentID;
     int32 MeshStyleFilterID;
-    int32 Theme;
+    int32 HouseThemeID;
     int32 Flags;
 };
 

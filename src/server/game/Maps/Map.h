@@ -441,6 +441,8 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         DynamicObject* GetDynamicObject(ObjectGuid const& guid);
         GameObject* GetGameObject(ObjectGuid const& guid);
         Pet* GetPet(ObjectGuid const& guid);
+        MeshObject* GetMeshObject(ObjectGuid const& guid);
+        HousingRoomEntity* GetHousingRoomEntity(ObjectGuid const& guid);
         Transport* GetTransport(ObjectGuid const& guid);
         Creature* GetCreatureBySpawnId(ObjectGuid::LowType spawnId) const;
         GameObject* GetGameObjectBySpawnId(ObjectGuid::LowType spawnId) const;

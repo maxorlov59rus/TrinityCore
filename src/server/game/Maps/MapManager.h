@@ -36,6 +36,7 @@ class Group;
 class InstanceLock;
 class InstanceMap;
 class Map;
+class HousingMap;
 class Player;
 enum Difficulty : int16;
 
@@ -45,6 +46,8 @@ class TC_GAME_API MapManager
         ~MapManager();
 
     public:
+    HousingMap* FindOrCreateHousingMap(uint32 /*mapId*/, uint32 /*neighborhoodId*/) { return nullptr; }
+
         MapManager(MapManager const&) = delete;
         MapManager(MapManager&&) = delete;
         MapManager& operator=(MapManager const&) = delete;

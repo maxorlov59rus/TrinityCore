@@ -4146,3 +4146,13 @@ std::string InstanceMap::GetDebugInfo() const
 }
 
 template struct TC_GAME_API TypeListContainer<MapStoredObjectsUnorderedMap, Creature, GameObject, DynamicObject, Pet, Corpse, AreaTrigger, SceneObject, Conversation, MeshObject, HousingRoomEntity, HousingDecorEntity>;
+
+MeshObject* Map::GetMeshObject(ObjectGuid const& guid)
+{
+    return _objectsStore.Find<MeshObject>(guid);
+}
+
+HousingRoomEntity* Map::GetHousingRoomEntity(ObjectGuid const& guid)
+{
+    return _objectsStore.Find<HousingRoomEntity>(guid);
+}
