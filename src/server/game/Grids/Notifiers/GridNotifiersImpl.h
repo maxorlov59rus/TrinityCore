@@ -19,6 +19,7 @@
 #define TRINITY_GRIDNOTIFIERSIMPL_H
 
 #include "GridNotifiers.h"
+#include "MeshObject.h"
 #include "Corpse.h"
 #include "Player.h"
 #include "UpdateData.h"
