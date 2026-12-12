@@ -5443,32 +5443,32 @@ struct DyeColorCategoryEntry
 struct ExteriorComponentEntry
 {
     LocalizedString Name;
-    DBCPosition3D EntryOffset;
+    DBCPosition3D Position;
     uint32 ID;
     uint8 Size;
     int32 HouseExteriorWmoDataID;
     int32 ParentComponentID;
     int32 ModelFileDataID;
     int32 Flags;
-    uint8 Field_12_0_0_63534_007;
+    uint8 Field_7;
     uint8 Type;
-    int32 Field_12_0_0_63534_009;
+    int32 Field_9;
     int32 GameObjectID;
-    int32 Field_11_2_7_64044_011;
+    int32 Field_11;
     int32 ItemID;
 };
 
 struct ExteriorComponentExitPointEntry
 {
-    DBCPosition3D OffsetPos;
-    DBCPosition3D OffsetRot;
+    DBCPosition3D Position;
+    DBCPosition3D Rotation;
     uint32 ID;
     int32 ExteriorComponentID;
 };
 
 struct ExteriorComponentGroupEntry
 {
-    DBCPosition3D Field_11_2_7_64044_000;
+    DBCPosition3D Position;
     uint32 ID;
     int32 HouseExteriorWmoDataID;
 };
@@ -5482,10 +5482,10 @@ struct ExteriorComponentGroupXHookEntry
 
 struct ExteriorComponentHookEntry
 {
-    DBCPosition3D OffsetPos;
-    DBCPosition3D OffsetRot;
+    DBCPosition3D Position;
+    DBCPosition3D Rotation;
     uint32 ID;
-    int32 ComponentType;
+    int32 ExteriorComponentTypeID;
     int32 ExteriorComponentID;
 };
 
@@ -5568,7 +5568,12 @@ struct RoomGridLineEntry
 struct RoomWmoDataEntry
 {
     uint32 ID;
-    float BoundingBox[6];
+    float BoundingBoxMinX;
+    float BoundingBoxMinY;
+    float BoundingBoxMinZ;
+    float BoundingBoxMaxX;
+    float BoundingBoxMaxY;
+    float BoundingBoxMaxZ;
     float Height;
 };
 
