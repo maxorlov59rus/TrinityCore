@@ -5193,7 +5193,7 @@ struct DataTagXHouseDecorRecordEntry
 
 struct DecorCategoryEntry
 {
-    LocalizedString Name_lang;
+    LocalizedString Name;
     uint32 ID;
     int32 UiTextureAtlasElementID;
     int32 OrderIndex;
@@ -5210,7 +5210,7 @@ struct DecorDyeSlotEntry
 
 struct DecorSubcategoryEntry
 {
-    LocalizedString Name_lang;
+    LocalizedString Name;
     uint32 ID;
     int32 UiTextureAtlasElementID;
     int32 DecorCategoryID;
@@ -5226,7 +5226,7 @@ struct DecorXDecorSubcategoryEntry
 
 struct HouseDecorEntry
 {
-    LocalizedString Name_lang;
+    LocalizedString Name;
     DBCPosition3D InitialRotation;
     uint32 ID;
     int32 GameObjectID;
@@ -5238,9 +5238,9 @@ struct HouseDecorEntry
     int32 WeightCost;
     int32 ItemID;
     float InitialScale;
-    int32 FirstTimeAcquisitionXP;
+    int32 FirstAcquisitionBonus;
     int32 OrderIndex;
-    int8 Field_12_0_0_63534_015;
+    int8 Size;
     int32 StartingQuantity;
     int32 UiModelSceneID;
 };
@@ -5258,9 +5258,9 @@ struct HouseDecorMaterialEntry
 struct HouseDecorThemeSetEntry
 {
     uint32 ID;
-    LocalizedString Name_lang;
-    int32 Field_12_0_0_63534_001;
-    int32 Field_12_0_0_63534_002;
+    LocalizedString Name;
+    int32 ThemeID;
+    int32 IconFileDataID;
 };
 
 struct HouseLevelDataEntry
@@ -5273,21 +5273,21 @@ struct HouseLevelDataEntry
 
 struct HouseLevelRewardInfoEntry
 {
-    LocalizedString Name_lang;
-    LocalizedString Description_lang;
+    LocalizedString Name;
+    LocalizedString Description;
     uint32 ID;
     int32 HouseLevelDataID;
-    int32 Field_12_0_0_63967_004;
+    int32 Field_4;
     int32 IconFileDataID;
 };
 
 struct HouseRoomEntry
 {
-    LocalizedString Name_lang;
+    LocalizedString Name;
     uint32 ID;
-    int8 Field_12_0_0_63967_001;
+    int8 Size;
     int32 Flags;
-    int32 Field_12_0_0_63724_002;
+    int32 Field_002;
     int32 RoomWmoDataID;
     int32 UiTextureAtlasElementID;
     int32 WeightCost;
@@ -5297,7 +5297,7 @@ struct HouseRoomEntry
 
 struct HouseThemeEntry
 {
-    LocalizedString Name_lang;
+    LocalizedString Name;
     uint32 ID;
     int32 Flags;
     int32 ParentThemeID;
@@ -5306,11 +5306,11 @@ struct HouseThemeEntry
 struct InitiativeCycleEntry
 {
     uint32 ID;
-    int32 TimeEventID;
-    int32 Field_12_0_0_63534_002;
-    int32 Field_12_0_0_63534_003;
+    int32 RewardGroupID;
+    int32 CycleIndex;
+    int32 StartDay;
     int32 HouseXPCap;
-    int32 NextCycleID;
+    int32 InitiativeID;
 };
 
 struct InitiativeCyclePriorityEntry
@@ -5327,19 +5327,19 @@ struct InitiativeMilestoneEntry
     uint32 ID;
     int32 MilestoneOrderIndex;
     float RequiredContributionAmount;
-    int32 Field_12_0_0_63534_003;
+    int32 Field_3;
     int32 NeighborhoodInitiativeID;
 };
 
 struct InitiativeRewardEntry
 {
     int64 Money;
-    LocalizedString Title_lang;
-    LocalizedString Description_lang;
+    LocalizedString Title;
+    LocalizedString Description;
     uint32 ID;
     int32 DecorID;
     int32 DecorQuantity;
-    int32 Field_12_0_0_63534_006;
+    int32 Field_6;
     int32 Favor;
     int32 RewardQuestID;
 };
@@ -5353,39 +5353,39 @@ struct InitiativeRewardXMilestoneEntry
 
 struct InitiativeTaskEntry
 {
-    LocalizedString TaskName_lang;
-    LocalizedString Description_lang;
+    LocalizedString TaskName;
+    LocalizedString Description;
     uint32 ID;
     int32 CriteriaTreeID;
     int32 QuestID;
     int32 ProgressContributionAmount;
     int32 RepetitionContributionDampeningCurve;
     int32 Supersedes;
-    int32 Field_12_0_0_63534_008;
+    int32 Field_8;
 };
 
 struct InitiativeXTaskEntry
 {
     uint32 ID;
     int32 InitiativeTaskID;
-    int32 OrderIndex;
+    int32 SortOrder;
     int32 NeighborhoodInitiativeID;
 };
 
 struct NeighborhoodInitiativeEntry
 {
-    LocalizedString Name_lang;
-    LocalizedString Description_lang;
+    LocalizedString Name;
+    LocalizedString Description;
     uint32 ID;
-    int32 Flags;
-    int32 Field_12_0_0_63534_004;
-    int32 Field_12_0_0_63534_005;
-    int32 Field_12_0_0_63534_006;
+    int32 InitiativeType;
+    int32 Duration;
+    int32 RequiredParticipants;
+    int32 RewardCurrencyID;
 };
 
 struct NeighborhoodMapEntry
 {
-    DBCPosition3D EntryPosition;
+    DBCPosition3D Position;
     uint32 ID;
     int32 MapID;
     float EntryRotation;
@@ -5396,9 +5396,9 @@ struct NeighborhoodMapEntry
 struct NeighborhoodNameGenEntry
 {
     uint32 ID;
-    LocalizedString Prefix_lang;
-    LocalizedString Middle_lang;
-    LocalizedString Suffix_lang;
+    LocalizedString Prefix;
+    LocalizedString Middle;
+    LocalizedString Suffix;
     int32 NeighborhoodMapID;
 };
 
@@ -5406,20 +5406,20 @@ struct NeighborhoodPlotEntry
 {
     uint64 Cost;
     char const* Name;
-    DBCPosition3D Field_12_0_0_63534_004;
-    DBCPosition3D Field_12_0_0_63534_005;
+    DBCPosition3D HousePosition;
+    DBCPosition3D HouseRotation;
     DBCPosition3D CornerstonePosition;
     DBCPosition3D CornerstoneRotation;
     DBCPosition3D TeleportPosition;
     uint32 ID;
     int32 NeighborhoodMapID;
-    int32 Field_12_0_0_63534_010;
+    int32 Field_010;
     int32 CornerstoneGameObjectID;
     int32 PlotIndex;
     int32 WorldState;
     int32 PlotGameObjectID;
-    float Field_12_0_0_65028_014;
-    int32 Field_12_0_0_64741_016;
+    float TeleportFacing;
+    int32 Field_016;
 };
 
 struct DyeColorEntry
@@ -5507,9 +5507,9 @@ struct HouseEntry
 {
     uint32 ID;
     char const* Name;
-    int32 Field_12_0_0_63534_001;
-    int32 Field_12_0_0_63534_002;
-    int32 Field_12_0_0_63534_003;
+    int32 HouseTypeID;
+    int32 MapID;
+    int32 Flags;
 };
 
 struct RoomComponentEntry
@@ -5540,29 +5540,29 @@ struct RoomComponentOptionEntry
 struct RoomComponentOptionTextureEntry
 {
     uint32 ID;
-    int32 Field_12_0_0_63534_000;
-    int32 Field_12_0_0_63534_001;
-    int32 Field_12_0_0_63534_002;
+    int32 RoomComponentOptionID;
+    int32 RoomComponentTextureID;
+    int32 Flags;
 };
 
 struct RoomComponentTextureEntry
 {
     LocalizedString Name;
     uint32 ID;
+    int32 Type;
+    int32 FileDataID;
     int32 Flags;
-    int32 RoomComponentType;
-    int32 TextureFileDataID;
-    int32 Field_11_2_7_64438_005;
-    int32 HouseThemeID;
+    int32 UiOrder;
+    int32 RoomComponentID;
 };
 
 struct RoomGridLineEntry
 {
-    DBCPosition3D Field_12_0_0_63534_000;
+    DBCPosition3D Offset;
     uint32 ID;
-    float Field_12_0_0_63534_002;
-    float Field_12_0_0_63534_003;
-    int32 Field_12_0_0_63534_004;
+    float SizeX;
+    float SizeY;
+    int32 RoomWmoDataID;
 };
 
 struct RoomWmoDataEntry
