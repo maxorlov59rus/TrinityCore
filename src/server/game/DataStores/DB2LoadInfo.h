@@ -7602,4 +7602,257 @@ struct NeighborhoodPlotLoadInfo
     static constexpr DB2LoadInfo Instance{ Fields, 26, &NeighborhoodPlotMeta::Instance, HOTFIX_SEL_NEIGHBORHOOD_PLOT };
 };
 
+struct DyeColorLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[8] =
+    {
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Name" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "DyeColorCategoryID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "GradientTextureIndex" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ItemID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "SwatchColorStart" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "SwatchColorEnd" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "SortOrder" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 8, &DyeColorMeta::Instance, HOTFIX_SEL_DYE_COLOR };
+};
+
+struct DyeColorCategoryLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[2] =
+    {
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Name" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 2, &DyeColorCategoryMeta::Instance, HOTFIX_SEL_DYE_COLOR_CATEGORY };
+};
+
+struct ExteriorComponentLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[16] =
+    {
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Name" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "EntryOffsetX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "EntryOffsetY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "EntryOffsetZ" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_BYTE, .Name = "Size" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "HouseExteriorWmoDataID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ParentComponentID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ModelFileDataID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Flags" },
+        { .IsSigned = false, .Type = FT_BYTE, .Name = "Field_12_0_0_63534_007" },
+        { .IsSigned = false, .Type = FT_BYTE, .Name = "Type" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_009" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "GameObjectID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_11_2_7_64044_011" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ItemID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 16, &ExteriorComponentMeta::Instance, HOTFIX_SEL_EXTERIOR_COMPONENT };
+};
+
+struct ExteriorComponentExitPointLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[8] =
+    {
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosZ" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotZ" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ExteriorComponentID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 8, &ExteriorComponentExitPointMeta::Instance, HOTFIX_SEL_EXTERIOR_COMPONENT_EXIT_POINT };
+};
+
+struct ExteriorComponentGroupLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[5] =
+    {
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_11_2_7_64044_000X" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_11_2_7_64044_000Y" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_11_2_7_64044_000Z" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "HouseExteriorWmoDataID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 5, &ExteriorComponentGroupMeta::Instance, HOTFIX_SEL_EXTERIOR_COMPONENT_GROUP };
+};
+
+struct ExteriorComponentGroupXHookLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[3] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ExteriorComponentGroupID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ExteriorComponentHookID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 3, &ExteriorComponentGroupXHookMeta::Instance, HOTFIX_SEL_EXTERIOR_COMPONENT_GROUP_X_HOOK };
+};
+
+struct ExteriorComponentHookLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[9] =
+    {
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosZ" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotZ" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ComponentType" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ExteriorComponentID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 9, &ExteriorComponentHookMeta::Instance, HOTFIX_SEL_EXTERIOR_COMPONENT_HOOK };
+};
+
+struct ExteriorComponentTypeLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[3] =
+    {
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Name" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ParentComponentType" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 3, &ExteriorComponentTypeMeta::Instance, HOTFIX_SEL_EXTERIOR_COMPONENT_TYPE };
+};
+
+struct ExteriorComponentXGroupLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[3] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ExteriorComponentGroupID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ExteriorComponentID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 3, &ExteriorComponentXGroupMeta::Instance, HOTFIX_SEL_EXTERIOR_COMPONENT_X_GROUP };
+};
+
+struct HouseLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[5] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_STRING_NOT_LOCALIZED, .Name = "Name" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_001" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_002" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_003" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 5, &HouseMeta::Instance, HOTFIX_SEL_HOUSE };
+};
+
+struct RoomComponentLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[13] =
+    {
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetPosZ" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotX" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotY" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "OffsetRotZ" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "RoomWmoDataID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ModelFileDataID" },
+        { .IsSigned = false, .Type = FT_BYTE, .Name = "Type" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "MeshStyleFilterID" },
+        { .IsSigned = false, .Type = FT_BYTE, .Name = "ConnectionType" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Flags" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 13, &RoomComponentMeta::Instance, HOTFIX_SEL_ROOM_COMPONENT };
+};
+
+struct RoomComponentOptionLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[8] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_BYTE, .Name = "Type" },
+        { .IsSigned = false, .Type = FT_BYTE, .Name = "Field_12_0_0_63534_002" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "ModelFileDataID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "SubType" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "MeshStyleFilterID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Theme" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Flags" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 8, &RoomComponentOptionMeta::Instance, HOTFIX_SEL_ROOM_COMPONENT_OPTION };
+};
+
+struct RoomComponentOptionTextureLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[4] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_000" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_001" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_002" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 4, &RoomComponentOptionTextureMeta::Instance, HOTFIX_SEL_ROOM_COMPONENT_OPTION_TEXTURE };
+};
+
+struct RoomComponentTextureLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[7] =
+    {
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Name" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Flags" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "RoomComponentType" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "TextureFileDataID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_11_2_7_64438_005" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "HouseThemeID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 7, &RoomComponentTextureMeta::Instance, HOTFIX_SEL_ROOM_COMPONENT_TEXTURE };
+};
+
+struct RoomGridLineLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[7] =
+    {
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_000X" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_000Y" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_000Z" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_002" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_003" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "Field_12_0_0_63534_004" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 7, &RoomGridLineMeta::Instance, HOTFIX_SEL_ROOM_GRID_LINE };
+};
+
+struct RoomWmoDataLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[8] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "BoundingBox1X" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "BoundingBox1Y" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "BoundingBox1Z" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "BoundingBox2X" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "BoundingBox2Y" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "BoundingBox2Z" },
+        { .IsSigned = false, .Type = FT_FLOAT, .Name = "Height" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 8, &RoomWmoDataMeta::Instance, HOTFIX_SEL_ROOM_WMO_DATA };
+};
+
 #endif // TRINITYCORE_DB2_LOAD_INFO_H

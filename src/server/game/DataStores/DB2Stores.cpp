@@ -433,6 +433,22 @@ DB2Storage<NeighborhoodInitiativeEntry>                                   sNeigh
 DB2Storage<NeighborhoodMapEntry>                                          sNeighborhoodMapStore("NeighborhoodMap.db2", &NeighborhoodMapLoadInfo::Instance);
 DB2Storage<NeighborhoodNameGenEntry>                                      sNeighborhoodNameGenStore("NeighborhoodNameGen.db2", &NeighborhoodNameGenLoadInfo::Instance);
 DB2Storage<NeighborhoodPlotEntry>                                         sNeighborhoodPlotStore("NeighborhoodPlot.db2", &NeighborhoodPlotLoadInfo::Instance);
+DB2Storage<DyeColorEntry>                                                 sDyeColorStore("DyeColor.db2", &DyeColorLoadInfo::Instance);
+DB2Storage<DyeColorCategoryEntry>                                         sDyeColorCategoryStore("DyeColorCategory.db2", &DyeColorCategoryLoadInfo::Instance);
+DB2Storage<ExteriorComponentEntry>                                        sExteriorComponentStore("ExteriorComponent.db2", &ExteriorComponentLoadInfo::Instance);
+DB2Storage<ExteriorComponentExitPointEntry>                               sExteriorComponentExitPointStore("ExteriorComponentExitPoint.db2", &ExteriorComponentExitPointLoadInfo::Instance);
+DB2Storage<ExteriorComponentGroupEntry>                                   sExteriorComponentGroupStore("ExteriorComponentGroup.db2", &ExteriorComponentGroupLoadInfo::Instance);
+DB2Storage<ExteriorComponentGroupXHookEntry>                              sExteriorComponentGroupXHookStore("ExteriorComponentGroupXHook.db2", &ExteriorComponentGroupXHookLoadInfo::Instance);
+DB2Storage<ExteriorComponentHookEntry>                                    sExteriorComponentHookStore("ExteriorComponentHook.db2", &ExteriorComponentHookLoadInfo::Instance);
+DB2Storage<ExteriorComponentTypeEntry>                                    sExteriorComponentTypeStore("ExteriorComponentType.db2", &ExteriorComponentTypeLoadInfo::Instance);
+DB2Storage<ExteriorComponentXGroupEntry>                                  sExteriorComponentXGroupStore("ExteriorComponentXGroup.db2", &ExteriorComponentXGroupLoadInfo::Instance);
+DB2Storage<HouseEntry>                                                    sHouseStore("House.db2", &HouseLoadInfo::Instance);
+DB2Storage<RoomComponentEntry>                                            sRoomComponentStore("RoomComponent.db2", &RoomComponentLoadInfo::Instance);
+DB2Storage<RoomComponentOptionEntry>                                      sRoomComponentOptionStore("RoomComponentOption.db2", &RoomComponentOptionLoadInfo::Instance);
+DB2Storage<RoomComponentOptionTextureEntry>                               sRoomComponentOptionTextureStore("RoomComponentOptionTexture.db2", &RoomComponentOptionTextureLoadInfo::Instance);
+DB2Storage<RoomComponentTextureEntry>                                     sRoomComponentTextureStore("RoomComponentTexture.db2", &RoomComponentTextureLoadInfo::Instance);
+DB2Storage<RoomGridLineEntry>                                             sRoomGridLineStore("RoomGridLine.db2", &RoomGridLineLoadInfo::Instance);
+DB2Storage<RoomWmoDataEntry>                                              sRoomWmoDataStore("RoomWmoData.db2", &RoomWmoDataLoadInfo::Instance);
 
 TaxiMask                                        sTaxiNodesMask;
 TaxiMask                                        sOldContinentsNodesMask;
@@ -1101,6 +1117,22 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sNeighborhoodMapStore);
     LOAD_DB2(sNeighborhoodNameGenStore);
     LOAD_DB2(sNeighborhoodPlotStore);
+    LOAD_DB2(sDyeColorStore);
+    LOAD_DB2(sDyeColorCategoryStore);
+    LOAD_DB2(sExteriorComponentStore);
+    LOAD_DB2(sExteriorComponentExitPointStore);
+    LOAD_DB2(sExteriorComponentGroupStore);
+    LOAD_DB2(sExteriorComponentGroupXHookStore);
+    LOAD_DB2(sExteriorComponentHookStore);
+    LOAD_DB2(sExteriorComponentTypeStore);
+    LOAD_DB2(sExteriorComponentXGroupStore);
+    LOAD_DB2(sHouseStore);
+    LOAD_DB2(sRoomComponentStore);
+    LOAD_DB2(sRoomComponentOptionStore);
+    LOAD_DB2(sRoomComponentOptionTextureStore);
+    LOAD_DB2(sRoomComponentTextureStore);
+    LOAD_DB2(sRoomGridLineStore);
+    LOAD_DB2(sRoomWmoDataStore);
 
     // error checks
 

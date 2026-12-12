@@ -2206,7 +2206,7 @@ void HotfixDatabaseConnection::DoPrepareStatements()
     PrepareStatement(HOTFIX_SEL_HOUSE_ROOM, "SELECT `Name_lang`, `ID`, `Field_12_0_0_63967_001`, `Flags`, `Field_12_0_0_63724_002`, `RoomWmoDataID`, `UiTextureAtlasElementID`, `WeightCost`, `ItemID`, `SortPriority` FROM `house_room` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
     PREPARE_MAX_ID_STMT(HOTFIX_SEL_HOUSE_ROOM, "SELECT MAX(ID) + 1 FROM `house_room`", CONNECTION_SYNCH);
     PREPARE_LOCALE_STMT(HOTFIX_SEL_HOUSE_ROOM, "SELECT `ID`, `Name_lang` FROM `house_room_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
-    PrepareStatement(HOTFIX_SEL_HOUSE_THEME, "SELECT `Name_lang`, `ID`, `Flags`, `ParentThemeID` FROM `house_theme` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_HOUSE_THEME, "SELECT `Name`, `ID`, `Flags`, `ParentThemeID` FROM `house_theme` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
     PREPARE_MAX_ID_STMT(HOTFIX_SEL_HOUSE_THEME, "SELECT MAX(ID) + 1 FROM `house_theme`", CONNECTION_SYNCH);
     PREPARE_LOCALE_STMT(HOTFIX_SEL_HOUSE_THEME, "SELECT `ID`, `Name_lang` FROM `house_theme_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
     PrepareStatement(HOTFIX_SEL_INITIATIVE_CYCLE, "SELECT `ID`, `TimeEventID`, `Field_12_0_0_63534_002`, `Field_12_0_0_63534_003`, `HouseXPCap`, `NextCycleID` FROM `initiative_cycle` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
@@ -2235,6 +2235,43 @@ void HotfixDatabaseConnection::DoPrepareStatements()
     PREPARE_LOCALE_STMT(HOTFIX_SEL_NEIGHBORHOOD_NAME_GEN, "SELECT `ID`, `Prefix_lang`, `Middle_lang`, `Suffix_lang` FROM `neighborhood_name_gen_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
     PrepareStatement(HOTFIX_SEL_NEIGHBORHOOD_PLOT, "SELECT `Cost`, `Name`, `Field_12_0_0_63534_004X`, `Field_12_0_0_63534_004Y`, `Field_12_0_0_63534_004Z`, `Field_12_0_0_63534_005X`, `Field_12_0_0_63534_005Y`, `Field_12_0_0_63534_005Z`, `CornerstonePositionX`, `CornerstonePositionY`, `CornerstonePositionZ`, `CornerstoneRotationX`, `CornerstoneRotationY`, `CornerstoneRotationZ`, `TeleportPositionX`, `TeleportPositionY`, `TeleportPositionZ`, `ID`, `NeighborhoodMapID`, `Field_12_0_0_63534_010`, `CornerstoneGameObjectID`, `PlotIndex`, `WorldState`, `PlotGameObjectID`, `Field_12_0_0_65028_014`, `Field_12_0_0_64741_016` FROM `neighborhood_plot` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
     PREPARE_MAX_ID_STMT(HOTFIX_SEL_NEIGHBORHOOD_PLOT, "SELECT MAX(ID) + 1 FROM `neighborhood_plot`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_DYE_COLOR, "SELECT `Name`, `ID`, `DyeColorCategoryID`, `GradientTextureIndex`, `ItemID`, `SwatchColorStart`, `SwatchColorEnd`, `SortOrder` FROM `dye_color` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_DYE_COLOR, "SELECT MAX(ID) + 1 FROM `dye_color`", CONNECTION_SYNCH);
+    PREPARE_LOCALE_STMT(HOTFIX_SEL_DYE_COLOR, "SELECT `ID`, `Name_lang` FROM `dye_color_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_DYE_COLOR_CATEGORY, "SELECT `Name`, `ID` FROM `dye_color_category` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_DYE_COLOR_CATEGORY, "SELECT MAX(ID) + 1 FROM `dye_color_category`", CONNECTION_SYNCH);
+    PREPARE_LOCALE_STMT(HOTFIX_SEL_DYE_COLOR_CATEGORY, "SELECT `ID`, `Name_lang` FROM `dye_color_category_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_EXTERIOR_COMPONENT, "SELECT `Name`, `EntryOffsetX`, `EntryOffsetY`, `EntryOffsetZ`, `ID`, `Size`, `HouseExteriorWmoDataID`, `ParentComponentID`, `ModelFileDataID`, `Flags`, `Field_12_0_0_63534_007`, `Type`, `Field_12_0_0_63534_009`, `GameObjectID`, `Field_11_2_7_64044_011`, `ItemID` FROM `exterior_component` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT, "SELECT MAX(ID) + 1 FROM `exterior_component`", CONNECTION_SYNCH);
+    PREPARE_LOCALE_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT, "SELECT `ID`, `Name_lang` FROM `exterior_component_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_EXTERIOR_COMPONENT_EXIT_POINT, "SELECT `OffsetPosX`, `OffsetPosY`, `OffsetPosZ`, `OffsetRotX`, `OffsetRotY`, `OffsetRotZ`, `ID`, `ExteriorComponentID` FROM `exterior_component_exit_point` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT_EXIT_POINT, "SELECT MAX(ID) + 1 FROM `exterior_component_exit_point`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_EXTERIOR_COMPONENT_GROUP, "SELECT `Field_11_2_7_64044_000X`, `Field_11_2_7_64044_000Y`, `Field_11_2_7_64044_000Z`, `ID`, `HouseExteriorWmoDataID` FROM `exterior_component_group` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT_GROUP, "SELECT MAX(ID) + 1 FROM `exterior_component_group`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_EXTERIOR_COMPONENT_GROUP_X_HOOK, "SELECT `ID`, `ExteriorComponentGroupID`, `ExteriorComponentHookID` FROM `exterior_component_group_x_hook` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT_GROUP_X_HOOK, "SELECT MAX(ID) + 1 FROM `exterior_component_group_x_hook`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_EXTERIOR_COMPONENT_HOOK, "SELECT `OffsetPosX`, `OffsetPosY`, `OffsetPosZ`, `OffsetRotX`, `OffsetRotY`, `OffsetRotZ`, `ID`, `ComponentType`, `ExteriorComponentID` FROM `exterior_component_hook` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT_HOOK, "SELECT MAX(ID) + 1 FROM `exterior_component_hook`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_EXTERIOR_COMPONENT_TYPE, "SELECT `Name`, `ID`, `ParentComponentType` FROM `exterior_component_type` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT_TYPE, "SELECT MAX(ID) + 1 FROM `exterior_component_type`", CONNECTION_SYNCH);
+    PREPARE_LOCALE_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT_TYPE, "SELECT `ID`, `Name_lang` FROM `exterior_component_type_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_EXTERIOR_COMPONENT_X_GROUP, "SELECT `ID`, `ExteriorComponentGroupID`, `ExteriorComponentID` FROM `exterior_component_x_group` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_EXTERIOR_COMPONENT_X_GROUP, "SELECT MAX(ID) + 1 FROM `exterior_component_x_group`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_HOUSE, "SELECT `ID`, `Name`, `Field_12_0_0_63534_001`, `Field_12_0_0_63534_002`, `Field_12_0_0_63534_003` FROM `house` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_HOUSE, "SELECT MAX(ID) + 1 FROM `house`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_ROOM_COMPONENT, "SELECT `OffsetPosX`, `OffsetPosY`, `OffsetPosZ`, `OffsetRotX`, `OffsetRotY`, `OffsetRotZ`, `ID`, `RoomWmoDataID`, `ModelFileDataID`, `Type`, `MeshStyleFilterID`, `ConnectionType`, `Flags` FROM `room_component` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_ROOM_COMPONENT, "SELECT MAX(ID) + 1 FROM `room_component`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_ROOM_COMPONENT_OPTION, "SELECT `ID`, `Type`, `Field_12_0_0_63534_002`, `ModelFileDataID`, `SubType`, `MeshStyleFilterID`, `Theme`, `Flags` FROM `room_component_option` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_ROOM_COMPONENT_OPTION, "SELECT MAX(ID) + 1 FROM `room_component_option`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_ROOM_COMPONENT_OPTION_TEXTURE, "SELECT `ID`, `Field_12_0_0_63534_000`, `Field_12_0_0_63534_001`, `Field_12_0_0_63534_002` FROM `room_component_option_texture` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_ROOM_COMPONENT_OPTION_TEXTURE, "SELECT MAX(ID) + 1 FROM `room_component_option_texture`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_ROOM_COMPONENT_TEXTURE, "SELECT `Name`, `ID`, `Flags`, `RoomComponentType`, `TextureFileDataID`, `Field_11_2_7_64438_005`, `HouseThemeID` FROM `room_component_texture` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_ROOM_COMPONENT_TEXTURE, "SELECT MAX(ID) + 1 FROM `room_component_texture`", CONNECTION_SYNCH);
+    PREPARE_LOCALE_STMT(HOTFIX_SEL_ROOM_COMPONENT_TEXTURE, "SELECT `ID`, `Name_lang` FROM `room_component_texture_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_ROOM_GRID_LINE, "SELECT `Field_12_0_0_63534_000X`, `Field_12_0_0_63534_000Y`, `Field_12_0_0_63534_000Z`, `ID`, `Field_12_0_0_63534_002`, `Field_12_0_0_63534_003`, `Field_12_0_0_63534_004` FROM `room_grid_line` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_ROOM_GRID_LINE, "SELECT MAX(ID) + 1 FROM `room_grid_line`", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_ROOM_WMO_DATA, "SELECT `ID`, `BoundingBox1X`, `BoundingBox1Y`, `BoundingBox1Z`, `BoundingBox2X`, `BoundingBox2Y`, `BoundingBox2Z`, `Height` FROM `room_wmo_data` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_ROOM_WMO_DATA, "SELECT MAX(ID) + 1 FROM `room_wmo_data`", CONNECTION_SYNCH);
 }
 
 HotfixDatabaseConnection::HotfixDatabaseConnection(MySQLConnectionInfo const& connInfo, ConnectionFlags connectionFlags) : MySQLConnection(connInfo, connectionFlags)

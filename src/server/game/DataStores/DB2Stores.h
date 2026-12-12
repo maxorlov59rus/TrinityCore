@@ -602,6 +602,23 @@ TC_GAME_API extern DB2Storage<NeighborhoodMapEntry>                       sNeigh
 TC_GAME_API extern DB2Storage<NeighborhoodNameGenEntry>                   sNeighborhoodNameGenStore;
 TC_GAME_API extern DB2Storage<NeighborhoodPlotEntry>                      sNeighborhoodPlotStore;
 
+TC_GAME_API extern DB2Storage<DyeColorEntry>                              sDyeColorStore;
+TC_GAME_API extern DB2Storage<DyeColorCategoryEntry>                      sDyeColorCategoryStore;
+TC_GAME_API extern DB2Storage<ExteriorComponentEntry>                     sExteriorComponentStore;
+TC_GAME_API extern DB2Storage<ExteriorComponentExitPointEntry>            sExteriorComponentExitPointStore;
+TC_GAME_API extern DB2Storage<ExteriorComponentGroupEntry>                sExteriorComponentGroupStore;
+TC_GAME_API extern DB2Storage<ExteriorComponentGroupXHookEntry>           sExteriorComponentGroupXHookStore;
+TC_GAME_API extern DB2Storage<ExteriorComponentHookEntry>                 sExteriorComponentHookStore;
+TC_GAME_API extern DB2Storage<ExteriorComponentTypeEntry>                 sExteriorComponentTypeStore;
+TC_GAME_API extern DB2Storage<ExteriorComponentXGroupEntry>               sExteriorComponentXGroupStore;
+TC_GAME_API extern DB2Storage<HouseEntry>                                 sHouseStore;
+TC_GAME_API extern DB2Storage<RoomComponentEntry>                         sRoomComponentStore;
+TC_GAME_API extern DB2Storage<RoomComponentOptionEntry>                   sRoomComponentOptionStore;
+TC_GAME_API extern DB2Storage<RoomComponentOptionTextureEntry>            sRoomComponentOptionTextureStore;
+TC_GAME_API extern DB2Storage<RoomComponentTextureEntry>                  sRoomComponentTextureStore;
+TC_GAME_API extern DB2Storage<RoomGridLineEntry>                          sRoomGridLineStore;
+TC_GAME_API extern DB2Storage<RoomWmoDataEntry>                           sRoomWmoDataStore;
+
 #define sDB2Manager DB2Manager::Instance()
 
 #endif

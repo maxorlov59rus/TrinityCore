@@ -5422,5 +5422,155 @@ struct NeighborhoodPlotEntry
     int32 Field_12_0_0_64741_016;
 };
 
+struct DyeColorEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 DyeColorCategoryID;
+    int32 GradientTextureIndex;
+    int32 ItemID;
+    int32 SwatchColorStart;
+    int32 SwatchColorEnd;
+    int32 SortOrder;
+};
+
+struct DyeColorCategoryEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+};
+
+struct ExteriorComponentEntry
+{
+    LocalizedString Name;
+    DBCPosition3D EntryOffset;
+    uint32 ID;
+    uint8 Size;
+    int32 HouseExteriorWmoDataID;
+    int32 ParentComponentID;
+    int32 ModelFileDataID;
+    int32 Flags;
+    uint8 Field_12_0_0_63534_007;
+    uint8 Type;
+    int32 Field_12_0_0_63534_009;
+    int32 GameObjectID;
+    int32 Field_11_2_7_64044_011;
+    int32 ItemID;
+};
+
+struct ExteriorComponentExitPointEntry
+{
+    DBCPosition3D OffsetPos;
+    DBCPosition3D OffsetRot;
+    uint32 ID;
+    int32 ExteriorComponentID;
+};
+
+struct ExteriorComponentGroupEntry
+{
+    DBCPosition3D Field_11_2_7_64044_000;
+    uint32 ID;
+    int32 HouseExteriorWmoDataID;
+};
+
+struct ExteriorComponentGroupXHookEntry
+{
+    uint32 ID;
+    int32 ExteriorComponentGroupID;
+    int32 ExteriorComponentHookID;
+};
+
+struct ExteriorComponentHookEntry
+{
+    DBCPosition3D OffsetPos;
+    DBCPosition3D OffsetRot;
+    uint32 ID;
+    int32 ComponentType;
+    int32 ExteriorComponentID;
+};
+
+struct ExteriorComponentTypeEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 ParentComponentType;
+};
+
+struct ExteriorComponentXGroupEntry
+{
+    uint32 ID;
+    int32 ExteriorComponentGroupID;
+    int32 ExteriorComponentID;
+};
+
+struct HouseEntry
+{
+    uint32 ID;
+    char const* Name;
+    int32 Field_12_0_0_63534_001;
+    int32 Field_12_0_0_63534_002;
+    int32 Field_12_0_0_63534_003;
+};
+
+struct RoomComponentEntry
+{
+    DBCPosition3D OffsetPos;
+    DBCPosition3D OffsetRot;
+    uint32 ID;
+    int32 RoomWmoDataID;
+    int32 ModelFileDataID;
+    uint8 Type;
+    int32 MeshStyleFilterID;
+    uint8 ConnectionType;
+    int32 Flags;
+};
+
+struct RoomComponentOptionEntry
+{
+    uint32 ID;
+    uint8 Type;
+    uint8 Field_12_0_0_63534_002;
+    int32 ModelFileDataID;
+    int32 SubType;
+    int32 MeshStyleFilterID;
+    int32 Theme;
+    int32 Flags;
+};
+
+struct RoomComponentOptionTextureEntry
+{
+    uint32 ID;
+    int32 Field_12_0_0_63534_000;
+    int32 Field_12_0_0_63534_001;
+    int32 Field_12_0_0_63534_002;
+};
+
+struct RoomComponentTextureEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Flags;
+    int32 RoomComponentType;
+    int32 TextureFileDataID;
+    int32 Field_11_2_7_64438_005;
+    int32 HouseThemeID;
+};
+
+struct RoomGridLineEntry
+{
+    DBCPosition3D Field_12_0_0_63534_000;
+    uint32 ID;
+    float Field_12_0_0_63534_002;
+    float Field_12_0_0_63534_003;
+    int32 Field_12_0_0_63534_004;
+};
+
+struct RoomWmoDataEntry
+{
+    uint32 ID;
+    float BoundingBox[6];
+    float Height;
+};
+
 #pragma pack(pop)
 #endif
