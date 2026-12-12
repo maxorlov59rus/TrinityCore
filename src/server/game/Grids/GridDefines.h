@@ -33,6 +33,8 @@ class AreaTrigger;
 class SceneObject;
 class Conversation;
 class MeshObject;
+class HousingRoomEntity;
+class HousingDecorEntity;
 
 #define MAX_NUMBER_OF_CELLS     8
 
@@ -72,6 +74,7 @@ typedef GridRefManager<AreaTrigger>     AreaTriggerMapType;
 typedef GridRefManager<SceneObject>     SceneObjectMapType;
 typedef GridRefManager<Conversation>    ConversationMapType;
 typedef GridRefManager<MeshObject>      MeshObjectMapType;
+typedef GridRefManager<HousingRoomEntity> HousingRoomEntityMapType;
 
 enum GridMapTypeMask
 {
@@ -84,14 +87,15 @@ enum GridMapTypeMask
     GRID_MAP_TYPE_MASK_SCENEOBJECT      = 0x40,
     GRID_MAP_TYPE_MASK_CONVERSATION     = 0x80,
     GRID_MAP_TYPE_MASK_MESHOBJECT       = 0x100,
-    GRID_MAP_TYPE_MASK_ALL              = 0x1FF
+    GRID_MAP_TYPE_MASK_HOUSINGROMENTITY = 0x200,
+    GRID_MAP_TYPE_MASK_ALL              = 0x3FF
 };
 
 // Creature used instead pet to simplify *::Visit templates (not required duplicate code for Creature->Pet case)
-extern template struct TypeListContainer<GridRefManagerContainer, GameObject, Creature/*except pets*/, DynamicObject, Corpse/*Bones*/, AreaTrigger, SceneObject, Conversation, MeshObject>;
+extern template struct TypeListContainer<GridRefManagerContainer, GameObject, Creature/*except pets*/, DynamicObject, Corpse/*Bones*/, AreaTrigger, SceneObject, Conversation, HousingRoomEntity, MeshObject>;
 extern template struct TypeListContainer<GridRefManagerContainer, Player, Creature/*pets*/, Corpse/*resurrectable*/, DynamicObject/*farsight target*/>;
 
-typedef TypeListContainer<GridRefManagerContainer, GameObject, Creature/*except pets*/, DynamicObject, Corpse/*Bones*/, AreaTrigger, SceneObject, Conversation, MeshObject> GridTypeMapContainer;
+typedef TypeListContainer<GridRefManagerContainer, GameObject, Creature/*except pets*/, DynamicObject, Corpse/*Bones*/, AreaTrigger, SceneObject, Conversation, HousingRoomEntity, MeshObject> GridTypeMapContainer;
 typedef TypeListContainer<GridRefManagerContainer, Player, Creature/*pets*/, Corpse/*resurrectable*/, DynamicObject/*farsight target*/> WorldTypeMapContainer;
 
 extern template class Grid<WorldTypeMapContainer, GridTypeMapContainer>;

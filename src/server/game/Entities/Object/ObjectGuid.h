@@ -54,7 +54,10 @@ enum TypeID : uint8
     TYPEID_SCENARIO               = 16,
     TYPEID_LOOT_OBJECT            = 17,
 
-    NUM_CLIENT_OBJECT_TYPES
+    NUM_CLIENT_OBJECT_TYPES,
+
+    // objectType 18 in retail; must stay outside NUM_CLIENT_OBJECT_TYPES (BaseEntity's sentinel)
+    TYPEID_HOUSING_ENTITY         = 18
 };
 
 enum TypeMask

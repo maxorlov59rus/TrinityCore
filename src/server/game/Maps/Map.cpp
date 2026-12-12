@@ -16,6 +16,9 @@
  */
 
 #include "Map.h"
+#include "HousingDecorEntity.h"
+#include "HousingRoomEntity.h"
+#include "MeshObject.h"
 #include "Battleground.h"
 #include "BattlegroundMgr.h"
 #include "BattlegroundScript.h"
@@ -2854,6 +2857,9 @@ template TC_GAME_API bool Map::AddToMap(DynamicObject*);
 template TC_GAME_API bool Map::AddToMap(AreaTrigger*);
 template TC_GAME_API bool Map::AddToMap(SceneObject*);
 template TC_GAME_API bool Map::AddToMap(Conversation*);
+template TC_GAME_API bool Map::AddToMap(MeshObject*);
+template TC_GAME_API bool Map::AddToMap(HousingRoomEntity*);
+template TC_GAME_API bool Map::AddToMap(HousingDecorEntity*);
 
 template TC_GAME_API void Map::RemoveFromMap(Corpse*, bool);
 template TC_GAME_API void Map::RemoveFromMap(Creature*, bool);
@@ -2862,6 +2868,9 @@ template TC_GAME_API void Map::RemoveFromMap(DynamicObject*, bool);
 template TC_GAME_API void Map::RemoveFromMap(AreaTrigger*, bool);
 template TC_GAME_API void Map::RemoveFromMap(SceneObject*, bool);
 template TC_GAME_API void Map::RemoveFromMap(Conversation*, bool);
+template TC_GAME_API void Map::RemoveFromMap(MeshObject*, bool);
+template TC_GAME_API void Map::RemoveFromMap(HousingRoomEntity*, bool);
+template TC_GAME_API void Map::RemoveFromMap(HousingDecorEntity*, bool);
 
 /* ******* Dungeon Instance Maps ******* */
 
@@ -4136,4 +4145,4 @@ std::string InstanceMap::GetDebugInfo() const
     return sstr.str();
 }
 
-template struct TC_GAME_API TypeListContainer<MapStoredObjectsUnorderedMap, Creature, GameObject, DynamicObject, Pet, Corpse, AreaTrigger, SceneObject, Conversation, MeshObject>;
+template struct TC_GAME_API TypeListContainer<MapStoredObjectsUnorderedMap, Creature, GameObject, DynamicObject, Pet, Corpse, AreaTrigger, SceneObject, Conversation, MeshObject, HousingRoomEntity, HousingDecorEntity>;
