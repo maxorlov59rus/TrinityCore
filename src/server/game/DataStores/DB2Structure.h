@@ -5405,7 +5405,7 @@ struct NeighborhoodNameGenEntry
 struct NeighborhoodPlotEntry
 {
     uint64 Cost;
-    int32 Name;
+    char const* Name;
     DBCPosition3D Field_12_0_0_63534_004;
     DBCPosition3D Field_12_0_0_63534_005;
     DBCPosition3D CornerstonePosition;

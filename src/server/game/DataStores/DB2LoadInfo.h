@@ -7340,7 +7340,7 @@ struct HouseDecorMaterialLoadInfo
         { .IsSigned = true, .Type = FT_INT, .Name = "TextureBFileDataID" },
     };
 
-    static constexpr DB2LoadInfo Instance{ Fields, 5, &HouseDecorMaterialMeta::Instance, HOTFIX_SEL_HOUSE_DECOR_MATERIAL };
+    static constexpr DB2LoadInfo Instance{ Fields, 6, &HouseDecorMaterialMeta::Instance, HOTFIX_SEL_HOUSE_DECOR_MATERIAL };
 };
 
 struct HouseDecorThemeSetLoadInfo
@@ -7353,7 +7353,7 @@ struct HouseDecorThemeSetLoadInfo
         { .IsSigned = true, .Type = FT_INT, .Name = "Field_12_0_0_63534_002" },
     };
 
-    static constexpr DB2LoadInfo Instance{ Fields, 3, &HouseDecorThemeSetMeta::Instance, HOTFIX_SEL_HOUSE_DECOR_THEME_SET };
+    static constexpr DB2LoadInfo Instance{ Fields, 4, &HouseDecorThemeSetMeta::Instance, HOTFIX_SEL_HOUSE_DECOR_THEME_SET };
 };
 
 struct HouseLevelDataLoadInfo
@@ -7486,7 +7486,7 @@ struct InitiativeRewardXMilestoneLoadInfo
         { .IsSigned = false, .Type = FT_INT, .Name = "InitiativeMilestoneID" },
     };
 
-    static constexpr DB2LoadInfo Instance{ Fields, 2, &InitiativeRewardXMilestoneMeta::Instance, HOTFIX_SEL_INITIATIVE_REWARD_X_MILESTONE };
+    static constexpr DB2LoadInfo Instance{ Fields, 3, &InitiativeRewardXMilestoneMeta::Instance, HOTFIX_SEL_INITIATIVE_REWARD_X_MILESTONE };
 };
 
 struct InitiativeTaskLoadInfo
@@ -7517,7 +7517,7 @@ struct InitiativeXTaskLoadInfo
         { .IsSigned = false, .Type = FT_INT, .Name = "NeighborhoodInitiativeID" },
     };
 
-    static constexpr DB2LoadInfo Instance{ Fields, 3, &InitiativeXTaskMeta::Instance, HOTFIX_SEL_INITIATIVE_X_TASK };
+    static constexpr DB2LoadInfo Instance{ Fields, 4, &InitiativeXTaskMeta::Instance, HOTFIX_SEL_INITIATIVE_X_TASK };
 };
 
 struct NeighborhoodInitiativeLoadInfo
@@ -7564,7 +7564,7 @@ struct NeighborhoodNameGenLoadInfo
         { .IsSigned = false, .Type = FT_INT, .Name = "NeighborhoodMapID" },
     };
 
-    static constexpr DB2LoadInfo Instance{ Fields, 4, &NeighborhoodNameGenMeta::Instance, HOTFIX_SEL_NEIGHBORHOOD_NAME_GEN };
+    static constexpr DB2LoadInfo Instance{ Fields, 5, &NeighborhoodNameGenMeta::Instance, HOTFIX_SEL_NEIGHBORHOOD_NAME_GEN };
 };
 
 struct NeighborhoodPlotLoadInfo
@@ -7572,7 +7572,7 @@ struct NeighborhoodPlotLoadInfo
     static constexpr DB2FieldMeta Fields[26] =
     {
         { .IsSigned = false, .Type = FT_LONG, .Name = "Cost" },
-        { .IsSigned = true, .Type = FT_STRING_NOT_LOCALIZED, .Name = "Name" },
+        { .IsSigned = false, .Type = FT_STRING_NOT_LOCALIZED, .Name = "Name" },
         { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_004X" },
         { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_004Y" },
         { .IsSigned = false, .Type = FT_FLOAT, .Name = "Field_12_0_0_63534_004Z" },
