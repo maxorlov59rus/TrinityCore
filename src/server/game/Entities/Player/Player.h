@@ -2139,6 +2139,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     void UpdateHousingTutorialCVars();
     void _LoadAccountHousings();
     void _LoadHouseRooms();
+    void _LoadHouseTypes();
+    void SetHouseTypeBit(uint32 houseExteriorWmoDataId);
     bool HasHouseRoom(uint32 houseRoomId) const;
     void LearnHouseRoom(uint32 houseRoomId);
     void SetHouseRoomBit(uint32 houseRoomId);

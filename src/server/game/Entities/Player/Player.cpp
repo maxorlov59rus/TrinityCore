@@ -15337,6 +15337,10 @@ void Player::RewardQuest(Quest const* quest, LootItemType rewardType, uint32 rew
     UpdateCriteria(CriteriaType::CompleteQuest, quest->GetQuestId());
     UpdateCriteria(CriteriaType::CompleteAnyReplayQuest, 1);
 
+    if (std::find(std::begin(HOUSING_TUTORIAL_QUEST_CHAIN), std::end(HOUSING_TUTORIAL_QUEST_CHAIN), quest->GetQuestId())
+        != std::end(HOUSING_TUTORIAL_QUEST_CHAIN))
+        UpdateHousingTutorialCVars();
+
     // make full db save
     SaveToDB(false);
 
@@ -18968,6 +18972,20 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
 
     _LoadAccountHousings();
     _LoadHouseRooms();
+    _LoadHouseTypes();
+
+    // Only preset the HousingModesUnlocked bit; the client owns and reports the rest of the tutorial state.
+    if (GetSession())
+        UpdateHousingTutorialCVars();
+
+    // Without this fragment C_Housing.StartTutorial() fails pre-flight (ERR_HOUSING_ACTION_UNAVAILABLE).
+    if (!m_playerHouseInfoComponentData.has_value())
+    {
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+            .ModifyValue(&UF::PlayerHouseInfoComponentData::EditorMode), uint8(0));
+        m_entityFragments.Add(WowCS::EntityFragment::PlayerHouseInfoComponent_C, false,
+            WowCS::GetRawFragmentData(m_playerHouseInfoComponentData));
+    }
 
     return true;
 }
@@ -32193,6 +32211,28 @@ void Player::UpdateHousingLevelFavor(ObjectGuid houseGuid, uint32 level, uint32 
             .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses)) = house;
 }
 
+
+void Player::_LoadHouseTypes()
+{
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_HOUSE_TYPES);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
+    {
+        do
+        {
+            SetHouseTypeBit((*result)[0].GetUInt32());
+        } while (result->NextRow());
+    }
+}
+
+void Player::SetHouseTypeBit(uint32 houseExteriorWmoDataId)
+{
+    uint32 const block = houseExteriorWmoDataId / 32;
+    while (m_activePlayerData->HouseTypes.size() <= block)
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes)) = 0;
+
+    SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes, block), 1u << (houseExteriorWmoDataId % 32));
+}
 
 void Player::_LoadAccountHousings()
 {
