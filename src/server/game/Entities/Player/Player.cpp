@@ -31983,5 +31983,44 @@ void Player::_LoadAccountHousings()
 
 void Player::_LoadHouseRooms()
 {
-    // TODO(housing): account room unlocks need the room collection port
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_ROOMS);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
+    {
+        do
+        {
+            uint32 const houseRoomId = (*result)[0].GetUInt32();
+            SetHouseRoomBit(houseRoomId);
+            m_houseRoomCollection.push_back(houseRoomId);
+        } while (result->NextRow());
+    }
+}
+
+void Player::SetHouseRoomBit(uint32 houseRoomId)
+{
+    uint32 const block = houseRoomId / 32;
+    while (m_activePlayerData->HouseRooms.size() <= block)
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseRooms)) = 0;
+
+    SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseRooms, block), 1u << (houseRoomId % 32));
+}
+
+bool Player::HasHouseRoom(uint32 houseRoomId) const
+{
+    uint32 const block = houseRoomId / 32;
+    return block < m_activePlayerData->HouseRooms.size() && (m_activePlayerData->HouseRooms[block] & (1u << (houseRoomId % 32))) != 0;
+}
+
+void Player::LearnHouseRoom(uint32 houseRoomId)
+{
+    if (HasHouseRoom(houseRoomId))
+        return;
+
+    // A learned room only sets its HouseRooms bit (no collection packet).
+    SetHouseRoomBit(houseRoomId);
+
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_ACCOUNT_HOUSING_ROOM);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    stmt->setUInt32(1, houseRoomId);
+    CharacterDatabase.Execute(stmt);
 }

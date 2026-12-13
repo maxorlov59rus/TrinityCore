@@ -2135,6 +2135,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     void UpdateHousingTutorialCVars() { }
     void _LoadAccountHousings();
     void _LoadHouseRooms();
+    bool HasHouseRoom(uint32 houseRoomId) const;
+    void LearnHouseRoom(uint32 houseRoomId);
+    void SetHouseRoomBit(uint32 houseRoomId);
+    std::vector<uint32> m_houseRoomCollection;
+    bool m_houseRoomCollectionSent = false;
 
     UF::OptionalUpdateField<UF::PlayerHouseInfoComponentData, int32(WowCS::EntityFragment::PlayerHouseInfoComponent_C), 0> m_playerHouseInfoComponentData;
     std::vector<std::unique_ptr<Housing>> _housings;
