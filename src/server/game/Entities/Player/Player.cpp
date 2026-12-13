@@ -18,6 +18,7 @@
 #include "Player.h"
 #include "Neighborhood.h"
 #include "HouseInteriorMap.h"
+#include "HousingDefines.h"
 #include "HousingMap.h"
 #include "Housing.h"
 #include "AreaTrigger.h"
@@ -40,6 +41,7 @@
 #include "Channel.h"
 #include "ChannelMgr.h"
 #include "CharacterCache.h"
+#include "CharacterDatabase.h"
 #include "CharacterDatabaseCleaner.h"
 #include "CharacterTemplateDataStore.h"
 #include "CharacterPackets.h"
@@ -31948,6 +31950,249 @@ std::vector<Housing const*> Player::GetAllHousings() const
             result.push_back(h.get());
     return result;
 }
+
+bool Player::HasHouseType(uint32 houseExteriorWmoDataId) const
+{
+    uint32 const block = houseExteriorWmoDataId / 32;
+    return block < m_activePlayerData->HouseTypes.size() && (m_activePlayerData->HouseTypes[block] & (1u << (houseExteriorWmoDataId % 32))) != 0;
+}
+
+void Player::CreateHousing(ObjectGuid neighborhoodGuid, uint8 plotIndex)
+{
+    std::unique_ptr<Housing> housing(new Housing(this));
+    if (housing->Create(neighborhoodGuid, plotIndex) == HOUSING_RESULT_SUCCESS)
+    {
+        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+        housing->SaveToDB(trans);
+        CharacterDatabase.CommitTransaction(trans);
+
+        UF::PlayerMirrorHouse& mirrorHouse = AddDynamicUpdateFieldValue(
+            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+        mirrorHouse.HouseGUID = housing->GetHouseGuid();
+        mirrorHouse.NeighborhoodGUID = housing->GetNeighborhoodGuid();
+        mirrorHouse.Level = housing->GetLevel();
+        mirrorHouse.Favor = 0;
+        mirrorHouse.MapID = static_cast<int32>(GetMapId());
+        mirrorHouse.PlotID = housing->GetPlotIndex();
+
+        TC_LOG_DEBUG("housing", "Player::CreateHousing: PlayerMirrorHouse: HouseGuid={} NeighborhoodGuid={} PlotID={} Level={} MapID={}",
+            housing->GetHouseGuid().ToString(), housing->GetNeighborhoodGuid().ToString(), mirrorHouse.PlotID, mirrorHouse.Level, mirrorHouse.MapID);
+
+        _housings.push_back(std::move(housing));
+    }
+}
+
+void Player::DeleteHousing(ObjectGuid neighborhoodGuid)
+{
+    auto it = std::find_if(_housings.begin(), _housings.end(),
+        [&neighborhoodGuid](std::unique_ptr<Housing> const& h) { return h && h->GetNeighborhoodGuid() == neighborhoodGuid; });
+    if (it != _housings.end())
+    {
+        ObjectGuid const houseGuid = (*it)->GetHouseGuid();
+
+        // Drop the matching PlayerHouseInfoComponentData::Houses entry, or the client keeps rendering the sold house as owned.
+        if (m_playerHouseInfoComponentData.has_value())
+        {
+            auto const& houses = m_playerHouseInfoComponentData->Houses;
+            for (std::size_t i = 0; i < houses.size(); ++i)
+            {
+                if (houses[i].HouseGUID == houseGuid || houses[i].NeighborhoodGUID == neighborhoodGuid)
+                {
+                    RemoveDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses), i);
+                    break;
+                }
+            }
+        }
+
+        (*it)->Delete();
+        _housings.erase(it);
+    }
+}
+
+void Player::SetHousingEditorModeUpdateField(uint8 mode)
+{
+    if (m_playerHouseInfoComponentData.has_value())
+    {
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+            .ModifyValue(&UF::PlayerHouseInfoComponentData::EditorMode), mode);
+    }
+}
+
+bool Player::HousingTutorialChainComplete() const
+{
+    return std::ranges::all_of(HOUSING_TUTORIAL_QUEST_CHAIN, [this](uint32 questId)
+    {
+        return IsQuestRewarded(questId);
+    });
+}
+
+void Player::UpdateHousingTutorialCVars()
+{
+    if (!GetSession())
+        return;
+
+    bool const tutorialEnabled = sWorld->getBoolConfig(CONFIG_HOUSING_TUTORIALS_ENABLED) && !HousingTutorialChainComplete();
+
+    AccountData const* configCache = GetSession()->GetAccountData(GLOBAL_CONFIG_CACHE);
+    std::string configData = configCache ? configCache->Data : "";
+    bool configModified = false;
+
+    // Set or replace a CVar value in the config string
+    auto ensureCVar = [&](std::string_view cvarName, std::string_view value)
+    {
+        std::string setPrefix = std::string("SET ") + std::string(cvarName) + " \"";
+        size_t pos = configData.find(setPrefix);
+        if (pos != std::string::npos)
+        {
+            size_t valStart = pos + setPrefix.size();
+            size_t valEnd = configData.find('"', valStart);
+            if (valEnd != std::string::npos)
+            {
+                std::string oldVal = configData.substr(valStart, valEnd - valStart);
+                if (oldVal != value)
+                {
+                    configData.replace(valStart, valEnd - valStart, value);
+                    configModified = true;
+                }
+            }
+        }
+        else
+        {
+            if (!configData.empty() && configData.back() != '\n')
+                configData += '\n';
+            configData += "SET ";
+            configData += cvarName;
+            configData += " \"";
+            configData += value;
+            configData += "\"\n";
+            configModified = true;
+        }
+    };
+
+    ensureCVar("closedInfoFramesAccountWide", HOUSING_MODES_UNLOCKED_CVAR);
+    ensureCVar("housingTutorialsEnabled", tutorialEnabled ? "1" : "0");
+
+    if (configModified)
+    {
+        GetSession()->SetAccountData(GLOBAL_CONFIG_CACHE, GameTime::GetGameTime(), configData);
+        // Re-send the timestamps so the client re-fetches GLOBAL_CONFIG_CACHE instead of
+        // keeping the copy it fetched during auth.
+        GetSession()->SendAccountDataTimes(GetGUID(), GLOBAL_CACHE_MASK);
+        TC_LOG_DEBUG("housing", "Player::UpdateHousingTutorialCVars: Account {} housingTutorialsEnabled={}",
+            GetSession()->GetAccountId(), tutorialEnabled ? "1" : "0");
+    }
+}
+
+void Player::UpdateHousingMapId(ObjectGuid houseGuid, int32 mapId)
+{
+    if (!m_playerHouseInfoComponentData.has_value())
+        return;
+
+    // DynamicUpdateField nested fields are PublicSet=false, so we snapshot, clear,
+    // and re-add entries with the updated MapID.
+    struct HouseSnapshot
+    {
+        ObjectGuid HouseGUID;
+        ObjectGuid NeighborhoodGUID;
+        uint32 Level;
+        uint32 Favor;
+        uint32 InitiativeFavor;
+        int32 MapID;
+        int32 PlotID;
+    };
+
+    UF::PlayerHouseInfoComponentData const& data = *m_playerHouseInfoComponentData;
+    bool found = false;
+    std::vector<HouseSnapshot> snapshots;
+    snapshots.reserve(data.Houses.size());
+
+    for (uint32 i = 0; i < data.Houses.size(); ++i)
+    {
+        HouseSnapshot s;
+        s.HouseGUID = data.Houses[i].HouseGUID;
+        s.NeighborhoodGUID = data.Houses[i].NeighborhoodGUID;
+        s.Level = data.Houses[i].Level;
+        s.Favor = data.Houses[i].Favor;
+        s.InitiativeFavor = data.Houses[i].InitiativeFavor;
+        s.PlotID = data.Houses[i].PlotID;
+
+        if (data.Houses[i].HouseGUID == houseGuid)
+        {
+            s.MapID = mapId;
+            found = true;
+        }
+        else
+        {
+            s.MapID = data.Houses[i].MapID;
+        }
+        snapshots.push_back(s);
+    }
+
+    if (!found)
+    {
+        TC_LOG_ERROR("housing", "Player::UpdateHousingMapId: House {} not found in PlayerHouseInfoComponentData for player {}",
+            houseGuid.ToString(), GetGUID().ToString());
+        return;
+    }
+
+    ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+
+    for (auto const& s : snapshots)
+    {
+        UF::PlayerMirrorHouse& h = AddDynamicUpdateFieldValue(
+            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+        h.HouseGUID = s.HouseGUID;
+        h.NeighborhoodGUID = s.NeighborhoodGUID;
+        h.Level = s.Level;
+        h.Favor = s.Favor;
+        h.InitiativeFavor = s.InitiativeFavor;
+        h.MapID = s.MapID;
+        h.PlotID = s.PlotID;
+    }
+
+    TC_LOG_DEBUG("housing", "Player::UpdateHousingMapId: Updated house {} MapID to {} for player {}",
+        houseGuid.ToString(), mapId, GetGUID().ToString());
+}
+
+void Player::UpdateHousingLevelFavor(ObjectGuid houseGuid, uint32 level, uint32 favor)
+{
+    if (!m_playerHouseInfoComponentData.has_value())
+        return;
+
+    // Houses[] is a dynamic field of plain structs: rebuild it with the new level/favor for this house.
+    UF::PlayerHouseInfoComponentData const& data = *m_playerHouseInfoComponentData;
+    std::vector<UF::PlayerMirrorHouse> houses;
+    houses.reserve(data.Houses.size());
+    for (uint32 i = 0; i < data.Houses.size(); ++i)
+        houses.push_back(data.Houses[i]);
+    bool found = false;
+    for (UF::PlayerMirrorHouse& house : houses)
+    {
+        if (house.HouseGUID != houseGuid)
+            continue;
+
+        if (house.Level == level && house.Favor == favor)
+            return;
+
+        house.Level = level;
+        house.Favor = favor;
+        found = true;
+    }
+
+    if (!found)
+        return;
+
+    ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+    for (UF::PlayerMirrorHouse const& house : houses)
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+            .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses)) = house;
+}
+
 
 void Player::_LoadAccountHousings()
 {

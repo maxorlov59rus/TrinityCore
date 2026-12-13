@@ -2119,7 +2119,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void UpdateZoneDependentAuras(uint32 zone_id);    // zones
         void UpdateAreaDependentAuras(uint32 area_id);    // subzones
 
-    // Housing (skeleton stubs)
+    // Housing
     // House-visit teleport target: set by the door GO script, consumed by MapManager. Empty = own interior.
     void SetHouseVisitTarget(ObjectGuid ownerGuid) { _houseVisitTargetOwner = ownerGuid; }
     ObjectGuid GetHouseVisitTarget() const { return _houseVisitTargetOwner; }
@@ -2129,14 +2129,14 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     Housing* GetHousingByOwner(ObjectGuid ownerGuid) const;
     Housing* GetHousingByHouseGuid(ObjectGuid houseGuid) const;
     std::vector<Housing const*> GetAllHousings() const;
-    bool HasHouseType(uint32 /*houseType*/) const { return false; }
-    void CreateHousing(ObjectGuid /*neighborhoodGuid*/, uint8 /*plotIndex*/) { }
-    void DeleteHousing(ObjectGuid /*neighborhoodGuid*/) { }
-    void SetHousingEditorModeUpdateField(uint8 /*mode*/) { }
-    void UpdateHousingMapId(ObjectGuid /*houseGuid*/, int32 /*mapId*/) { }
-    void UpdateHousingLevelFavor(ObjectGuid /*houseGuid*/, uint32 /*level*/, uint32 /*favor*/) { }
-    bool HousingTutorialChainComplete() const { return true; }
-    void UpdateHousingTutorialCVars() { }
+    bool HasHouseType(uint32 houseExteriorWmoDataId) const;
+    void CreateHousing(ObjectGuid neighborhoodGuid, uint8 plotIndex);
+    void DeleteHousing(ObjectGuid neighborhoodGuid);
+    void SetHousingEditorModeUpdateField(uint8 mode);
+    void UpdateHousingMapId(ObjectGuid houseGuid, int32 mapId);
+    void UpdateHousingLevelFavor(ObjectGuid houseGuid, uint32 level, uint32 favor);
+    bool HousingTutorialChainComplete() const;
+    void UpdateHousingTutorialCVars();
     void _LoadAccountHousings();
     void _LoadHouseRooms();
     bool HasHouseRoom(uint32 houseRoomId) const;

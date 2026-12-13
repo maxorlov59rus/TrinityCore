@@ -46,7 +46,8 @@ class TC_GAME_API MapManager
         ~MapManager();
 
     public:
-    HousingMap* FindOrCreateHousingMap(uint32 /*mapId*/, uint32 /*neighborhoodId*/) { return nullptr; }
+    HousingMap* FindOrCreateHousingMap(uint32 mapId, uint32 neighborhoodId);
+    HousingMap* CreateHousing(uint32 mapId, uint32 instanceId, uint32 neighborhoodId);
 
         MapManager(MapManager const&) = delete;
         MapManager(MapManager&&) = delete;

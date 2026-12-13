@@ -24,6 +24,7 @@
 #include "DatabaseEnv.h"
 #include "DB2Stores.h"
 #include "GarrisonMap.h"
+#include "HousingMap.h"
 #include "Group.h"
 #include "InstanceLockMgr.h"
 #include "Log.h"
@@ -486,6 +487,44 @@ public:
         WorldStateMgr::SetValue(WS_TEAM_IN_INSTANCE_HORDE, map->GetInstanceId() == TEAM_HORDE, false, map);
     }
 };
+
+HousingMap* MapManager::FindOrCreateHousingMap(uint32 mapId, uint32 neighborhoodId)
+{
+    std::scoped_lock lock(_mapsLock);
+    if (Map* map = FindMap_i(mapId, neighborhoodId))
+        return dynamic_cast<HousingMap*>(map);
+
+    MapEntry const* mapEntry = sMapStore.LookupEntry(mapId);
+    if (!mapEntry || mapEntry->InstanceType != MAP_HOUSE_NEIGHBORHOOD)
+        return nullptr;
+
+    HousingMap* map = CreateHousing(mapId, neighborhoodId, neighborhoodId);
+
+    Trinity::unique_trackable_ptr<Map>& ptr = i_maps[{ map->GetId(), map->GetInstanceId() }];
+    ptr.reset(map);
+    map->SetWeakPtr(ptr);
+
+    sScriptMgr->OnCreateMap(map);
+    return map;
+}
+
+HousingMap* MapManager::CreateHousing(uint32 mapId, uint32 instanceId, uint32 neighborhoodId)
+{
+    HousingMap* map = new HousingMap(mapId, i_gridCleanUpDelay, instanceId, DIFFICULTY_NONE, neighborhoodId);
+    map->LoadNeighborhoodData();
+    map->InitSpawnGroupState();
+
+    // Housing maps need every plot visible regardless of which grids are loaded.
+    map->SpawnPlotGameObjects();
+
+    // Lock all plot grids: they span far beyond normal grid visibility.
+    map->LockPlotGrids();
+
+    TC_LOG_DEBUG("housing", "MapManager::CreateHousing: Created housing map {} instanceId {} for neighborhood {}",
+        mapId, instanceId, neighborhoodId);
+
+    return map;
+}
 
 void MapManager::AddSC_BuiltInScripts()
 {
