@@ -24,6 +24,7 @@
 #include "ClientBuildInfo.h"
 #include "DatabaseEnvFwd.h"
 #include "Duration.h"
+#include "HousingDefines.h"
 #include "IteratorPair.h"
 #include "LockedQueue.h"
 #include "ObjectGuid.h"
@@ -37,6 +38,7 @@
 #include <map>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 
 class BlackMarketEntry;
 class CollectionMgr;
@@ -52,6 +54,7 @@ class HousingNeighborhoodMirrorEntity;
 class Unit;
 class WorldPacket;
 class WorldSession;
+class Housing;
 class WorldSocket;
 struct AuctionPosting;
 struct BlackMarketTemplate;
@@ -103,6 +106,117 @@ namespace UF
 
 namespace WorldPackets
 {
+    namespace Housing
+    {
+        class HousingBlueprintRequestCollection;
+        class HousingBlueprintRequestContents;
+        class HousingBlueprintExport;
+        class HousingBlueprintRename;
+        class HousingBlueprintDelete;
+        class HousingBlueprintImport;
+        class HouseExteriorCommitPosition;
+        class HouseInteriorLeaveHouse;
+        class HousingDecorSetEditMode;
+        class HousingDecorPlace;
+        class HousingDecorMove;
+        class HousingDecorRemove;
+        class HousingDecorLock;
+        class HousingDecorSetBattlePet;
+        class HousingDecorSetDyeSlots;
+        class HousingDecorDeleteFromStorage;
+        class HousingDecorRequestStorage;
+        class HousingDecorRedeemDeferredDecor;
+        class HousingDecorStartPlacingNewDecor;
+        class HousingDecorCatalogCreateSearcher;
+        class GetLastCatalogFetch;
+        class UpdateLastCatalogFetch;
+        class HousingFixtureSetEditMode;
+        class HousingFixtureSetCoreFixture;
+        class HousingFixtureCreateFixture;
+        class HousingFixtureDeleteFixture;
+        class HousingRoomSetLayoutEditMode;
+        class HousingRoomAdd;
+        class HousingRoomRemove;
+        class HousingRoomRotate;
+        class HousingRoomMoveRoom;
+        class HousingRoomSetComponentTheme;
+        class HousingRoomApplyComponentMaterials;
+        class HousingRoomSetDoorType;
+        class HousingRoomSetCeilingType;
+        class HousingSvcsGuildCreateNeighborhood;
+        class HousingSvcsNeighborhoodReservePlot;
+        class HousingSvcsRelinquishHouse;
+        class HousingSvcsUpdateHouseSettings;
+        class HousingSvcsPlayerViewHousesByPlayer;
+        class HousingSvcsPlayerViewHousesByBnetAccount;
+        class HousingSvcsGetPlayerHousesInfo;
+        class HousingSvcsTeleportToPlot;
+        class HousingSvcsStartTutorial;
+        class HousingSvcsSetTutorialState;
+        class HousingSvcsCompleteTutorialStep;
+        class HousingSvcsSkipTutorial;
+        class HousingSvcsQueryPendingInvites;
+        class HousingSvcsAcceptNeighborhoodOwnership;
+        class HousingSvcsRejectNeighborhoodOwnership;
+        class HousingSvcsGetPotentialHouseOwners;
+        class HousingSvcsGetHouseFinderInfo;
+        class HousingSvcsGetHouseFinderNeighborhood;
+        class HousingSvcsHouseFinderIgnoreNeighborhood;
+        class HousingSvcsGetBnetFriendNeighborhoods;
+        class HousingSvcsDeleteAllNeighborhoodInvites;
+        class HousingHouseStatus;
+        class HousingGetCurrentHouseInfo;
+        class HousingGetPlayerPermissions;
+        class HousingResetKioskMode;
+        class HousingResetHouse;
+        class DeclineNeighborhoodInvites;
+        class QueryNeighborhoodInfo;
+        class InvitePlayerToNeighborhood;
+        class GuildGetOthersOwnedHouses;
+        class HouseExteriorLock;
+        class HousingPhotoSharingCompleteAuthorization;
+        class HousingPhotoSharingClearAuthorization;
+        class HousingFixtureSetHouseSize;
+        class HousingFixtureSetHouseType;
+        class GetAllLicensedDecorQuantities;
+        class GetDecorRefundList;
+        class BulkRefund;
+        class HousingRequestEditorAvailability;
+        class HousingDecorStartPlacingFromSource;
+        class HousingDecorBatchOperation;
+        class HousingDecorPlacementPreview;
+        // HouseSnapshot / ExportHouse / UpdateHouseInfo have no client senders in this build.
+    }
+
+    namespace Neighborhood
+    {
+        class NeighborhoodCharterOpenConfirmationUI;
+        class NeighborhoodCharterCreate;
+        class NeighborhoodCharterEdit;
+        class NeighborhoodCharterFinalize;
+        class NeighborhoodCharterAddSignature;
+        class NeighborhoodCharterSendSignatureRequest;
+        class NeighborhoodUpdateName;
+        class NeighborhoodSetPublicFlag;
+        class NeighborhoodAddSecondaryOwner;
+        class NeighborhoodRemoveSecondaryOwner;
+        class NeighborhoodInviteResident;
+        class NeighborhoodCancelInvitation;
+        class NeighborhoodPlayerDeclineInvite;
+        class NeighborhoodPlayerGetInvite;
+        class NeighborhoodGetInvites;
+        class NeighborhoodBuyHouse;
+        class NeighborhoodMoveHouse;
+        class NeighborhoodOpenCornerstoneUI;
+        class NeighborhoodOfferOwnership;
+        class NeighborhoodGetRoster;
+        class NeighborhoodEvictPlot;
+        class NeighborhoodInitiativeServiceStatusCheck;
+        class GetAvailableInitiativeRequest;
+        class GetInitiativeActivityLogRequest;
+        class InitiativeUpdateActiveNeighborhood;
+    }
+
     namespace Achievement
     {
         class GuildSetFocusedAchievement;
@@ -1061,12 +1175,30 @@ class TC_GAME_API WorldSession
         }
 
         void LogoutPlayer(bool save);
-        void BuildHousingAccountEntitiesUpdate(UpdateData* /*data*/, Player* /*player*/, bool /*accountAsCreate*/ = false) { }
+        bool CanSeeHousingPlayerHouseEntity() const;
+        HousingResult AddHousingRoomAtDoor(Housing* housing, ObjectGuid sourceRoomGuid, uint32 targetDoorComponentID, uint32 houseRoomID, ObjectGuid* outRoomGuid, std::function<void(HousingResult)> const& onPlaced = nullptr);
+        void RespawnHousingAfterBlueprintImport(Player* player, Housing* housing, bool interiorChanged, bool exteriorChanged, std::vector<ObjectGuid> const& removedDecor);
+        void BuildHousingAccountEntitiesUpdate(UpdateData* data, Player* player, bool accountAsCreate);
         HousingPlayerHouseEntity& GetHousingPlayerHouseEntity() const { return *_housingPlayerHouseEntity; }
         HousingNeighborhoodMirrorEntity& GetHousingNeighborhoodMirrorEntity() const { return *_housingNeighborhoodMirrorEntity; }
 
 
-        void LeaveHouseInterior() { }
+        void LeaveHouseInterior();
+
+    static constexpr std::chrono::milliseconds WorldRedirectPhaseDelay{ 350 };
+    enum class WorldRedirectStage : uint8
+    {
+        None,
+        Pending,
+        DelayConnectTo,
+        AwaitReconnect,
+        AwaitCommsAck,
+        AwaitQueuedEnd,
+        DelayNewWorld
+    };
+    WorldRedirectStage _worldRedirectStage = WorldRedirectStage::None;
+    uint32 _housingDecorThrottleWindowStart = 0;
+    uint32 _housingDecorThrottleCount = 0;
         void KickPlayer(std::string_view reason);
         // Returns true if all contained hyperlinks are valid
         // May kick player on false depending on world config (handler should abort)
@@ -1488,6 +1620,110 @@ class TC_GAME_API WorldSession
         void HandleDeclineGuildInvites(WorldPackets::Guild::DeclineGuildInvites& packet);
 
         void HandleDeclineNeighborhoodInvites(WorldPackets::Housing::DeclineNeighborhoodInvites const& declineNeighborhoodInvites);
+
+        bool CheckHousingDecorThrottle();
+        void SendFixtureUpdateObject(Player* player, Housing* housing);
+        void RequestWorldRedirect() { _worldRedirectStage = WorldRedirectStage::Pending; }
+                bool HasHousingPlayerHouseEntity() const { return _housingPlayerHouseEntity != nullptr; }
+        bool HasHousingNeighborhoodMirrorEntity() const { return _housingNeighborhoodMirrorEntity != nullptr; }
+        void SendNeighborhoodMapRefresh();
+        void SendNeighborhoodCharterOpenUI();
+                void AddPendingCharterSignatureRequest(uint64 charterId) { _pendingCharterSignatureRequests.insert(charterId); }
+        bool HasPendingCharterSignatureRequest(uint64 charterId) const { return _pendingCharterSignatureRequests.contains(charterId); }
+        void ClearPendingCharterSignatureRequest(uint64 charterId) { _pendingCharterSignatureRequests.erase(charterId); }
+        void ClearHousingHouseContext(ObjectGuid houseGuid);
+        void ForceExitHousingEditorModes(ObjectGuid houseGuid = ObjectGuid::Empty);
+        void HandleHouseExteriorSetHousePosition(WorldPackets::Housing::HouseExteriorCommitPosition const& houseExteriorCommitPosition);
+        void HandleHouseExteriorLock(WorldPackets::Housing::HouseExteriorLock const& houseExteriorLock);
+        void HandleHouseInteriorLeaveHouse(WorldPackets::Housing::HouseInteriorLeaveHouse const& houseInteriorLeaveHouse);
+        void HandleHousingDecorSetEditMode(WorldPackets::Housing::HousingDecorSetEditMode const& housingDecorSetEditMode);
+        void HandleHousingDecorPlace(WorldPackets::Housing::HousingDecorPlace const& housingDecorPlace);
+        void HandleHousingDecorMove(WorldPackets::Housing::HousingDecorMove const& housingDecorMove);
+        void HandleHousingDecorRemove(WorldPackets::Housing::HousingDecorRemove const& housingDecorRemove);
+        void HandleHousingDecorLock(WorldPackets::Housing::HousingDecorLock const& housingDecorLock);
+        void HandleHousingDecorSetBattlePet(WorldPackets::Housing::HousingDecorSetBattlePet const& housingDecorSetBattlePet);
+        void HandleHousingDecorSetDyeSlots(WorldPackets::Housing::HousingDecorSetDyeSlots const& housingDecorSetDyeSlots);
+        void HandleHousingDecorDeleteFromStorage(WorldPackets::Housing::HousingDecorDeleteFromStorage const& housingDecorDeleteFromStorage);
+        void HandleHousingDecorRequestStorage(WorldPackets::Housing::HousingDecorRequestStorage const& housingDecorRequestStorage);
+        void HandleHousingDecorRedeemDeferredDecor(WorldPackets::Housing::HousingDecorRedeemDeferredDecor const& housingDecorRedeemDeferredDecor);
+        void HandleGetLastCatalogFetch(WorldPackets::Housing::GetLastCatalogFetch const& getLastCatalogFetch);
+        void HandleUpdateLastCatalogFetch(WorldPackets::Housing::UpdateLastCatalogFetch const& updateLastCatalogFetch);
+        void HandleHousingBlueprintRequestCollection(WorldPackets::Housing::HousingBlueprintRequestCollection const& packet);
+        void HandleHousingBlueprintRequestContents(WorldPackets::Housing::HousingBlueprintRequestContents const& packet);
+        void HandleHousingBlueprintExport(WorldPackets::Housing::HousingBlueprintExport const& packet);
+        void HandleHousingBlueprintRename(WorldPackets::Housing::HousingBlueprintRename const& packet);
+        void HandleHousingBlueprintDelete(WorldPackets::Housing::HousingBlueprintDelete const& packet);
+        void HandleHousingBlueprintImport(WorldPackets::Housing::HousingBlueprintImport const& packet);
+        void HandleHousingFixtureSetEditMode(WorldPackets::Housing::HousingFixtureSetEditMode const& housingFixtureSetEditMode);
+        void HandleHousingFixtureSetCoreFixture(WorldPackets::Housing::HousingFixtureSetCoreFixture const& housingFixtureSetCoreFixture);
+        void HandleHousingFixtureCreateFixture(WorldPackets::Housing::HousingFixtureCreateFixture const& housingFixtureCreateFixture);
+        void HandleHousingFixtureDeleteFixture(WorldPackets::Housing::HousingFixtureDeleteFixture const& housingFixtureDeleteFixture);
+        void HandleHousingFixtureSetHouseSize(WorldPackets::Housing::HousingFixtureSetHouseSize const& housingFixtureSetHouseSize);
+        void HandleHousingFixtureSetHouseType(WorldPackets::Housing::HousingFixtureSetHouseType const& housingFixtureSetHouseType);
+        void HandleHousingRoomSetLayoutEditMode(WorldPackets::Housing::HousingRoomSetLayoutEditMode const& housingRoomSetLayoutEditMode);
+        void HandleHousingRoomAdd(WorldPackets::Housing::HousingRoomAdd const& housingRoomAdd);
+        void HandleHousingRoomRemove(WorldPackets::Housing::HousingRoomRemove const& housingRoomRemove);
+        void HandleHousingRoomRotate(WorldPackets::Housing::HousingRoomRotate const& housingRoomRotate);
+        void HandleHousingRoomMoveRoom(WorldPackets::Housing::HousingRoomMoveRoom const& housingRoomMoveRoom);
+        void HandleHousingRoomSetComponentTheme(WorldPackets::Housing::HousingRoomSetComponentTheme const& housingRoomSetComponentTheme);
+        void HandleHousingRoomApplyComponentMaterials(WorldPackets::Housing::HousingRoomApplyComponentMaterials const& housingRoomApplyComponentMaterials);
+        void HandleHousingRoomSetDoorType(WorldPackets::Housing::HousingRoomSetDoorType const& housingRoomSetDoorType);
+        void HandleHousingRoomSetCeilingType(WorldPackets::Housing::HousingRoomSetCeilingType const& housingRoomSetCeilingType);
+        void HandleHousingSvcsGuildCreateNeighborhood(WorldPackets::Housing::HousingSvcsGuildCreateNeighborhood const& housingSvcsGuildCreateNeighborhood);
+        void HandleHousingSvcsNeighborhoodReservePlot(WorldPackets::Housing::HousingSvcsNeighborhoodReservePlot const& housingSvcsNeighborhoodReservePlot);
+        void HandleHousingSvcsRelinquishHouse(WorldPackets::Housing::HousingSvcsRelinquishHouse const& housingSvcsRelinquishHouse);
+        void HandleHousingSvcsUpdateHouseSettings(WorldPackets::Housing::HousingSvcsUpdateHouseSettings const& housingSvcsUpdateHouseSettings);
+        void HandleHousingSvcsPlayerViewHousesByPlayer(WorldPackets::Housing::HousingSvcsPlayerViewHousesByPlayer const& housingSvcsPlayerViewHousesByPlayer);
+        void HandleHousingSvcsPlayerViewHousesByBnetAccount(WorldPackets::Housing::HousingSvcsPlayerViewHousesByBnetAccount const& housingSvcsPlayerViewHousesByBnetAccount);
+        void HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::HousingSvcsGetPlayerHousesInfo const& housingSvcsGetPlayerHousesInfo);
+        void HandleHousingSvcsTeleportToPlot(WorldPackets::Housing::HousingSvcsTeleportToPlot const& housingSvcsTeleportToPlot);
+        void HandleHousingSvcsStartTutorial(WorldPackets::Housing::HousingSvcsStartTutorial const& housingSvcsStartTutorial);
+        void HandleHousingSvcsAcceptNeighborhoodOwnership(WorldPackets::Housing::HousingSvcsAcceptNeighborhoodOwnership const& housingSvcsAcceptNeighborhoodOwnership);
+        void HandleHousingSvcsRejectNeighborhoodOwnership(WorldPackets::Housing::HousingSvcsRejectNeighborhoodOwnership const& housingSvcsRejectNeighborhoodOwnership);
+        void HandleHousingSvcsGetPotentialHouseOwners(WorldPackets::Housing::HousingSvcsGetPotentialHouseOwners const& housingSvcsGetPotentialHouseOwners);
+        void HandleHousingSvcsGetHouseFinderInfo(WorldPackets::Housing::HousingSvcsGetHouseFinderInfo const& housingSvcsGetHouseFinderInfo);
+        void HandleHousingSvcsGetHouseFinderNeighborhood(WorldPackets::Housing::HousingSvcsGetHouseFinderNeighborhood const& housingSvcsGetHouseFinderNeighborhood);
+        void HandleHousingSvcsHouseFinderIgnoreNeighborhood(WorldPackets::Housing::HousingSvcsHouseFinderIgnoreNeighborhood const& housingSvcsHouseFinderIgnoreNeighborhood);
+        void HandleHousingSvcsGetBnetFriendNeighborhoods(WorldPackets::Housing::HousingSvcsGetBnetFriendNeighborhoods const& housingSvcsGetBnetFriendNeighborhoods);
+        void HandleHousingSvcsDeleteAllNeighborhoodInvites(WorldPackets::Housing::HousingSvcsDeleteAllNeighborhoodInvites const& housingSvcsDeleteAllNeighborhoodInvites);
+        void HandleGetAllLicensedDecorQuantities(WorldPackets::Housing::GetAllLicensedDecorQuantities const& getAllLicensedDecorQuantities);
+        void HandleGetDecorRefundList(WorldPackets::Housing::GetDecorRefundList const& getDecorRefundList);
+        void HandleBulkRefund(WorldPackets::Housing::BulkRefund const& bulkRefund);
+        void HandleHousingPhotoSharingCompleteAuthorization(WorldPackets::Housing::HousingPhotoSharingCompleteAuthorization const& packet);
+        void HandleHousingPhotoSharingClearAuthorization(WorldPackets::Housing::HousingPhotoSharingClearAuthorization const& packet);
+        void HandleHousingHouseStatus(WorldPackets::Housing::HousingHouseStatus const& housingHouseStatus);
+        void HandleHousingGetCurrentHouseInfo(WorldPackets::Housing::HousingGetCurrentHouseInfo const& housingGetCurrentHouseInfo);
+        void HandleHousingGetPlayerPermissions(WorldPackets::Housing::HousingGetPlayerPermissions const& housingGetPlayerPermissions);
+        void HandleHousingResetKioskMode(WorldPackets::Housing::HousingResetKioskMode const& housingResetKioskMode);
+        void HandleHousingResetHouse(WorldPackets::Housing::HousingResetHouse const& housingResetHouse);
+        void HandleQueryNeighborhoodInfo(WorldPackets::Housing::QueryNeighborhoodInfo const& queryNeighborhoodInfo);
+        void HandleInvitePlayerToNeighborhood(WorldPackets::Housing::InvitePlayerToNeighborhood const& invitePlayerToNeighborhood);
+        void HandleGuildGetOthersOwnedHouses(WorldPackets::Housing::GuildGetOthersOwnedHouses const& guildGetOthersOwnedHouses);
+        void HandleNeighborhoodCharterOpenConfirmationUI(WorldPackets::Neighborhood::NeighborhoodCharterOpenConfirmationUI const& neighborhoodCharterOpenConfirmationUI);
+        void HandleNeighborhoodCharterCreate(WorldPackets::Neighborhood::NeighborhoodCharterCreate const& neighborhoodCharterCreate);
+        void HandleNeighborhoodCharterEdit(WorldPackets::Neighborhood::NeighborhoodCharterEdit const& neighborhoodCharterEdit);
+        void HandleNeighborhoodCharterFinalize(WorldPackets::Neighborhood::NeighborhoodCharterFinalize const& neighborhoodCharterFinalize);
+        void HandleNeighborhoodCharterAddSignature(WorldPackets::Neighborhood::NeighborhoodCharterAddSignature const& neighborhoodCharterAddSignature);
+        void HandleNeighborhoodCharterSendSignatureRequest(WorldPackets::Neighborhood::NeighborhoodCharterSendSignatureRequest const& neighborhoodCharterSendSignatureRequest);
+        void HandleNeighborhoodUpdateName(WorldPackets::Neighborhood::NeighborhoodUpdateName const& neighborhoodUpdateName);
+        void HandleNeighborhoodSetPublicFlag(WorldPackets::Neighborhood::NeighborhoodSetPublicFlag const& neighborhoodSetPublicFlag);
+        void HandleNeighborhoodAddSecondaryOwner(WorldPackets::Neighborhood::NeighborhoodAddSecondaryOwner const& neighborhoodAddSecondaryOwner);
+        void HandleNeighborhoodRemoveSecondaryOwner(WorldPackets::Neighborhood::NeighborhoodRemoveSecondaryOwner const& neighborhoodRemoveSecondaryOwner);
+        void HandleNeighborhoodInviteResident(WorldPackets::Neighborhood::NeighborhoodInviteResident const& neighborhoodInviteResident);
+        void HandleNeighborhoodCancelInvitation(WorldPackets::Neighborhood::NeighborhoodCancelInvitation const& neighborhoodCancelInvitation);
+        void HandleNeighborhoodPlayerDeclineInvite(WorldPackets::Neighborhood::NeighborhoodPlayerDeclineInvite const& neighborhoodPlayerDeclineInvite);
+        void HandleNeighborhoodPlayerGetInvite(WorldPackets::Neighborhood::NeighborhoodPlayerGetInvite const& neighborhoodPlayerGetInvite);
+        void HandleNeighborhoodGetInvites(WorldPackets::Neighborhood::NeighborhoodGetInvites const& neighborhoodGetInvites);
+        void HandleNeighborhoodBuyHouse(WorldPackets::Neighborhood::NeighborhoodBuyHouse const& neighborhoodBuyHouse);
+        void HandleNeighborhoodMoveHouse(WorldPackets::Neighborhood::NeighborhoodMoveHouse const& neighborhoodMoveHouse);
+        void HandleNeighborhoodOpenCornerstoneUI(WorldPackets::Neighborhood::NeighborhoodOpenCornerstoneUI const& neighborhoodOpenCornerstoneUI);
+        void HandleNeighborhoodOfferOwnership(WorldPackets::Neighborhood::NeighborhoodOfferOwnership const& neighborhoodOfferOwnership);
+        void HandleNeighborhoodGetRoster(WorldPackets::Neighborhood::NeighborhoodGetRoster const& neighborhoodGetRoster);
+        void HandleNeighborhoodEvictPlot(WorldPackets::Neighborhood::NeighborhoodEvictPlot const& neighborhoodEvictPlot);
+        void HandleNeighborhoodInitiativeServiceStatusCheck(WorldPackets::Neighborhood::NeighborhoodInitiativeServiceStatusCheck const& packet);
+        void HandleGetAvailableInitiativeRequest(WorldPackets::Neighborhood::GetAvailableInitiativeRequest const& getAvailableInitiativeRequest);
+        void HandleGetInitiativeActivityLogRequest(WorldPackets::Neighborhood::GetInitiativeActivityLogRequest const& getInitiativeActivityLogRequest);
+        void HandleInitiativeUpdateActiveNeighborhood(WorldPackets::Neighborhood::InitiativeUpdateActiveNeighborhood const& initiativeUpdateActiveNeighborhood);
 
         void HandleEnableTaxiNodeOpcode(WorldPackets::Taxi::EnableTaxiNode& enableTaxiNode);
         void HandleTaxiNodeStatusQueryOpcode(WorldPackets::Taxi::TaxiNodeStatusQuery& taxiNodeStatusQuery);
@@ -2016,6 +2252,8 @@ class TC_GAME_API WorldSession
         ObjectGuid::LowType m_GUIDLow;                      // set logined or recently logout player (while m_playerRecentlyLogout set)
         HousingPlayerHouseEntity* _housingPlayerHouseEntity = nullptr;
     HousingNeighborhoodMirrorEntity* _housingNeighborhoodMirrorEntity = nullptr;
+    std::unordered_set<uint64> _pendingCharterSignatureRequests;
+    uint32 _lastClientPlotIndex = 0;
     Player* _player;
         std::array<std::shared_ptr<WorldSocket>, MAX_CONNECTION_TYPES> m_Socket;
         std::string m_Address;                              // Current Remote Address

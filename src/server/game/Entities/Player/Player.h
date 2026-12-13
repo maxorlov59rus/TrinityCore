@@ -2120,6 +2120,10 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void UpdateAreaDependentAuras(uint32 area_id);    // subzones
 
     // Housing (skeleton stubs)
+    // House-visit teleport target: set by the door GO script, consumed by MapManager. Empty = own interior.
+    void SetHouseVisitTarget(ObjectGuid ownerGuid) { _houseVisitTargetOwner = ownerGuid; }
+    ObjectGuid GetHouseVisitTarget() const { return _houseVisitTargetOwner; }
+    void ClearHouseVisitTarget() { _houseVisitTargetOwner = ObjectGuid::Empty; }
     Housing* GetHousing() const;
     Housing* GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const;
     Housing* GetHousingByOwner(ObjectGuid ownerGuid) const;
@@ -2143,6 +2147,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
     UF::OptionalUpdateField<UF::PlayerHouseInfoComponentData, int32(WowCS::EntityFragment::PlayerHouseInfoComponent_C), 0> m_playerHouseInfoComponentData;
     std::vector<std::unique_ptr<Housing>> _housings;
+    ObjectGuid _houseVisitTargetOwner;
     void SetCurrentHouse(ObjectGuid /*houseGuid*/) { }
     void UpdateInitiativeFavor(uint32 /*favor*/) { }
 

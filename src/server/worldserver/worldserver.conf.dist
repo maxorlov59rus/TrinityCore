@@ -4403,3 +4403,56 @@ Load.Locales = 1
 
 #
 ###################################################################################################
+
+###################################################################################################
+#  HOUSING
+#
+#    Housing.EnableBuyHouse
+#    Housing.EnableDeleteHouse
+#    Housing.EnableMoveHouse
+#        Description: Toggles the matching housing actions for players.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+#    Housing.EnableCreateCharterNeighborhood
+#        Description: Allows founding a charter neighborhood.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+#    Housing.EnableCreateGuildNeighborhood
+#        Description: Allows founding a guild neighborhood.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+#    Housing.TutorialsEnabled
+#        Description: Toggles the housing tutorial steps.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+#    Housing.MaxHousesPerAccount
+#        Description: Maximum number of houses a single account may own.
+#        Default:     2
+#
+#    Housing.CharterFoundingCost
+#        Description: Cost in copper of founding a charter neighborhood.
+#        Default:     0
+#
+#    Housing.CharterRequiredSignatures
+#        Description: Signatures required to finalize a charter.
+#        Default:     10
+#
+#    Housing.GuildNeighborhoodMinAccounts
+#        Description: Minimum guild accounts required to found a guild neighborhood.
+#        Default:     3
+
+Housing.EnableBuyHouse = 1
+Housing.EnableDeleteHouse = 1
+Housing.EnableMoveHouse = 1
+Housing.EnableCreateCharterNeighborhood = 1
+Housing.EnableCreateGuildNeighborhood = 1
+Housing.TutorialsEnabled = 1
+Housing.MaxHousesPerAccount = 2
+Housing.CharterFoundingCost = 0
+Housing.CharterRequiredSignatures = 10
+Housing.GuildNeighborhoodMinAccounts = 3
+
