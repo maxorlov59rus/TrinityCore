@@ -7300,6 +7300,20 @@ struct DecorXDecorSubcategoryLoadInfo
     static constexpr DB2LoadInfo Instance{ Fields, 3, &DecorXDecorSubcategoryMeta::Instance, HOTFIX_SEL_DECOR_X_DECOR_SUBCATEGORY };
 };
 
+struct HouseExteriorWmoDataLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[5] =
+    {
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Name" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Flags" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_003" },
+        { .IsSigned = true, .Type = FT_INT, .Name = "Field_004" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 5, &HouseExteriorWmoDataMeta::Instance, HOTFIX_SEL_HOUSE_EXTERIOR_WMO_DATA };
+};
+
 struct HouseDecorLoadInfo
 {
     static constexpr DB2FieldMeta Fields[19] =

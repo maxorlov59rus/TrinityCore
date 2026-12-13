@@ -2198,6 +2198,9 @@ void HotfixDatabaseConnection::DoPrepareStatements()
     PrepareStatement(HOTFIX_SEL_HOUSE_DECOR_THEME_SET, "SELECT ID, `Name_lang`, `Field_12_0_0_63534_001`, `Field_12_0_0_63534_002` FROM `house_decor_theme_set` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
     PREPARE_MAX_ID_STMT(HOTFIX_SEL_HOUSE_DECOR_THEME_SET, "SELECT MAX(ID) + 1 FROM `house_decor_theme_set`", CONNECTION_SYNCH);
     PREPARE_LOCALE_STMT(HOTFIX_SEL_HOUSE_DECOR_THEME_SET, "SELECT `ID`, `Name_lang` FROM `house_decor_theme_set_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
+    PrepareStatement(HOTFIX_SEL_HOUSE_EXTERIOR_WMO_DATA, "SELECT `Name`, `ID`, `Flags`, `Field_003`, `Field_004` FROM `house_exterior_wmo_data` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
+    PREPARE_MAX_ID_STMT(HOTFIX_SEL_HOUSE_EXTERIOR_WMO_DATA, "SELECT MAX(ID) + 1 FROM `house_exterior_wmo_data`", CONNECTION_SYNCH);
+    PREPARE_LOCALE_STMT(HOTFIX_SEL_HOUSE_EXTERIOR_WMO_DATA, "SELECT `ID`, `Name_lang` FROM `house_exterior_wmo_data_locale` WHERE (`VerifiedBuild` > 0) = ? AND locale = ?", CONNECTION_SYNCH);
     PrepareStatement(HOTFIX_SEL_HOUSE_LEVEL_DATA, "SELECT `ID`, `Level`, `QuestID`, `Field_12_0_7_67808_003` FROM `house_level_data` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
     PREPARE_MAX_ID_STMT(HOTFIX_SEL_HOUSE_LEVEL_DATA, "SELECT MAX(ID) + 1 FROM `house_level_data`", CONNECTION_SYNCH);
     PrepareStatement(HOTFIX_SEL_HOUSE_LEVEL_REWARD_INFO, "SELECT `Name_lang`, `Description_lang`, `ID`, `HouseLevelDataID`, `Field_12_0_0_63967_004`, `IconFileDataID` FROM `house_level_reward_info` WHERE (`VerifiedBuild` > 0) = ?", CONNECTION_SYNCH);
