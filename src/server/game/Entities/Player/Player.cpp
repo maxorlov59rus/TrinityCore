@@ -16,6 +16,10 @@
  */
 
 #include "Player.h"
+#include "Neighborhood.h"
+#include "HouseInteriorMap.h"
+#include "HousingMap.h"
+#include "Housing.h"
 #include "AreaTrigger.h"
 #include "Account.h"
 #include "AccountMgr.h"
@@ -18960,6 +18964,9 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
         GetSession()->GetCollectionMgr()->AddTransmogIllusion(transmogIllusion->ID);
     }
 
+    _LoadAccountHousings();
+    _LoadHouseRooms();
+
     return true;
 }
 
@@ -31872,4 +31879,109 @@ bool Player::CanExecutePendingSpellCastRequest()
         return false;
 
     return true;
+}
+
+Housing* Player::GetHousing() const
+{
+    if (_housings.empty())
+        return nullptr;
+
+    // If on a HousingMap, return the housing for that map's neighborhood
+    if (IsInWorld())
+    {
+        if (HousingMap* housingMap = dynamic_cast<HousingMap*>(GetMap()))
+        {
+            if (Neighborhood* neighborhood = housingMap->GetNeighborhood())
+            {
+                ObjectGuid neighborhoodGuid = neighborhood->GetGuid();
+                for (auto const& h : _housings)
+                    if (h && h->GetNeighborhoodGuid() == neighborhoodGuid)
+                        return h.get();
+            }
+        }
+    }
+
+    // Inside a house interior: the house of that interior (any character of the account may be in it).
+    // When the interior's house is not resolvable on this session, return nothing - falling through to
+    // "own, then the account's first" surfaces an unrelated house (e.g. the sibling's) inside someone
+    // else's interior and poisons CurrentHouse/HouseInfo/interior spawn decisions with it.
+    if (IsInWorld())
+        if (HouseInteriorMap* interiorMap = dynamic_cast<HouseInteriorMap*>(GetMap()))
+            return GetHousingByOwner(interiorMap->GetOwnerGuid());
+
+    // Default: this character's own house, then the account's first
+    if (Housing* own = GetHousingByOwner(GetGUID()))
+        return own;
+    return _housings[0].get();
+}
+
+Housing* Player::GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const
+{
+    for (auto const& h : _housings)
+        if (h && h->GetNeighborhoodGuid() == neighborhoodGuid)
+            return h.get();
+    return nullptr;
+}
+
+Housing* Player::GetHousingByOwner(ObjectGuid ownerGuid) const
+{
+    for (auto const& h : _housings)
+        if (h && h->GetOwnerGuid() == ownerGuid)
+            return h.get();
+    return nullptr;
+}
+
+Housing* Player::GetHousingByHouseGuid(ObjectGuid houseGuid) const
+{
+    for (auto const& h : _housings)
+        if (h && h->GetHouseGuid() == houseGuid)
+            return h.get();
+    return nullptr;
+}
+
+std::vector<Housing const*> Player::GetAllHousings() const
+{
+    std::vector<Housing const*> result;
+    result.reserve(_housings.size());
+    for (auto const& h : _housings)
+        if (h)
+            result.push_back(h.get());
+    return result;
+}
+
+void Player::_LoadAccountHousings()
+{
+    // Houses belong to the account; every character loads the houses bought by the account's other characters.
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_OWNERS);
+    stmt->setUInt32(0, GetSession()->GetAccountId());
+    stmt->setUInt64(1, GetGUID().GetCounter());
+    PreparedQueryResult owners = CharacterDatabase.Query(stmt);
+    if (!owners)
+        return;
+
+        do
+        {
+            ObjectGuid::LowType const ownerLow = (*owners)[0].GetUInt64();
+            auto query = [ownerLow](CharacterDatabaseStatements index)
+                {
+                    CharacterDatabasePreparedStatement* ownerStmt = CharacterDatabase.GetPreparedStatement(index);
+                    ownerStmt->setUInt64(0, ownerLow);
+                    return CharacterDatabase.Query(ownerStmt);
+                };
+
+            std::unique_ptr<Housing> housing = std::make_unique<Housing>(this, ObjectGuid::Create<HighGuid::Player>(ownerLow));
+            bool const loaded = housing->LoadFromDB(query(CHAR_SEL_CHARACTER_HOUSING), query(CHAR_SEL_CHARACTER_HOUSING_DECOR),
+                query(CHAR_SEL_CHARACTER_HOUSING_ROOMS), query(CHAR_SEL_CHARACTER_HOUSING_FIXTURES), query(CHAR_SEL_CHARACTER_HOUSING_CATALOG));
+            // A dropped row here makes IsHouseOwnerAccount fail inside that house's interior for every
+            // sibling - the loader of record must say so.
+            TC_LOG_INFO("housing", "Player::_LoadAccountHousings: {} (account {}) account housing owner {} -> {}",
+                GetGUID().ToString(), GetSession()->GetAccountId(), ownerLow, loaded ? "loaded" : "LoadFromDB FAILED (no character_housing row?)");
+            if (loaded)
+                _housings.push_back(std::move(housing));
+        } while (owners->NextRow());
+}
+
+void Player::_LoadHouseRooms()
+{
+    // TODO(housing): account room unlocks need the room collection port
 }

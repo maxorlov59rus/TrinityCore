@@ -20,6 +20,8 @@
 */
 
 #include "World.h"
+#include "NeighborhoodMgr.h"
+#include "HousingMgr.h"
 #include "AccountMgr.h"
 #include "AchievementMgr.h"
 #include "AreaTriggerDataStore.h"
@@ -2087,6 +2089,9 @@ bool World::SetInitialWorldSettings()
     TransmogMgr::Load();
 
     uint32 startupDuration = GetMSTimeDiffToNow(startupBegin);
+
+    sHousingMgr.Initialize();
+    sNeighborhoodMgr.Initialize();
 
     TC_LOG_INFO("server.worldserver", "World initialized in {} minutes {} seconds", startupDuration / 60000, startupDuration % 60000 / 1000);
 

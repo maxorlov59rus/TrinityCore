@@ -2120,11 +2120,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void UpdateAreaDependentAuras(uint32 area_id);    // subzones
 
     // Housing (skeleton stubs)
-    Housing* GetHousing() const { return nullptr; }
-    Housing* GetHousingForNeighborhood(ObjectGuid /*neighborhoodGuid*/) const { return nullptr; }
-    Housing* GetHousingByOwner(ObjectGuid /*ownerGuid*/) const { return nullptr; }
-    Housing* GetHousingByHouseGuid(ObjectGuid /*houseGuid*/) const { return nullptr; }
-    std::vector<Housing const*> GetAllHousings() const { return {}; }
+    Housing* GetHousing() const;
+    Housing* GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const;
+    Housing* GetHousingByOwner(ObjectGuid ownerGuid) const;
+    Housing* GetHousingByHouseGuid(ObjectGuid houseGuid) const;
+    std::vector<Housing const*> GetAllHousings() const;
     bool HasHouseType(uint32 /*houseType*/) const { return false; }
     void CreateHousing(ObjectGuid /*neighborhoodGuid*/, uint8 /*plotIndex*/) { }
     void DeleteHousing(ObjectGuid /*neighborhoodGuid*/) { }
@@ -2133,7 +2133,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     void UpdateHousingLevelFavor(ObjectGuid /*houseGuid*/, uint32 /*level*/, uint32 /*favor*/) { }
     bool HousingTutorialChainComplete() const { return true; }
     void UpdateHousingTutorialCVars() { }
-    void _LoadAccountHousings() { }
+    void _LoadAccountHousings();
+    void _LoadHouseRooms();
+
+    UF::OptionalUpdateField<UF::PlayerHouseInfoComponentData, int32(WowCS::EntityFragment::PlayerHouseInfoComponent_C), 0> m_playerHouseInfoComponentData;
+    std::vector<std::unique_ptr<Housing>> _housings;
     void SetCurrentHouse(ObjectGuid /*houseGuid*/) { }
     void UpdateInitiativeFavor(uint32 /*favor*/) { }
 
