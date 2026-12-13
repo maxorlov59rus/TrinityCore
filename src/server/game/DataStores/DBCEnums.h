@@ -35,6 +35,9 @@ struct DBCPosition3D
     float X;
     float Y;
     float Z;
+
+    float& operator[](std::size_t index) { return (&X)[index]; }
+    float const& operator[](std::size_t index) const { return (&X)[index]; }
 };
 
 #pragma pack(pop)

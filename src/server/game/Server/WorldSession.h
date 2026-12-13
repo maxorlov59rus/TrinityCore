@@ -47,6 +47,8 @@ class Item;
 class LoginQueryHolder;
 class MessageBuffer;
 class Player;
+class HousingPlayerHouseEntity;
+class HousingNeighborhoodMirrorEntity;
 class Unit;
 class WorldPacket;
 class WorldSession;
@@ -1059,6 +1061,12 @@ class TC_GAME_API WorldSession
         }
 
         void LogoutPlayer(bool save);
+        void BuildHousingAccountEntitiesUpdate(UpdateData* /*data*/, Player* /*player*/, bool /*accountAsCreate*/ = false) { }
+        HousingPlayerHouseEntity& GetHousingPlayerHouseEntity() const { return *_housingPlayerHouseEntity; }
+        HousingNeighborhoodMirrorEntity& GetHousingNeighborhoodMirrorEntity() const { return *_housingNeighborhoodMirrorEntity; }
+
+
+        void LeaveHouseInterior() { }
         void KickPlayer(std::string_view reason);
         // Returns true if all contained hyperlinks are valid
         // May kick player on false depending on world config (handler should abort)
@@ -2006,7 +2014,9 @@ class TC_GAME_API WorldSession
         GuidSet _legitCharacters;
 
         ObjectGuid::LowType m_GUIDLow;                      // set logined or recently logout player (while m_playerRecentlyLogout set)
-        Player* _player;
+        HousingPlayerHouseEntity* _housingPlayerHouseEntity = nullptr;
+    HousingNeighborhoodMirrorEntity* _housingNeighborhoodMirrorEntity = nullptr;
+    Player* _player;
         std::array<std::shared_ptr<WorldSocket>, MAX_CONNECTION_TYPES> m_Socket;
         std::string m_Address;                              // Current Remote Address
      // std::string m_LAddress;                             // Last Attempted Remote Adress - we can not set attempted ip for a non-existing session!

@@ -697,6 +697,9 @@ class TC_GAME_API PlayerScript : public ScriptObject
 
     public:
 
+        virtual void OnPlayerHousingDecorAdd(Player* /*player*/, uint32 /*decorEntryId*/) { }
+        virtual void OnPlayerHousingDecorRemove(Player* /*player*/, uint32 /*decorEntryId*/) { }
+
         ~PlayerScript();
 
         // Called when a player kills another player
@@ -1014,6 +1017,7 @@ class TC_GAME_API PlayerChoiceScript : public ScriptObject
 // Manages registration, loading, and execution of scripts.
 class TC_GAME_API ScriptMgr
 {
+
     friend class ScriptObject;
 
     private:
@@ -1032,6 +1036,9 @@ class TC_GAME_API ScriptMgr
         void DecreaseScriptCount() { --_scriptCount; }
 
     public: /* Initialization */
+
+    void OnPlayerHousingDecorAdd(Player* /*player*/, uint32 /*decorEntryId*/) { }
+    void OnPlayerHousingDecorRemove(Player* /*player*/, uint32 /*decorEntryId*/) { }
         static ScriptMgr* instance();
 
         void Initialize();

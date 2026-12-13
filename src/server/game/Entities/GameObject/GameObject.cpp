@@ -4816,3 +4816,10 @@ void GameObject::InitHousingDecorData(ObjectGuid decorGuid, ObjectGuid houseGuid
         GetEntry(), GetGUID().ToString(), decorGuid.ToString(), houseGuid.ToString(), flags,
         IsInWorld(), m_entityFragments.Count);
 }
+
+void GameObject::SetHousingDecorAttachParent(ObjectGuid attachParent)
+{
+    auto posData = m_values.ModifyValue(&GameObject::m_mirroredPositionData)
+        .ModifyValue(&UF::MirroredPositionData::PositionData);
+    SetUpdateFieldValue(posData.ModifyValue(&UF::MirroredMeshObjectData::AttachParentGUID), attachParent);
+}

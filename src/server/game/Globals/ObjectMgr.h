@@ -564,6 +564,7 @@ typedef std::multimap<uint32, uint32> QuestRelationsReverse; // quest -> unit/go
 struct QuestRelationResult
 {
     public:
+
         struct Iterator
         {
             public:
@@ -987,6 +988,7 @@ class TC_GAME_API ObjectMgr
 
         static ObjectMgr* instance();
 
+    GameObjectTemplateContainer& GetGameObjectTemplateStoreForHotfix();
         typedef std::unordered_map<uint32, Trinity::unique_trackable_ptr<Quest>> QuestContainer;
         typedef std::unordered_map<uint32 /*questObjectiveId*/, QuestObjective const*> QuestObjectivesByIdContainer;
 
@@ -1841,6 +1843,7 @@ class TC_GAME_API ObjectMgr
         GameObjectLocaleContainer _gameObjectLocaleStore;
         DestructibleHitpointContainer _destructibleHitpointStore;
         GameObjectTemplateContainer _gameObjectTemplateStore;
+
         GameObjectTemplateAddonContainer _gameObjectTemplateAddonStore;
         GameObjectOverrideContainer _gameObjectOverrideStore;
         SpawnGroupDataContainer _spawnGroupDataStore;

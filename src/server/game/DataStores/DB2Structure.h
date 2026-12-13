@@ -5316,8 +5316,8 @@ struct InitiativeCycleEntry
 struct InitiativeCyclePriorityEntry
 {
     uint32 ID;
-    int32 CycleID;
-    int32 Priority;
+    int32 InitiativeCycleID;
+    int32 Weight;
     int32 Field_12_0_0_63534_003;
     int32 InitiativeID;
 };
@@ -5575,6 +5575,15 @@ struct RoomWmoDataEntry
     float BoundingBoxMaxY;
     float BoundingBoxMaxZ;
     float Height;
+};
+
+struct HouseExteriorWmoDataEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Flags;
+    int32 Field_003;
+    int32 Field_004;
 };
 
 #pragma pack(pop)

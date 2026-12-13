@@ -76,6 +76,9 @@ enum class AreaTriggerExitReason : uint8
 class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<AreaTrigger>, public MapObject
 {
     public:
+        static AreaTrigger* CreateStaticAreaTrigger(AreaTriggerCreatePropertiesId /*id*/, Map* /*map*/, Position const& /*pos*/, int32 /*duration*/ = -1, bool /*addToMap*/ = true) { return nullptr; }
+        void InitHousingPlotVisuals() { }
+
         AreaTrigger();
         ~AreaTrigger();
 

@@ -2134,6 +2134,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     bool HousingTutorialChainComplete() const { return true; }
     void UpdateHousingTutorialCVars() { }
     void _LoadAccountHousings() { }
+    void SetCurrentHouse(ObjectGuid /*houseGuid*/) { }
+    void UpdateInitiativeFavor(uint32 /*favor*/) { }
 
         void UpdateAfkReport(time_t currTime);
         void UpdatePvPFlag(time_t currTime);

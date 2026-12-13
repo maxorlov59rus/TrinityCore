@@ -417,6 +417,7 @@ DB2Storage<DecorSubcategoryEntry>                                         sDecor
 DB2Storage<DecorXDecorSubcategoryEntry>                                   sDecorXDecorSubcategoryStore("DecorXDecorSubcategory.db2", &DecorXDecorSubcategoryLoadInfo::Instance);
 DB2Storage<HouseDecorEntry>                                               sHouseDecorStore("HouseDecor.db2", &HouseDecorLoadInfo::Instance);
 DB2Storage<HouseDecorMaterialEntry>                                       sHouseDecorMaterialStore("HouseDecorMaterial.db2", &HouseDecorMaterialLoadInfo::Instance);
+DB2Storage<HouseExteriorWmoDataEntry>            sHouseExteriorWmoDataStore("HouseExteriorWmoData.db2", nullptr);
 DB2Storage<HouseDecorThemeSetEntry>                                       sHouseDecorThemeSetStore("HouseDecorThemeSet.db2", &HouseDecorThemeSetLoadInfo::Instance);
 DB2Storage<HouseLevelDataEntry>                                           sHouseLevelDataStore("HouseLevelData.db2", &HouseLevelDataLoadInfo::Instance);
 DB2Storage<HouseLevelRewardInfoEntry>                                     sHouseLevelRewardInfoStore("HouseLevelRewardInfo.db2", &HouseLevelRewardInfoLoadInfo::Instance);

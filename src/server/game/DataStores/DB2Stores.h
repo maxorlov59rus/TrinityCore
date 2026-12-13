@@ -585,6 +585,7 @@ TC_GAME_API extern DB2Storage<DecorSubcategoryEntry>                      sDecor
 TC_GAME_API extern DB2Storage<DecorXDecorSubcategoryEntry>                sDecorXDecorSubcategoryStore;
 TC_GAME_API extern DB2Storage<HouseDecorEntry>                            sHouseDecorStore;
 TC_GAME_API extern DB2Storage<HouseDecorMaterialEntry>                    sHouseDecorMaterialStore;
+TC_GAME_API extern DB2Storage<HouseExteriorWmoDataEntry>            sHouseExteriorWmoDataStore;
 TC_GAME_API extern DB2Storage<HouseDecorThemeSetEntry>                    sHouseDecorThemeSetStore;
 TC_GAME_API extern DB2Storage<HouseLevelDataEntry>                        sHouseLevelDataStore;
 TC_GAME_API extern DB2Storage<HouseLevelRewardInfoEntry>                  sHouseLevelRewardInfoStore;

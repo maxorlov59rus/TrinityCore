@@ -92,6 +92,7 @@ enum TransferAbortReason : uint32
     TRANSFER_ABORT_NONE                          = 0,
     TRANSFER_ABORT_ERROR                         = 1,
     TRANSFER_ABORT_MAX_PLAYERS                   = 2,   // Transfer Aborted: instance is full
+    TRANSFER_ABORT_HOUSING_MAX_PLAYERS_IN_HOUSE  = 5000, // Transfer Aborted: housing is full
     TRANSFER_ABORT_NOT_FOUND                     = 3,   // Transfer Aborted: instance not found
     TRANSFER_ABORT_TOO_MANY_INSTANCES            = 4,   // You have entered too many instances recently.
     TRANSFER_ABORT_LOGGING_OUT                   = 5,
@@ -252,7 +253,9 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         template<class T> void RemoveFromMap(T *, bool);
 
         void VisitNearbyCellsOf(WorldObject* obj, TypeContainerVisitor<Trinity::ObjectUpdater, GridTypeMapContainer> &gridVisitor, TypeContainerVisitor<Trinity::ObjectUpdater, WorldTypeMapContainer> &worldVisitor);
-        virtual void Update(uint32);
+        virtual bool IsSpawnSuppressed(SpawnObjectType /*type*/, ObjectGuid::LowType /*spawnId*/) const { return false; }
+
+    virtual void Update(uint32);
 
         float GetVisibilityRange() const { return m_VisibleDistance; }
         //function for setting up visibility distance for maps on per-type/per-Id basis

@@ -27,6 +27,12 @@ namespace Battlenet
 class Account final : public BaseEntity
 {
 public:
+
+    void SetHousingDecorStorageEntry(ObjectGuid /*decorGuid*/, ObjectGuid /*houseGuid*/, uint8 /*sourceType*/,
+        std::string /*sourceValue*/ = {}, std::optional<uint8> /*placementStatus*/ = {}) { }
+    void RemoveHousingDecorStorageEntry(ObjectGuid /*decorGuid*/) { }
+    std::vector<std::pair<ObjectGuid, ObjectGuid>> GetHousingDecorStorageEntries() { return {}; }
+    void SetHousingDecorDyeSlots(ObjectGuid /*decorGuid*/, std::array<uint32, 3> const& /*dyeSlots*/) { }
     explicit Account(WorldSession* session, ObjectGuid guid, std::string&& name);
 
     std::string GetNameForLocaleIdx(LocaleConstant locale) const override;

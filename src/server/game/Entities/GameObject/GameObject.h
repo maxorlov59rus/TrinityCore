@@ -300,6 +300,9 @@ class TC_GAME_API GameObject : public WorldObject, public GridObject<GameObject>
         void UpdateHousingDecorMirroredTransform(Position const& localPos, QuaternionData const& localRot, float localScale);
 
         ObjectGuid GetHousingDecorAttachParent() const { return m_mirroredPositionData->PositionData->AttachParentGUID; }
+        void SetHousingDecorAttachParent(ObjectGuid attachParent);
+        int32 GetHousingCornerstonePlotIndex() const { return -1; }
+        void InitHousingCornerstoneData(uint64 /*cost*/, int32 /*plotIndex*/) { }
         UF::UpdateField<UF::MirroredPositionData, int32(WowCS::EntityFragment::FMirroredPositionData_C), 0> m_mirroredPositionData;
         uint32 GetGoArtKit() const { return m_gameObjectData->ArtKit; }
         void SetGoArtKit(uint32 artkit);
