@@ -22,6 +22,7 @@
 #include "World.h"
 #include "NeighborhoodMgr.h"
 #include "HousingMgr.h"
+#include "InitiativeManager.h"
 #include "AccountMgr.h"
 #include "AchievementMgr.h"
 #include "AreaTriggerDataStore.h"
@@ -2102,6 +2103,7 @@ bool World::SetInitialWorldSettings()
 
     sHousingMgr.Initialize();
     sNeighborhoodMgr.Initialize();
+    sInitiativeManager.Initialize();
 
     TC_LOG_INFO("server.worldserver", "World initialized in {} minutes {} seconds", startupDuration / 60000, startupDuration % 60000 / 1000);
 

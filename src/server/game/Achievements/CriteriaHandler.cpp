@@ -29,6 +29,7 @@
 #include "GameTime.h"
 #include "Garrison.h"
 #include "Group.h"
+#include "InitiativeManager.h"
 #include "InstanceScript.h"
 #include "Item.h"
 #include "ItemBonusMgr.h"
@@ -1065,6 +1066,9 @@ void CriteriaHandler::SetCriteriaProgress(Criteria const* criteria, uint64 chang
     }
 
     SendCriteriaUpdate(criteria, progress, timeElapsed, true);
+
+    if (referencePlayer)
+        sInitiativeManager.OnCriteriaProgress(referencePlayer, criteria->ID);
 }
 
 void CriteriaHandler::RemoveCriteriaProgress(Criteria const* criteria)
