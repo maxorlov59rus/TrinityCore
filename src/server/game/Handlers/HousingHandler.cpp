@@ -35,6 +35,7 @@
 #include "HousingPackets.h"
 #include "HousingPlayerHouseEntity.h"
 #include "HousingRoomEntity.h"
+#include "InitiativeManager.h"
 #include "Log.h"
 #include "MapManager.h"
 #include "MeshObject.h"
@@ -3419,7 +3420,7 @@ void WorldSession::HandleHousingSvcsPlayerViewHousesByBnetAccount(WorldPackets::
     SendPacket(response.Write());
 }
 
-void WorldSession::HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::HousingSvcsGetPlayerHousesInfo const& /*housingSvcsGetPlayerHousesInfo*/)
+void WorldSession::SendPlayerHousesInfo()
 {
     Player* player = GetPlayer();
     if (!player)
@@ -3437,6 +3438,15 @@ void WorldSession::HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::H
         response.Houses.push_back(std::move(house));
     }
     SendPacket(response.Write());
+
+    // The client gates the housing UI on the initiative service status, but only asks for that
+    // status once the panel is already open - announce it together with the houses info.
+    sInitiativeManager.SendInitiativeServiceStatus(this, true);
+}
+
+void WorldSession::HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::HousingSvcsGetPlayerHousesInfo const& /*housingSvcsGetPlayerHousesInfo*/)
+{
+    SendPlayerHousesInfo();
 }
 
 void WorldSession::HandleHousingSvcsTeleportToPlot(WorldPackets::Housing::HousingSvcsTeleportToPlot const& housingSvcsTeleportToPlot)

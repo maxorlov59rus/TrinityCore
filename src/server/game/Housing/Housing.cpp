@@ -3479,6 +3479,10 @@ void Housing::SyncUpdateFields()
     if (!_owner || !_owner->GetSession())
         return;
 
+    // Called from LoadFromDB too, which runs before the session allocates its house entity.
+    if (!_owner->GetSession()->HasHousingPlayerHouseEntity())
+        return;
+
     // FHousingPlayerHouse_C belongs on the Housing/3 entity, NOT the BNetAccount entity.
     HousingPlayerHouseEntity& houseEntity = _owner->GetSession()->GetHousingPlayerHouseEntity();
     // The session's house entity is this character's house (retail: the Horde character gets its Horde house GUID)

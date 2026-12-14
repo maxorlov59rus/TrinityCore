@@ -58,7 +58,7 @@ void CharacterDatabaseConnection::DoPrepareStatements()
     PrepareStatement(CHAR_UPD_ACCOUNT_HOUSING_BLUEPRINT_NAME, "UPDATE account_housing_blueprint SET name = ? WHERE id = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_DEL_ACCOUNT_HOUSING_BLUEPRINT, "DELETE FROM account_housing_blueprint WHERE id = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_SEL_ACCOUNT_HOUSING_ROOMS, "SELECT roomId FROM account_housing_room WHERE bnetAccountId = ?", CONNECTION_SYNCH);
-    PrepareStatement(CHAR_SEL_ACCOUNT_HOUSING_OWNERS, "SELECT ch.guid FROM character_housing ch JOIN characters c ON c.guid = ch.guid WHERE c.account = ? AND ch.guid <> ?", CONNECTION_SYNCH);
+    PrepareStatement(CHAR_SEL_ACCOUNT_HOUSING_OWNERS, "SELECT ch.guid FROM character_housing ch JOIN characters c ON c.guid = ch.guid WHERE c.account = ?", CONNECTION_SYNCH);
     PrepareStatement(CHAR_INS_ACCOUNT_HOUSING_ROOM, "INSERT IGNORE INTO account_housing_room (bnetAccountId, roomId) VALUES (?, ?)", CONNECTION_ASYNC);
     PrepareStatement(CHAR_SEL_ACCOUNT_HOUSING_HOUSE_TYPES, "SELECT houseExteriorWmoDataId FROM account_housing_house_type WHERE bnetAccountId = ?", CONNECTION_SYNCH);
     PrepareStatement(CHAR_INS_ACCOUNT_HOUSING_HOUSE_TYPE, "INSERT IGNORE INTO account_housing_house_type (bnetAccountId, houseExteriorWmoDataId) VALUES (?, ?)", CONNECTION_ASYNC);

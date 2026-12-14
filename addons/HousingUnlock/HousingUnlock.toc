@@ -1,0 +1,7 @@
+## Interface: 120107, 120105, 120100
+## Title: Housing Unlock
+## Notes: Re-enables the housing dashboard when the private-server client reports the housing service as unavailable.
+## Version: 1.0.1
+## Author: MultiTool
+
+HousingUnlock.lua

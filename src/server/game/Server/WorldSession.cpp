@@ -33,6 +33,8 @@
 #include "Group.h"
 #include "Guild.h"
 #include "GuildMgr.h"
+#include "HousingNeighborhoodMirrorEntity.h"
+#include "HousingPlayerHouseEntity.h"
 #include "Hyperlinks.h"
 #include "IpAddress.h"
 #include "Log.h"
@@ -160,6 +162,11 @@ WorldSession::WorldSession(uint32 id, std::string&& name, uint32 battlenetAccoun
     }
 
     _instanceConnectKey.Raw = UI64LIT(0);
+
+    // Housing carrier entities exist for the whole session: Housing::SyncUpdateFields fills the
+    // house fragment and every housing handler addresses these objects directly.
+    _housingPlayerHouseEntity = new HousingPlayerHouseEntity(this, ObjectGuid());
+    _housingNeighborhoodMirrorEntity = new HousingNeighborhoodMirrorEntity(this, ObjectGuid());
 }
 
 /// WorldSession destructor
@@ -180,6 +187,22 @@ WorldSession::~WorldSession()
     }
 
     delete _RBACData;
+
+    if (_housingPlayerHouseEntity)
+    {
+        if (_housingPlayerHouseEntity->IsInWorld())
+            _housingPlayerHouseEntity->RemoveFromWorld();
+        delete _housingPlayerHouseEntity;
+        _housingPlayerHouseEntity = nullptr;
+    }
+
+    if (_housingNeighborhoodMirrorEntity)
+    {
+        if (_housingNeighborhoodMirrorEntity->IsInWorld())
+            _housingNeighborhoodMirrorEntity->RemoveFromWorld();
+        delete _housingNeighborhoodMirrorEntity;
+        _housingNeighborhoodMirrorEntity = nullptr;
+    }
 
     ///- empty incoming packet queue
     WorldPacket* packet = nullptr;

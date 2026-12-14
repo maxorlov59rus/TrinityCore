@@ -20,6 +20,7 @@
 #include "HouseInteriorMap.h"
 #include "HousingDefines.h"
 #include "HousingMap.h"
+#include "HousingPlayerHouseEntity.h"
 #include "Housing.h"
 #include "AreaTrigger.h"
 #include "Account.h"
@@ -18987,6 +18988,29 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
             WowCS::GetRawFragmentData(m_playerHouseInfoComponentData));
     }
 
+    // The housing panel renders owned houses from this list - with it empty the level tab shows 0.
+    if (m_playerHouseInfoComponentData.has_value())
+    {
+        ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+            .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+
+        for (std::unique_ptr<Housing> const& housing : _housings)
+        {
+            if (!housing)
+                continue;
+
+            UF::PlayerMirrorHouse& mirrorHouse = AddDynamicUpdateFieldValue(
+                m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                    .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+            mirrorHouse.HouseGUID = housing->GetHouseGuid();
+            mirrorHouse.NeighborhoodGUID = housing->GetNeighborhoodGuid();
+            mirrorHouse.Level = housing->GetLevel();
+            mirrorHouse.Favor = housing->GetFavor();
+            mirrorHouse.MapID = static_cast<int32>(GetMapId());
+            mirrorHouse.PlotID = housing->GetPlotIndex();
+        }
+    }
+
     return true;
 }
 
@@ -25203,6 +25227,20 @@ void Player::SendInitialPacketsAfterAddToMap()
     UpdateZone(newzone, newarea);                            // also call SendInitWorldStates();
 
     GetSession()->SendLoadCUFProfiles();
+
+    // The client gates the whole housing UI (including its micro menu button) on the housing
+    // service being announced and on the houses info it normally requests itself - neither is
+    // asked for until the panel is already open, so both are pushed once the player is in world.
+    GetSession()->SendPlayerHousesInfo();
+    TC_LOG_ERROR("housing", "Player::SendInitialPacketsAfterAddToMap: housing service status announced to {}", GetGUID().ToString());
+
+    // The panel renders level/favor/budgets from the FHousingPlayerHouse_C fragment, which only
+    // reaches the client as a create block for the housing entity - no request triggers it.
+    if (Housing* housing = GetHousing())
+    {
+        housing->SyncUpdateFields();
+        GetSession()->GetHousingPlayerHouseEntity().SendCreateToPlayer(this);
+    }
 
     CastSpell(this, 836, true);                             // LOGINEFFECT
 
@@ -32216,13 +32254,18 @@ void Player::_LoadHouseTypes()
 {
     CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_HOUSE_TYPES);
     stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    uint32 loadedTypes = 0;
     if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
     {
         do
         {
             SetHouseTypeBit((*result)[0].GetUInt32());
+            ++loadedTypes;
         } while (result->NextRow());
     }
+
+    TC_LOG_ERROR("housing", "Player::_LoadHouseTypes: bnet account {} loaded {} house type(s), HouseTypes field size {}",
+        GetSession()->GetBattlenetAccountId(), loadedTypes, m_activePlayerData->HouseTypes.size());
 }
 
 void Player::SetHouseTypeBit(uint32 houseExteriorWmoDataId)
@@ -32236,10 +32279,10 @@ void Player::SetHouseTypeBit(uint32 houseExteriorWmoDataId)
 
 void Player::_LoadAccountHousings()
 {
-    // Houses belong to the account; every character loads the houses bought by the account's other characters.
+    // Houses belong to the account; every character loads all houses bought by the account,
+    // including the one owned by this character - GetHousing() has no other source for it.
     CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_OWNERS);
     stmt->setUInt32(0, GetSession()->GetAccountId());
-    stmt->setUInt64(1, GetGUID().GetCounter());
     PreparedQueryResult owners = CharacterDatabase.Query(stmt);
     if (!owners)
         return;
