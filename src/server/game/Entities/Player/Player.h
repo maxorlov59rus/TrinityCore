@@ -2125,6 +2125,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     ObjectGuid GetHouseVisitTarget() const { return _houseVisitTargetOwner; }
     void ClearHouseVisitTarget() { _houseVisitTargetOwner = ObjectGuid::Empty; }
     Housing* GetHousing() const;
+    // Endeavor the character contributes to (Set as Active Endeavor); 0 = derive from GetHousing().
+    uint64 GetActiveEndeavorNeighborhood() const { return _activeEndeavorNeighborhood; }
+    void SetActiveEndeavorNeighborhood(uint64 neighborhoodGuid);
     Housing* GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const;
     Housing* GetHousingByOwner(ObjectGuid ownerGuid) const;
     Housing* GetHousingByHouseGuid(ObjectGuid houseGuid) const;
@@ -2138,6 +2141,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     bool HousingTutorialChainComplete() const;
     void UpdateHousingTutorialCVars();
     void _LoadAccountHousings();
+    void _LoadActiveEndeavor();
     void _LoadHouseRooms();
     void _LoadHouseTypes();
     void SetHouseTypeBit(uint32 houseExteriorWmoDataId);
@@ -2149,6 +2153,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
     UF::OptionalUpdateField<UF::PlayerHouseInfoComponentData, int32(WowCS::EntityFragment::PlayerHouseInfoComponent_C), 0> m_playerHouseInfoComponentData;
     std::vector<std::unique_ptr<Housing>> _housings;
+    uint64 _activeEndeavorNeighborhood = 0;
     ObjectGuid _houseVisitTargetOwner;
     void SetCurrentHouse(ObjectGuid /*houseGuid*/) { }
     void UpdateInitiativeFavor(uint32 /*favor*/) { }

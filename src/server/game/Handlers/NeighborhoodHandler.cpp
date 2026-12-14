@@ -2081,6 +2081,9 @@ void WorldSession::HandleInitiativeUpdateActiveNeighborhood(WorldPackets::Neighb
     ObjectGuid nhObjGuid = neighborhood->GetGuid();
     uint64 nhGuid = nhObjGuid.GetCounter();
 
+    // Remember which endeavor this character contributes to (Set as Active Endeavor).
+    player->SetActiveEndeavorNeighborhood(nhGuid);
+
     // Send initiative service status to confirm the service is active
     sInitiativeManager.SendInitiativeServiceStatus(this, true);
 

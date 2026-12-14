@@ -448,6 +448,20 @@ void InitiativeManager::CompleteInitiative(uint64 neighborhoodGuid, uint32 initi
             if (neighborhood)
                 BroadcastInitiativeComplete(neighborhood, initiativeID);
 
+            // Endeavor Coffer: 250 House XP + 30 Community Coupons for every resident online right now.
+            {
+                HashMapHolder<Player>::MapType const& players = ObjectAccessor::GetPlayers();
+                for (auto const& [playerGuid, onlinePlayer] : players)
+                {
+                    if (!onlinePlayer)
+                        continue;
+
+                    Housing* housing = onlinePlayer->GetHousing();
+                    if (housing && housing->GetNeighborhoodGuid().GetCounter() == neighborhoodGuid)
+                        GrantCompletionRewards(onlinePlayer, neighborhoodGuid, initiativeID);
+                }
+            }
+
             // Rebuild criteria index since this initiative's tasks are no longer active
             BuildCriteriaIndex();
 
@@ -542,6 +556,10 @@ void InitiativeManager::UpdateTaskProgress(uint64 neighborhoodGuid, uint32 initi
     {
         taskProgress.Status = INITIATIVE_TASK_STATUS_COMPLETE;
         PersistSingleTaskProgress(initiative->DbId, taskID, taskProgress.Progress, static_cast<uint8>(taskProgress.Status));
+
+        // Endeavor task completion pays Community Coupons to the player who finished it.
+        if (contributor)
+            contributor->AddCurrency(COMMUNITY_COUPONS_CURRENCY_ID, TASK_COMPLETION_COUPONS, CurrencyGainSource::Script);
 
         if (neighborhood)
             BroadcastTaskComplete(neighborhood, initiativeID, taskID);
@@ -659,11 +677,16 @@ void InitiativeManager::OnCriteriaProgress(Player* player, uint32 criteriaId)
     if (!housing)
         return;
 
-    ObjectGuid neighborhoodGuid = housing->GetNeighborhoodGuid();
-    if (neighborhoodGuid.IsEmpty())
-        return;
+    // Characters with homes in both factions pick the endeavor they contribute to (Set as Active Endeavor).
+    uint64 nhLowGuid = player->GetActiveEndeavorNeighborhood();
+    if (!nhLowGuid)
+    {
+        ObjectGuid neighborhoodGuid = housing->GetNeighborhoodGuid();
+        if (neighborhoodGuid.IsEmpty())
+            return;
 
-    uint64 nhLowGuid = neighborhoodGuid.GetCounter();
+        nhLowGuid = neighborhoodGuid.GetCounter();
+    }
 
     auto initItr = _activeInitiatives.find(nhLowGuid);
     if (initItr == _activeInitiatives.end())
@@ -763,6 +786,78 @@ bool InitiativeManager::ClaimMilestoneReward(uint64 neighborhoodGuid, uint32 ini
     return false;
 }
 
+bool InitiativeManager::HasClaimedCompletion(uint64 neighborhoodGuid, uint32 initiativeID, uint64 playerGuid) const
+{
+    auto itr = _activeInitiatives.find(neighborhoodGuid);
+    if (itr == _activeInitiatives.end())
+        return false;
+
+    for (auto const& initiative : itr->second)
+    {
+        if (initiative->InitiativeID != initiativeID)
+            continue;
+
+        auto claimItr = initiative->RewardClaims.find(ENDEAVOR_COMPLETION_CLAIM_INDEX);
+        return claimItr != initiative->RewardClaims.end() && claimItr->second.contains(playerGuid);
+    }
+    return false;
+}
+
+void InitiativeManager::GrantCompletionRewards(Player* player, uint64 neighborhoodGuid, uint32 initiativeID)
+{
+    if (!player)
+        return;
+
+    auto itr = _activeInitiatives.find(neighborhoodGuid);
+    if (itr == _activeInitiatives.end())
+        return;
+
+    uint64 const playerGuid = player->GetGUID().GetCounter();
+
+    for (auto& initiative : itr->second)
+    {
+        if (initiative->InitiativeID != initiativeID || !initiative->Completed)
+            continue;
+
+        std::set<uint64>& claims = initiative->RewardClaims[ENDEAVOR_COMPLETION_CLAIM_INDEX];
+        if (claims.contains(playerGuid))
+            return;
+
+        claims.insert(playerGuid);
+        PersistRewardClaim(initiative->DbId, ENDEAVOR_COMPLETION_CLAIM_INDEX, playerGuid);
+
+        // Endeavor Coffer: 250 House XP + 30 Community Coupons.
+        if (Housing* housing = player->GetHousing())
+            if (housing->GetNeighborhoodGuid().GetCounter() == neighborhoodGuid)
+                housing->AddFavor(ENDEAVOR_COMPLETION_FAVOR, HOUSING_FAVOR_SOURCE_INITIATIVE_CHEST);
+
+        player->AddCurrency(COMMUNITY_COUPONS_CURRENCY_ID, ENDEAVOR_COMPLETION_COUPONS, CurrencyGainSource::Script);
+        return;
+    }
+}
+
+bool InitiativeManager::IsGriftahUnlocked(uint64 neighborhoodGuid) const
+{
+    auto itr = _activeInitiatives.find(neighborhoodGuid);
+    if (itr == _activeInitiatives.end())
+        return false;
+
+    for (auto const& initiative : itr->second)
+    {
+        if (initiative->Completed)
+            return true;
+
+        uint32 reached = 0;
+        for (auto const& [index, isReached] : initiative->MilestonesReached)
+            if (isReached)
+                ++reached;
+
+        if (reached >= 4)
+            return true;
+    }
+    return false;
+}
+
 void InitiativeManager::SendInitiativeServiceStatus(WorldSession* session, bool enabled) const
 {
     WorldPackets::Housing::InitiativeServiceStatus packet;
@@ -770,8 +865,27 @@ void InitiativeManager::SendInitiativeServiceStatus(WorldSession* session, bool 
     session->SendPacket(packet.Write());
 }
 
-void InitiativeManager::SendRewardsAvailable(Player* player) const
+void InitiativeManager::SendRewardsAvailable(Player* player)
 {
+    if (!player)
+        return;
+
+    // Login: hand out unclaimed Endeavor Coffer rewards for endeavors completed while the player was away.
+    for (Housing const* housing : player->GetAllHousings())
+    {
+        uint64 const nhGuid = housing->GetNeighborhoodGuid().GetCounter();
+        if (!nhGuid)
+            continue;
+
+        auto itr = _activeInitiatives.find(nhGuid);
+        if (itr == _activeInitiatives.end())
+            continue;
+
+        for (auto const& initiative : itr->second)
+            if (initiative->Completed)
+                GrantCompletionRewards(player, nhGuid, initiative->InitiativeID);
+    }
+
     // SMSG_INITIATIVE_REWARD_AVAILABLE per house with a reached, unclaimed milestone.
     WorldPackets::Housing::InitiativeRewardAvailable packet;
     uint64 const playerCounter = player->GetGUID().GetCounter();

@@ -22,6 +22,7 @@
 #include "HousingMap.h"
 #include "HousingPlayerHouseEntity.h"
 #include "Housing.h"
+#include "InitiativeManager.h"
 #include "AreaTrigger.h"
 #include "Account.h"
 #include "AccountMgr.h"
@@ -18974,6 +18975,10 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     _LoadAccountHousings();
     _LoadHouseRooms();
     _LoadHouseTypes();
+    _LoadActiveEndeavor();
+
+    if (GetSession())
+        sInitiativeManager.SendRewardsAvailable(this);
 
     // Only preset the HousingModesUnlocked bit; the client owns and reports the rest of the tutorial state.
     if (GetSession())
@@ -32275,6 +32280,23 @@ void Player::SetHouseTypeBit(uint32 houseExteriorWmoDataId)
         AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes)) = 0;
 
     SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes, block), 1u << (houseExteriorWmoDataId % 32));
+}
+
+void Player::SetActiveEndeavorNeighborhood(uint64 neighborhoodGuid)
+{
+    _activeEndeavorNeighborhood = neighborhoodGuid;
+
+    std::string const sql = "REPLACE INTO character_housing_active_endeavor (guid, neighborhoodGuid) VALUES ("
+        + std::to_string(GetGUID().GetCounter()) + ", " + std::to_string(neighborhoodGuid) + ")";
+    CharacterDatabase.Execute(sql.c_str());
+}
+
+void Player::_LoadActiveEndeavor()
+{
+    std::string const sql = "SELECT neighborhoodGuid FROM character_housing_active_endeavor WHERE guid = "
+        + std::to_string(GetGUID().GetCounter());
+    if (QueryResult result = CharacterDatabase.Query(sql.c_str()))
+        _activeEndeavorNeighborhood = (*result)[0].GetUInt64();
 }
 
 void Player::_LoadAccountHousings()

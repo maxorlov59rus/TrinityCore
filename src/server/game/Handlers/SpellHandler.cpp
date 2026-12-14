@@ -27,6 +27,9 @@
 #include "GameObjectPackets.h"
 #include "Guild.h"
 #include "GuildMgr.h"
+#include "Housing.h"
+#include "HousingDefines.h"
+#include "HousingMgr.h"
 #include "Item.h"
 #include "Log.h"
 #include "Loot.h"
@@ -48,6 +51,23 @@
 
 void WorldSession::HandleUseItemOpcode(WorldPackets::Spells::UseItem& packet)
 {
+    // Housing decor item: unlock the decor in the owner's catalog and consume the item.
+    if (Item* item = _player->GetItemByGuid(packet.CastItem))
+    {
+        if (uint32 decorId = sHousingMgr.GetHouseDecorIdByItemId(item->GetEntry()))
+        {
+            if (Housing* housing = _player->GetHousing())
+            {
+                if (housing->AddToCatalog(decorId, DECOR_SOURCE_ITEM, item->GetGUID().ToString()) == HOUSING_RESULT_SUCCESS)
+                {
+                    uint32 count = 1;
+                    _player->DestroyItemCount(item, count, true);
+                    return;
+                }
+            }
+        }
+    }
+
     // Skip casting invalid spells right away
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(packet.Cast.SpellID, _player->GetMap()->GetDifficultyID());
     if (!spellInfo)
