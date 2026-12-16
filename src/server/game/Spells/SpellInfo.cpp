@@ -2239,7 +2239,7 @@ SpellCastResult SpellInfo::CheckLocation(uint32 map_id, uint32 zone_id, uint32 a
             return SPELL_FAILED_NOT_IN_BATTLEGROUND;
     }
 
-    if (HasAttribute(SPELL_ATTR12_NOT_IN_PROVING_GROUNDS))
+    if (HasAttribute(SPELL_ATTR12_UNK17))
     {
         MapEntry const* mapEntry = sMapStore.LookupEntry(map_id);
         if (mapEntry && mapEntry->GetFlags().HasFlag(MapFlags::ProvingGrounds))

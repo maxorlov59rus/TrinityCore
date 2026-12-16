@@ -3268,12 +3268,12 @@ bool Unit::IsNonMeleeSpellCast(bool withDelayed, bool skipChanneled /*= false*/,
 bool Unit::CanDefendWhileCasting() const
 {
     if (Spell const* spell = m_currentSpells[CURRENT_GENERIC_SPELL])
-        if (spell->getState() != SPELL_STATE_FINISHED && spell->getState() != SPELL_STATE_LAUNCHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING))
+        if (spell->getState() != SPELL_STATE_FINISHED && spell->getState() != SPELL_STATE_LAUNCHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING))
             return false;
 
     if (Spell const* spell = m_currentSpells[CURRENT_CHANNELED_SPELL])
-        if (spell->getState() != SPELL_STATE_FINISHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CASTING)
-            && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_ALLOW_DEFENSE_WHILE_CHANNELING))
+        if (spell->getState() != SPELL_STATE_FINISHED && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_CAN_DODGE_PARRY_WHILE_CASTING)
+            && !spell->m_spellInfo->HasAttribute(SPELL_ATTR10_UNK18))
             return false;
 
     return true;
@@ -14913,7 +14913,7 @@ void Unit::SetVignette(uint32 vignetteId)
 
 int32 Unit::LeechLife(uint32 amount, SpellInfo const* spellInfo)
 {
-    if (spellInfo && spellInfo->HasAttribute(SPELL_ATTR13_CANNOT_LIFESTEAL_LEECH))
+    if (spellInfo && spellInfo->HasAttribute(SPELL_ATTR13_UNK8))
         return 0;
 
     SpellInfo const* leechSpell = sSpellMgr->AssertSpellInfo(SPELL_LEECH, DIFFICULTY_NONE);
