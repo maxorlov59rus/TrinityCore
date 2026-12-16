@@ -2016,6 +2016,8 @@ void WorldSession::HandleNeighborhoodInitiativeServiceStatusCheck(WorldPackets::
     if (!player)
         return;
 
+    TC_LOG_INFO("housing", "HandleNeighborhoodInitiativeServiceStatusCheck: player {}", player->GetGUID().ToString());
+
     // This CMSG's only response.
     sInitiativeManager.SendInitiativeServiceStatus(this, true);
 
@@ -2029,6 +2031,8 @@ void WorldSession::HandleGetAvailableInitiativeRequest(WorldPackets::Neighborhoo
         return;
 
     Neighborhood* neighborhood = sNeighborhoodMgr.ResolveNeighborhood(getAvailableInitiativeRequest.NeighborhoodGuid, player);
+    TC_LOG_INFO("housing", "HandleGetAvailableInitiativeRequest: player {}, neighborhoodGuid {}, resolved {}",
+        player->GetGUID().ToString(), getAvailableInitiativeRequest.NeighborhoodGuid.ToString(), neighborhood ? "yes" : "no");
     if (!neighborhood)
     {
         // Empty response = Flags top-2-bits 0, the client's no-data path.
@@ -2042,6 +2046,28 @@ void WorldSession::HandleGetAvailableInitiativeRequest(WorldPackets::Neighborhoo
     uint64 nhGuid = nhObjGuid.GetCounter();
     sInitiativeManager.SendPlayerInitiativeInfo(this, nhObjGuid, nhGuid);
 
+}
+
+void WorldSession::HandleGetPlayerInitiativeInfoRequest(WorldPackets::Neighborhood::GetPlayerInitiativeInfoRequest const& getPlayerInitiativeInfoRequest)
+{
+    Player* player = GetPlayer();
+    if (!player)
+        return;
+
+    Neighborhood* neighborhood = sNeighborhoodMgr.ResolveNeighborhood(getPlayerInitiativeInfoRequest.NeighborhoodGuid, player);
+    TC_LOG_INFO("housing", "HandleGetPlayerInitiativeInfoRequest: player {}, neighborhoodGuid {}, resolved {}",
+        player->GetGUID().ToString(), getPlayerInitiativeInfoRequest.NeighborhoodGuid.ToString(), neighborhood ? "yes" : "no");
+    if (!neighborhood)
+    {
+        WorldPackets::Housing::GetPlayerInitiativeInfoResult response;
+        response.NeighborhoodGUID = getPlayerInitiativeInfoRequest.NeighborhoodGuid;
+        SendPacket(response.Write());
+        return;
+    }
+
+    ObjectGuid nhObjGuid = neighborhood->GetGuid();
+    uint64 nhGuid = nhObjGuid.GetCounter();
+    sInitiativeManager.SendPlayerInitiativeInfo(this, nhObjGuid, nhGuid);
 }
 
 void WorldSession::HandleGetInitiativeActivityLogRequest(WorldPackets::Neighborhood::GetInitiativeActivityLogRequest const& getInitiativeActivityLogRequest)

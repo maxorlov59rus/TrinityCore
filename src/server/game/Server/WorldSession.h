@@ -213,6 +213,7 @@ namespace WorldPackets
         class NeighborhoodEvictPlot;
         class NeighborhoodInitiativeServiceStatusCheck;
         class GetAvailableInitiativeRequest;
+        class GetPlayerInitiativeInfoRequest;
         class GetInitiativeActivityLogRequest;
         class InitiativeUpdateActiveNeighborhood;
     }
@@ -1723,6 +1724,7 @@ class TC_GAME_API WorldSession
         void HandleNeighborhoodEvictPlot(WorldPackets::Neighborhood::NeighborhoodEvictPlot const& neighborhoodEvictPlot);
         void HandleNeighborhoodInitiativeServiceStatusCheck(WorldPackets::Neighborhood::NeighborhoodInitiativeServiceStatusCheck const& packet);
         void HandleGetAvailableInitiativeRequest(WorldPackets::Neighborhood::GetAvailableInitiativeRequest const& getAvailableInitiativeRequest);
+        void HandleGetPlayerInitiativeInfoRequest(WorldPackets::Neighborhood::GetPlayerInitiativeInfoRequest const& getPlayerInitiativeInfoRequest);
         void HandleGetInitiativeActivityLogRequest(WorldPackets::Neighborhood::GetInitiativeActivityLogRequest const& getInitiativeActivityLogRequest);
         void HandleInitiativeUpdateActiveNeighborhood(WorldPackets::Neighborhood::InitiativeUpdateActiveNeighborhood const& initiativeUpdateActiveNeighborhood);
 

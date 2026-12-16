@@ -1681,6 +1681,14 @@ void GetAvailableInitiativeRequest::Read()
     _worldPacket >> NeighborhoodGuid;
 }
 
+void GetPlayerInitiativeInfoRequest::Read()
+{
+    size_t const remaining = _worldPacket.size() - _worldPacket.rpos();
+    TC_LOG_INFO("housing", "GetPlayerInitiativeInfoRequest::Read: remaining bytes {}", remaining);
+    if (remaining >= sizeof(uint16))
+        _worldPacket >> NeighborhoodGuid;
+}
+
 void GetInitiativeActivityLogRequest::Read()
 {
     _worldPacket >> NeighborhoodGuid;

@@ -2162,6 +2162,14 @@ namespace WorldPackets::Neighborhood
         ObjectGuid NeighborhoodGuid;
     };
 
+    class GetPlayerInitiativeInfoRequest final : public ClientPacket
+    {
+    public:
+        GetPlayerInitiativeInfoRequest(WorldPacket&& packet) : ClientPacket(CMSG_GET_PLAYER_INITIATIVE_INFO_REQUEST, std::move(packet)) { }
+        void Read() override;
+        ObjectGuid NeighborhoodGuid;
+    };
+
     class GetInitiativeActivityLogRequest final : public ClientPacket
     {
     public:

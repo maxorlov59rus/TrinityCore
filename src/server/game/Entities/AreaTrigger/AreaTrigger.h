@@ -76,8 +76,9 @@ enum class AreaTriggerExitReason : uint8
 class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<AreaTrigger>, public MapObject
 {
     public:
-        static AreaTrigger* CreateStaticAreaTrigger(AreaTriggerCreatePropertiesId /*id*/, Map* /*map*/, Position const& /*pos*/, int32 /*duration*/ = -1, bool /*addToMap*/ = true) { return nullptr; }
-        void InitHousingPlotVisuals() { }
+        static AreaTrigger* CreateStaticAreaTrigger(AreaTriggerCreatePropertiesId areaTriggerCreatePropertiesId, Map* map, Position const& pos, int32 duration = -1, bool addToMap = true);
+        // Plot AT visual setup (SpellForVisuals, PeriodModifier, ExtraScaleCurve) required for the editor-menu decal/placement system.
+        void InitHousingPlotVisuals();
 
         AreaTrigger();
         ~AreaTrigger();
@@ -123,7 +124,7 @@ class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<Area
         void PlaySpellVisual(uint32 spellVisualId) const;
 
     private:
-        bool Create(AreaTriggerCreatePropertiesId areaTriggerCreatePropertiesId, Map* map, Position const& pos, int32 duration, AreaTriggerSpawn const* spawnData = nullptr, Unit* caster = nullptr, Unit* target = nullptr, SpellCastVisual spellVisual = { 0, 0 }, SpellInfo const* spellInfo = nullptr, Spell* spell = nullptr, AuraEffect const* aurEff = nullptr);
+        bool Create(AreaTriggerCreatePropertiesId areaTriggerCreatePropertiesId, Map* map, Position const& pos, int32 duration, AreaTriggerSpawn const* spawnData = nullptr, Unit* caster = nullptr, Unit* target = nullptr, SpellCastVisual spellVisual = { 0, 0 }, SpellInfo const* spellInfo = nullptr, Spell* spell = nullptr, AuraEffect const* aurEff = nullptr, bool addToMap = true);
 
     public:
         static AreaTrigger* CreateAreaTrigger(AreaTriggerCreatePropertiesId areaTriggerCreatePropertiesId, Position const& pos, int32 duration, Unit* caster, Unit* target, SpellCastVisual spellVisual = { 0, 0 }, SpellInfo const* spellInfo = nullptr, Spell* spell = nullptr, AuraEffect const* aurEff = nullptr);

@@ -927,6 +927,8 @@ void InitiativeManager::SendPlayerInitiativeInfo(WorldSession* session, ObjectGu
     result.NeighborhoodGUID = neighborhoodGuid;
 
     ActiveInitiative* active = GetActiveInitiative(neighborhoodLowGuid);
+    TC_LOG_INFO("housing", "SendPlayerInitiativeInfo: neighborhood {}, initiative {}, tasks {}",
+        neighborhoodLowGuid, active ? active->InitiativeID : 0, active ? active->TaskProgress.size() : 0);
     if (active)
     {
         // Client only reads the InitiativeInfo block when Flags has bit 0x40 set.

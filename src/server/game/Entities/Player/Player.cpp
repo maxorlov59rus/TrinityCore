@@ -18565,6 +18565,12 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
         // try finding instance by id first
         map = sMapMgr->FindMap(mapId, instanceId);
     }
+    else if (mapEntry->InstanceType == MAP_HOUSE_NEIGHBORHOOD && instanceId)
+    {
+        // Housing map instances are keyed by neighborhood id; CreateMap would build a plain world Map
+        // lacking plots, house and neighborhood data.
+        map = sMapMgr->FindOrCreateHousingMap(mapId, instanceId);
+    }
 
     // Map could be changed before
     mapEntry = sMapStore.LookupEntry(mapId);
@@ -25241,10 +25247,15 @@ void Player::SendInitialPacketsAfterAddToMap()
 
     // The panel renders level/favor/budgets from the FHousingPlayerHouse_C fragment, which only
     // reaches the client as a create block for the housing entity - no request triggers it.
-    if (Housing* housing = GetHousing())
+    // BISECT-SYNC-HOUSING: set false to skip the own-house entity create push at map entry
+    constexpr bool BISECT_SYNC_HOUSING_PUSH = false;
+    if (BISECT_SYNC_HOUSING_PUSH)
     {
-        housing->SyncUpdateFields();
-        GetSession()->GetHousingPlayerHouseEntity().SendCreateToPlayer(this);
+        if (Housing* housing = GetHousing())
+        {
+            housing->SyncUpdateFields();
+            GetSession()->GetHousingPlayerHouseEntity().SendCreateToPlayer(this);
+        }
     }
 
     CastSpell(this, 836, true);                             // LOGINEFFECT
