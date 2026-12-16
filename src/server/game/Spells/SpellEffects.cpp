@@ -915,6 +915,17 @@ void Spell::EffectTriggerRitualOfSummoning()
         .SetTriggeringSpell(this));
 }
 
+static std::pair<std::variant<std::monostate, float, Milliseconds>, Optional<float>> GetJumpSpeedOrMultiplier(SpellInfo const* spellInfo, SpellEffectInfo const& effectInfo)
+{
+    if (effectInfo.Amplitude <= 0.0f)
+        return { };
+
+    if (spellInfo->HasAttribute(SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED))
+        return { effectInfo.Amplitude, std::nullopt };
+
+    return { std::monostate(), effectInfo.Amplitude };
+}
+
 void Spell::EffectJump()
 {
     if (effectHandleMode != SPELL_EFFECT_HANDLE_LAUNCH_TARGET)
@@ -930,7 +941,7 @@ void Spell::EffectJump()
     if (!unitTarget)
         return;
 
-    Optional<float> speedMultiplier = effectInfo->Amplitude > 0.0f ? Optional<float>(effectInfo->Amplitude) : std::nullopt;
+    auto [speed, speedMultiplier] = GetJumpSpeedOrMultiplier(m_spellInfo, *effectInfo);
     Optional<float> minHeight = effectInfo->MiscValue ? Optional<float>(effectInfo->MiscValue / 10.0f) : std::nullopt;
     Optional<float> maxHeight = effectInfo->MiscValueB ? Optional<float>(effectInfo->MiscValueB / 10.0f) : std::nullopt;
 
@@ -944,7 +955,7 @@ void Spell::EffectJump()
     JumpArrivalCastArgs arrivalCast;
     arrivalCast.SpellId = effectInfo->TriggerSpell;
     arrivalCast.Target = unitTarget->GetGUID();
-    unitCaster->GetMotionMaster()->MoveJump(EVENT_JUMP, *unitTarget, {}, minHeight, maxHeight,
+    unitCaster->GetMotionMaster()->MoveJump(EVENT_JUMP, *unitTarget, speed, minHeight, maxHeight,
         facing, m_spellInfo->HasAttribute(SPELL_ATTR9_JUMPCHARGE__NO_FACING_CONTROL),
         false, speedMultiplier, &arrivalCast);
 }
@@ -964,7 +975,7 @@ void Spell::EffectJumpDest()
     if (!m_targets.HasDst())
         return;
 
-    Optional<float> speedMultiplier = effectInfo->Amplitude > 0.0f ? Optional<float>(effectInfo->Amplitude) : std::nullopt;
+    auto [speed, speedMultiplier] = GetJumpSpeedOrMultiplier(m_spellInfo, *effectInfo);
     Optional<float> minHeight = effectInfo->MiscValue ? Optional<float>(effectInfo->MiscValue / 10.0f) : std::nullopt;
     Optional<float> maxHeight = effectInfo->MiscValueB ? Optional<float>(effectInfo->MiscValueB / 10.0f) : std::nullopt;
 
@@ -979,7 +990,7 @@ void Spell::EffectJumpDest()
 
     JumpArrivalCastArgs arrivalCast;
     arrivalCast.SpellId = effectInfo->TriggerSpell;
-    unitCaster->GetMotionMaster()->MoveJump(EVENT_JUMP, *destTarget, {}, minHeight, maxHeight,
+    unitCaster->GetMotionMaster()->MoveJump(EVENT_JUMP, *destTarget, speed, minHeight, maxHeight,
         facing, m_spellInfo->HasAttribute(SPELL_ATTR9_JUMPCHARGE__NO_FACING_CONTROL),
         false, speedMultiplier, &arrivalCast);
 }
@@ -1377,7 +1388,6 @@ void Spell::EffectHealthLeech()
 
         HealInfo healInfo(unitCaster, unitCaster, healthGain, m_spellInfo, m_spellSchoolMask);
         unitCaster->HealBySpell(healInfo);
-        unitCaster->LeechLife(healInfo.GetHeal(), m_spellInfo);
     }
 }
 
@@ -3047,9 +3057,6 @@ void Spell::EffectInterruptCast()
                 && curSpellInfo->CanBeInterrupted(m_caster, unitTarget))
             {
                 int32 duration = m_spellInfo->GetDuration();
-                if (m_spellInfo->PvPDurationEntry && unitTarget->IsAffectedByDiminishingReturns() && m_caster->GetCharmerOrOwnerPlayerOrPlayerItself())
-                    duration = m_spellInfo->PvPDurationEntry->Duration;
-
                 duration = unitTarget->ModSpellDuration(m_spellInfo, unitTarget, duration, false, 1 << effectInfo->EffectIndex);
                 unitTarget->GetSpellHistory()->LockSpellSchool(curSpellInfo->GetSchoolMask(), Milliseconds(duration));
                 std::ranges::find(m_UniqueTargetInfo, unitTarget->GetGUID(), &TargetInfo::TargetGUID)->ProcHitMask |= PROC_HIT_INTERRUPT;
@@ -3971,17 +3978,15 @@ void Spell::EffectSkinning()
     }
 }
 
-static float CalculateChargeSpeed(Unit const* caster, SpellInfo const* spellInfo, SpellEffectInfo const& effectInfo)
+static std::pair<Optional<float>, Optional<float>> GetChargeSpeedOrMultiplier(SpellInfo const* spellInfo, SpellEffectInfo const& effectInfo)
 {
-    if (spellInfo->HasAttribute(SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED) && effectInfo.Amplitude > 0.0f)
-        return effectInfo.Amplitude;
+    if (effectInfo.Amplitude <= 0.0f)
+        return { };
 
-    // charges move at 4 times the caster's base run speed, scaled by the effect amplitude
-    float speed = caster->IsControlledByPlayer() ? playerBaseMoveSpeed[MOVE_RUN] : baseMoveSpeed[MOVE_RUN];
-    if (Creature const* creature = caster->ToCreature())
-        speed *= creature->GetCreatureTemplate()->speed_run;
+    if (spellInfo->HasAttribute(SPELL_ATTR10_CHARGE_JUMPCHARGE_USE_ABSOLUTE_SPEED))
+        return { effectInfo.Amplitude, std::nullopt };
 
-    return speed * 4.0f * (effectInfo.Amplitude > 0.0f ? effectInfo.Amplitude : 1.0f);
+    return { std::nullopt, effectInfo.Amplitude };
 }
 
 void Spell::EffectCharge()
@@ -3999,7 +4004,7 @@ void Spell::EffectCharge()
         if (unitCaster->GetTypeId() == TYPEID_PLAYER)
             unitCaster->ToPlayer()->SetFallInformation(0, unitCaster->GetPositionZ());
 
-        float speed = CalculateChargeSpeed(unitCaster, m_spellInfo, *effectInfo);
+        auto [speed, speedMultiplier] = GetChargeSpeedOrMultiplier(m_spellInfo, *effectInfo);
 
         Optional<Movement::SpellEffectExtraData> spellEffectExtraData;
         if (effectInfo->MiscValueB)
@@ -4017,10 +4022,11 @@ void Spell::EffectCharge()
             m_preGeneratedPath->CalculatePath(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), false);
         }
 
-        unitCaster->GetMotionMaster()->MoveCharge(*m_preGeneratedPath, speed, unitTarget, spellEffectExtraData ? &*spellEffectExtraData : nullptr);
+        int32 duration = unitCaster->GetMotionMaster()->MoveCharge(*m_preGeneratedPath, speed, speedMultiplier,
+            unitTarget, spellEffectExtraData ? &*spellEffectExtraData : nullptr);
 
         // abuse implementation detail of MoveCharge accepting PathGenerator argument (instantly started spline)
-        UpdateDelayMomentForUnitTarget(unitTarget, unitCaster->movespline->Duration());
+        UpdateDelayMomentForUnitTarget(unitTarget, duration);
     }
 
     if (effectHandleMode == SPELL_EFFECT_HANDLE_HIT_TARGET)
@@ -4059,12 +4065,12 @@ void Spell::EffectChargeDest()
         PathGenerator path(unitCaster);
         path.CalculatePath(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), false);
 
-        float speed = CalculateChargeSpeed(unitCaster, m_spellInfo, *effectInfo);
+        auto [speed, speedMultiplier] = GetChargeSpeedOrMultiplier(m_spellInfo, *effectInfo);
 
-        unitCaster->GetMotionMaster()->MoveCharge(path, speed);
+        int32 duration = unitCaster->GetMotionMaster()->MoveCharge(path, speed, speedMultiplier);
 
         // abuse implementation detail of MoveCharge accepting PathGenerator argument (instantly started spline)
-        UpdateDelayMomentForDst(unitCaster->movespline->Duration());
+        UpdateDelayMomentForDst(duration);
     }
     else if (effectHandleMode == SPELL_EFFECT_HANDLE_HIT)
     {

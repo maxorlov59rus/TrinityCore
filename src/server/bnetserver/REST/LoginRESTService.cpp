@@ -290,6 +290,7 @@ LoginRESTService::RequestHandlerResult LoginRESTService::HandlePostLogin(std::sh
         uint32 accountId = fields[0].GetUInt32();
         if (!session->GetSessionState()->Srp)
         {
+            session->GetSessionState()->AccountId = accountId;
             SrpVersion version = SrpVersion(fields[1].GetInt8());
             std::string srpUsername = ByteArrayToHexStr(Trinity::Crypto::SHA256::GetDigestOf(login));
             Trinity::Crypto::SRP::Salt s = fields[2].GetBinary<Trinity::Crypto::SRP::SALT_LENGTH>();
@@ -312,6 +313,9 @@ LoginRESTService::RequestHandlerResult LoginRESTService::HandlePostLogin(std::sh
                 serverM2 = session->GetSessionState()->Srp->CalculateServerEvidence(A, M1, *sessionKey).AsHexStr();
             }
         }
+
+        if (session->GetSessionState()->AccountId != accountId)
+            passwordCorrect = false;
 
         uint32 failedLogins = fields[4].GetUInt32();
         std::string loginTicket = fields[5].GetString();
@@ -448,11 +452,12 @@ LoginRESTService::RequestHandlerResult LoginRESTService::HandlePostLoginSrpChall
         }
 
         Field* fields = result->Fetch();
-        SrpVersion version = SrpVersion(fields[0].GetInt8());
+        session->GetSessionState()->AccountId = fields[0].GetUInt32();
+        SrpVersion version = SrpVersion(fields[1].GetInt8());
         SrpHashFunction hashFunction = SrpHashFunction::Sha256;
         std::string srpUsername = ByteArrayToHexStr(Trinity::Crypto::SHA256::GetDigestOf(login));
-        Trinity::Crypto::SRP::Salt s = fields[1].GetBinary<Trinity::Crypto::SRP::SALT_LENGTH>();
-        Trinity::Crypto::SRP::Verifier v = fields[2].GetBinary();
+        Trinity::Crypto::SRP::Salt s = fields[2].GetBinary<Trinity::Crypto::SRP::SALT_LENGTH>();
+        Trinity::Crypto::SRP::Verifier v = fields[3].GetBinary();
 
         session->GetSessionState()->Srp = CreateSrpImplementation(version, hashFunction, srpUsername, s, v);
         if (!session->GetSessionState()->Srp)
