@@ -95,3 +95,30 @@ Read file [AUTHORS](AUTHORS).
 * [Wiki](https://www.trinitycore.info)
 * [Forums](https://talk.trinitycore.org/)
 * [Discord](https://discord.trinitycore.org/)
+
+---
+
+# Прогресс реализации (форк, ветка prs_impl)
+
+> Журнал: что реализовано / в работе / запланировано.
+
+## Синхронизация с upstream
+- [x] Влит upstream/master 12.1.7 (71423): merge — `fb0c8220e6`, фиксы сборки — `87ee5659f3`
+- [x] Миграции БД 12.1.7 (auth/characters/world/hotfixes), `realmlist.gamebuild = 71423`
+- [x] DBC 12.1.7.71423 развёрнуты (резервная копия 12.1.5 — `dbc_12.1.5_backup`)
+- [x] Клиент обновлён до 12.1.7.71423
+
+## Housing — в работе
+- [x] Карта жилья, зеркала, чертежи, декор, инициативы
+- [~] Вылет клиента при входе на карту жилья: локализовано — ACCESS_VIOLATION (crash 2026-12-16 21:35) при спавне комнаты участка (HousingRoomEntity / component MeshObject). Идёт бисекция (флаги `BISECT_*` в `HousingMap.cpp`)
+- [ ] Починить вылет и включить все BISECT-флаги обратно
+
+## Кампании
+- [ ] Midnight
+- [ ] The War Within
+- [ ] Dragonflight
+- [ ] Shadowlands
+
+## Внешние PR / issues TrinityCore (master)
+- [ ] Анализ старых и новых PR/issues master и порт актуальных
+
