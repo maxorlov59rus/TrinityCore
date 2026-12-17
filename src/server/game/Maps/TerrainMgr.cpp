@@ -222,6 +222,10 @@ void TerrainInfo::LoadVMap(int32 gx, int32 gy)
     if (!VMAP::VMapFactory::createOrGetVMapManager()->isMapLoadingEnabled())
         return;
 
+    // House interiors are built from MeshObject WMOs; the map has no vmap data of its own
+    if (MapEntry const* entry = sMapStore.LookupEntry(GetId()); entry && entry->InstanceType == MAP_HOUSE_INTERIOR)
+        return;
+
     switch (VMAP::VMapFactory::createOrGetVMapManager()->loadMap(sWorld->GetDataPath() + "vmaps", GetId(), gx, gy))
     {
         case VMAP::LoadResult::Success:
@@ -242,6 +246,10 @@ void TerrainInfo::LoadVMap(int32 gx, int32 gy)
 void TerrainInfo::LoadMMapImpl(uint32 instanceId, int32 gx, int32 gy)
 {
     if (!DisableMgr::IsPathfindingEnabled(GetId()))
+        return;
+
+    // House interiors are built from MeshObject WMOs; the map has no mmap data of its own
+    if (MapEntry const* entry = sMapStore.LookupEntry(GetId()); entry && entry->InstanceType == MAP_HOUSE_INTERIOR)
         return;
 
     switch (MMAP::LoadResult mmapLoadResult = MMAP::MMapManager::instance()->loadMap(sWorld->GetDataPath(), GetId(), instanceId, gx, gy))
@@ -278,8 +286,20 @@ void TerrainInfo::UnloadMMapInstance(uint32 mapId, uint32 instanceId)
 void TerrainInfo::UnloadMapImpl(int32 gx, int32 gy)
 {
     _gridMap[gx][gy] = nullptr;
-    VMAP::VMapFactory::createOrGetVMapManager()->unloadMap(GetId(), gx, gy);
-    MMAP::MMapManager::instance()->unloadMap(GetId(), gx, gy);
+
+    // House interior maps never load vmap/mmap tiles (see LoadVMap/LoadMMapImpl); skip the unload
+    // so the empty tile files are not reported as "trying to unload non-loaded tile"
+    bool const isHouseInterior = [this]()
+    {
+        MapEntry const* entry = sMapStore.LookupEntry(GetId());
+        return entry && entry->InstanceType == MAP_HOUSE_INTERIOR;
+    }();
+
+    if (!isHouseInterior)
+    {
+        VMAP::VMapFactory::createOrGetVMapManager()->unloadMap(GetId(), gx, gy);
+        MMAP::MMapManager::instance()->unloadMap(GetId(), gx, gy);
+    }
 
     for (std::shared_ptr<TerrainInfo> const& childTerrain : _childTerrain)
         childTerrain->UnloadMapImpl(gx, gy);

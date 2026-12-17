@@ -299,10 +299,30 @@ bool Housing::LoadFromDB(PreparedQueryResult housing, PreparedQueryResult decor,
                     nextSlot = room.SlotIndex + 1;
             }
 
-            HousingResult placeResult = PlaceRoom(correctVisualRoom, nextSlot, /*orientation*/ 0, /*mirrored*/ false);
-            TC_LOG_INFO("housing", "Housing::LoadFromDB: Auto-placed visual room entry {} in slot {} "
+            // Dock the starter room onto the entry hall's +X door exactly like Housing::Create does;
+            // placing it at (0,0) stacked both rooms on top of each other.
+            int32 gridX = 15;
+            int32 gridY = 0;
+            {
+                uint32 const entryHallEntry = sHousingMgr.GetEntryHallRoomEntryId();
+                for (RoomDoor const& door : GetRoomDoors(entryHallEntry, 0.0f, 0.0f, 0))
+                    if (door.DirX > 0)
+                    {
+                        gridY = int32(std::round(door.Y));
+                        for (RoomDoor const& visualDoor : GetRoomDoors(correctVisualRoom, 0.0f, 0.0f, 0))
+                            if (visualDoor.DirX < 0)
+                            {
+                                gridX = int32(std::round(door.Local.GetPositionX() - visualDoor.Local.GetPositionX()));
+                                break;
+                            }
+                        break;
+                    }
+            }
+
+            HousingResult placeResult = PlaceRoom(correctVisualRoom, nextSlot, /*orientation*/ 0, /*mirrored*/ false, nullptr, gridX, gridY);
+            TC_LOG_INFO("housing", "Housing::LoadFromDB: Auto-placed visual room entry {} in slot {} at grid ({},{}) "
                 "for house {} (migration fixup, result={})",
-                correctVisualRoom, nextSlot, _houseGuid.ToString(), placeResult);
+                correctVisualRoom, nextSlot, gridX, gridY, _houseGuid.ToString(), placeResult);
         }
     }
 
@@ -1677,6 +1697,9 @@ HousingResult Housing::PlaceRoom(uint32 roomEntryId, uint32 slotIndex, uint32 or
 
     _roomWeightUsed += roomWeightCost;
 
+    // Persist the new row right away: every later room edit only UPDATEs it.
+    PersistNewRoomToDB(roomGuid, room);
+
     // No SMSG_ACCOUNT_ROOM_COLLECTION_UPDATE here: retail sends it once per login, never after an add.
 
     SyncUpdateFields();
@@ -1731,6 +1754,8 @@ HousingResult Housing::RemoveRoom(ObjectGuid roomGuid)
         _roomWeightUsed = 0;
 
     _rooms.erase(itr);
+
+    DeleteRoomFromDB(roomGuid);
 
     // The door keeps its world position; only its owning room moves to whatever still stands
     // closest to it.
@@ -3968,6 +3993,44 @@ void Housing::PersistRoomToDB(ObjectGuid roomGuid, Room const& room)
     stmt->setString(index++, SerializeComponentStyles(room));
     stmt->setUInt64(index++, _ownerGuid.GetCounter());
     stmt->setUInt64(index++, roomGuid.GetCounter());
+    CharacterDatabase.Execute(stmt);
+}
+
+void Housing::PersistNewRoomToDB(ObjectGuid roomGuid, Room const& room)
+{
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHARACTER_HOUSING_ROOM);
+    uint8 index = 0;
+    stmt->setUInt64(index++, _ownerGuid.GetCounter());
+    stmt->setUInt64(index++, roomGuid.GetCounter());
+    stmt->setUInt32(index++, room.RoomEntryId);
+    stmt->setUInt32(index++, room.SlotIndex);
+    stmt->setInt32(index++, room.GridX);
+    stmt->setInt32(index++, room.GridY);
+    stmt->setInt32(index++, room.FloorIndex);
+    stmt->setUInt32(index++, room.Orientation);
+    stmt->setBool(index++, room.Mirrored);
+    stmt->setUInt32(index++, room.ThemeId);
+    stmt->setUInt32(index++, room.WallTextureId);
+    stmt->setUInt32(index++, room.FloorTextureId);
+    stmt->setUInt32(index++, room.CeilingTextureId);
+    stmt->setInt32(index++, room.ColorOverride);
+    stmt->setUInt32(index++, room.DoorTypeId);
+    stmt->setUInt8(index++, room.DoorSlot);
+    stmt->setUInt32(index++, room.CeilingTypeId);
+    stmt->setUInt8(index++, room.CeilingSlot);
+    stmt->setUInt32(index++, room.WallThemeId);
+    stmt->setUInt32(index++, room.FloorThemeId);
+    stmt->setUInt32(index++, room.CeilingThemeId);
+    stmt->setString(index++, SerializeDoorTypes(room));
+    stmt->setString(index++, SerializeComponentStyles(room));
+    CharacterDatabase.Execute(stmt);
+}
+
+void Housing::DeleteRoomFromDB(ObjectGuid roomGuid)
+{
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_HOUSING_ROOM);
+    stmt->setUInt64(0, _ownerGuid.GetCounter());
+    stmt->setUInt64(1, roomGuid.GetCounter());
     CharacterDatabase.Execute(stmt);
 }
 

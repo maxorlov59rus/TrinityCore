@@ -413,6 +413,9 @@ private:
 
     // Immediate DB persistence helpers
     void PersistRoomToDB(ObjectGuid roomGuid, Room const& room);
+    // INSERT of a brand-new room row (PlaceRoom) and DELETE of a removed room row.
+    void PersistNewRoomToDB(ObjectGuid roomGuid, Room const& room);
+    void DeleteRoomFromDB(ObjectGuid roomGuid);
     void PersistFixtureToDB(uint32 fixturePointId, uint32 optionId);
 
     // Populate starter fixtures (Base + Roof) on house creation

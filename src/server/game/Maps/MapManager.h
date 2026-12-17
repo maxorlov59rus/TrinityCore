@@ -33,6 +33,7 @@ class Battleground;
 class BattlegroundMap;
 class GarrisonMap;
 class Group;
+class HouseInteriorMap;
 class InstanceLock;
 class InstanceMap;
 class Map;
@@ -48,6 +49,7 @@ class TC_GAME_API MapManager
     public:
     HousingMap* FindOrCreateHousingMap(uint32 mapId, uint32 neighborhoodId);
     HousingMap* CreateHousing(uint32 mapId, uint32 instanceId, uint32 neighborhoodId);
+    HouseInteriorMap* CreateHouseInterior(uint32 mapId, uint32 instanceId, Player* creator, ObjectGuid houseOwner = ObjectGuid::Empty);
 
         MapManager(MapManager const&) = delete;
         MapManager(MapManager&&) = delete;

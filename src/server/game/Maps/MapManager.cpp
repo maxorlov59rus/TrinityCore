@@ -24,7 +24,12 @@
 #include "DatabaseEnv.h"
 #include "DB2Stores.h"
 #include "GarrisonMap.h"
+#include "HouseInteriorMap.h"
+#include "Housing.h"
 #include "HousingMap.h"
+#include "HousingMgr.h"
+#include "Neighborhood.h"
+#include "NeighborhoodMgr.h"
 #include "Group.h"
 #include "InstanceLockMgr.h"
 #include "Log.h"
@@ -147,6 +152,72 @@ GarrisonMap* MapManager::CreateGarrison(uint32 mapId, uint32 instanceId, Player*
     return map;
 }
 
+HouseInteriorMap* MapManager::CreateHouseInterior(uint32 mapId, uint32 instanceId, Player* creator, ObjectGuid houseOwner)
+{
+    // When `houseOwner` is empty the creator is entering their own interior;
+    // use the creator's GUID as the owner. Otherwise the creator is visiting
+    // someone else's plot — the HouseInteriorMap's `_owner` must point at the
+    // visited player so the spawn path loads the right house data.
+    ObjectGuid effectiveOwner = !houseOwner.IsEmpty() ? houseOwner : creator->GetGUID();
+
+    HouseInteriorMap* map = new HouseInteriorMap(mapId, i_gridCleanUpDelay, instanceId, effectiveOwner);
+    map->InitSpawnGroupState();
+
+    // Store the source neighborhood info for exit teleport. Use the creator's
+    // current position data — the visitor/owner came in from some neighborhood
+    // map, and that's where they need to teleport back to.
+    uint32 sourceWorldMapId = 0;
+    uint8 sourcePlotIndex = 0;
+    // FindMap(), not GetMap(): the creator has no map yet when this runs from
+    // Player::LoadFromDB — logging in while saved inside a house interior reaches
+    // CreateMap -> CreateHouseInterior before the player is placed on any map.
+    // GetMap() ASSERTs on a null m_currMap rather than returning null, so the
+    // guard below never protected anything and worldserver went down on that login.
+    Map const* creatorMap = creator->FindMap();
+    if (creatorMap && creatorMap->GetEntry()->InstanceType == MAP_HOUSE_NEIGHBORHOOD)
+        sourceWorldMapId = creator->GetMapId();
+
+    if (sourceWorldMapId == 0)
+    {
+        uint32 neighborhoodMapId = sHousingMgr.GetNeighborhoodMapIdByWorldMap(creator->GetMapId());
+        if (neighborhoodMapId)
+            sourceWorldMapId = creator->GetMapId();
+    }
+
+    // Resolve the plot index being visited. For own-interior the creator's
+    // Housing has it; for a visit we look up the owner's plot in their
+    // neighborhood.
+    if (houseOwner.IsEmpty())
+    {
+        if (Housing* housing = creator->GetHousing())
+            sourcePlotIndex = housing->GetPlotIndex();
+    }
+    else
+    {
+        for (Neighborhood* nbh : sNeighborhoodMgr.GetNeighborhoodsForPlayer(houseOwner))
+        {
+            for (Neighborhood::PlotInfo const& plot : nbh->GetPlots())
+            {
+                if (plot.OwnerGuid == houseOwner)
+                {
+                    sourcePlotIndex = plot.PlotIndex;
+                    break;
+                }
+            }
+            if (sourcePlotIndex != 0)
+                break;
+        }
+    }
+
+    map->SetSourceNeighborhoodMapId(sourceWorldMapId);
+    map->SetSourcePlotIndex(sourcePlotIndex);
+
+    TC_LOG_DEBUG("housing", "MapManager::CreateHouseInterior: Created interior map {} instanceId {} for owner {} (creator {}, srcMap {}, srcPlot {})",
+        mapId, instanceId, effectiveOwner.ToString(), creator->GetGUID().ToString(), sourceWorldMapId, sourcePlotIndex);
+
+    return map;
+}
+
 /*
 - return the right instance for the object, based on its InstanceId
 - create the instance if it's not created already
@@ -241,6 +312,54 @@ Map* MapManager::CreateMap(uint32 mapId, Player* player, Optional<uint32> lfgDun
         map = FindMap_i(mapId, newInstanceId);
         if (!map)
             map = CreateGarrison(mapId, newInstanceId, player);
+    }
+    else if (entry->InstanceType == MAP_HOUSE_INTERIOR)
+    {
+        // House interior: per-house instanced map. The instance id is the OWNER's
+        // GUID counter — visitors to the same neighbour's house land in the same
+        // instance and see the same rooms/decor. Default: player is entering their
+        // own house (visit target empty).
+        ObjectGuid visitTarget = player->GetHouseVisitTarget();
+        ObjectGuid effectiveOwner = !visitTarget.IsEmpty() ? visitTarget : player->GetGUID();
+        bool isVisit = !visitTarget.IsEmpty();
+        player->ClearHouseVisitTarget();
+        newInstanceId = effectiveOwner.GetCounter();
+        map = FindMap_i(mapId, newInstanceId);
+        if (map)
+        {
+            // Update source info on reuse — the player may re-enter from a different
+            // neighborhood or plot each time. Only the OWNER may write this; the
+            // interior instance is shared with visitors and the source map/plot is
+            // what the exit handler reads to decide where to put someone on the way out.
+            if (HouseInteriorMap* interiorMap = dynamic_cast<HouseInteriorMap*>(map); interiorMap && !isVisit)
+            {
+                if (Housing* housing = player->GetHousing())
+                {
+                    Map const* playerMap = player->FindMap();
+                    uint32 sourceWorldMapId = 0;
+                    if (playerMap && playerMap->GetEntry()->InstanceType == MAP_HOUSE_NEIGHBORHOOD)
+                        sourceWorldMapId = player->GetMapId();
+                    if (sourceWorldMapId == 0)
+                    {
+                        uint32 nhMapId = sHousingMgr.GetNeighborhoodMapIdByWorldMap(player->GetMapId());
+                        if (nhMapId)
+                            sourceWorldMapId = player->GetMapId();
+                    }
+                    interiorMap->SetSourceNeighborhoodMapId(sourceWorldMapId);
+                    interiorMap->SetSourcePlotIndex(housing->GetPlotIndex());
+                }
+            }
+
+            TC_LOG_DEBUG("housing", "MapManager::CreateMap: REUSING existing HouseInteriorMap mapId={} instanceId={} "
+                "for player {} (map ptr={})", mapId, newInstanceId, player->GetGUID().ToString(), (void*)map);
+        }
+        else
+        {
+            map = CreateHouseInterior(mapId, newInstanceId, player, isVisit ? effectiveOwner : ObjectGuid::Empty);
+            TC_LOG_ERROR("housing", "MapManager::CreateMap: CREATED NEW HouseInteriorMap mapId={} instanceId={} "
+                "for player {} (visit={} owner={} map ptr={})",
+                mapId, newInstanceId, player->GetGUID().ToString(), isVisit, effectiveOwner.ToString(), (void*)map);
+        }
     }
     else
     {

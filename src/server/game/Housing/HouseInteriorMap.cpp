@@ -31,6 +31,7 @@
 #include "HousingRoomEntity.h"
 #include "Log.h"
 #include "MeshObject.h"
+#include "MovementPackets.h"
 #include "Neighborhood.h"
 #include "NeighborhoodMgr.h"
 #include "ObjectAccessor.h"
@@ -534,6 +535,8 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
         "(owner={}, map={}, instanceId={}, faction={})",
         totalMeshes, uint32(rooms.size()), _owner.ToString(), GetId(), GetInstanceId(),
         factionRestriction == NEIGHBORHOOD_FACTION_ALLIANCE ? "Alliance" : "Horde");
+
+    RebuildRoomFloorCache();
 }
 
 HousingRoomEntity* HouseInteriorMap::FindRoomEntity(ObjectGuid roomGuid) const
@@ -722,6 +725,8 @@ void HouseInteriorMap::UpdateRoomPlacement(Housing::Room const& room)
         re->SetMirroredPosition(roomPos, QuaternionData::fromEulerAnglesZYX(roomPos.GetOrientation(), 0.0f, 0.0f), 1.0f);
         break;
     }
+
+    RebuildRoomFloorCache();
 }
 
 void HouseInteriorMap::RespawnRoomVisuals(Housing::Room const& room, int32 factionRestriction, ObjectGuid houseGuid,
@@ -770,6 +775,8 @@ void HouseInteriorMap::RespawnRoomVisuals(Housing::Room const& room, int32 facti
 
         SpawnInteriorDecorFromList(roomDecor, houseGuid);
     }
+
+    RebuildRoomFloorCache();
 }
 
 bool HouseInteriorMap::IsInsideAnyRoom(Position const& pos, std::vector<Housing::Room const*> const& rooms) const
@@ -833,6 +840,8 @@ void HouseInteriorMap::DespawnAllRoomMeshObjects()
 
     _roomMeshObjects.clear();
     _roomsSpawned = false;
+    _roomFloors.clear();
+    _lastSafePositions.clear();
 }
 
 void HouseInteriorMap::DespawnRoomEntities(ObjectGuid roomGuid)
@@ -1444,6 +1453,137 @@ Position HouseInteriorMap::GetEntryPosition() const
     return Position(_originX, _originY, _originZ, 0.0f);
 }
 
+namespace
+{
+    constexpr float INTERIOR_ROOM_TOLERANCE = 0.5f;
+
+    // Map 2783 carries no static collision for the room WMO meshes (the .map/.vmap files are
+    // empty), so a walking player drops through the floor to the void plane. Keeping the
+    // movement flag DISABLE_GRAVITY set while inside makes the client hold the floor height.
+    void SetInteriorGravityDisabled(Player* player, bool disabled)
+    {
+        if (!player)
+            return;
+
+        if (disabled == player->HasUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY))
+            return;
+
+        if (disabled)
+            player->RemoveUnitMovementFlag(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR);
+
+        // Unit::SetDisableGravity sends SMSG_MOVE_DISABLE_GRAVITY / SMSG_MOVE_ENABLE_GRAVITY itself.
+        player->SetDisableGravity(disabled, /*updateAnimTier*/ false, /*updatePlayHoverAnim*/ false);
+        player->SetPlayHoverAnim(false);
+    }
+}
+
+void HouseInteriorMap::RebuildRoomFloorCache()
+{
+    _roomFloors.clear();
+    _maxFloorZ = _originZ;
+
+    Housing* housing = GetOwnerHousing();
+    if (!housing)
+        return;
+
+    for (Housing::Room const* room : housing->GetRooms())
+    {
+        HouseRoomData const* roomData = sHousingMgr.GetHouseRoomData(room->RoomEntryId);
+        RoomWmoDataEntry const* bounds = roomData && roomData->RoomWmoDataID
+            ? sRoomWmoDataStore.LookupEntry(roomData->RoomWmoDataID) : nullptr;
+        if (!bounds)
+            continue;
+
+        Position const roomPos = GetRoomWorldPosition(*room);
+        // Room-local AABB corners -> world AABB; inverse of HousingWorldToRoomLocal:
+        // world = room + rot(yaw) * local.
+        float const cx = roomPos.GetPositionX();
+        float const cy = roomPos.GetPositionY();
+        float const cosF = std::cos(roomPos.GetOrientation());
+        float const sinF = std::sin(roomPos.GetOrientation());
+        float const lx[2] = { bounds->BoundingBoxMinX, bounds->BoundingBoxMaxX };
+        float const ly[2] = { bounds->BoundingBoxMinY, bounds->BoundingBoxMaxY };
+
+        RoomFloorBox box;
+        box.FloorZ = roomPos.GetPositionZ();
+        bool first = true;
+        for (uint32 ix = 0; ix < 2; ++ix)
+        {
+            for (uint32 iy = 0; iy < 2; ++iy)
+            {
+                float const wx = cx + cosF * lx[ix] - sinF * ly[iy];
+                float const wy = cy + sinF * lx[ix] + cosF * ly[iy];
+                if (first)
+                {
+                    box.MinX = box.MaxX = wx;
+                    box.MinY = box.MaxY = wy;
+                    first = false;
+                }
+                else
+                {
+                    box.MinX = std::min(box.MinX, wx);
+                    box.MaxX = std::max(box.MaxX, wx);
+                    box.MinY = std::min(box.MinY, wy);
+                    box.MaxY = std::max(box.MaxY, wy);
+                }
+            }
+        }
+        box.MinX -= INTERIOR_ROOM_TOLERANCE;
+        box.MaxX += INTERIOR_ROOM_TOLERANCE;
+        box.MinY -= INTERIOR_ROOM_TOLERANCE;
+        box.MaxY += INTERIOR_ROOM_TOLERANCE;
+
+        _roomFloors.push_back(box);
+        _maxFloorZ = std::max(_maxFloorZ, box.FloorZ);
+    }
+}
+
+float HouseInteriorMap::GetFloorZ(Position const& pos) const
+{
+    float best = _originZ;
+    for (RoomFloorBox const& box : _roomFloors)
+    {
+        if (pos.GetPositionX() < box.MinX || pos.GetPositionX() > box.MaxX
+            || pos.GetPositionY() < box.MinY || pos.GetPositionY() > box.MaxY)
+            continue;
+        if (box.FloorZ <= pos.GetPositionZ() + 0.5f && box.FloorZ > best)
+            best = box.FloorZ;
+    }
+    return best;
+}
+
+bool HouseInteriorMap::IsInsideInteriorFloor(Position const& pos) const
+{
+    if (_roomFloors.empty())
+        return false;
+
+    for (RoomFloorBox const& box : _roomFloors)
+        if (pos.GetPositionX() >= box.MinX && pos.GetPositionX() <= box.MaxX
+            && pos.GetPositionY() >= box.MinY && pos.GetPositionY() <= box.MaxY
+            && pos.GetPositionZ() >= box.FloorZ - 0.5f && pos.GetPositionZ() <= box.FloorZ + 8.0f)
+            return true;
+    return false;
+}
+
+float HouseInteriorMap::GetMinHeight(PhaseShift const& /*phaseShift*/, float /*x*/, float /*y*/)
+{
+    // Lethal under-map boundary: keep it at the lowest floor (ground) - a higher value would
+    // kill players standing on the ground floor in MovementHandler's below-map check.
+    return _originZ;
+}
+
+float HouseInteriorMap::GetGridHeight(PhaseShift const& /*phaseShift*/, float /*x*/, float /*y*/)
+{
+    return _maxFloorZ;
+}
+
+float HouseInteriorMap::GetStaticHeight(PhaseShift const& /*phaseShift*/, float x, float y, float z, bool /*checkVMap*/, float /*maxSearchDist*/)
+{
+    // The interior map ships no terrain/vmap collision: the floor is the room plane.
+    return GetFloorZ(Position(x, y, z));
+}
+
+
 Housing* HouseInteriorMap::GetOwnerHousing() const
 {
     return const_cast<HouseInteriorMap*>(this)->GetOwnerHousing();
@@ -1612,6 +1752,49 @@ void HouseInteriorMap::DespawnDecorItem(ObjectGuid decorGuid)
     _decorAttachParentObj.erase(decorGuid);
 }
 
+void HouseInteriorMap::Update(uint32 diff)
+{
+    Map::Update(diff);
+
+    if (!HavePlayers())
+        return;
+
+    for (MapReference const& ref : GetPlayers())
+    {
+        Player* player = ref.GetSource();
+        if (!player || !player->IsInWorld() || player->IsBeingTeleported())
+            continue;
+
+        Position const& pos = player->GetPosition();
+
+        // On a room floor: remember the spot for the out-of-bounds fallback.
+        if (IsInsideInteriorFloor(pos))
+        {
+            _lastSafePositions[player->GetGUID()] = pos;
+            continue;
+        }
+
+        if (_roomFloors.empty())
+            continue;
+
+        // Below the floor of the room the player is (or the entry floor): put them on the floor.
+        float const floorZ = GetFloorZ(pos);
+        if (pos.GetPositionZ() < floorZ - 0.5f)
+        {
+            Position fixed(pos.GetPositionX(), pos.GetPositionY(), floorZ + 0.1f, pos.GetOrientation());
+            player->NearTeleportTo(fixed);
+            _lastSafePositions[player->GetGUID()] = fixed;
+            continue;
+        }
+
+        // Past the room boxes (the client's mesh collision did not stop them): back to the last
+        // position that was on a room floor.
+        auto itr = _lastSafePositions.find(player->GetGUID());
+        if (itr != _lastSafePositions.end())
+            player->NearTeleportTo(itr->second);
+    }
+}
+
 bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
 {
     TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: ENTER player={} owner={} isOwner={} "
@@ -1696,6 +1879,9 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
     if (result)
     {
+        // The interior has no terrain collision: hold the entered floor height (see helper above).
+        SetInteriorGravityDisabled(player, true);
+
         Housing* housing = player->GetHousing();
         TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: housing={} for player={}",
             housing ? "VALID" : "NULL", player->GetGUID().ToString());
@@ -1903,6 +2089,10 @@ void HouseInteriorMap::RemovePlayerFromMap(Player* player, bool remove)
             player->ReplaceAllSilencedSchoolMask(SpellSchoolMask(0));
         }
     }
+
+    // Gravity comes back on the way out (the helper skips the packet when the flag is not set).
+    SetInteriorGravityDisabled(player, false);
+    _lastSafePositions.erase(player->GetGUID());
 
     // Toggle WS[30906]=0 to signal the client that the player left the house interior.
     player->SendUpdateWorldState(WORLDSTATE_HOUSING_INTERIOR, 0);
