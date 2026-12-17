@@ -718,6 +718,14 @@ void Housing::SetEditorMode(HousingEditorMode mode)
                 _owner->SetControlled(false, UNIT_STATE_ROOT);
             if (_owner->IsGravityDisabled())
                 _owner->SetDisableGravity(false);
+
+            // House interiors have no terrain collision and hold players with gravity off
+            // (HouseInteriorMap); leaving an editor must not drop them through the floor.
+            if (_owner->GetMapId() == HOUSE_INTERIOR_MAP_ID && !_owner->IsGravityDisabled())
+            {
+                _owner->SetDisableGravity(true, /*updateAnimTier*/ false, /*updatePlayHoverAnim*/ false);
+                _owner->SetPlayHoverAnim(false);
+            }
         }
     }
 }

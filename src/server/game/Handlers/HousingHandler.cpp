@@ -1644,7 +1644,9 @@ void WorldSession::HandleHousingFixtureSetEditMode(WorldPackets::Housing::Housin
     }
 
     // 3. SMSG_MOVE_SET_COMPOUND_STATE: root + disable gravity on enter, unroot on exit.
+    // Inside a house interior gravity stays off: the map has no terrain collision.
     {
+        bool const keepGravityOff = dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr;
         if (entering)
         {
             player->RemoveUnitMovementFlag(MOVEMENTFLAG_MASK_MOVING);
@@ -1656,7 +1658,8 @@ void WorldSession::HandleHousingFixtureSetEditMode(WorldPackets::Housing::Housin
         else
         {
             player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT);
-            player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
+            if (!keepGravityOff)
+                player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
         }
 
         WorldPackets::Movement::MoveSetCompoundState compoundState;
@@ -1669,7 +1672,8 @@ void WorldSession::HandleHousingFixtureSetEditMode(WorldPackets::Housing::Housin
         else
         {
             compoundState.StateChanges.emplace_back(SMSG_MOVE_UNROOT, player->m_movementCounter++);
-            compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
+            if (!keepGravityOff)
+                compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
         }
         SendPacket(compoundState.Write());
     }
@@ -2238,13 +2242,18 @@ void WorldSession::HandleHousingRoomSetLayoutEditMode(WorldPackets::Housing::Hou
     }
     else
     {
+        // The interior keeps gravity off (no terrain collision): only unroot there.
+        bool const keepGravityOff = dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr;
         player->ClearUnitState(UNIT_STATE_STUNNED | UNIT_STATE_ROOT);
-        player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT | MOVEMENTFLAG_DISABLE_GRAVITY);
+        player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT);
+        if (!keepGravityOff)
+            player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
 
         WorldPackets::Movement::MoveSetCompoundState compoundState;
         compoundState.MoverGUID = player->GetGUID();
         compoundState.StateChanges.emplace_back(SMSG_MOVE_UNROOT, player->m_movementCounter++);
-        compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
+        if (!keepGravityOff)
+            compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
         SendPacket(compoundState.Write());
 
         player->SetPlayHoverAnim(false);
@@ -3116,13 +3125,17 @@ void WorldSession::ForceExitHousingEditorModes(ObjectGuid houseGuid)
         case uint8(HOUSE_EDITING_CONTEXT_FIXTURE):
         {
             // The fixture editor roots the player; unroot on exit like its CMSG exit path.
+            // Inside the interior gravity stays off (no terrain collision).
+            bool const keepGravityOff = dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr;
             player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT);
-            player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
+            if (!keepGravityOff)
+                player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
 
             WorldPackets::Movement::MoveSetCompoundState compoundState;
             compoundState.MoverGUID = player->GetGUID();
             compoundState.StateChanges.emplace_back(SMSG_MOVE_UNROOT, player->m_movementCounter++);
-            compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
+            if (!keepGravityOff)
+                compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
             SendPacket(compoundState.Write());
 
             // Empty EditorPlayerGuid = exit.
