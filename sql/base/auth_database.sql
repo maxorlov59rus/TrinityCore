@@ -29,7 +29,6 @@ CREATE TABLE `account` (
   `verifier` binary(32) NOT NULL,
   `session_key_auth` binary(40) DEFAULT NULL,
   `session_key_bnet` varbinary(64) DEFAULT NULL,
-  `totp_secret` varbinary(128) DEFAULT NULL,
   `email` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `reg_mail` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `joindate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -583,6 +582,7 @@ CREATE TABLE `battlenet_accounts` (
   `srp_version` tinyint NOT NULL DEFAULT '1',
   `salt` binary(32) NOT NULL,
   `verifier` blob NOT NULL,
+  `totp_secret` varbinary(128) DEFAULT NULL,
   `joindate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `last_ip` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '127.0.0.1',
   `failed_logins` int unsigned NOT NULL DEFAULT '0',
@@ -4579,7 +4579,8 @@ INSERT INTO `updates` VALUES
 ('2026_11_04_00_auth.sql','279ED915D8DDD30D2DF67D0CBFC6C5AD656BC77A','RELEASED','2026-11-04 07:49:06',0),
 ('2026_11_18_00_auth.sql','94625E3FA17B5AE74A2123D3FDB39345E90DB4CC','RELEASED','2026-11-18 09:38:48',0),
 ('2026_12_09_warband_groups_auth_part1.sql','501B9687AC69AC5CE7B973B68D8E3A24D96FA8F6','RELEASED','2026-12-09 00:00:00',0),
-('2026_12_13_00_auth.sql','E5806874D70154A82579953FBFC0519B784F8E2D','RELEASED','2026-12-13 13:12:47',0);
+('2026_12_13_00_auth.sql','E5806874D70154A82579953FBFC0519B784F8E2D','RELEASED','2026-12-13 13:12:47',0),
+('9999_99_99_99_auth.sql','346DAC81AF7445BDD364F37BF25A28C580F7B178','RELEASED','2026-12-07 12:00:00',0);
 /*!40000 ALTER TABLE `updates` ENABLE KEYS */;
 UNLOCK TABLES;
 
