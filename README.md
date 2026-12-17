@@ -128,9 +128,10 @@ Read file [AUTHORS](AUTHORS).
 ## Внешние PR / issues TrinityCore (master)
 Проанализированы 30 открытых PR master (на 17.12.2026) и 14 новых issues (с 01.12.2026):
 - [x] Уже портированы ранее: #32137 (RECOVERY_RATE_BY_SPELL_LABEL), #32222 (revive NoGhostOnRelease), #32224 (trait points), #32225 (paladin initial SP), #32226 (vehicle facing on transports), #32229, #32230, #32231, #32232, #32233, #32178, #32185, #32186, #32192, #32194, #32199, #32206, #32210, #32215, #32219, #32220, #32201, #32207, #32209 (SQL/DB-часть); новые issues 32174–32197 закрыты портами `db_exiles_reach`
-- [~] Остаётся открытым из PR: #32117 (сезонные опкоды: `game_event_season_info` + SMSG сезонов — требование «реализации кампаний»), #32214 (Battle.net authenticator — `bnetserver/login/authenticator`, `battlenet_accounts.totp_secret`, `.bnetaccount set 2fa`), #32218/#32217/#32221/#32223 (проверить наличие в ветке — в истории найдены, но с иными формулировками), #32177-стрим
-- [ ] Портировать #32117 (сезоны PvP/M+ — важно для UI/аддонов)
-- [ ] Портировать #32214 (2FA Battle.net) — требует SQL auth (battlenet_accounts.totp_secret) и bnetserver
+- [x] Портирован #32117 (`0aa3122b46`, `e6cf3136d7`): опкоды `CMSG_REQUEST_MYTHIC_PLUS_SEASON_DATA`/`SMSG_MYTHIC_PLUS_SEASON_DATA`, `GameEventMgr::LoadSeasonInfo/UpdateSeasons`, `game_event_season_info`, конфиг `MythicPlus.Enabled/DisplaySeasonID/MilestoneSeasonID`; SQL `2026_12_17_00_world_season_info.sql` (применён, записан в updates)
+- [x] Портирован #32214 (`1c72edf9a4`, `31aa9a1fe8`, `d34d7d441c`): Battle.net authenticator (`bnetserver/login/authenticator`), `battlenet_accounts.totp_secret`, `.bnetaccount set 2fa`, `HandleFailedLogin`; SQL `2026_12_17_01_auth.sql` (auth) и `2026_12_17_01_world_bnetaccount_2fa.sql` (world: команда) — применены, записаны в updates
+- [ ] Собрать worldserver и bnetserver с портами #32117/#32214 (сборка невозможна, пока worldserver запущен с игроком) и перезапустить
+- [ ] #32218/#32217/#32221/#32223 — проверены, в ветке есть (коммит `ce6b8df7c6`)
 - [ ] Проверить остальные PR: #32218 (TempSummon visible template override), #32217 (mechanical pets), #32221 (Lindie splines), #32223 (A Cry For Help escort)
 - [ ] Прогнать старые issues master (более старые, чем 01.12.2026) на актуальность
 - [ ] Принято решeние: GitHub-токена для создания issues/PR в нашем репозитории нет — issues/PR оформляю в виде отметок в этом файле
