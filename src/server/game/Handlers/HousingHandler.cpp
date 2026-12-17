@@ -961,6 +961,14 @@ void WorldSession::HandleHousingDecorPlace(WorldPackets::Housing::HousingDecorPl
         posX, posY, posZ, rotX, rotY, rotZ, rotW, roomGuid, housingDecorPlace.Scale,
         DecorStackParentFrom(housingDecorPlace.AttachParentGuid));
 
+    if (result != HOUSING_RESULT_SUCCESS)
+        TC_LOG_ERROR("housing", "CMSG_HOUSING_DECOR_PLACE failed: guid={} entry={} room={} pos=({:.2f},{:.2f},{:.2f}) result={} "
+            "(interiorUsed={}/{} exteriorUsed={}/{} roomUsed={}/{})",
+            housingDecorPlace.DecorGuid.ToString(), decorEntryId, roomGuid.ToString(), posX, posY, posZ, uint32(result),
+            housing->GetInteriorDecorWeightUsed(), housing->GetMaxInteriorDecorBudget(),
+            housing->GetExteriorDecorWeightUsed(), housing->GetMaxExteriorDecorBudget(),
+            housing->GetRoomWeightUsed(), housing->GetMaxRoomBudget());
+
     // Response must precede the MeshObject CREATE or the preview snaps to camera.
     WorldPackets::Housing::HousingDecorPlaceResponse response;
     response.PlayerGuid = player->GetGUID();

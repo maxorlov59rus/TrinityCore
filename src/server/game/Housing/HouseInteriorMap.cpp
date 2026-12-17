@@ -110,7 +110,7 @@ Housing* HouseInteriorMap::FormOwnerLayout(Player* ownerPlayer)
         housing = ownerPlayer->GetHousing();
     if (!housing)
     {
-        TC_LOG_ERROR("housing", "HouseInteriorMap::FormOwnerLayout: no housing of owner {} on session {} - layout not formed",
+        TC_LOG_DEBUG("housing", "HouseInteriorMap::FormOwnerLayout: no housing of owner {} on session {} - layout not formed",
             _owner.ToString(), ownerPlayer->GetGUID().ToString());
         return nullptr;
     }
@@ -397,7 +397,7 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
 {
     if (rooms.empty())
     {
-        TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: No rooms to spawn for owner {} "
+        TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: No rooms to spawn for owner {} "
             "(new house - rooms will appear when placed via editor)",
             _owner.ToString());
         return;
@@ -406,7 +406,7 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
     int32 factionThemeID = sHousingMgr.GetFactionDefaultThemeID(factionRestriction);
     uint32 totalMeshes = 0;
 
-    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Starting spawn for {} rooms "
+    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Starting spawn for {} rooms "
         "(owner={}, factionThemeID={}, houseGuid={})",
         uint32(rooms.size()), _owner.ToString(), factionThemeID, houseGuid.ToString());
 
@@ -529,14 +529,14 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
         if (meshFailed)
             housingRoom->ReplaceMeshObjects(roomMeshes);
 
-        TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Room '{}' (entry={}, slot={}) guid={} "
+        TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Room '{}' (entry={}, slot={}) guid={} "
             "spawned {} component MeshObjects, {} doors ({} connected) at ({:.1f},{:.1f},{:.1f}) orientation={}",
             roomData->Name, room->RoomEntryId, room->SlotIndex, room->Guid.ToString(),
             uint32(componentMeshes.size()), uint32(doors.size()), uint32(doorways.size()),
             roomPos.GetPositionX(), roomPos.GetPositionY(), roomPos.GetPositionZ(), room->Orientation);
     }
 
-    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Spawned {} total MeshObjects for {} rooms "
+    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Spawned {} total MeshObjects for {} rooms "
         "(owner={}, map={}, instanceId={}, faction={})",
         totalMeshes, uint32(rooms.size()), _owner.ToString(), GetId(), GetInstanceId(),
         factionRestriction == NEIGHBORHOOD_FACTION_ALLIANCE ? "Alliance" : "Horde");
@@ -929,14 +929,14 @@ void HouseInteriorMap::SpawnInteriorDecorFromList(std::vector<Housing::PlacedDec
     uint32 exteriorSkipped = 0;
     uint32 totalDecor = uint32(placedDecor.size());
 
-    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnInteriorDecor: Starting - totalDecor={} "
+    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnInteriorDecor: Starting - totalDecor={} "
         "_roomMeshObjects entries={} owner={}",
         totalDecor, uint32(_roomMeshObjects.size()), _owner.ToString());
 
     // Log all room mesh object entries for cross-reference
     for (auto const& [roomGuid, meshGuids] : _roomMeshObjects)
     {
-        TC_LOG_ERROR("housing", "  _roomMeshObjects[{}] = {} entries (first={})",
+        TC_LOG_DEBUG("housing", "  _roomMeshObjects[{}] = {} entries (first={})",
             roomGuid.ToString(), uint32(meshGuids.size()),
             meshGuids.empty() ? "EMPTY" : meshGuids[0].ToString());
     }
@@ -1005,7 +1005,7 @@ void HouseInteriorMap::SpawnInteriorDecorFromList(std::vector<Housing::PlacedDec
         if (_decorGuidToObjGuid.contains(decor.Guid))
             continue;
 
-        TC_LOG_ERROR("housing", "  SpawnInteriorDecor: decor entry={} roomGuid={} pos=({:.1f},{:.1f},{:.1f})",
+        TC_LOG_DEBUG("housing", "  SpawnInteriorDecor: decor entry={} roomGuid={} pos=({:.1f},{:.1f},{:.1f})",
             decor.DecorEntryId, decor.RoomGuid.ToString(), decor.PosX, decor.PosY, decor.PosZ);
 
         ObjectGuid roomEntityGuid = decor.RoomGuid;
@@ -1177,7 +1177,7 @@ void HouseInteriorMap::SpawnInteriorDecorFromList(std::vector<Housing::PlacedDec
         }
     }
 
-    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnInteriorDecor: Spawned {} decor entities for owner {} "
+    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnInteriorDecor: Spawned {} decor entities for owner {} "
         "(total={}, exteriorSkipped={})",
         spawnCount, _owner.ToString(), totalDecor, exteriorSkipped);
 }
@@ -1807,7 +1807,7 @@ void HouseInteriorMap::Update(uint32 diff)
 
 bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
 {
-    TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: ENTER player={} owner={} isOwner={} "
+    TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: ENTER player={} owner={} isOwner={} "
         "_roomsSpawned={} map={} instanceId={} this={}",
         player->GetGUID().ToString(), _owner.ToString(),
         IsHouseOwnerAccount(player), _roomsSpawned,
@@ -1893,12 +1893,12 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
         SetInteriorGravityDisabled(player, true);
 
         Housing* housing = player->GetHousing();
-        TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: housing={} for player={}",
+        TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: housing={} for player={}",
             housing ? "VALID" : "NULL", player->GetGUID().ToString());
 
         if (housing)
         {
-            TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: houseGuid={} rooms={} decor={} "
+            TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: houseGuid={} rooms={} decor={} "
                 "houseGuid.IsEmpty={}",
                 housing->GetHouseGuid().ToString(),
                 uint32(housing->GetRooms().size()),
@@ -1927,11 +1927,11 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
                 if (spawnRooms)
                 {
-                    TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWNING ROOMS ===");
+                    TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWNING ROOMS ===");
 
                     for (Housing::Room const* room : housing->GetRooms())
                     {
-                        TC_LOG_ERROR("housing", "  Room: guid={} entryId={} slot={} grid=({},{}) orientation={} mirrored={}",
+                        TC_LOG_DEBUG("housing", "  Room: guid={} entryId={} slot={} grid=({},{}) orientation={} mirrored={}",
                             room->Guid.ToString(), room->RoomEntryId, room->SlotIndex,
                             room->GridX, room->GridY, room->Orientation, room->Mirrored);
                     }
@@ -1946,7 +1946,7 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
             // SpawnInteriorDecor skips already-spawned decor via _decorGuidToObjGuid check.
             SpawnInteriorDecor(housing);
 
-            TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWN COMPLETE === "
+            TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWN COMPLETE === "
                 "roomMeshObjects entries={} decorGuidToObj entries={}",
                 uint32(_roomMeshObjects.size()), uint32(_decorGuidToObjGuid.size()));
 
@@ -2030,7 +2030,7 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
                         }
                     }
 
-                    TC_LOG_ERROR("housing", "HouseInteriorMap deferred: Complete - "
+                    TC_LOG_DEBUG("housing", "HouseInteriorMap deferred: Complete - "
                         "HouseInfo+Status+Perms+Auras+Account+Initiative+PlotAT+ENTER_PLOT+Door for {}",
                         playerGuid.ToString());
                 }, Milliseconds(500));
@@ -2071,7 +2071,7 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
         // Toggle WS[30906]=1 for EVERYONE entering (a houseless visitor needs it too), synchronously.
         player->SendUpdateWorldState(WORLDSTATE_HOUSING_INTERIOR, 1);
 
-        TC_LOG_ERROR("housing", "HouseInteriorMap: Player {} entered house interior (owner={}, map={}, instanceId={})",
+        TC_LOG_INFO("housing", "HouseInteriorMap: Player {} entered house interior (owner={}, map={}, instanceId={})",
             player->GetGUID().ToString(), _owner.ToString(), GetId(), GetInstanceId());
     }
     else
@@ -2107,7 +2107,7 @@ void HouseInteriorMap::RemovePlayerFromMap(Player* player, bool remove)
     // Toggle WS[30906]=0 to signal the client that the player left the house interior.
     player->SendUpdateWorldState(WORLDSTATE_HOUSING_INTERIOR, 0);
 
-    TC_LOG_ERROR("housing", "HouseInteriorMap::RemovePlayerFromMap: Player {} leaving interior "
+    TC_LOG_DEBUG("housing", "HouseInteriorMap::RemovePlayerFromMap: Player {} leaving interior "
         "(owner={}, map={}, instanceId={}, _roomsSpawned={}, roomMeshEntries={}, decorEntries={}, this={})",
         player->GetGUID().ToString(), _owner.ToString(), GetId(), GetInstanceId(),
         _roomsSpawned, uint32(_roomMeshObjects.size()), uint32(_decorGuidToObjGuid.size()), (void*)this);
