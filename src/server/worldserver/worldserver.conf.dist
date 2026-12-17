@@ -3047,21 +3047,6 @@ Arena.AutoDistributeInterval = 7
 Arena.QueueAnnouncer.Enable = 0
 
 #
-#    Arena.ArenaSeason.ID
-#        Description: Current arena season id shown in clients.
-#        Default:     32
-
-Arena.ArenaSeason.ID = 32
-
-#
-#    Arena.ArenaSeason.InProgress
-#        Description: State of current arena season.
-#        Default:     1 - (Active)
-#                     0 - (Finished)
-
-Arena.ArenaSeason.InProgress = 1
-
-#
 #    Arena.ArenaStartRating
 #        Description: Start rating for new arena teams.
 #        Default:     0
@@ -4467,11 +4452,8 @@ Housing.GuildNeighborhoodMinAccounts = 3
 #        Description: Toggles the availability of Mythic Plus.
 #        Default:     0 - (Disabled)
 #                     1 - (Enabled)
+
+MythicPlus.Enabled = 0
+
 #
-#    MythicPlus.DisplaySeasonID
-#    MythicPlus.MilestoneSeasonID
-#        Description: Season ids used when the client requests mythic plus season data
-#
-MythicPlus.Enabled = false
-MythicPlus.DisplaySeasonID = 37
-MythicPlus.MilestoneSeasonID = 120
+###################################################################################################
