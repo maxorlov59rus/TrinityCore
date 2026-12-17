@@ -21,6 +21,7 @@
 #include "Errors.h"
 #include "GameTime.h"
 #include "Log.h"
+#include "MeshObject.h"
 #include "MovementPackets.h"
 #include "Player.h"
 #include "SmoothPhasing.h"
@@ -647,6 +648,17 @@ void BaseEntity::BuildMovementUpdate(ByteBuffer& data, CreateObjectBits flags, P
     //    data << float(ScaleLocalSpace);
     //    data << uint8(AttachmentFlags);
     //}
+    if (flags.MeshObject)
+    {
+        MeshObject const* meshObject = static_cast<MeshObject const*>(this);
+        Position const& localPos = meshObject->GetLocalPosition();
+        QuaternionData const& localRot = meshObject->GetLocalRotation();
+        data << meshObject->GetAttachParentGUID();
+        data << TaggedPosition<Position::XYZ>(localPos.GetPositionX(), localPos.GetPositionY(), localPos.GetPositionZ());
+        data << float(localRot.x) << float(localRot.y) << float(localRot.z) << float(localRot.w);
+        data << float(meshObject->GetLocalScale());
+        data << uint8(meshObject->GetAttachmentFlags());
+    }
 
     if (!PauseTimes.empty())
         data.append(PauseTimes.data(), PauseTimes.size());

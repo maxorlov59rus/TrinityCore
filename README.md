@@ -107,11 +107,17 @@ Read file [AUTHORS](AUTHORS).
 - [x] Миграции БД 12.1.7 (auth/characters/world/hotfixes), `realmlist.gamebuild = 71423`
 - [x] DBC 12.1.7.71423 развёрнуты (резервная копия 12.1.5 — `dbc_12.1.5_backup`)
 - [x] Клиент обновлён до 12.1.7.71423
+- [x] 17.12.2026: влит свежий upstream/master (`7016951b76 Core/LFG: Fix ui not opening`: GameRule PremadeGroupFinderStyle/GroupFinderCapabilities/AutoLearnPetSpells) — merge `102bb48bae`, сборка worldserver успешна, запушено в `origin/prs_impl`
 
 ## Housing — в работе
 - [x] Карта жилья, зеркала, чертежи, декор, инициативы
-- [~] Вылет клиента при входе на карту жилья: локализовано — ACCESS_VIOLATION (crash 2026-12-16 21:35) при спавне комнаты участка (HousingRoomEntity / component MeshObject). Идёт бисекция (флаги `BISECT_*` в `HousingMap.cpp`)
-- [ ] Починить вылет и включить все BISECT-флаги обратно
+- [x] Найдена и исправлена причина ACCESS_VIOLATION при входе на карту жилья: в `BaseEntity::BuildMovementUpdate` блок `flags.MeshObject` (AttachParentGUID, локальная позиция, поворот, масштаб, AttachmentFlags) был закомментирован в upstream — клиент читал несуществующие данные
+- [x] Бисекция: ROOM identity + component MeshObject (DATA = Geobox + `FHousingRoomComponentMesh_C`, LINK = MeshObjects комнаты) + внешний корень дома (ROOT) — без вылетов; телепорт на участок из открытого мира работает; карта комнат/бюджеты в UI отображаются
+- [~] `BISECT_MESHES = true` (внешние MeshObjects/двери дома) — собрано (`worldserver.exe` 17.12 18:03), не проверено в игре: строка «FAILED to spawn house» в логе — следствие выключенного MESHES (дверной GO создаётся внутри SpawnFullHouseMeshObjects)
+- [ ] Проверить дом снаружи с MESHES, затем включить `BISECT_MIRRORS` (зеркала внешних фикстур)
+- [ ] Жилищный UI без аддона `HousingUnlock` недоступен: `C_Housing.IsHousingServiceEnabled` не включается нашими `SMSG_HOUSING_SVCS_GET_PLAYER_HOUSES_INFO_RESPONSE` и `SMSG_INITIATIVE_SERVICE_STATUS(true)` — надо выяснить, какой пакет/поле его переключает
+- [ ] Убрать BISECT-флаги, закоммитить финальные правки housing
+- [ ] Замечание: `SpawnRoomForPlot` для roomWmoDataID=172 — нет door data (fixture hookpoints «None»), нужна таблица дверей
 
 ## Кампании
 - [ ] Midnight
@@ -120,5 +126,12 @@ Read file [AUTHORS](AUTHORS).
 - [ ] Shadowlands
 
 ## Внешние PR / issues TrinityCore (master)
-- [ ] Анализ старых и новых PR/issues master и порт актуальных
+Проанализированы 30 открытых PR master (на 17.12.2026) и 14 новых issues (с 01.12.2026):
+- [x] Уже портированы ранее: #32137 (RECOVERY_RATE_BY_SPELL_LABEL), #32222 (revive NoGhostOnRelease), #32224 (trait points), #32225 (paladin initial SP), #32226 (vehicle facing on transports), #32229, #32230, #32231, #32232, #32233, #32178, #32185, #32186, #32192, #32194, #32199, #32206, #32210, #32215, #32219, #32220, #32201, #32207, #32209 (SQL/DB-часть); новые issues 32174–32197 закрыты портами `db_exiles_reach`
+- [~] Остаётся открытым из PR: #32117 (сезонные опкоды: `game_event_season_info` + SMSG сезонов — требование «реализации кампаний»), #32214 (Battle.net authenticator — `bnetserver/login/authenticator`, `battlenet_accounts.totp_secret`, `.bnetaccount set 2fa`), #32218/#32217/#32221/#32223 (проверить наличие в ветке — в истории найдены, но с иными формулировками), #32177-стрим
+- [ ] Портировать #32117 (сезоны PvP/M+ — важно для UI/аддонов)
+- [ ] Портировать #32214 (2FA Battle.net) — требует SQL auth (battlenet_accounts.totp_secret) и bnetserver
+- [ ] Проверить остальные PR: #32218 (TempSummon visible template override), #32217 (mechanical pets), #32221 (Lindie splines), #32223 (A Cry For Help escort)
+- [ ] Прогнать старые issues master (более старые, чем 01.12.2026) на актуальность
+- [ ] Принято решeние: GitHub-токена для создания issues/PR в нашем репозитории нет — issues/PR оформляю в виде отметок в этом файле
 

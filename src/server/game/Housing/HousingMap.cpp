@@ -72,13 +72,16 @@ constexpr bool BISECT_AT = false;
 // BISECT_MESHES  - SpawnFullHouseMeshObjects (exterior MeshObjects / door GO tree)
 // BISECT_MIRRORS - Group B HousingMirrorEntity list
 constexpr bool BISECT_ROOM = true;
-constexpr bool BISECT_ROOT = false;
-constexpr bool BISECT_MESHES = false;
+constexpr bool BISECT_ROOT = true;
+constexpr bool BISECT_MESHES = true;
 constexpr bool BISECT_MIRRORS = false;
 
 // BISECT sub-flags inside SpawnRoomForPlot (only when BISECT_ROOM is true)
 constexpr bool BISECT_ROOM_IDENTITY = true;
-constexpr bool BISECT_ROOM_MESH = false;
+constexpr bool BISECT_ROOM_MESH = true;
+// Sub-flags of the room component mesh: init data (Geobox + FHousingRoomComponentMesh_C) and identity link (MeshObjects dyn field)
+constexpr bool BISECT_ROOM_MESH_DATA = true;
+constexpr bool BISECT_ROOM_MESH_LINK = true;
 
 namespace
 {
@@ -1885,16 +1888,20 @@ void HousingMap::SpawnRoomForPlot(uint8 plotIndex, Position const& housePos,
     }
 
     PhasingHandler::InitDbPhaseShift(componentMesh->GetPhaseShift(), PHASE_USE_FLAGS_ALWAYS_VISIBLE, 0, 0);
-    componentMesh->InitHousingRoomComponentData(roomIdentityGuid,
-        roomComponentOptionID, ROOM_COMPONENT_ID,
-        roomComponentType, field24, /*field20*/ 0,
-        houseThemeID, roomComponentTextureID,
-        /*roomComponentTypeParam*/ 0,
-        geoMinX, geoMinY, geoMinZ,
-        geoMaxX, geoMaxY, geoMaxZ);
+    if (BISECT_ROOM_MESH_DATA)
+    {
+        componentMesh->InitHousingRoomComponentData(roomIdentityGuid,
+            roomComponentOptionID, ROOM_COMPONENT_ID,
+            roomComponentType, field24, /*field20*/ 0,
+            houseThemeID, roomComponentTextureID,
+            /*roomComponentTypeParam*/ 0,
+            geoMinX, geoMinY, geoMinZ,
+            geoMaxX, geoMaxY, geoMaxZ);
+    }
 
     // 3. Link: add the component GUID to the identity's MeshObjects array.
-    roomIdentity->AddMeshObject(componentMesh->GetGUID());
+    if (BISECT_ROOM_MESH_LINK)
+        roomIdentity->AddMeshObject(componentMesh->GetGUID());
 
     // 4. Add the component to the map (the identity was AddToMap'd via its Create()).
     if (!AddToMap(componentMesh))
