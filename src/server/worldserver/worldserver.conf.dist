@@ -41,6 +41,7 @@
 #    METRIC SETTINGS
 #    PVP SETTINGS
 #    LOAD SETTINGS
+#    MYTHIC PLUS SETTINGS
 #
 ###################################################################################################
 
@@ -4456,3 +4457,21 @@ Housing.CharterFoundingCost = 0
 Housing.CharterRequiredSignatures = 10
 Housing.GuildNeighborhoodMinAccounts = 3
 
+
+###################################################################################################
+# MYTHIC PLUS SETTINGS
+#
+# These settings control mythic plus system
+#
+#    MythicPlus.Enabled
+#        Description: Toggles the availability of Mythic Plus.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#
+#    MythicPlus.DisplaySeasonID
+#    MythicPlus.MilestoneSeasonID
+#        Description: Season ids used when the client requests mythic plus season data
+#
+MythicPlus.Enabled = false
+MythicPlus.DisplaySeasonID = 37
+MythicPlus.MilestoneSeasonID = 120

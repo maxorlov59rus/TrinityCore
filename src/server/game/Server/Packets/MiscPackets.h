@@ -1056,6 +1056,24 @@ namespace WorldPackets
             uint32 Arg2 = 0;
             std::string Text;
         };
+
+        class RequestMythicPlusSeasonData final : public ClientPacket
+        {
+        public:
+            explicit RequestMythicPlusSeasonData(WorldPacket&& packet) : ClientPacket(CMSG_REQUEST_MYTHIC_PLUS_SEASON_DATA, std::move(packet)) { }
+
+            void Read() override { }
+        };
+
+        class MythicPlusSeasonData final : public ServerPacket
+        {
+        public:
+            explicit MythicPlusSeasonData() : ServerPacket(SMSG_MYTHIC_PLUS_SEASON_DATA) { }
+
+            WorldPacket const* Write() override;
+
+            bool IsMythicPlusActive = false;
+        };
     }
 }
 
