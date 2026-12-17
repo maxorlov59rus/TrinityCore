@@ -1516,6 +1516,8 @@ void Player::AddToWorld()
             m_items[i]->AddToWorld();
 
     GetSession()->GetBattlenetAccount().AddToWorld();
+    if (GetSession()->HasHousingPlayerHouseEntity())
+        GetSession()->GetHousingPlayerHouseEntity().AddToWorld();
 }
 
 void Player::RemoveFromWorld()
@@ -1535,6 +1537,8 @@ void Player::RemoveFromWorld()
         sBattlefieldMgr->HandlePlayerLeaveZone(this, m_zoneUpdateId);
     }
 
+    if (GetSession()->HasHousingPlayerHouseEntity())
+        GetSession()->GetHousingPlayerHouseEntity().RemoveFromWorld();
     GetSession()->GetBattlenetAccount().RemoveFromWorld();
 
     // Remove items from world before self - player must be found in Item::RemoveFromObjectUpdate
@@ -3515,7 +3519,11 @@ void Player::BuildCreateUpdateBlockForPlayer(UpdateData* data, Player* target) c
             if (item)
                 item->BuildCreateUpdateBlockForPlayer(data, target);
 
-        GetSession()->GetBattlenetAccount().BuildCreateUpdateBlockForPlayer(data, target);
+        // Housing session entities must ride every self create block; the client drops them on each map transfer.
+        if (!target->HaveAtClient(&GetSession()->GetBattlenetAccount()))
+            GetSession()->GetBattlenetAccount().BuildCreateUpdateBlockForPlayer(data, target);
+        if (GetSession()->HasHousingPlayerHouseEntity() && !target->HaveAtClient(&GetSession()->GetHousingPlayerHouseEntity()) && GetSession()->CanSeeHousingPlayerHouseEntity())
+            GetSession()->GetHousingPlayerHouseEntity().BuildCreateUpdateBlockForPlayer(data, target);
     }
 
     Unit::BuildCreateUpdateBlockForPlayer(data, target);
@@ -25251,6 +25259,15 @@ void Player::SendInitialPacketsBeforeAddToMap()
 
 void Player::SendInitialPacketsAfterAddToMap()
 {
+    // Mark the session entities created by the self create bundle before UpdateVisibilityForPlayer, or they are created twice.
+    m_clientGUIDs.insert(GetSession()->GetBattlenetAccount().GetGUID());
+    if (GetSession()->HasHousingPlayerHouseEntity())
+    {
+        if (Housing* housing = GetHousing())
+            housing->SyncUpdateFields();
+        m_clientGUIDs.insert(GetSession()->GetHousingPlayerHouseEntity().GetGUID());
+    }
+
     UpdateVisibilityForPlayer();
 
     // Send map wide vignettes before UpdateZone, that will send zone wide vignettes
@@ -25278,19 +25295,6 @@ void Player::SendInitialPacketsAfterAddToMap()
     // asked for until the panel is already open, so both are pushed once the player is in world.
     GetSession()->SendPlayerHousesInfo();
     TC_LOG_ERROR("housing", "Player::SendInitialPacketsAfterAddToMap: housing service status announced to {}", GetGUID().ToString());
-
-    // The panel renders level/favor/budgets from the FHousingPlayerHouse_C fragment, which only
-    // reaches the client as a create block for the housing entity - no request triggers it.
-    // BISECT-SYNC-HOUSING: set false to skip the own-house entity create push at map entry
-    constexpr bool BISECT_SYNC_HOUSING_PUSH = false;
-    if (BISECT_SYNC_HOUSING_PUSH)
-    {
-        if (Housing* housing = GetHousing())
-        {
-            housing->SyncUpdateFields();
-            GetSession()->GetHousingPlayerHouseEntity().SendCreateToPlayer(this);
-        }
-    }
 
     CastSpell(this, 836, true);                             // LOGINEFFECT
 

@@ -1997,6 +1997,12 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
                             session->GetBattlenetAccount().ClearUpdateMask(true);
                             session->GetHousingPlayerHouseEntity().ClearUpdateMask(true);
+
+                            TC_LOG_ERROR("housing", "Interior deferred: budgets interior={} exterior={} room={} fixture={} usedInterior={} storageEntries={}",
+                                housing->GetMaxInteriorDecorBudget(), housing->GetMaxExteriorDecorBudget(),
+                                housing->GetMaxRoomBudget(), housing->GetMaxFixtureBudget(),
+                                housing->GetInteriorDecorWeightUsed(),
+                                uint32(session->GetBattlenetAccount().GetHousingDecorStorageEntries().size()));
                         }
                     }
 
