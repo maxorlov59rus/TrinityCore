@@ -203,6 +203,7 @@ private:
         float FloorZ;
     };
     std::vector<RoomFloorBox> _roomFloors;
+    std::vector<std::pair<uint32, uint32>> _lockedGrids;
     float _maxFloorZ = 0.1f;
     std::unordered_map<ObjectGuid, Position> _lastSafePositions;
 

@@ -447,9 +447,14 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
 
         LoadGrid(roomPos.GetPositionX(), roomPos.GetPositionY());
 
-        // Lock the grid so it never unloads while the interior is active
+        // Lock the grid so it never unloads while the interior is active; remembered so the
+        // locks can be dropped when the rooms are despawned.
         GridCoord roomGrid = Trinity::ComputeGridCoord(roomPos.GetPositionX(), roomPos.GetPositionY());
-        GridMarkNoUnload(roomGrid.x_coord, roomGrid.y_coord);
+        if (std::find(_lockedGrids.begin(), _lockedGrids.end(), std::make_pair(roomGrid.x_coord, roomGrid.y_coord)) == _lockedGrids.end())
+        {
+            _lockedGrids.emplace_back(roomGrid.x_coord, roomGrid.y_coord);
+            GridMarkNoUnload(roomGrid.x_coord, roomGrid.y_coord);
+        }
 
         // --- Phase 1: HousingRoomEntity ---
         // Must reach the client BEFORE its component MeshObjects (they AttachParentGUID to it); the CREATE carries both.
@@ -842,6 +847,11 @@ void HouseInteriorMap::DespawnAllRoomMeshObjects()
     _roomsSpawned = false;
     _roomFloors.clear();
     _lastSafePositions.clear();
+
+    // Drop the per-room grid unload locks taken in SpawnRoomMeshObjectsFromList.
+    for (auto const& [gx, gy] : _lockedGrids)
+        GridUnmarkNoUnload(gx, gy);
+    _lockedGrids.clear();
 }
 
 void HouseInteriorMap::DespawnRoomEntities(ObjectGuid roomGuid)
