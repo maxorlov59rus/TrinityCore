@@ -20,8 +20,11 @@
 #include "HouseInteriorMap.h"
 #include "HousingDefines.h"
 #include "HousingMap.h"
+#include "HousingMgr.h"
+#include "HousingNeighborhoodMirrorEntity.h"
 #include "HousingPlayerHouseEntity.h"
 #include "Housing.h"
+#include "NeighborhoodMgr.h"
 #include "InitiativeManager.h"
 #include "AreaTrigger.h"
 #include "Account.h"
@@ -3522,8 +3525,64 @@ void Player::BuildCreateUpdateBlockForPlayer(UpdateData* data, Player* target) c
         // Housing session entities must ride every self create block; the client drops them on each map transfer.
         if (!target->HaveAtClient(&GetSession()->GetBattlenetAccount()))
             GetSession()->GetBattlenetAccount().BuildCreateUpdateBlockForPlayer(data, target);
-        if (GetSession()->HasHousingPlayerHouseEntity() && !target->HaveAtClient(&GetSession()->GetHousingPlayerHouseEntity()) && GetSession()->CanSeeHousingPlayerHouseEntity())
-            GetSession()->GetHousingPlayerHouseEntity().BuildCreateUpdateBlockForPlayer(data, target);
+        if (GetSession()->HasHousingPlayerHouseEntity())
+        {
+            HousingPlayerHouseEntity& houseEntity = GetSession()->GetHousingPlayerHouseEntity();
+            bool const atClient = target->HaveAtClient(&houseEntity);
+            bool const canSee = GetSession()->CanSeeHousingPlayerHouseEntity();
+            if (!atClient && canSee)
+            {
+                TC_LOG_ERROR("housing", "SELF CREATE HouseEntity guid={} lvl={} int={} ext={} room={} fixture={}",
+                    houseEntity.GetGUID().ToString(),
+                    *houseEntity.m_housingPlayerHouseData->Level,
+                    *houseEntity.m_housingPlayerHouseData->InteriorDecorPlacementBudget,
+                    *houseEntity.m_housingPlayerHouseData->ExteriorDecorPlacementBudget,
+                    *houseEntity.m_housingPlayerHouseData->RoomPlacementBudget,
+                    *houseEntity.m_housingPlayerHouseData->ExteriorFixtureBudget);
+                houseEntity.BuildCreateUpdateBlockForPlayer(data, target);
+            }
+            else
+                TC_LOG_ERROR("housing", "SELF CREATE HouseEntity SKIPPED guid={} atClient={} canSee={}",
+                    houseEntity.GetGUID().ToString(), atClient, canSee);
+        }
+
+        // Diagnostic: fields carried by the self CREATE bundle.
+        if (m_playerHouseInfoComponentData.has_value())
+        {
+            TC_LOG_ERROR("housing", "SELF CREATE PlayerHouseInfoComponent: CurrentHouse={} EditorMode={} Houses={}",
+                (*m_playerHouseInfoComponentData->CurrentHouse).ToString(),
+                uint32(*m_playerHouseInfoComponentData->EditorMode),
+                uint32(m_playerHouseInfoComponentData->Houses.size()));
+            for (uint32 i = 0; i < m_playerHouseInfoComponentData->Houses.size(); ++i)
+            {
+                UF::PlayerMirrorHouse const& h = m_playerHouseInfoComponentData->Houses[i];
+                TC_LOG_ERROR("housing", "  SELF CREATE House[{}]: HouseGUID={} NeighborhoodGUID={} Level={} Favor={} InitiativeFavor={} MapID={} PlotID={}",
+                    i, h.HouseGUID.ToString(), h.NeighborhoodGUID.ToString(), h.Level, h.Favor, h.InitiativeFavor, h.MapID, h.PlotID);
+            }
+        }
+        else
+            TC_LOG_ERROR("housing", "SELF CREATE PlayerHouseInfoComponent: <missing>");
+
+        if (m_playerInitiativeComponentData.has_value())
+            TC_LOG_ERROR("housing", "SELF CREATE PlayerInitiativeComponent: NeighborhoodGUID={}", (*m_playerInitiativeComponentData->NeighborhoodGUID).ToString());
+        else
+            TC_LOG_ERROR("housing", "SELF CREATE PlayerInitiativeComponent: <missing>");
+
+        // The client resolves house ownership and neighborhood data from the Housing/4 mirror
+        // record; without it IsInsideOwnedHouse stays false and placement budgets read 0.
+        Map const* map = FindMap();
+        if (map && (dynamic_cast<HousingMap const*>(map) || dynamic_cast<HouseInteriorMap const*>(map)))
+        {
+            if (GetSession()->HasHousingNeighborhoodMirrorEntity())
+            {
+                HousingNeighborhoodMirrorEntity& mirrorEntity = GetSession()->GetHousingNeighborhoodMirrorEntity();
+                if (!target->HaveAtClient(&mirrorEntity) && !mirrorEntity.GetGUID().IsEmpty())
+                {
+                    TC_LOG_ERROR("housing", "SELF CREATE NeighborhoodMirror guid={}", mirrorEntity.GetGUID().ToString());
+                    mirrorEntity.BuildCreateUpdateBlockForPlayer(data, target);
+                }
+            }
+        }
     }
 
     Unit::BuildCreateUpdateBlockForPlayer(data, target);
@@ -19063,18 +19122,129 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
 
         for (std::unique_ptr<Housing> const& housing : _housings)
         {
-            if (!housing)
+            if (!housing || housing->GetHouseGuid().IsEmpty())
                 continue;
+
+            // plot.HouseGuid must match the Housing/4 mirror verbatim, or the client renders the own plot as unowned.
+            Neighborhood const* neighborhood = sNeighborhoodMgr.GetNeighborhood(housing->GetNeighborhoodGuid());
+            ObjectGuid entryHouseGuid = housing->GetHouseGuid();
+            if (neighborhood)
+                if (Neighborhood::PlotInfo const* plotInfo = neighborhood->GetPlotInfo(housing->GetPlotIndex()))
+                    if (!plotInfo->HouseGuid.IsEmpty())
+                        entryHouseGuid = plotInfo->HouseGuid;
 
             UF::PlayerMirrorHouse& mirrorHouse = AddDynamicUpdateFieldValue(
                 m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
                     .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
-            mirrorHouse.HouseGUID = housing->GetHouseGuid();
+            mirrorHouse.HouseGUID = entryHouseGuid;
             mirrorHouse.NeighborhoodGUID = housing->GetNeighborhoodGuid();
             mirrorHouse.Level = housing->GetLevel();
             mirrorHouse.Favor = housing->GetFavor();
-            mirrorHouse.MapID = static_cast<int32>(GetMapId());
             mirrorHouse.PlotID = housing->GetPlotIndex();
+
+            // MapID from DB2 data so the dashboard works before entering the neighborhood.
+            mirrorHouse.MapID = 0;
+            if (neighborhood)
+                if (NeighborhoodMapData const* nmData = sHousingMgr.GetNeighborhoodMapData(neighborhood->GetNeighborhoodMapID()))
+                    mirrorHouse.MapID = nmData->MapID;
+        }
+    }
+
+    // The client's C_NeighborhoodInitiative Lua API reads initiative state from this fragment.
+    if (!m_playerInitiativeComponentData.has_value())
+    {
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+            .ModifyValue(&UF::PlayerInitiativeComponentData::NeighborhoodGUID), ObjectGuid::Empty);
+        m_entityFragments.Add(WowCS::EntityFragment::PlayerInitiativeComponent_C, false,
+            WowCS::GetRawFragmentData(m_playerInitiativeComponentData));
+    }
+
+    ObjectGuid initNhGuid;
+    if (!_housings.empty() && _housings[0] && !_housings[0]->GetNeighborhoodGuid().IsEmpty())
+        initNhGuid = _housings[0]->GetNeighborhoodGuid();
+    else
+    {
+        auto neighborhoods = sNeighborhoodMgr.GetNeighborhoodsForPlayer(GetGUID());
+        if (!neighborhoods.empty())
+            initNhGuid = neighborhoods[0]->GetGuid();
+    }
+
+    if (!initNhGuid.IsEmpty())
+    {
+        uint64 nhLowGuid = initNhGuid.GetCounter();
+        ActiveInitiative* activeInit = sInitiativeManager.GetActiveInitiative(nhLowGuid);
+
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+            .ModifyValue(&UF::PlayerInitiativeComponentData::NeighborhoodGUID), initNhGuid);
+
+        if (activeInit)
+        {
+            NeighborhoodInitiativeEntry const* initEntry = sNeighborhoodInitiativeStore.LookupEntry(activeInit->InitiativeID);
+            uint32 cycleID = sInitiativeManager.GetActiveCycleForInitiative(activeInit->InitiativeID);
+
+            // DB2 Duration is in seconds; fall back to 7 days (Duration=0 hides the endeavor on the client).
+            int64 durationSec = 0;
+            if (initEntry && initEntry->Duration > 0)
+                durationSec = static_cast<int64>(initEntry->Duration);
+            if (durationSec <= 0)
+                durationSec = 7 * DAY;
+
+            int64 elapsed = static_cast<int64>(GameTime::GetGameTime()) - static_cast<int64>(activeInit->StartTime);
+            int64 remainingDuration = durationSec - elapsed;
+            // If expired, reset start time so the initiative stays active
+            if (remainingDuration <= 0)
+            {
+                activeInit->StartTime = static_cast<uint32>(GameTime::GetGameTime());
+                remainingDuration = durationSec;
+            }
+
+            // Calculate progress in the 0-1000 scale (sniff: ProgressRequired=1000)
+            float progressRequired = INITIATIVE_PROGRESS_REQUIRED;
+            float currentProgress = activeInit->Progress * progressRequired;
+
+            // RequiredContributionAmount is a percentage while Progress is a 0..1 fraction; scale before comparing.
+            int32 currentMilestoneID = -1;
+            auto milestones = sInitiativeManager.GetMilestonesForCycle(cycleID);
+            for (auto const& m : milestones)
+            {
+                if (activeInit->Progress * INITIATIVE_MILESTONE_SCALE < m.RequiredContributionAmount)
+                {
+                    currentMilestoneID = static_cast<int32>(m.MilestoneID);
+                    break;
+                }
+            }
+
+            float playerContribution = static_cast<float>(
+                sInitiativeManager.GetPlayerContribution(nhLowGuid, activeInit->InitiativeID, GetGUID().GetCounter()));
+
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                .ModifyValue(&UF::PlayerInitiativeComponentData::InitiativeInfo)
+                .ModifyValue(&UF::PlayerInitiativeInfo::RemainingDuration), remainingDuration);
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                .ModifyValue(&UF::PlayerInitiativeComponentData::InitiativeInfo)
+                .ModifyValue(&UF::PlayerInitiativeInfo::CurrentInitiativeID), static_cast<int32>(activeInit->InitiativeID));
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                .ModifyValue(&UF::PlayerInitiativeComponentData::InitiativeInfo)
+                .ModifyValue(&UF::PlayerInitiativeInfo::CurrentMilestoneID), currentMilestoneID);
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                .ModifyValue(&UF::PlayerInitiativeComponentData::InitiativeInfo)
+                .ModifyValue(&UF::PlayerInitiativeInfo::CurrentCycleID), static_cast<int32>(cycleID));
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                .ModifyValue(&UF::PlayerInitiativeComponentData::InitiativeInfo)
+                .ModifyValue(&UF::PlayerInitiativeInfo::ProgressRequired), progressRequired);
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                .ModifyValue(&UF::PlayerInitiativeComponentData::InitiativeInfo)
+                .ModifyValue(&UF::PlayerInitiativeInfo::CurrentProgress), currentProgress);
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                .ModifyValue(&UF::PlayerInitiativeComponentData::InitiativeInfo)
+                .ModifyValue(&UF::PlayerInitiativeInfo::PlayerTotalContribution), playerContribution);
+
+            for (auto const& h : _housings)
+            {
+                if (h && !h->GetHouseGuid().IsEmpty())
+                    InsertSetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
+                        .ModifyValue(&UF::PlayerInitiativeComponentData::Houses), h->GetHouseGuid());
+            }
         }
     }
 
@@ -25278,7 +25448,16 @@ void Player::SendInitialPacketsAfterAddToMap()
     if (GetSession()->HasHousingPlayerHouseEntity())
     {
         if (Housing* housing = GetHousing())
+        {
+            // Populate the Account storage BEFORE the self create bundle ships the Account CREATE:
+            // the client ingests the FHousingStorage_C Decor map only from a full CREATE, never
+            // from a values re-send. Without this the catalog entries arrive as a VALUES_UPDATE
+            // after login and the client counts them as placed against the room budget.
+            housing->PopulateCatalogStorageEntries();
             housing->SyncUpdateFields();
+            TC_LOG_ERROR("housing", "SendInitialPacketsAfterAddToMap: populated storage on session housing this={} entries={} before CREATE",
+                (void*)housing, uint32(GetSession()->GetBattlenetAccount().GetHousingDecorStorageEntries().size()));
+        }
         m_clientGUIDs.insert(GetSession()->GetHousingPlayerHouseEntity().GetGUID());
     }
 
@@ -32149,6 +32328,19 @@ void Player::SetHousingEditorModeUpdateField(uint8 mode)
         SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
             .ModifyValue(&UF::PlayerHouseInfoComponentData::EditorMode), mode);
     }
+}
+
+void Player::SetCurrentHouse(ObjectGuid houseGuid)
+{
+    if (!m_playerHouseInfoComponentData.has_value())
+    {
+        TC_LOG_ERROR("housing", "SetCurrentHouse: PlayerHouseInfoComponentData missing for {}", GetGUID().ToString());
+        return;
+    }
+
+    TC_LOG_ERROR("housing", "SetCurrentHouse: {} -> {}", GetGUID().ToString(), houseGuid.ToString());
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+        .ModifyValue(&UF::PlayerHouseInfoComponentData::CurrentHouse), houseGuid);
 }
 
 bool Player::HousingTutorialChainComplete() const

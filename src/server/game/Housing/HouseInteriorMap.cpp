@@ -26,6 +26,7 @@
 #include "HousingDecorEntity.h"
 #include "HousingDefines.h"
 #include "HousingMgr.h"
+#include "HousingNeighborhoodMirrorEntity.h"
 #include "HousingPackets.h"
 #include "HousingPlayerHouseEntity.h"
 #include "HousingRoomEntity.h"
@@ -1868,6 +1869,9 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
         preloadHousing->SetInInterior(true);
 
+        // CurrentHouse must be set before the self CREATE bundle so the client links the interior to its house.
+        player->SetCurrentHouse(preloadHousing->GetHouseGuid());
+
         // Populate the Account entity so the initial UPDATE_OBJECT includes full housing context.
         preloadHousing->PopulateCatalogStorageEntries();
         preloadHousing->SyncUpdateFields();
@@ -1877,6 +1881,41 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
         TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: PRE-SPAWNED rooms+decor+storage "
             "({} rooms, {} decor) before Map::AddPlayerToMap",
             uint32(_roomMeshObjects.size()), uint32(_decorGuidToObjGuid.size()));
+    }
+
+    // The client resolves house ownership and neighborhood data from the Housing/4 mirror
+    // record; without it it logs "Cannot find neighborhood's map record!" and IsInsideOwnedHouse stays false.
+    {
+        ObjectGuid neighborhoodGuid = preloadHousing ? preloadHousing->GetNeighborhoodGuid() : ObjectGuid::Empty;
+        Neighborhood* neighborhood = neighborhoodGuid.IsEmpty() ? nullptr : sNeighborhoodMgr.GetNeighborhood(neighborhoodGuid);
+        if (!neighborhood)
+        {
+            for (Neighborhood const* nbh : sNeighborhoodMgr.GetNeighborhoodsForPlayer(_owner))
+            {
+                for (Neighborhood::PlotInfo const& plot : nbh->GetPlots())
+                {
+                    if (plot.OwnerGuid == _owner && plot.IsOccupied())
+                    {
+                        neighborhood = const_cast<Neighborhood*>(nbh);
+                        break;
+                    }
+                }
+                if (neighborhood)
+                    break;
+            }
+        }
+        if (neighborhood && player->GetSession())
+        {
+            HousingNeighborhoodMirrorEntity& mirrorEntity = player->GetSession()->GetHousingNeighborhoodMirrorEntity();
+            if (mirrorEntity.GetGUID() != neighborhood->GetGuid())
+                mirrorEntity.ResetGuid(neighborhood->GetGuid());
+            neighborhood->RebuildMirrorDataFor(player);
+            TC_LOG_ERROR("housing", "HouseInteriorMap: mirror prepared guid={} plots={} for {}",
+                neighborhood->GetGuid().ToString(), uint32(neighborhood->GetPlots().size()), player->GetGUID().ToString());
+        }
+        else
+            TC_LOG_ERROR("housing", "HouseInteriorMap: mirror NOT prepared for {} (preloadHousing={}, neighborhoodGuid={})",
+                player->GetGUID().ToString(), preloadHousing ? "yes" : "no", neighborhoodGuid.ToString());
     }
 
     bool result = Map::AddPlayerToMap(player, initPlayer);
@@ -1891,6 +1930,9 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
     {
         // The interior has no terrain collision: hold the entered floor height (see helper above).
         SetInteriorGravityDisabled(player, true);
+
+        if (WorldSession* session = player->GetSession())
+            session->SendNeighborhoodMapRefresh();
 
         Housing* housing = player->GetHousing();
         TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: housing={} for player={}",
@@ -1980,7 +2022,9 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
                         SendHousingPostTutorialAuras(p);
 
                         {
-                            housing->PopulateCatalogStorageEntries();
+                            // Storage already populated in SendInitialPacketsAfterAddToMap before the
+                            // Account CREATE shipped; just sync budgets and re-send as CREATE so the
+                            // client ingests the Decor map (it only reads it from a full CREATE).
                             housing->SyncUpdateFields();
 
                             WorldSession* session = p->GetSession();

@@ -25,6 +25,9 @@ void AddSC_instance_sanctum_of_domination();
 void AddSC_boss_anduin_wrynn();
 void AddSC_instance_sepulcher_of_the_first_ones();
 
+void AddSC_boss_dealer_xyexa();
+void AddSC_instance_de_other_side();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddShadowlandsScripts()
@@ -39,4 +42,8 @@ void AddShadowlandsScripts()
     // Sepulcher of The First Ones
     AddSC_boss_anduin_wrynn();
     AddSC_instance_sepulcher_of_the_first_ones();
+
+    // De Other Side
+    AddSC_boss_dealer_xyexa();
+    AddSC_instance_de_other_side();
 }

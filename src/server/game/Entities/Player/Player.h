@@ -2160,10 +2160,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
     bool m_houseRoomCollectionSent = false;
 
     UF::OptionalUpdateField<UF::PlayerHouseInfoComponentData, int32(WowCS::EntityFragment::PlayerHouseInfoComponent_C), 0> m_playerHouseInfoComponentData;
+    UF::OptionalUpdateField<UF::PlayerInitiativeComponentData, int32(WowCS::EntityFragment::PlayerInitiativeComponent_C), 0> m_playerInitiativeComponentData;
     std::vector<std::unique_ptr<Housing>> _housings;
     uint64 _activeEndeavorNeighborhood = 0;
     ObjectGuid _houseVisitTargetOwner;
-    void SetCurrentHouse(ObjectGuid /*houseGuid*/) { }
+    void SetCurrentHouse(ObjectGuid houseGuid);
     void UpdateInitiativeFavor(uint32 /*favor*/) { }
 
         void UpdateAfkReport(time_t currTime);

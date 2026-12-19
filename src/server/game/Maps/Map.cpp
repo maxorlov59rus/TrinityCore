@@ -66,6 +66,11 @@
 #include "WeatherMgr.h"
 #include "World.h"
 #include "WorldSession.h"
+#include "Account.h"
+#include "HouseInteriorMap.h"
+#include "HousingMap.h"
+#include "HousingPlayerHouseEntity.h"
+#include "HousingNeighborhoodMirrorEntity.h"
 #include "WorldStateMgr.h"
 #include "WorldStatePackets.h"
 #include <boost/heap/fibonacci_heap.hpp>
@@ -413,13 +418,34 @@ bool Map::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
     player->SetMap(this);
     player->AddToWorld();
 
+    // Session-scoped entities (BNet account, Housing/3, Housing/4): forget them here so SendInitSelf re-creates them.
+    WorldSession* session = player->GetSession();
+    ObjectGuid bnetAccountGuid = session ? session->GetBattlenetAccount().GetGUID() : ObjectGuid::Empty;
+    ObjectGuid houseEntityGuid = session && session->HasHousingPlayerHouseEntity() ? session->GetHousingPlayerHouseEntity().GetGUID() : ObjectGuid::Empty;
+    ObjectGuid mirrorEntityGuid = session && session->HasHousingNeighborhoodMirrorEntity() ? session->GetHousingNeighborhoodMirrorEntity().GetGUID() : ObjectGuid::Empty;
+
     if (initPlayer)
+    {
+        player->m_clientGUIDs.erase(bnetAccountGuid);
+        player->m_clientGUIDs.erase(houseEntityGuid);
+        player->m_clientGUIDs.erase(mirrorEntityGuid);
         SendInitSelf(player);
+    }
 
     SendInitTransports(player);
 
     if (initPlayer)
+    {
+        // Keep the marks SendInitSelf just created so the visibility-set rebuild does not send them twice.
         player->m_clientGUIDs.clear();
+
+        if (!bnetAccountGuid.IsEmpty())
+            player->m_clientGUIDs.insert(bnetAccountGuid);
+        if (!houseEntityGuid.IsEmpty())
+            player->m_clientGUIDs.insert(houseEntityGuid);
+        if (!mirrorEntityGuid.IsEmpty() && (dynamic_cast<HousingMap const*>(this) || dynamic_cast<HouseInteriorMap const*>(this)))
+            player->m_clientGUIDs.insert(mirrorEntityGuid);
+    }
 
     player->UpdateObjectVisibility(false);
     PhasingHandler::SendToPlayer(player);

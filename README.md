@@ -108,6 +108,8 @@ Read file [AUTHORS](AUTHORS).
 - [x] DBC 12.1.7.71423 развёрнуты (резервная копия 12.1.5 — `dbc_12.1.5_backup`)
 - [x] Клиент обновлён до 12.1.7.71423
 - [x] 17.12.2026: влит свежий upstream/master (`7016951b76 Core/LFG: Fix ui not opening`: GameRule PremadeGroupFinderStyle/GroupFinderCapabilities/AutoLearnPetSpells) — merge `102bb48bae`, сборка worldserver успешна, запушено в `origin/prs_impl`
+- [x] 19.12.2026: влит upstream/master до `c6b2451dda` (`Core: Updated allowed build to 12.1.7.71586`; также #32137, #32144 ResetChargesUponEndingEncounter, #32148 AreaFlags::NoPlayerSummoning, #32142 ITEM_FLAG2_NO_DURABILITY и др.) — merge `a42a27c422`, конфликты в `Unit.cpp` (взята реализация upstream `ResetCharges`) и `sql/base/auth_database.sql` (объединён список updates) разрешены; worldserver собран и перезапущен
+- [x] В `worldserver.conf.dist` и deployed `worldserver.conf` добавлена документированная опция `ProfanityFilter.ServeURL = ""` (предупреждение о missing name устранено)
 
 ## Housing — в работе
 - [x] Карта жилья, зеркала, чертежи, декор, инициативы
@@ -116,13 +118,19 @@ Read file [AUTHORS](AUTHORS).
 - [~] `BISECT_MESHES = true` (внешние MeshObjects/двери дома) — собрано (`worldserver.exe` 17.12 18:03), не проверено в игре: строка «FAILED to spawn house» в логе — следствие выключенного MESHES (дверной GO создаётся внутри SpawnFullHouseMeshObjects)
 - [ ] Проверить дом снаружи с MESHES, затем включить `BISECT_MIRRORS` (зеркала внешних фикстур)
 - [ ] Жилищный UI без аддона `HousingUnlock` недоступен: `C_Housing.IsHousingServiceEnabled` не включается нашими `SMSG_HOUSING_SVCS_GET_PLAYER_HOUSES_INFO_RESPONSE` и `SMSG_INITIATIVE_SERVICE_STATUS(true)` — надо выяснить, какой пакет/поле его переключает
+- [ ] 19.12.2026: `IsInsideOwnedHouse=false` и `GetMaxPlacementBudget=0` в клиенте сохраняются, хотя сервер отдаёт дом и бюджеты (910/200/19/1000); проверены DB2 (1167 файлов совпадают с 12.1.7.71423), БД и зеркало района в self-CREATE (`haveAtClient=true`), порт `PlayerInitiativeComponentData` и `OwnerPlayerGuid = plot.OwnerGuid` — причина всё ещё в клиентских вычислениях/пакетах, диагностика продолжается
+- [x] 19.12.2026: сверка с актуальным roleplay: в `HousingHouseStatusResponse` для собственного дома `OwnerPlayerGuid` должен быть пустым (именуется только хост для гостя). Исправлено в `HandleHousingHouseStatus` и отложенном пакете `HouseInteriorMap` (плюс `House.OwnerGUID` для гостя = владелец); worldserver пересобран и перезапущен (pid 6116)
+- [x] 19.12.2026: вход в интерьер приведён к эталону roleplay: убраны наш добавочный `SetCurrentHouse` при входе и преждевременные пакеты `HousingGetCurrentHouseInfo/HousingHouseStatus/HousingGetPlayerPermissions/LevelFavor` из `HouseInteriorMap` (клиент сам запрашивает их через CMSG); worldserver пересобран и перезапущен (pid 1620)
+- [x] 19.12.2026: по дампу 21:53 клиент получил список домов (`PLAYER_HOUSE_LIST_UPDATED`: `{1={houseGUID="Opaque-1", ownerName="Азали", plotID=0}}`), `IsInsideOwnedHouse` остаётся `false`. Возвращён `SetCurrentHouse(preloadHousing->GetHouseGuid())` перед self-CREATE при входе в интерьер (сохраняя пустой `OwnerPlayerGuid` ответа HouseStatus); сборка с `-j 2`, worldserver запущен (pid 11520)
+- [x] 19.12.2026: после обновления клиента до 12.1.7.71586 снят свежий лог входа: `SELF CREATE HouseEntity/PlayerHouseInfoComponent/PlayerInitiativeComponent/NeighborhoodMirror`, `SendPlayerHousesInfo count=1`, `SEND HousingGetCurrentHouseInfoResponse/ HousingHouseStatusResponse/ HousingGetPlayerPermissionsResponse(254)` уходят; дамп аддона 13:08:32 всё ещё `IsInsideOwnedHouse=false`, `IsPlotOwnedByPlayer=false`, `GetAllMaxPlacementBudgets=[1]=nil [2]=nil`
+- [x] 19.12.2026: из свежего roleplay (`fe481f76cf`, 14.12) перенесён фикс пакетов декора: `HousingDecorPlace`/`HousingDecorMove` больше не читают лишнее поле `TaggedPosition Rotation`, поворот берётся из готового `Quaternion` с нормализацией (`DecorRotationFromPacket`) — требует пересборки worldserver и перезапуска
 - [ ] Убрать BISECT-флаги, закоммитить финальные правки housing
 - [ ] Замечание: `SpawnRoomForPlot` для roomWmoDataID=172 — нет door data (fixture hookpoints «None»), нужна таблица дверей
 
 ## Кампании
 - [ ] Midnight
 - [ ] The War Within
-- [ ] Dragonflight
+- [~] Dragonflight: перенесены данные кампаний из ветки `origin/new-content` — Zaralek/Tyr campaign quest data, scene templates (campaign/Zaralek/Aberrus), Dragon Isles storyline quest links, Dracthyr Evoker follow-up и Dracthyr Alliance quest links (SQL `2026_12_19_01..07`, применены в world и записаны в `updates`)
 - [ ] Shadowlands
 
 ## Внешние PR / issues TrinityCore (master)
@@ -130,7 +138,10 @@ Read file [AUTHORS](AUTHORS).
 - [x] Уже портированы ранее: #32137 (RECOVERY_RATE_BY_SPELL_LABEL), #32222 (revive NoGhostOnRelease), #32224 (trait points), #32225 (paladin initial SP), #32226 (vehicle facing on transports), #32229, #32230, #32231, #32232, #32233, #32178, #32185, #32186, #32192, #32194, #32199, #32206, #32210, #32215, #32219, #32220, #32201, #32207, #32209 (SQL/DB-часть); новые issues 32174–32197 закрыты портами `db_exiles_reach`
 - [x] Портирован #32117 (`0aa3122b46`, `e6cf3136d7`): опкоды `CMSG_REQUEST_MYTHIC_PLUS_SEASON_DATA`/`SMSG_MYTHIC_PLUS_SEASON_DATA`, `GameEventMgr::LoadSeasonInfo/UpdateSeasons`, `game_event_season_info`, конфиг `MythicPlus.Enabled/DisplaySeasonID/MilestoneSeasonID`; SQL `2026_12_17_00_world_season_info.sql` (применён, записан в updates)
 - [x] Портирован #32214 (`1c72edf9a4`, `31aa9a1fe8`, `d34d7d441c`): Battle.net authenticator (`bnetserver/login/authenticator`), `battlenet_accounts.totp_secret`, `.bnetaccount set 2fa`, `HandleFailedLogin`; SQL `2026_12_17_01_auth.sql` (auth) и `2026_12_17_01_world_bnetaccount_2fa.sql` (world: команда) — применены, записаны в updates
-- [ ] Собрать worldserver и bnetserver с портами #32117/#32214 (сборка невозможна, пока worldserver запущен с игроком) и перезапустить
+- [x] Собрать worldserver и bnetserver с портами #32117/#32214: worldserver собран 19.12.2026 (после merge `a42a27c422`), bnetserver.exe от 17.12.2026 19:59 (позже коммита `1c72edf9a4`)
+- [x] Портирован #32237 (aquadeus, Instances/DeOtherSide: Dealer Xy'exa): `Shadowlands/DeOtherSide/{boss_dealer_xyexa.cpp, de_other_side.h, instance_de_other_side.cpp}`, загрузчик `shadowlands_script_loader.cpp`, SQL `2026_12_19_00_world_dealer_xyexa.sql` (применён в world, записан в updates); worldserver собран и запущен без ошибок
+- [x] Открытые PR master, обновлённые после 17.12.2026: #32146 (`SpellShapeshiftFormFlags::StanceCancelsAtFlightmaster`) и #32147 (`ChrRacesFlag::ExaltedWithAllVendors`) уже реализованы в ветке (`Player.cpp` `ActivateTaxiPathTo` и `GetReputationPriceDiscount`) — повторный порт не требуется
+- [ ] Новых открытых issues master с 16.12.2026 нет
 - [ ] #32218/#32217/#32221/#32223 — проверены, в ветке есть (коммит `ce6b8df7c6`)
 - [ ] Проверить остальные PR: #32218 (TempSummon visible template override), #32217 (mechanical pets), #32221 (Lindie splines), #32223 (A Cry For Help escort)
 - [ ] Прогнать старые issues master (более старые, чем 01.12.2026) на актуальность

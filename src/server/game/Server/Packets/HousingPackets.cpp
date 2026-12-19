@@ -48,7 +48,6 @@ void HousingDecorPlace::Read()
 {
     _worldPacket >> DecorGuid;
     _worldPacket >> Position;
-    _worldPacket >> Rotation;
     for (float& component : Quaternion)
         _worldPacket >> component;
     _worldPacket >> Scale;
@@ -62,7 +61,6 @@ void HousingDecorMove::Read()
 {
     _worldPacket >> DecorGuid;
     _worldPacket >> Position;
-    _worldPacket >> Rotation;
     for (float& component : Quaternion)
         _worldPacket >> component;
     _worldPacket >> Scale;
@@ -964,6 +962,8 @@ ByteBuffer& operator<<(ByteBuffer& data, InviteEntry const& entry)
 
 WorldPacket const* HousingHouseStatusResponse::Write()
 {
+    TC_LOG_ERROR("housing", "SEND HousingHouseStatusResponse: HouseGuid={} AccountGuid={} OwnerPlayerGuid={} LockedDecorGuid={} Status={} EditModeFlags={}",
+        HouseGuid.ToString(), AccountGuid.ToString(), OwnerPlayerGuid.ToString(), LockedDecorGuid.ToString(), uint32(Status), uint32(EditModeFlags));
     _worldPacket << HouseGuid;
     _worldPacket << AccountGuid;
     _worldPacket << OwnerPlayerGuid;
@@ -976,6 +976,9 @@ WorldPacket const* HousingHouseStatusResponse::Write()
 
 WorldPacket const* HousingGetCurrentHouseInfoResponse::Write()
 {
+    TC_LOG_ERROR("housing", "SEND HousingGetCurrentHouseInfoResponse: HouseGUID={} OwnerGUID={} NeighborhoodGUID={} PlotIndex={} HouseSettingFlags={} HasOptionalField={} OptionalValue={} Result={}",
+        House.HouseGUID.ToString(), House.OwnerGUID.ToString(), House.NeighborhoodGUID.ToString(), House.PlotIndex,
+        House.HouseSettingFlags, House.HasOptionalField ? "yes" : "no", House.OptionalValue, uint32(Result));
     _worldPacket << House;
     _worldPacket << uint8(Result);
 
@@ -984,6 +987,8 @@ WorldPacket const* HousingGetCurrentHouseInfoResponse::Write()
 
 WorldPacket const* HousingGetPlayerPermissionsResponse::Write()
 {
+    TC_LOG_ERROR("housing", "SEND HousingGetPlayerPermissionsResponse: HouseGuid={} ResultCode={} PermissionFlags={}",
+        HouseGuid.ToString(), uint32(ResultCode), uint32(PermissionFlags));
     _worldPacket << HouseGuid;
     _worldPacket << uint8(ResultCode);
     _worldPacket << uint8(PermissionFlags);

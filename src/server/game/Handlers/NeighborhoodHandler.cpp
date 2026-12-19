@@ -1861,6 +1861,9 @@ void WorldSession::SendNeighborhoodMapRefresh()
     // Mirror entity GUID is the neighborhood GUID; empty = no neighborhood yet.
     HousingNeighborhoodMirrorEntity& mirrorEntity = GetHousingNeighborhoodMirrorEntity();
     Neighborhood* neighborhood = sNeighborhoodMgr.GetNeighborhood(mirrorEntity.GetGUID());
+    TC_LOG_ERROR("housing", "SendNeighborhoodMapRefresh: player={} mirrorGuid={} neighborhood={} haveAtClient={}",
+        player->GetGUID().ToString(), mirrorEntity.GetGUID().ToString(), neighborhood ? neighborhood->GetName() : "<none>",
+        player->HaveAtClient(&mirrorEntity));
     if (!neighborhood)
         return;
 

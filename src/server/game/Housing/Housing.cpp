@@ -3535,6 +3535,11 @@ void Housing::SyncUpdateFields()
         GetMaxRoomBudget(),
         GetMaxFixtureBudget()
     );
+
+    TC_LOG_ERROR("housing", "Housing::SyncUpdateFields: HouseEntityGuid={} BnetAccount={} CosmeticOwner={} EntityGUID={} PlotIndex={} Level={} Favor={} budgets int={} ext={} room={} fixture={}",
+        houseEntity.GetGUID().ToString(), _owner->GetSession()->GetBattlenetAccountGUID().ToString(), _ownerGuid.ToString(), _houseGuid.ToString(),
+        uint32(_plotIndex), _level, _favor64,
+        GetMaxInteriorDecorBudget(), GetMaxExteriorDecorBudget(), GetMaxRoomBudget(), GetMaxFixtureBudget());
 }
 
 Housing::PlacedDecor const* Housing::EnsureStarterDoorPlaced()

@@ -866,6 +866,17 @@ static ObjectGuid DecorStackParentFrom(ObjectGuid attachParentGuid)
     return ObjectGuid::Empty;
 }
 
+// The client sends the rotation as a ready quaternion - the same one it renders the preview with.
+// Normalized because the packet is client input: a zero quaternion must not reach the stored decor.
+static QuaternionData DecorRotationFromPacket(std::array<float, 4> const& quaternion)
+{
+    float x = quaternion[0], y = quaternion[1], z = quaternion[2], w = quaternion[3];
+    float length = std::sqrt(x * x + y * y + z * z + w * w);
+    if (length > 0.0f)
+        return QuaternionData(x / length, y / length, z / length, w / length);
+    return QuaternionData(0.0f, 0.0f, 0.0f, 1.0f);
+}
+
 void WorldSession::HandleHousingDecorPlace(WorldPackets::Housing::HousingDecorPlace const& housingDecorPlace)
 {
     Player* player = GetPlayer();
@@ -918,18 +929,7 @@ void WorldSession::HandleHousingDecorPlace(WorldPackets::Housing::HousingDecorPl
         }
     }
 
-    // Client sends Euler angles (via TaggedPosition<XYZ> Rotation) - convert to quaternion
-    float yaw = housingDecorPlace.Rotation.Pos.GetPositionX();
-    float pitch = housingDecorPlace.Rotation.Pos.GetPositionY();
-    float roll = housingDecorPlace.Rotation.Pos.GetPositionZ();
-    float halfYaw = yaw * 0.5f, halfPitch = pitch * 0.5f, halfRoll = roll * 0.5f;
-    float cy = std::cos(halfYaw), sy = std::sin(halfYaw);
-    float cp = std::cos(halfPitch), sp = std::sin(halfPitch);
-    float cr = std::cos(halfRoll), sr = std::sin(halfRoll);
-    float rotW = cy * cp * cr + sy * sp * sr;
-    float rotX = cy * cp * sr - sy * sp * cr;
-    float rotY = sy * cp * sr + cy * sp * cr;
-    float rotZ = sy * cp * cr - cy * sp * sr;
+    QuaternionData const rotation = DecorRotationFromPacket(housingDecorPlace.Quaternion);
 
     float posX = housingDecorPlace.Position.Pos.GetPositionX();
     float posY = housingDecorPlace.Position.Pos.GetPositionY();
@@ -958,7 +958,7 @@ void WorldSession::HandleHousingDecorPlace(WorldPackets::Housing::HousingDecorPl
     }
 
     HousingResult result = housing->PlaceDecorWithGuid(housingDecorPlace.DecorGuid, decorEntryId,
-        posX, posY, posZ, rotX, rotY, rotZ, rotW, roomGuid, housingDecorPlace.Scale,
+        posX, posY, posZ, rotation.x, rotation.y, rotation.z, rotation.w, roomGuid, housingDecorPlace.Scale,
         DecorStackParentFrom(housingDecorPlace.AttachParentGuid));
 
     if (result != HOUSING_RESULT_SUCCESS)
@@ -1030,18 +1030,7 @@ void WorldSession::HandleHousingDecorMove(WorldPackets::Housing::HousingDecorMov
         return;
     }
 
-    // Client sends Euler angles (via TaggedPosition<XYZ> Rotation) - convert to quaternion
-    float yaw = housingDecorMove.Rotation.Pos.GetPositionX();
-    float pitch = housingDecorMove.Rotation.Pos.GetPositionY();
-    float roll = housingDecorMove.Rotation.Pos.GetPositionZ();
-    float halfYaw = yaw * 0.5f, halfPitch = pitch * 0.5f, halfRoll = roll * 0.5f;
-    float cy = std::cos(halfYaw), sy = std::sin(halfYaw);
-    float cp = std::cos(halfPitch), sp = std::sin(halfPitch);
-    float cr = std::cos(halfRoll), sr = std::sin(halfRoll);
-    float rotW = cy * cp * cr + sy * sp * sr;
-    float rotX = cy * cp * sr - sy * sp * cr;
-    float rotY = sy * cp * sr + cy * sp * cr;
-    float rotZ = sy * cp * cr - cy * sp * sr;
+    QuaternionData const rotation = DecorRotationFromPacket(housingDecorMove.Quaternion);
 
     float posX = housingDecorMove.Position.Pos.GetPositionX();
     float posY = housingDecorMove.Position.Pos.GetPositionY();
@@ -1055,7 +1044,7 @@ void WorldSession::HandleHousingDecorMove(WorldPackets::Housing::HousingDecorMov
 
     std::vector<ObjectGuid> movedChildren;
     HousingResult result = housing->MoveDecor(housingDecorMove.DecorGuid,
-        posX, posY, posZ, rotX, rotY, rotZ, rotW, scale,
+        posX, posY, posZ, rotation.x, rotation.y, rotation.z, rotation.w, scale,
         DecorStackParentFrom(housingDecorMove.AttachParentGuid), &movedChildren);
 
     // A changed AttachParentGuid (including a broken stack link) must re-anchor the object before
@@ -1072,10 +1061,9 @@ void WorldSession::HandleHousingDecorMove(WorldPackets::Housing::HousingDecorMov
     if (result == HOUSING_RESULT_SUCCESS)
     {
         Position newPos(posX, posY, posZ);
-        QuaternionData newRot(rotX, rotY, rotZ, rotW);
         if (HousingMap* housingMap = dynamic_cast<HousingMap*>(player->GetMap()))
         {
-            housingMap->UpdateDecorPosition(housing->GetPlotIndex(), housingDecorMove.DecorGuid, newPos, newRot, scale);
+            housingMap->UpdateDecorPosition(housing->GetPlotIndex(), housingDecorMove.DecorGuid, newPos, rotation, scale);
             for (ObjectGuid childGuid : movedChildren)
                 if (Housing::PlacedDecor const* child = housing->GetPlacedDecor(childGuid))
                     housingMap->UpdateDecorPosition(housing->GetPlotIndex(), childGuid,
@@ -1085,7 +1073,7 @@ void WorldSession::HandleHousingDecorMove(WorldPackets::Housing::HousingDecorMov
         }
         else if (HouseInteriorMap* interiorMap = dynamic_cast<HouseInteriorMap*>(player->GetMap()))
         {
-            interiorMap->UpdateDecorPosition(housingDecorMove.DecorGuid, newPos, newRot, scale);
+            interiorMap->UpdateDecorPosition(housingDecorMove.DecorGuid, newPos, rotation, scale);
             for (ObjectGuid childGuid : movedChildren)
                 if (Housing::PlacedDecor const* child = housing->GetPlacedDecor(childGuid))
                     interiorMap->UpdateDecorPosition(childGuid,
@@ -1341,17 +1329,36 @@ void WorldSession::BuildHousingAccountEntitiesUpdate(UpdateData* data, Player* p
             entity.BuildUpdateChangesMask();
             entity.BuildCreateUpdateBlockForPlayer(data, player);
             player->m_clientGUIDs.insert(entity.GetGUID());
+            TC_LOG_ERROR("housing", "BuildHousingAccountEntitiesUpdate: CREATE entity guid={} asCreate={} atClient={}",
+                entity.GetGUID().ToString(), accountAsCreate, player->HaveAtClient(&entity));
         }
         else
         {
             entity.BuildUpdateChangesMask();
             entity.BuildValuesUpdateBlockForPlayer(data, player);
+            TC_LOG_ERROR("housing", "BuildHousingAccountEntitiesUpdate: VALUES entity guid={} asCreate={} atClient={}",
+                entity.GetGUID().ToString(), accountAsCreate, player->HaveAtClient(&entity));
         }
     };
 
     build(GetBattlenetAccount());
     if (CanSeeHousingPlayerHouseEntity())
-        build(GetHousingPlayerHouseEntity());
+    {
+        HousingPlayerHouseEntity& houseEntity = GetHousingPlayerHouseEntity();
+        TC_LOG_ERROR("housing", "BuildHousingAccountEntitiesUpdate: HouseEntity guid={} BnetAccount={} CosmeticOwner={} EntityGUID={} PlotIndex={} lvl={} int={} ext={} room={} fixture={} CurrentHouse={}",
+            houseEntity.GetGUID().ToString(),
+            (*houseEntity.m_housingPlayerHouseData->BnetAccount).ToString(),
+            (*houseEntity.m_housingPlayerHouseData->CosmeticOwner).ToString(),
+            (*houseEntity.m_housingPlayerHouseData->EntityGUID).ToString(),
+            *houseEntity.m_housingPlayerHouseData->PlotIndex,
+            *houseEntity.m_housingPlayerHouseData->Level,
+            *houseEntity.m_housingPlayerHouseData->InteriorDecorPlacementBudget,
+            *houseEntity.m_housingPlayerHouseData->ExteriorDecorPlacementBudget,
+            *houseEntity.m_housingPlayerHouseData->RoomPlacementBudget,
+            *houseEntity.m_housingPlayerHouseData->ExteriorFixtureBudget,
+            player->m_playerHouseInfoComponentData.has_value() ? (*player->m_playerHouseInfoComponentData->CurrentHouse).ToString() : "no-fragment");
+        build(houseEntity);
+    }
 }
 
 void WorldSession::HandleHousingDecorRequestStorage(WorldPackets::Housing::HousingDecorRequestStorage const& /*housingDecorRequestStorage*/)
@@ -3458,6 +3465,8 @@ void WorldSession::SendPlayerHousesInfo()
         house.PlotIndex = housing->GetPlotIndex();
         response.Houses.push_back(std::move(house));
     }
+    TC_LOG_ERROR("housing", "SendPlayerHousesInfo: player={} count={} first={}", player->GetGUID().ToString(), uint32(response.Houses.size()),
+        response.Houses.empty() ? std::string("<none>") : response.Houses[0].HouseGUID.ToString());
     SendPacket(response.Write());
 
     // The client gates the housing UI on the initiative service status, but only asks for that
@@ -3467,6 +3476,8 @@ void WorldSession::SendPlayerHousesInfo()
 
 void WorldSession::HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::HousingSvcsGetPlayerHousesInfo const& /*housingSvcsGetPlayerHousesInfo*/)
 {
+    TC_LOG_ERROR("housing", "HandleHousingSvcsGetPlayerHousesInfo: requested by player={}",
+        GetPlayer() ? GetPlayer()->GetGUID().ToString() : std::string("<none>"));
     SendPlayerHousesInfo();
 }
 
@@ -4049,6 +4060,9 @@ void WorldSession::HandleHousingHouseStatus(WorldPackets::Housing::HousingHouseS
 
     if (!response.HouseGuid.IsEmpty())
     {
+        TC_LOG_ERROR("housing", "HandleHousingHouseStatus: player={} interior={} house={} account={} owner={} status={} edit={}",
+            player->GetGUID().ToString(), isInterior ? "yes" : "no", response.HouseGuid.ToString(),
+            response.AccountGuid.ToString(), response.OwnerPlayerGuid.ToString(), uint32(response.Status), uint32(response.EditModeFlags));
         SendPacket(response.Write());
         return;
     }
@@ -4102,6 +4116,10 @@ void WorldSession::HandleHousingGetPlayerPermissions(WorldPackets::Housing::Hous
         return;
 
     WorldPackets::Housing::HousingGetPlayerPermissionsResponse response;
+
+    TC_LOG_ERROR("housing", "HandleHousingGetPlayerPermissions: player={} requestedHouse={} insideInterior={}",
+        player->GetGUID().ToString(), housingGetPlayerPermissions.HouseGuid ? housingGetPlayerPermissions.HouseGuid->ToString() : "<none>",
+        dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr);
 
     // Resolve whose place this is BEFORE the owner lookup; a houseless visitor must
     // still get a visitor answer or the client hides its visitor UI.
@@ -4208,6 +4226,8 @@ void WorldSession::HandleHousingGetPlayerPermissions(WorldPackets::Housing::Hous
                 | (sHousingMgr.CanVisitorExportBlueprint(player, visitedOwnerGuid, visitedSettingsFlags)
                     ? HOUSING_PERMISSIONS_BLUEPRINT : 0))
             : 0x00;
+        TC_LOG_ERROR("housing", "HandleHousingGetPlayerPermissions VISITED reply: house={} owner={} flags={:#x} result={}",
+            response.HouseGuid.ToString(), visitedOwnerGuid.ToString(), uint32(response.PermissionFlags), uint32(response.ResultCode));
         SendPacket(response.Write());
         return;
     }
@@ -4229,6 +4249,8 @@ void WorldSession::HandleHousingGetPlayerPermissions(WorldPackets::Housing::Hous
         response.ResultCode = 0;
         response.PermissionFlags = 0;
     }
+    TC_LOG_ERROR("housing", "HandleHousingGetPlayerPermissions OWNER reply: house={} flags={:#x} result={} hasHousing={}",
+        response.HouseGuid.ToString(), uint32(response.PermissionFlags), uint32(response.ResultCode), housing != nullptr);
     SendPacket(response.Write());
 }
 
@@ -4321,6 +4343,9 @@ void WorldSession::HandleHousingGetCurrentHouseInfo(WorldPackets::Housing::Housi
             response.House.NeighborhoodGUID = neighborhood->GetGuid();
     }
     response.Result = 0;
+    TC_LOG_ERROR("housing", "HandleHousingGetCurrentHouseInfo: player={} visitedOwner={} house={} owner={} neighborhood={} plot={}",
+        player->GetGUID().ToString(), visitedOwnerGuid.ToString(), response.House.HouseGUID.ToString(),
+        response.House.OwnerGUID.ToString(), response.House.NeighborhoodGUID.ToString(), uint32(response.House.PlotIndex));
     WorldPacket const* houseInfoPkt = response.Write();
     SendPacket(houseInfoPkt);
 }
