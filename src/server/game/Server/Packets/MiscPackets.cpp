@@ -21,6 +21,22 @@
 
 namespace WorldPackets::Misc
 {
+WorldPacket const* PreloadWorld::Write()
+{
+    _worldPacket << uint32(MapID);
+    _worldPacket << x;
+    _worldPacket << y;
+    _worldPacket << z;
+    _worldPacket << o;
+    _worldPacket << uint32(unk1);
+    _worldPacket << uint32(unk2);
+    _worldPacket << uint32(unk3);
+    _worldPacket << uint32(unk4);
+    _worldPacket << uint32(unk5);
+    _worldPacket << uint32(unk6);
+    return &_worldPacket;
+}
+
 WorldPacket const* BindPointUpdate::Write()
 {
     _worldPacket << BindPosition;
@@ -836,6 +852,34 @@ WorldPacket const* DisplayToast::Write()
     return &_worldPacket;
 }
 
+WorldPacket const* LegendaryCraftingOpenNpc::Write()
+{
+    _worldPacket << ObjGUID;
+    _worldPacket << uint8(IsUpgrade);
+
+    return &_worldPacket;
+}
+
+void OverrideScreenFlash::Read()
+{
+    BlackScreenOrRedScreen = _worldPacket.ReadBit();
+}
+
+WorldPacket const* PlayerChoiceClear::Write()
+{
+    _worldPacket << int32(ChoiceID);
+    Status = _worldPacket.ReadBit();
+
+    return &_worldPacket;
+}
+
+WorldPacket const* NotifyMoney::Write()
+{
+    _worldPacket << uint64(Money);
+
+    return &_worldPacket;
+}
+
 WorldPacket const* AccountWarbandSceneUpdate::Write()
 {
     _worldPacket << Bits<1>(IsFullUpdate);
@@ -856,6 +900,110 @@ WorldPacket const* AccountWarbandSceneUpdate::Write()
 
     return &_worldPacket;
 }
+
+void WorldPackets::Misc::FactionSelect::Read()
+{
+    _worldPacket >> FactionChoice;
+}
+
+void AccountNotificationAcknowledge::Read()
+{
+    _worldPacket >> unk;
+    _worldPacket >> unk2;
+    _worldPacket >> unk3;
+}
+
+WorldPacket const* ShowTradeSkillResponse::Write()
+{
+    _worldPacket << PlayerGUID;
+    _worldPacket << SpellId;
+    _worldPacket << static_cast<uint32>(SkillLineIDs.size());
+    _worldPacket << static_cast<uint32>(SkillRanks.size());
+    _worldPacket << static_cast<uint32>(SkillMaxRanks.size());
+    _worldPacket << static_cast<uint32>(KnownAbilitySpellIDs.size());
+
+    for (auto const& v : SkillLineIDs)
+        _worldPacket << v;
+
+    for (auto const& c : SkillRanks)
+        _worldPacket << c;
+
+    for (auto const& z : SkillMaxRanks)
+        _worldPacket << z;
+
+    for (auto const& t : KnownAbilitySpellIDs)
+        _worldPacket << t;
+
+    return &_worldPacket;
+}
+
+void ShowTradeSkill::Read()
+{
+    _worldPacket >> PlayerGUID;
+    _worldPacket >> SpellID;
+    _worldPacket >> SkillLineID;
+}
+
+void WorldPackets::Misc::ActivateSoulbind::Read()
+{
+    _worldPacket >> CovenantID;
+}
+
+WorldPacket const* WorldPackets::Misc::ActivateSoulbindFailed::Write()
+{
+    _worldPacket << uint32(CovenantID);
+    _worldPacket << uint8(unk);
+
+    return &_worldPacket;
+}
+
+void ChromieTimeSelectExpansion::Read()
+{
+    _worldPacket >> Vendor;
+    _worldPacket >> ExpansionID;
+}
+
+WorldPacket const* TimerunningSeasonEnded::Write()
+{
+    _worldPacket << uint32(SeasonID);
+
+    return &_worldPacket;
+}
+
+WorldPacket const* SetCtrOptions::Write()
+{
+    auto writeBlock = [&](CTROptionsBlock const& block)
+    {
+        _worldPacket << uint32(block.ConditionalFlags.size());
+        _worldPacket << uint8(block.FactionGroup);
+        _worldPacket << uint32(block.ChromieTimeExpansionMask);
+        for (uint32 flag : block.ConditionalFlags)
+            _worldPacket << uint32(flag);
+    };
+
+    writeBlock(Previous);
+    writeBlock(Current);
+
+    return &_worldPacket;
+}
+
+void RequestStoreFrontInfoUpdate::Read()
+{
+    _worldPacket >> StoreFrontID;
+    uint32 currencyCount = _worldPacket.read<uint32>();
+    CurrencyIDs.resize(currencyCount);
+    for (uint32 i = 0; i < currencyCount; ++i)
+        _worldPacket >> CurrencyIDs[i];
+}
+
+WorldPacket const* AccountStoreFrontUpdate::Write()
+{
+    _worldPacket << StoreFrontID;
+    _worldPacket << Result;
+    _worldPacket << Unknown;
+    return &_worldPacket;
+}
+
 WorldPacket const* DisplayWorldText::Write()
 {
     _worldPacket << Guid;
@@ -865,38 +1013,6 @@ WorldPacket const* DisplayWorldText::Write()
     _worldPacket.FlushBits();
 
     _worldPacket << SizedString::Data(Text);
-
-    return &_worldPacket;
-}
-
-WorldPacket const* MythicPlusSeasonData::Write()
-{
-    _worldPacket << Bits<1>(IsMythicPlusActive);
-    _worldPacket.FlushBits();
-
-    return &_worldPacket;
-}
-
-WorldPacket const* RequestScheduledPvpInfoResponse::Write()
-{
-    _worldPacket << Bits<1>(BrawlInfo.PvpBrawlID != 0);
-    _worldPacket << Bits<1>(SpecialEventInfo.PvpBrawlID != 0);
-
-    if (BrawlInfo.PvpBrawlID)
-    {
-        _worldPacket << BrawlInfo.PvpBrawlID;
-        _worldPacket << BrawlInfo.Time;
-        _worldPacket.FlushBits();
-        _worldPacket << Bits<1>(BrawlInfo.Started);
-    }
-
-    if (SpecialEventInfo.PvpBrawlID != 0)
-    {
-        _worldPacket << SpecialEventInfo.PvpBrawlID;
-        _worldPacket << SpecialEventInfo.AchievementId;
-        _worldPacket.FlushBits();
-        _worldPacket << Bits<1>(SpecialEventInfo.CanQueue);
-    }
 
     return &_worldPacket;
 }

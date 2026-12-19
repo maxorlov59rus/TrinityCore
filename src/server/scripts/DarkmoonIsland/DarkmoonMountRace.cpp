@@ -102,9 +102,9 @@ class PlayerScript_darkmoon_race_quest : public PlayerScript
 public:
     PlayerScript_darkmoon_race_quest() :PlayerScript("PlayerScript_darkmoon_race_quest") {}
 
-    void OnQuestStatusChange(Player* player, uint32 questId) override
+    void OnQuestAccept(Player* player, Quest const* quest) override
     {
-        switch (questId)
+        switch (quest->GetQuestId())
         {
         case QUEST_WELCOME_TO_THE_DARKMOON_RACES:
         case QUEST_LETS_KEEP_RACING:
@@ -112,33 +112,43 @@ public:
         case QUEST_MORE_BIG_RACING:
         case QUEST_THE_REAL_BIG_RACE:
         {
-            QuestStatus status = player->GetQuestStatus(questId);
-            if (status == QUEST_STATUS_INCOMPLETE)
-            {
-                if (!player->HasAura(SPELL_WANDERLUSTER) && !player->HasAura(SPELL_POWERMONGER) && !player->HasAura(SPELL_ROCKETEER) && !player->HasAura(SPELL_RACINGSTRIDER))
-                    player->CastSpell(player, SPELL_RACINGSTRIDER, true);
+            if (!player->HasAura(SPELL_WANDERLUSTER) && !player->HasAura(SPELL_POWERMONGER) && !player->HasAura(SPELL_ROCKETEER) && !player->HasAura(SPELL_RACINGSTRIDER))
+                player->CastSpell(player, SPELL_RACINGSTRIDER, true);
 
-                PhasingHandler::AddPhase(player, 74536, true);
-            }
-            else if (status == QUEST_STATUS_NONE)
-            {
-                PhasingHandler::AddPhase(player, 74536, true);
-                PhasingHandler::AddPhase(player, 74372, true);
-                PhasingHandler::AddPhase(player, 74365, true);
-                PhasingHandler::AddPhase(player, 74368, true);
-                PhasingHandler::AddPhase(player, 74366, true);
-                PhasingHandler::AddPhase(player, 74369, true);
-                player->CastSpell(player, SPELL_RACE_CANCELED, true);
-                std::list<Creature*> TriggerList;
-                //player->GetCreatureListWithEntryInGrid(TriggerList, eCreature::BigRaceBunny, 500.0f);
-                //player->GetCreatureListWithEntryInGrid(TriggerList, eCreature::ShortRaceBunny, 500.0f);
+            PhasingHandler::AddPhase(player, 74536, true);
+            break;
+        }
+        default:
+            break;
+        }
+    }
 
-                for (auto trigger : TriggerList)
-                {
-                    if (WorldObject* Owner = trigger->ToTempSummon()->GetSummoner())
-                        if (Owner->GetGUID() == player->GetGUID())
-                            trigger->DespawnOrUnsummon();
-                }
+    void OnQuestAbandon(Player* player, Quest const* quest) override
+    {
+        switch (quest->GetQuestId())
+        {
+        case QUEST_WELCOME_TO_THE_DARKMOON_RACES:
+        case QUEST_LETS_KEEP_RACING:
+        case QUEST_THE_REAL_RACE:
+        case QUEST_MORE_BIG_RACING:
+        case QUEST_THE_REAL_BIG_RACE:
+        {
+            PhasingHandler::AddPhase(player, 74536, true);
+            PhasingHandler::AddPhase(player, 74372, true);
+            PhasingHandler::AddPhase(player, 74365, true);
+            PhasingHandler::AddPhase(player, 74368, true);
+            PhasingHandler::AddPhase(player, 74366, true);
+            PhasingHandler::AddPhase(player, 74369, true);
+            player->CastSpell(player, SPELL_RACE_CANCELED, true);
+            std::list<Creature*> TriggerList;
+            //player->GetCreatureListWithEntryInGrid(TriggerList, eCreature::BigRaceBunny, 500.0f);
+            //player->GetCreatureListWithEntryInGrid(TriggerList, eCreature::ShortRaceBunny, 500.0f);
+
+            for (auto trigger : TriggerList)
+            {
+                if (WorldObject* Owner = trigger->ToTempSummon()->GetSummoner())
+                    if (Owner->GetGUID() == player->GetGUID())
+                        trigger->DespawnOrUnsummon();
             }
             break;
         }
@@ -146,6 +156,7 @@ public:
             break;
         }
     }
+
     void OnLogout(Player* p_Player) override
     {
         for (uint8 i = 0; i < 5; ++i)

@@ -29,6 +29,8 @@
 #include "World.h"
 #include <G3D/g3dmath.h>
 #include <numeric>
+#include <cmath>
+#include <iostream>
 
 inline bool _ModifyUInt32(bool apply, uint32& baseValue, int32& amount)
 {
@@ -87,10 +89,30 @@ void Unit::UpdateDamagePhysical(WeaponAttackType attType)
     }
 }
 
+uint32 Unit::GetMaxVigor() const
+{
+    // Must be in "higher to lower" order
+    static constexpr std::array<uint32, 3> vigorTalentSpellIds = {
+        377922, // Beyond Infinity - 6
+        377921, // Dragonriding Learner - 5
+        377920, // Take to the Skies - 4
+    };
+
+    for (uint32 spellId : vigorTalentSpellIds)
+        if (Aura* talentAura = GetAura(spellId))
+            if (AuraEffect* auraEff = talentAura->GetEffect(EFFECT_1))
+                return auraEff->GetBaseAmount();
+
+    return 3;
+}
+
 int32 Unit::GetCreatePowerValue(Powers power) const
 {
     if (power == POWER_MANA)
         return GetCreateMana();
+
+    if (power == POWER_ALTERNATE_MOUNT)
+        return GetMaxVigor();
 
     if (PowerTypeEntry const* powerType = sDB2Manager.GetPowerTypeEntry(power))
         return powerType->MaxBasePower;
@@ -273,7 +295,7 @@ void Player::UpdateArmor()
     value *= GetPctModifierValue(unitMod, TOTAL_PCT);
     value *= GetTotalAuraMultiplier(SPELL_AURA_MOD_BONUS_ARMOR_PCT);
 
-    SetArmor(int32(value), int32(value - baseValue));
+    SetArmor(int32(std::round(value)), int32(std::round(value - baseValue)));
 
     Pet* pet = GetPet();
     if (pet)
@@ -1027,8 +1049,6 @@ uint32 Creature::GetPowerIndex(Powers power) const
             return 3;
         case POWER_ALTERNATE_ENCOUNTER:
             return 4;
-        case POWER_ALTERNATE_MOUNT:
-            return 5;
         default:
             break;
     }
@@ -1101,7 +1121,7 @@ void Creature::UpdateAttackPowerAndDamage(bool ranged)
     }
 }
 
-void Creature::CalculateMinMaxDamage(WeaponAttackType attType, bool normalized, bool addTotalPct, float& minDamage, float& maxDamage) const
+void Creature::CalculateMinMaxDamage(WeaponAttackType attType, bool /*normalized*/, bool addTotalPct, float& minDamage, float& maxDamage) const
 {
     float variance = 1.0f;
     UnitMods unitMod;
@@ -1139,9 +1159,9 @@ void Creature::CalculateMinMaxDamage(WeaponAttackType attType, bool normalized, 
     }
 
     float attackPower      = GetTotalAttackPowerValue(attType, false);
-    float attackSpeedMulti = GetAPMultiplier(attType, normalized);
+    //float attackSpeedMulti = GetAPMultiplier(attType, normalized);
     float baseValue        = GetFlatModifierValue(unitMod, BASE_VALUE) + (attackPower / 3.5f) * variance;
-    float basePct          = GetPctModifierValue(unitMod, BASE_PCT) * attackSpeedMulti;
+    float basePct          = GetPctModifierValue(unitMod, BASE_PCT);
     float totalValue       = GetFlatModifierValue(unitMod, TOTAL_VALUE);
     float totalPct         = addTotalPct ? GetPctModifierValue(unitMod, TOTAL_PCT) : 1.0f;
     float dmgMultiplier    = GetCreatureDifficulty()->DamageModifier; // = DamageModifier * GetDamageMod(rank);
@@ -1189,8 +1209,11 @@ bool Guardian::UpdateStats(Stats stat)
     }
     else if (stat == STAT_STAMINA)
     {
-        ownersBonus = CalculatePct(owner->GetStat(STAT_STAMINA), 30);
-        value += ownersBonus;
+        if (GetCreateStat(STAT_STRENGTH) != 0.0f)
+        {
+            ownersBonus = CalculatePct(owner->GetStat(STAT_STAMINA), 30);
+            value += ownersBonus;
+        }
     }
                                                             //warlock's and mage's pets gain 30% of owner's intellect
     else if (stat == STAT_INTELLECT)
@@ -1333,6 +1356,26 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
     float bonusAP = 0.0f;
     AttackPowerModIndex unitMod = AttackPowerModIndex::Melee;
 
+    if (GetCreateStat(STAT_STRENGTH) == 0.0f)
+    {
+        float base_attPower      = m_baseAttackPower;
+        float attPowerModPos     = GetAttackPowerModifierValue(unitMod, AttackPowerModType::FlatPositive);
+        float attPowerModNeg     = GetAttackPowerModifierValue(unitMod, AttackPowerModType::FlatNegative);
+        float attPowerMultiplier = GetAttackPowerModifierValue(unitMod, AttackPowerModType::Pct) - 1.0f;
+
+        SetAttackPower(int32(base_attPower));
+        SetAttackPowerModPos(int32(attPowerModPos));
+        SetAttackPowerModNeg(int32(attPowerModNeg));
+        SetAttackPowerMultiplier(attPowerMultiplier);
+        SetRangedAttackPower(int32(base_attPower));
+        SetRangedAttackPowerModPos(int32(attPowerModPos));
+        SetRangedAttackPowerModNeg(int32(attPowerModNeg));
+        SetRangedAttackPowerMultiplier(attPowerMultiplier);
+
+        UpdateDamagePhysical(BASE_ATTACK);
+        return;
+    }
+
     if (GetEntry() == ENTRY_IMP)                                   // imp's attack power
         val = GetStat(STAT_STRENGTH) - 10.0f;
     else
@@ -1417,6 +1460,17 @@ void Guardian::UpdateDamagePhysical(WeaponAttackType attType)
         }
     }
 
+    float weapon_mindamage = GetWeaponDamageRange(BASE_ATTACK, MINDAMAGE);
+    float weapon_maxdamage = GetWeaponDamageRange(BASE_ATTACK, MAXDAMAGE);
+
+    if (GetCreateStat(STAT_STRENGTH) == 0.0f)
+    {
+        float dmgMultiplier = GetCreatureDifficulty()->DamageModifier;
+        SetUpdateFieldStatValue(m_values.ModifyValue(&Unit::m_unitData).ModifyValue(&UF::UnitData::MinDamage), weapon_mindamage * dmgMultiplier);
+        SetUpdateFieldStatValue(m_values.ModifyValue(&Unit::m_unitData).ModifyValue(&UF::UnitData::MaxDamage), weapon_maxdamage * dmgMultiplier);
+        return;
+    }
+
     UnitMods unitMod = UNIT_MOD_DAMAGE_MAINHAND;
 
     float att_speed = float(GetBaseAttackTime(BASE_ATTACK))/1000.0f;
@@ -1425,9 +1479,6 @@ void Guardian::UpdateDamagePhysical(WeaponAttackType attType)
     float base_pct    = GetPctModifierValue(unitMod, BASE_PCT);
     float total_value = GetFlatModifierValue(unitMod, TOTAL_VALUE);
     float total_pct   = GetPctModifierValue(unitMod, TOTAL_PCT);
-
-    float weapon_mindamage = GetWeaponDamageRange(BASE_ATTACK, MINDAMAGE);
-    float weapon_maxdamage = GetWeaponDamageRange(BASE_ATTACK, MAXDAMAGE);
 
     float mindamage = ((base_value + weapon_mindamage) * base_pct + total_value) * total_pct;
     float maxdamage = ((base_value + weapon_maxdamage) * base_pct + total_value) * total_pct;

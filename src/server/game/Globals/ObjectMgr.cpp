@@ -25,6 +25,8 @@
 #include "Containers.h"
 #include "CreatureAIFactory.h"
 #include "CriteriaHandler.h"
+#include "Creature.h"
+#include "CreatureOutfit.h"
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
 #include "DisableMgr.h"
@@ -52,6 +54,7 @@
 #include "ObjectDefines.h"
 #include "PhasingHandler.h"
 #include "Player.h"
+#include "RolePlay.h"
 #include "PlayerChoice.h"
 #include "QueryPackets.h"
 #include "QueryResultStructured.h"
@@ -77,6 +80,8 @@
 #include "Vehicle.h"
 #include "World.h"
 #include <G3D/g3dmath.h>
+#include <sstream>
+#include <Config.h>
 #include <algorithm>
 #include <limits>
 #include <numeric>
@@ -1601,6 +1606,7 @@ void ObjectMgr::LoadCreatureMovementOverrides()
 
 CreatureModelInfo const* ObjectMgr::GetCreatureModelInfo(uint32 modelId) const
 {
+    modelId = GetRealDisplayId(modelId);
     CreatureModelContainer::const_iterator itr = _creatureModelStore.find(modelId);
     if (itr != _creatureModelStore.end())
         return &(itr->second);
@@ -1687,7 +1693,7 @@ CreatureModelInfo const* ObjectMgr::GetCreatureModelRandomGender(CreatureModel* 
             {
                 auto itr = std::find_if(creatureTemplate->Models.begin(), creatureTemplate->Models.end(), [&](CreatureModel const& templateModel)
                 {
-                    return templateModel.CreatureDisplayID == modelInfo->displayId_other_gender;
+                    return GetRealDisplayId(templateModel.CreatureDisplayID) == modelInfo->displayId_other_gender;
                 });
                 if (itr != creatureTemplate->Models.end())
                     *model = *itr;
@@ -2140,11 +2146,12 @@ void ObjectMgr::LoadCreatures()
     QueryResult result = WorldDatabase.Query("SELECT creature.guid, id, map, position_x, position_y, position_z, orientation, modelid, equipment_id, spawntimesecs, wander_distance, "
     //   11               12            13            14                 15          16           17                18                   19                    20
         "currentwaypoint, curHealthPct, MovementType, spawnDifficulties, eventEntry, poolSpawnId, creature.npcflag, creature.unit_flags, creature.unit_flags2, creature.unit_flags3, "
-    //   21                      22                23                   24                       25                   26
-        "creature.phaseUseFlags, creature.phaseid, creature.phasegroup, creature.terrainSwapMap, creature.ScriptName, creature.StringId "
+    //   21                      22                23                   24                       25                   26                    27
+        "creature.phaseUseFlags, creature.phaseid, creature.phasegroup, creature.terrainSwapMap, creature.ScriptName, creature.StringId, COALESCE(creature_extra_data.size, -1)  "
         "FROM creature "
         "LEFT OUTER JOIN game_event_creature ON creature.guid = game_event_creature.guid "
-        "LEFT OUTER JOIN pool_members ON pool_members.type = 0 AND creature.guid = pool_members.spawnId");
+        "LEFT OUTER JOIN pool_members ON pool_members.type = 0 AND creature.guid = pool_members.spawnId "
+        "LEFT OUTER JOIN creature_extra_data ON creature.guid = creature_extra_data.guid");
 
     if (!result)
     {
@@ -2201,6 +2208,7 @@ void ObjectMgr::LoadCreatures()
         data.terrainSwapMap = fields[24].GetInt32();
         data.scriptId       = GetScriptId(fields[25].GetStringView());
         data.StringId       = fields[26].GetString();
+        data.size           = fields[27].GetFloat();
         data.spawnGroupData = IsTransportMap(data.mapId) ? GetLegacySpawnGroup() : GetDefaultSpawnGroup(); // transport spawns default to compatibility group
 
         MapEntry const* mapEntry = sMapStore.LookupEntry(data.mapId);
@@ -2418,6 +2426,13 @@ void ObjectMgr::LoadCreatures()
         // Add to grid if not managed by the game event
         if (gameEvent == 0)
             AddCreatureToGrid(&data);
+
+        // Add custom npc spawns to map for efficient reloading
+        if (entry >= sConfigMgr->GetInt64Default("Roleplay.CustomNpc.CreatureTemplateIdStart", 400000))
+        {
+            TC_LOG_DEBUG("roleplay", "RolePlay: Identified creature with template '{}' and guid '{}' as custom npc.", entry, guid);
+            sRoleplay->LoadCustomNpcSpawn(entry, guid);
+        }
     }
     while (result->NextRow());
 
@@ -2500,10 +2515,11 @@ void ObjectMgr::LoadGameObjects()
     QueryResult result = WorldDatabase.Query("SELECT gameobject.guid, id, map, position_x, position_y, position_z, orientation, "
     //   7          8          9          10         11             12            13     14                 15          16
         "rotation0, rotation1, rotation2, rotation3, spawntimesecs, animprogress, state, spawnDifficulties, eventEntry, poolSpawnId, "
-    //   17             18       19          20              21          22
-        "phaseUseFlags, phaseid, phasegroup, terrainSwapMap, ScriptName, StringId "
+    //   17             18       19          20              21          22         23      24
+        "phaseUseFlags, phaseid, phasegroup, terrainSwapMap, ScriptName, StringId, COALESCE(gameobject_extra_data.size, -1), COALESCE(gameobject_extra_data.visibility, 150)  "
         "FROM gameobject LEFT OUTER JOIN game_event_gameobject ON gameobject.guid = game_event_gameobject.guid "
-        "LEFT OUTER JOIN pool_members ON pool_members.type = 1 AND gameobject.guid = pool_members.spawnId");
+        "LEFT OUTER JOIN pool_members ON pool_members.type = 1 AND gameobject.guid = pool_members.spawnId "
+        "LEFT OUTER JOIN gameobject_extra_data ON gameobject.guid = gameobject_extra_data.guid");
 
     if (!result)
     {
@@ -2730,6 +2746,9 @@ void ObjectMgr::LoadGameObjects()
 
             WorldDatabase.Execute(stmt);
         }
+
+        data.size = fields[23].GetFloat();
+        data.visibility = fields[24].GetFloat();
 
         if (gameEvent == 0)                      // if not this is to be managed by GameEvent System
             AddGameobjectToGrid(&data);
@@ -3403,7 +3422,7 @@ void ObjectMgr::LoadItemTemplateAddon()
     uint32 oldMSTime = getMSTime();
     uint32 count = 0;
 
-    QueryResult result = WorldDatabase.Query("SELECT Id, FlagsCu, FoodType, MinMoneyLoot, MaxMoneyLoot, SpellPPMChance, RandomBonusListTemplateId, QuestLogItemId FROM item_template_addon");
+    QueryResult result = WorldDatabase.Query("SELECT Id, FlagsCu, FoodType, MinMoneyLoot, MaxMoneyLoot, ScrappingLootId, SpellPPMChance, RandomBonusListTemplateId, QuestLogItemId FROM item_template_addon");
     if (result)
     {
         do
@@ -3428,9 +3447,10 @@ void ObjectMgr::LoadItemTemplateAddon()
             itemTemplate->FoodType = fields[2].GetUInt8();
             itemTemplate->MinMoneyLoot = minMoneyLoot;
             itemTemplate->MaxMoneyLoot = maxMoneyLoot;
-            itemTemplate->SpellPPMRate = fields[5].GetFloat();
-            itemTemplate->RandomBonusListTemplateId = fields[6].GetUInt32();
-            itemTemplate->QuestLogItemId = fields[7].GetInt32();
+            itemTemplate->ScrappingLootId = fields[5].GetUInt32();
+            itemTemplate->SpellPPMRate = fields[6].GetFloat();
+            itemTemplate->RandomBonusListTemplateId = fields[7].GetUInt32();
+            itemTemplate->QuestLogItemId = fields[8].GetInt32();
             ++count;
         } while (result->NextRow());
     }
@@ -4696,9 +4716,7 @@ void ObjectMgr::LoadQuests()
         { "ID, MaxLevel, AllowableClasses, SourceSpellID, PrevQuestID, NextQuestID, ExclusiveGroup, BreadcrumbForQuestId, RewardMailTemplateID, RewardMailDelay,"
         // 10              11                   12                     13                     14                   15                   16                 17
         " RequiredSkillID, RequiredSkillPoints, RequiredMinRepFaction, RequiredMaxRepFaction, RequiredMinRepValue, RequiredMaxRepValue, ProvidedItemCount, SpecialFlags,"
-        // 18                   19
-        " AcceptConversationID, RewardConversationID,"
-        // 20
+        // 18
         " ScriptName",                                                                                                                                                    "quest_template_addon", "",                                       "template addons",     &Quest::LoadQuestTemplateAddon },
 
         // 0        1
@@ -9070,6 +9088,15 @@ SpellScriptsBounds ObjectMgr::GetSpellScriptsBounds(uint32 spellId)
     return SpellScriptsBounds(_spellScriptsStore.equal_range(spellId));
 }
 
+bool ObjectMgr::HasEnabledSpellScript(uint32 spellId, std::string_view scriptName)
+{
+    auto [begin, end] = GetSpellScriptsBounds(spellId);
+    return std::any_of(begin, end, [this, scriptName](SpellScriptsContainer::value_type const& script)
+        {
+            return script.second.second && GetScriptName(script.second.first) == scriptName;
+        });
+}
+
 uint32 ObjectMgr::GetEventScriptId(uint32 eventId) const
 {
     EventScriptContainer::const_iterator i = _eventScriptStore.find(eventId);
@@ -9099,6 +9126,277 @@ SkillRangeType GetSkillRangeType(SkillRaceClassInfoEntry const* rcEntry)
     }
 
     return SKILL_RANGE_LEVEL;
+}
+
+void ObjectMgr::LoadCreatureOutfits()
+{
+    uint32 oldMSTime = getMSTime();
+
+    _creatureOutfitStore.clear();
+
+    std::map<int, Races> newRaceToOldRace = {
+        {/*RACE_NIGHTBORNE*/            27, RACE_NIGHTELF},
+        {/*RACE_HIGHMOUNTAIN_TAUREN*/   28, RACE_TAUREN},
+        {/*RACE_VOID_ELF*/              29, RACE_BLOODELF},
+        {/*RACE_LIGHTFORGED_DRAENEI*/   30, RACE_DRAENEI},
+        {/*RACE_ZANDALARI_TROLL*/       31, RACE_TROLL},
+        {/*RACE_KUL_TIRAN*/             32, RACE_DRAENEI},
+        {/*RACE_THIN_HUMAN*/            33, RACE_NIGHTELF},
+        {/*RACE_DARK_IRON_DWARF*/       34, RACE_DWARF},
+        {/*RACE_VULPERA*/               35, RACE_GNOME},
+        {/*RACE_MAGHAR_ORC*/            36, RACE_ORC},
+        {/*RACE_MECHAGNOME*/            37, RACE_GNOME},
+    };
+
+    for (auto const& r : newRaceToOldRace)
+    {
+        auto* newMaleModel = sDB2Manager.GetChrModel(r.first, GENDER_MALE);
+        auto* newFemaleModel = sDB2Manager.GetChrModel(r.first, GENDER_FEMALE);
+        auto* oldMaleModel = sDB2Manager.GetChrModel(r.second, GENDER_MALE);
+        auto* oldFemaleModel = sDB2Manager.GetChrModel(r.second, GENDER_FEMALE);
+        if (!newMaleModel || !GetCreatureModelInfo(newMaleModel->DisplayID))
+        {
+            auto* info = oldMaleModel ? GetCreatureModelInfo(oldMaleModel->DisplayID) : nullptr;
+            ASSERT(info, "Dress NPCs: New race has no info for male and old race has no info either");
+            _creatureModelStore[newMaleModel->DisplayID] = *info;
+        }
+        if (!newFemaleModel || !GetCreatureModelInfo(newFemaleModel->DisplayID))
+        {
+            auto* info = oldFemaleModel ? GetCreatureModelInfo(oldFemaleModel->DisplayID) : nullptr;
+            ASSERT(info, "Dress NPCs: New race has no info for female and old race has no info either");
+            _creatureModelStore[newFemaleModel->DisplayID] = *info;
+        }
+    }
+
+    for (auto* e : sChrRacesStore)
+    {
+        auto* maleModel = sDB2Manager.GetChrModel(e->ID, GENDER_MALE);
+        auto* femaleModel = sDB2Manager.GetChrModel(e->ID, GENDER_FEMALE);
+        ASSERT(maleModel && femaleModel, "Dress NPCs cannot find male or female model from DBC with race %s", e->Name[DEFAULT_LOCALE]);
+        ASSERT(GetCreatureModelInfo(maleModel->DisplayID), "Dress NPCs requires an entry in creature_model_info for modelid %u (%s Male)", maleModel->DisplayID, e->Name[DEFAULT_LOCALE]);
+        ASSERT(GetCreatureModelInfo(femaleModel->DisplayID), "Dress NPCs requires an entry in creature_model_info for modelid %u (%s Female)", femaleModel->DisplayID, e->Name[DEFAULT_LOCALE]);
+    }
+
+    QueryResult result = WorldDatabase.Query("SELECT entry, npcsoundsid, race, class, gender, spellvisualkitid, customizations, "
+        "head, head_appearance, shoulders, shoulders_appearance, body, body_appearance, chest, chest_appearance, waist, waist_appearance, "
+        "legs, legs_appearance, feet, feet_appearance, wrists, wrists_appearance, hands, hands_appearance, tabard, tabard_appearance, back, back_appearance, "
+        "guildid FROM creature_template_outfits");
+
+    if (!result)
+    {
+        TC_LOG_ERROR("server.loading", ">> Loaded 0 creature outfits. DB table `creature_template_outfits` is empty!");
+        return;
+    }
+
+    uint32 count = 0;
+
+    do
+    {
+        Field* fields = result->Fetch();
+
+        uint32 i = 0;
+        uint32 entry = fields[i++].GetUInt32();
+
+        if (!CreatureOutfit::IsFake(entry))
+        {
+            TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` has too low entry (entry <= {}). Ignoring.", entry, CreatureOutfit::max_real_modelid);
+            continue;
+        }
+
+        std::shared_ptr<CreatureOutfit> co(new CreatureOutfit());
+
+        co->id = entry;
+        co->npcsoundsid = fields[i++].GetUInt32();
+        if (co->npcsoundsid && !sNPCSoundsStore.HasRecord(co->npcsoundsid))
+        {
+            TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` has incorrect npcsoundsid ({}). Using 0.", entry, co->npcsoundsid);
+            co->npcsoundsid = 0;
+        }
+        co->race = fields[i++].GetUInt8();
+        const ChrRacesEntry* rEntry = sChrRacesStore.LookupEntry(co->race);
+        if (!rEntry)
+        {
+            TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` has incorrect race ({}).", entry, uint32(co->race));
+            continue;
+        }
+
+        co->Class = fields[i++].GetUInt8();
+        const ChrClassesEntry* cEntry = sChrClassesStore.LookupEntry(co->Class);
+        if (!cEntry)
+        {
+            TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` has incorrect class ({}).", entry, uint32(co->Class));
+            continue;
+        }
+
+        auto* maleModel = sDB2Manager.GetChrModel(co->race, GENDER_MALE);
+        auto* femaleModel = sDB2Manager.GetChrModel(co->race, GENDER_FEMALE);
+        ASSERT(maleModel && femaleModel, "Dress NPCs cannot find male or female model from DBC with race {}", co->race);
+
+
+        co->gender = fields[i++].GetUInt8();
+        switch (co->gender)
+        {
+        case GENDER_FEMALE: co->displayId = femaleModel->DisplayID; break;
+        case GENDER_MALE:   co->displayId = maleModel->DisplayID; break;
+        default:
+            TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` has invalid gender {}", entry, uint32(co->gender));
+            continue;
+        }
+
+        co->SpellVisualKitID = fields[i++].GetInt32();
+
+        std::istringstream customizations_iss(fields[i++].GetString());
+        UF::ChrCustomizationChoice customization;
+        while ((customizations_iss >> customization.ChrCustomizationOptionID) && (customizations_iss >> customization.ChrCustomizationChoiceID))
+        {
+            co->Customizations.push_back(customization);
+        }
+
+        auto ValidateAppearance = [](Races race, Classes /*playerClass*/, Gender gender, Trinity::IteratorPair<UF::ChrCustomizationChoice const*> customizations) {
+            // Skip validation if there are no customizations to validate
+            if (customizations.begin() == customizations.end())
+                return true;
+
+            // WorldSession::ValidateAppearance copy paste
+            std::vector<ChrCustomizationOptionEntry const*> const* options = sDB2Manager.GetCustomiztionOptions(race, gender);
+            if (!options)
+                return false;
+
+            uint32 previousOption = 0;
+
+            for (UF::ChrCustomizationChoice playerChoice : customizations)
+            {
+                // check uniqueness of options
+                if (playerChoice.ChrCustomizationOptionID == previousOption)
+                    return false;
+
+                previousOption = playerChoice.ChrCustomizationOptionID;
+
+                // check if we can use this option
+                auto customizationOptionDataItr = std::find_if(options->begin(), options->end(), [&](ChrCustomizationOptionEntry const* option)
+                {
+                    return option->ID == playerChoice.ChrCustomizationOptionID;
+                });
+
+                // option not found for race/gender combination
+                if (customizationOptionDataItr == options->end())
+                    return false;
+
+                // Skip this as it just checks player requirements like achievements etc.
+                //if (ChrCustomizationReqEntry const* req = sChrCustomizationReqStore.LookupEntry((*customizationOptionDataItr)->ChrCustomizationReqID))
+                //    if (!MeetsChrCustomizationReq(req, playerClass, false, customizations))
+                //        return false;
+
+                std::vector<ChrCustomizationChoiceEntry const*> const* choicesForOption = sDB2Manager.GetCustomiztionChoices(playerChoice.ChrCustomizationOptionID);
+                if (!choicesForOption)
+                    return false;
+
+                auto customizationChoiceDataItr = std::find_if(choicesForOption->begin(), choicesForOption->end(), [&](ChrCustomizationChoiceEntry const* choice)
+                {
+                    return choice->ID == playerChoice.ChrCustomizationChoiceID;
+                });
+
+                // choice not found for option
+                if (customizationChoiceDataItr == choicesForOption->end())
+                    return false;
+
+                if (ChrCustomizationReqEntry const* req = sChrCustomizationReqStore.LookupEntry((*customizationChoiceDataItr)->ChrCustomizationReqID))
+                {
+                    // WorldSession::MeetsChrCustomizationReq copy paste
+                    // Just the part that checks choice requirements
+                    if (std::vector<std::pair<uint32, std::vector<uint32>>> const* requiredChoices = sDB2Manager.GetRequiredCustomizationChoices(req->ID))
+                    {
+                        for (auto const& [chrCustomizationOptionId, requiredChoicesForOption] : *requiredChoices)
+                        {
+                            bool hasRequiredChoiceForOption = false;
+                            for (uint32 requiredChoice : requiredChoicesForOption)
+                            {
+                                auto choiceItr = std::find_if(customizations.begin(), customizations.end(), [requiredChoice](UF::ChrCustomizationChoice const& choice)
+                                {
+                                    return choice.ChrCustomizationChoiceID == requiredChoice;
+                                });
+
+                                if (choiceItr != customizations.end())
+                                {
+                                    hasRequiredChoiceForOption = true;
+                                    break;
+                                }
+                            }
+
+                            if (!hasRequiredChoiceForOption)
+                                return false;
+                        }
+                    }
+                }
+            }
+
+            return true;
+        };
+
+        if (!ValidateAppearance((Races)co->race, (Classes)co->Class, (Gender)co->gender, MakeChrCustomizationChoiceRange(co->Customizations)))
+        {
+            TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` has invalid customizations for (gender, race, class) combination", entry);
+            continue;
+        }
+
+        for (EquipmentSlots slot : CreatureOutfit::item_slots)
+        {
+            int64 displayInfo = fields[i++].GetInt64();
+            uint32 appearancemodid = fields[i++].GetUInt32();
+            if (displayInfo > 0) // entry
+            {
+                uint32 item_entry = static_cast<uint32>(displayInfo);
+                uint32 display = 0;
+
+                if (ItemModifiedAppearanceEntry const* modifiedAppearance = TransmogMgr::GetItemModifiedAppearance(item_entry, appearancemodid))
+                    if (ItemAppearanceEntry const* itemAppearance = sItemAppearanceStore.LookupEntry(modifiedAppearance->ItemAppearanceID))
+                        display = itemAppearance->ItemDisplayInfoID;
+
+                if (display)
+                    co->outfitdisplays[slot] = display;
+                else
+                {
+                    TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` has invalid (item entry, appearance) combination: {}, {}. Ignoring.", entry, item_entry, appearancemodid);
+                    co->outfitdisplays[slot] = 0;
+                }
+            }
+            else // display
+            {
+                if (appearancemodid)
+                {
+                    TC_LOG_ERROR("server.loading", ">> Outfit entry {} in `creature_template_outfits` is using displayid (negative value), but also has appearance set (displayid, appearance): {}, {}. Ignoring appearance.", entry, std::to_string(displayInfo).c_str(), appearancemodid);
+                }
+                co->outfitdisplays[slot] = static_cast<uint32>(-displayInfo);
+            }
+        }
+        co->guild = fields[i++].GetUInt64();
+
+        _creatureOutfitStore[co->id] = std::move(co);
+
+        ++count;
+    } while (result->NextRow());
+
+    TC_LOG_INFO("server.loading", ">> Loaded {} creature outfits in {} ms", count, GetMSTimeDiffToNow(oldMSTime));
+}
+
+std::shared_ptr<CreatureOutfit> const& ObjectMgr::GetOutfit(uint32 modelid) const
+{
+    static std::shared_ptr<CreatureOutfit> empty;
+    if (CreatureOutfit::IsFake(modelid))
+    {
+        auto const& outfits = GetCreatureOutfitMap();
+        auto it = outfits.find(modelid);
+        if (it != outfits.end())
+            return it->second;
+    }
+    return empty;
+}
+
+uint32 ObjectMgr::GetRealDisplayId(uint32 modelid) const
+{
+    if (std::shared_ptr<CreatureOutfit> outfit = GetOutfit(modelid))
+        return outfit->displayId;
+    return modelid;
 }
 
 void ObjectMgr::LoadGameTele()
@@ -9508,11 +9806,12 @@ uint32 ObjectMgr::LoadReferenceVendor(int32 vendor, int32 item, std::set<uint32>
             vItem.maxcount          = fields[1].GetUInt32();
             vItem.incrtime          = fields[2].GetUInt32();
             vItem.ExtendedCost      = fields[3].GetUInt32();
-            vItem.Type              = fields[4].GetUInt8();
-            vItem.PlayerConditionId = fields[6].GetUInt32();
-            vItem.IgnoreFiltering   = fields[7].GetBool();
+            vItem.OverrideGoldCost  = fields[4].GetInt64();
+            vItem.Type              = fields[5].GetUInt8();
+            vItem.PlayerConditionId = fields[7].GetUInt32();
+            vItem.IgnoreFiltering   = fields[8].GetBool();
 
-            for (std::string_view token : Trinity::Tokenize(fields[5].GetStringView(), ' ', false))
+            for (std::string_view token : Trinity::Tokenize(fields[6].GetStringView(), ' ', false))
                 if (Optional<int32> bonusListID = Trinity::StringTo<int32>(token))
                     vItem.BonusListIDs.push_back(*bonusListID);
 
@@ -9539,7 +9838,9 @@ void ObjectMgr::LoadVendors()
 
     std::set<uint32> skip_vendors;
 
-    QueryResult result = WorldDatabase.Query("SELECT entry, item, maxcount, incrtime, ExtendedCost, type, BonusListIDs, PlayerConditionID, IgnoreFiltering FROM npc_vendor ORDER BY entry, slot ASC");
+    QueryResult result = WorldDatabase.Query("SELECT npc_vendor.entry, npc_vendor.item, npc_vendor.maxcount, npc_vendor.incrtime, npc_vendor.ExtendedCost, COALESCE(npc_vendor_extra_data.OverrideGoldCost, -1), npc_vendor.type, npc_vendor.BonusListIDs, npc_vendor.PlayerConditionID, npc_vendor.IgnoreFiltering FROM npc_vendor "
+        "LEFT JOIN npc_vendor_extra_data ON npc_vendor_extra_data.entry = npc_vendor.entry AND npc_vendor_extra_data.item = npc_vendor.item AND npc_vendor_extra_data.ExtendedCost = npc_vendor.ExtendedCost AND npc_vendor_extra_data.type = npc_vendor.type "
+        "ORDER BY npc_vendor.entry, npc_vendor.slot ASC");
     if (!result)
     {
         TC_LOG_ERROR("server.loading", ">>  Loaded 0 Vendors. DB table `npc_vendor` is empty!");
@@ -9565,11 +9866,12 @@ void ObjectMgr::LoadVendors()
             vItem.maxcount          = fields[2].GetUInt32();
             vItem.incrtime          = fields[3].GetUInt32();
             vItem.ExtendedCost      = fields[4].GetUInt32();
-            vItem.Type              = fields[5].GetUInt8();
-            vItem.PlayerConditionId = fields[7].GetUInt32();
-            vItem.IgnoreFiltering   = fields[8].GetBool();
+            vItem.OverrideGoldCost  = fields[5].GetInt32();
+            vItem.Type              = fields[6].GetUInt8();
+            vItem.PlayerConditionId = fields[8].GetUInt32();
+            vItem.IgnoreFiltering   = fields[9].GetBool();
 
-            for (std::string_view token : Trinity::Tokenize(fields[6].GetStringView(), ' ', false))
+            for (std::string_view token : Trinity::Tokenize(fields[7].GetStringView(), ' ', false))
                 if (Optional<int32> bonusListID = Trinity::StringTo<int32>(token))
                     vItem.BonusListIDs.push_back(*bonusListID);
 
@@ -9898,6 +10200,14 @@ bool ObjectMgr::RemoveVendorItem(uint32 entry, uint32 item, uint8 type, bool per
     if (persist)
     {
         WorldDatabasePreparedStatement* stmt = WorldDatabase.GetPreparedStatement(WORLD_DEL_NPC_VENDOR);
+
+        stmt->setUInt32(0, entry);
+        stmt->setUInt32(1, item);
+        stmt->setUInt8(2, type);
+
+        WorldDatabase.Execute(stmt);
+
+        stmt = WorldDatabase.GetPreparedStatement(WORLD_DEL_NPC_VENDOR_EXTRA_DATA);
 
         stmt->setUInt32(0, entry);
         stmt->setUInt32(1, item);
@@ -10643,50 +10953,6 @@ VehicleAccessoryList const* ObjectMgr::GetVehicleAccessoryList(Vehicle* veh) con
     if (itr != _vehicleTemplateAccessoryStore.end())
         return &itr->second;
     return nullptr;
-}
-
-uint32 ObjectMgr::GetMountVehicleCreature(uint32 mountId) const
-{
-    auto itr = _mountVehicleByMountId.find(mountId);
-    if (itr == _mountVehicleByMountId.end())
-        return 0;
-
-    return itr->second;
-}
-
-void ObjectMgr::LoadMountVehicles()
-{
-    uint32 oldMSTime = getMSTime();
-
-    _mountVehicleByMountId.clear();
-
-    QueryResult result = WorldDatabase.Query("SELECT MountId, VehicleCreatureId FROM mount_vehicle");
-    if (!result)
-    {
-        TC_LOG_INFO("server.loading", ">> Loaded 0 mount vehicles. DB table `mount_vehicle` is empty.");
-        return;
-    }
-
-    uint32 count = 0;
-    do
-    {
-        Field* fields = result->Fetch();
-        uint32 mountId = fields[0].GetUInt32();
-        uint32 creatureId = fields[1].GetUInt32();
-
-        CreatureTemplate const* creatureInfo = GetCreatureTemplate(creatureId);
-        if (!creatureInfo || !creatureInfo->VehicleId)
-        {
-            TC_LOG_ERROR("sql.sql", "Table `mount_vehicle` mount {} points at creature {} which has no VehicleId. Skipped.", mountId, creatureId);
-            continue;
-        }
-
-        _mountVehicleByMountId[mountId] = creatureId;
-        ++count;
-    }
-    while (result->NextRow());
-
-    TC_LOG_INFO("server.loading", ">> Loaded {} mount vehicles in {} ms", count, GetMSTimeDiffToNow(oldMSTime));
 }
 
 PlayerInfo const* ObjectMgr::GetPlayerInfo(uint32 race, uint32 class_) const
@@ -12212,7 +12478,18 @@ std::string ObjectMgr::GetPhaseName(uint32 phaseId) const
     return iter != _phaseNameStore.end() ? iter->second : "Unknown Name";
 }
 
-GameObjectTemplateContainer& ObjectMgr::GetGameObjectTemplateStoreForHotfix()
+ItemScrappingLoot const* ObjectMgr::GetItemScrappingLoot(Item* item) const
 {
-    return _gameObjectTemplateStore;
+    if (!item)
+        return nullptr;
+
+    uint32 lootId = item->GetTemplate()->ScrappingLootId;
+    if (!lootId)
+        return nullptr;
+
+    for (auto const& entry : _itemScrappingLootStore)
+        if (entry.Id == lootId)
+            return &entry;
+
+    return nullptr;
 }

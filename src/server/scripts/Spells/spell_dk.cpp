@@ -21,13 +21,16 @@
  * Scriptnames of files in this file should be prefixed with "spell_dk_".
  */
 
-#include "ScriptMgr.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
+#include "PetAI.h"
+#include "DynamicObject.h"
+#include "ScriptMgr.h"
 #include "Containers.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "Spell.h"
+#include "SpellMgr.h"
 #include "SpellAuraEffects.h"
 #include "SpellHistory.h"
 #include "SpellMgr.h"
@@ -116,9 +119,15 @@ enum DeathKnightSpells
     SPELL_DK_VESTIGIAL_SHELL_TALENT             = 454851,
     SPELL_DK_VESTIGIAL_SHELL                    = 454863,
     SPELL_DH_VORACIOUS_LEECH                    = 274009,
-    SPELL_DH_VORACIOUS_TALENT                   = 273953
+    SPELL_DH_VORACIOUS_TALENT                   = 273953,
+    SPELL_DK_GLYPH_OF_ABSORB_MAGIC              = 159415,
+    SPELL_DK_NECROSIS                           = 207346,
+    SPELL_DK_ALL_WILL_SERVE                     = 194916,
+    SPELL_DK_ALL_WILL_SERVE_SUMMON              = 196910,
+    SPELL_DK_ARMY_OF_THE_DAMNED                 = 276837,
+    SPELL_DK_ARMY_OF_THE_DEAD                   = 42650,
+    SPELL_DK_APOCALYPSE                         = 275699,
 };
-
 enum Misc
 {
     NPC_DK_DANCING_RUNE_WEAPON                  = 27893
@@ -516,7 +525,7 @@ class spell_dk_dancing_rune_weapon : public AuraScript
             return;
 
         int32 amount = static_cast<int32>(damageInfo->GetDamage()) / 2;
-        SpellNonMeleeDamage log(drw, drw->GetVictim(), spellInfo, { spellInfo->GetSpellXSpellVisualId(drw), 0 }, spellInfo->GetSchoolMask());
+        SpellNonMeleeDamage log(drw, drw->GetVictim(), spellInfo, { static_cast<uint32>(spellInfo->GetSpellXSpellVisualId(drw)), 0 }, spellInfo->GetSchoolMask());
         log.damage = amount;
         Unit::DealDamage(drw, drw->GetVictim(), amount, nullptr, SPELL_DIRECT_DAMAGE, spellInfo->GetSchoolMask(), spellInfo, true);
         drw->SendSpellNonMeleeDamageLog(&log);
@@ -623,6 +632,15 @@ class spell_dk_death_coil : public SpellScript
         caster->CastSpell(GetHitUnit(), SPELL_DK_DEATH_COIL_DAMAGE, true);
         if (AuraEffect const* unholyAura = caster->GetAuraEffect(SPELL_DK_UNHOLY, EFFECT_6)) // can be any effect, just here to send SPELL_FAILED_DONT_REPORT on failure
             caster->CastSpell(caster, SPELL_DK_UNHOLY_VIGOR, unholyAura);
+
+        if (GetCaster()->HasAura(SPELL_DK_ARMY_OF_THE_DAMNED))
+        {
+            if (GetCaster()->GetSpellHistory()->HasCooldown(SPELL_DK_ARMY_OF_THE_DEAD))
+                GetCaster()->GetSpellHistory()->ModifyCooldown(SPELL_DK_ARMY_OF_THE_DEAD, -5000ms);
+
+            if (GetCaster()->GetSpellHistory()->HasCooldown(SPELL_DK_APOCALYPSE))
+                GetCaster()->GetSpellHistory()->ModifyCooldown(SPELL_DK_APOCALYPSE, -1000ms);
+        }
     }
 
     void Register() override
@@ -648,8 +666,45 @@ class spell_dk_death_gate : public SpellScript
     void HandleScript(SpellEffIndex effIndex)
     {
         PreventHitDefaultEffect(effIndex);
-        if (Unit* target = GetHitUnit())
-            target->CastSpell(target, GetEffectValueAsInt(), false);
+        Unit* target = GetHitUnit();
+        if (!target)
+            return;
+
+        if (Player* player = target->ToPlayer())
+        {
+            if (player->IsManualRecallPositionValid())
+            {
+                player->ManualRecall();
+                player->ClearManualRecallPosition();
+                return;
+            }
+            else
+            {
+                player->SaveManualRecallPosition();
+            }
+
+            int QUEST_SCARLET_ARMIES_APPROACH = 12757; // only time death gate teles to classic ebon hold.
+            int QUEST_LIGHT_OF_DAWN = 12801; // lights hope chappel fight. after this death gate teles to final phase of classic ebon hold.
+            int QUEST_THE_BATTLE_FOR_EBON_HOLD = 13166;
+            /* If player is over level 45 tele to legion ebon hold */
+            if (player->GetLevel() >= 45 || (player->GetQuestStatus(QUEST_THE_BATTLE_FOR_EBON_HOLD) == QUEST_STATUS_REWARDED))
+            {
+                player->TeleportTo(1220, -1503.367f, 1052.059f, 260.396f, 3.75f); // legion ebon hold
+            }
+
+            /* If on quest 12757 "Scarlet enemies approach" */
+            else if ((player->GetQuestStatus(QUEST_LIGHT_OF_DAWN) == QUEST_STATUS_NONE) && (player->GetQuestStatus(QUEST_SCARLET_ARMIES_APPROACH) == QUEST_STATUS_NONE) && (!player->IsAlliedRace())
+                || (player->HasQuest(QUEST_SCARLET_ARMIES_APPROACH) || (player->IsAlliedRace())))
+            {
+                player->TeleportTo(609, 2368.0444f, -5656.1748f, 382.2804f, 3.74f); // classic ebon hold
+            }
+
+            /* If quest 12801 "Light of Dawn" is completed*/
+            else if ((player->GetQuestStatus(QUEST_LIGHT_OF_DAWN) == QUEST_STATUS_REWARDED) && (player->GetQuestStatus(QUEST_SCARLET_ARMIES_APPROACH) == QUEST_STATUS_REWARDED))
+            {
+                player->TeleportTo(0, 2368.0444f, -5656.1748f, 382.2804f, 3.735f); // final phase of classic ebon hold
+            }
+        }
     }
 
     void Register() override
@@ -1307,6 +1362,10 @@ class spell_dk_raise_dead : public SpellScript
     {
         uint32 spellId = SPELL_DK_RAISE_DEAD_SUMMON;
         GetCaster()->CastSpell(nullptr, spellId, true);
+
+        // The skeleton does not disappear after you release the pet
+        if (GetCaster()->HasAura(SPELL_DK_ALL_WILL_SERVE))
+            GetCaster()->CastSpell(GetCaster(), SPELL_DK_ALL_WILL_SERVE_SUMMON, true);
     }
 
     void Register() override
@@ -1712,4 +1771,5 @@ void AddSC_deathknight_spell_scripts()
     RegisterSpellScript(spell_dk_will_of_the_necropolis);
 
     RegisterAreaTriggerAI(at_dk_death_and_decay);
+
 }

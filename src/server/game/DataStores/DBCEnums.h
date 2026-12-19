@@ -55,7 +55,7 @@ enum LevelLimit
 enum BattlegroundBracketId                                  // bracketId for level ranges
 {
     BG_BRACKET_ID_FIRST          = 0,
-    BG_BRACKET_ID_LAST           = 12,
+    BG_BRACKET_ID_LAST           = 9,
 
     // must be max value in PvPDificulty slot + 1
     MAX_BATTLEGROUND_BRACKETS
@@ -552,11 +552,11 @@ enum class CriteriaType : int16
 {
     KillCreature                                   = 0,   // Kill NPC "{Creature}"
     WinBattleground                                = 1,   // Win battleground "{Map}"
-    CompleteResearchProject                        = 2,   /*NYI*/ // Complete research project "{ResearchProject}"
-    CompleteAnyResearchProject                     = 3,   /*NYI*/ // Complete any research project
-    FindResearchObject                             = 4,   /*NYI*/ // Find research object "{GameObjects}"
+    CompleteResearchProject                        = 2,   // Complete research project "{ResearchProject}"
+    CompleteAnyResearchProject                     = 3,   // Complete any research project
+    FindResearchObject                             = 4,   // Find research object "{GameObjects}"
     ReachLevel                                     = 5,   // Reach level
-    ExhaustAnyResearchSite                         = 6,   /*NYI*/ // Exhaust any research site
+    ExhaustAnyResearchSite                         = 6,   // Exhaust any research site
     SkillRaised                                    = 7,   // Skill "{SkillLine}" raised
     EarnAchievement                                = 8,   // Earn achievement "{Achievement}"
     CompleteQuestsCount                            = 9,   // Count of complete quests (quest count)
@@ -804,9 +804,9 @@ enum class CriteriaType : int16
     ReachRenownLevel                               = 261,
     LearnTaxiNode                                  = 262,
 
-    PlaceDecor                                     = 270, /*NYI*/ // Place any decor
-    RemoveDecor                                    = 271, /*NYI*/ // Remove any decor
-    CollectUniqueDecor                             = 272, /*NYI*/ // Collect Unique Decor
+    PlaceDecor                                     = 270, // Place any decor
+    RemoveDecor                                    = 271, // Remove any decor
+    CollectUniqueDecor                             = 272, // Collect Unique Decor
 
     Count                                          = 284
 };
@@ -860,6 +860,7 @@ enum CurrencyConsts
 {
     CURRENCY_TYPE_ANCIENT_MANA    = 1155,
     CURRENCY_TYPE_AZERITE         = 1553,
+    CURRENCY_TRADERS_TENDER       = 2032,
 
     CURRENCY_MAX_CAP_ANCIENT_MANA = 2000
 };
@@ -1351,7 +1352,7 @@ enum ItemBonusType
     ITEM_BONUS_RELIC_TYPE                       = 17,
     ITEM_BONUS_OVERRIDE_REQUIRED_LEVEL          = 18,
     ITEM_BONUS_AZERITE_TIER_UNLOCK_SET          = 19,
-    ITEM_BONUS_SCRAPPING_LOOT_ID                = 20, /*NYI*/
+    ITEM_BONUS_SCRAPPING_LOOT_ID                = 20,
     ITEM_BONUS_OVERRIDE_CAN_DISENCHANT          = 21,
     ITEM_BONUS_OVERRIDE_CAN_SCRAP               = 22,
     ITEM_BONUS_ITEM_EFFECT_ID                   = 23,
@@ -2184,7 +2185,7 @@ enum class ModifierTreeType : int32
 
     PlayerMoneyIsRelOp                                                  = 417, // Player money is {RelOp} {#Amount}
 
-    PlayerHousesCountEqualOrGreaterThan                                 = 419, /*NYI*/ // Player has at least {#Amount} houses
+    PlayerHousesCountEqualOrGreaterThan                                 = 419, // Player has at least {#Amount} houses
 };
 
 enum class ModifierTreeOperator : int8
@@ -3422,6 +3423,14 @@ enum class SummonPropertiesEffectValueType: uint8
     CreatureLevel       = 5, // NYI
     MaxSummonsTotemSlot = 6, // NYI
     NumUnitsFailIfLess1 = 7  // Implemented in Spell::EffectSummonType
+};
+
+enum ModifiedCraftingReagentType : uint32
+{
+    MCR_REAGENT_TYPE_OPTIONAL = 0,
+    MCR_REAGENT_TYPE_REQUIRED = 1,
+    MCR_REAGENT_TYPE_FINISHING = 2,
+    MCR_REAGENT_TYPE_SOCKET = 3,
 };
 
 #endif

@@ -20,7 +20,6 @@
 
 #include "ObjectGuid.h"
 #include "Optional.h"
-#include "Opcodes.h"
 #include "Packet.h"
 #include "Position.h"
 #include <array>
@@ -2156,14 +2155,6 @@ namespace WorldPackets::Neighborhood
     {
     public:
         GetAvailableInitiativeRequest(WorldPacket&& packet) : ClientPacket(CMSG_GET_AVAILABLE_INITIATIVE_REQUEST, std::move(packet)) { }
-        void Read() override;
-        ObjectGuid NeighborhoodGuid;
-    };
-
-    class GetPlayerInitiativeInfoRequest final : public ClientPacket
-    {
-    public:
-        GetPlayerInitiativeInfoRequest(WorldPacket&& packet) : ClientPacket(CMSG_GET_PLAYER_INITIATIVE_INFO_REQUEST, std::move(packet)) { }
         void Read() override;
         ObjectGuid NeighborhoodGuid;
     };

@@ -31,6 +31,7 @@
 #include "MapReference.h"
 #include "MirrorTimer.h"
 #include "PetDefines.h"
+#include "ItemPackets.h"
 #include "PlayerTaxi.h"
 #include "QuestDef.h"
 #include "SceneMgr.h"
@@ -40,6 +41,7 @@ struct AccessRequirement;
 struct AchievementEntry;
 struct AreaTableEntry;
 struct AreaTriggerEntry;
+struct ArchaeologySolvePlan;
 struct ArtifactPowerRankEntry;
 struct AzeriteEssencePowerEntry;
 struct AzeriteItemMilestonePowerEntry;
@@ -49,6 +51,7 @@ struct BattlegroundTemplate;
 struct BonusData;
 struct CharTitlesEntry;
 struct ChatChannelsEntry;
+struct ChrCustomizationOptionEntry;
 struct ChrSpecializationEntry;
 struct CreatureTemplate;
 struct CurrencyTypesEntry;
@@ -82,6 +85,7 @@ class DynamicObject;
 class Garrison;
 class Group;
 class Guild;
+class Housing;
 class Item;
 class LootRoll;
 class LootStore;
@@ -112,6 +116,7 @@ enum class PlayerCreateMode : int8;
 enum RestTypes : uint8;
 enum class SpawnTrackingState : uint8;
 enum TransferAbortReason : uint32;
+enum OpcodeServer : uint32;
 
 namespace BattlePets
 {
@@ -126,6 +131,11 @@ namespace WorldPackets
         struct CustomTabardInfo;
     }
 
+    namespace Misc
+    {
+        struct CTROptionsBlock;
+    }
+
     namespace Movement
     {
         enum class UpdateCollisionHeightReason : uint8;
@@ -135,6 +145,11 @@ namespace WorldPackets
     {
         struct TraitConfig;
         struct TraitEntry;
+    }
+
+    namespace PerksProgram
+    {
+        struct PerksVendorItem;
     }
 
     namespace Transmogrification
@@ -405,6 +420,12 @@ enum ReputationSource
 #define ACTION_BUTTON_TYPE(X)   ((uint64(X) & 0xFF00000000000000) >> 56)
 #define MAX_ACTION_BUTTON_ACTION_VALUE UI64LIT(0xFFFFFFFFFFFFFF)
 
+enum DragonRidingSpells
+{
+    SPELL_DYNAMIC_FLIGHT = 406095,
+    SPELL_DRAGONRIDER_ENERGY = 372771
+};
+
 struct ActionButton
 {
     ActionButton() : packedData(0), uState(ACTIONBUTTON_NEW) { }
@@ -506,6 +527,12 @@ enum DrunkenState
 };
 
 #define MAX_DRUNKEN   4
+
+enum BarberState
+{
+    NOT_IN_BARBER_STATE = 0,
+    JUST_PASSED_BARBER_CHECKS = 1,
+};
 
 enum PlayerFlags
 {
@@ -838,7 +865,7 @@ enum class ItemSearchLocation
     Inventory       = 0x02,
     Bank            = 0x04,
     ReagentBank     = 0x08,
-    AccountBank     = 0x10, // NYI
+    AccountBank     = 0x10,
 
     Default         = Equipment | Inventory,
     Everywhere      = Equipment | Inventory | Bank | ReagentBank
@@ -871,8 +898,9 @@ DEFINE_ENUM_FLAG(BagSlotFlags);
 
 enum NewWorldReason
 {
-    NEW_WORLD_NORMAL    = 16,   // Normal map change
-    NEW_WORLD_SEAMLESS  = 21,   // Teleport to another map without a loading screen, used for outdoor scenarios
+    NEW_WORLD_REDIRECT   = 6,    // In-world ConnectTo transfer (every retail housing hop carries this reason)
+    NEW_WORLD_NORMAL     = 16,   // Normal map change
+    NEW_WORLD_SEAMLESS   = 21,   // Teleport to another map without a loading screen, used for outdoor scenarios
 };
 
 enum InstanceResetWarningType
@@ -995,6 +1023,9 @@ enum PlayerLoginQueryIndex
     PLAYER_LOGIN_QUERY_LOAD_PVP_TALENTS,
     PLAYER_LOGIN_QUERY_LOAD_ACCOUNT_DATA,
     PLAYER_LOGIN_QUERY_LOAD_SKILLS,
+    PLAYER_LOGIN_QUERY_LOAD_RESEARCH_SITES,
+    PLAYER_LOGIN_QUERY_LOAD_RESEARCH_PROJECTS,
+    PLAYER_LOGIN_QUERY_LOAD_RESEARCH_HISTORY,
     PLAYER_LOGIN_QUERY_LOAD_WEEKLY_QUEST_STATUS,
     PLAYER_LOGIN_QUERY_LOAD_RANDOM_BG,
     PLAYER_LOGIN_QUERY_LOAD_BANNED,
@@ -1015,6 +1046,15 @@ enum PlayerLoginQueryIndex
     PLAYER_LOGIN_QUERY_LOAD_DATA_ELEMENTS,
     PLAYER_LOGIN_QUERY_LOAD_DATA_FLAGS,
     PLAYER_LOGIN_QUERY_LOAD_BANK_TAB_SETTINGS,
+    PLAYER_LOGIN_QUERY_LOAD_PERKS_CURRENCY,
+    PLAYER_LOGIN_QUERY_LOAD_PERKS_PURCHASES,
+    PLAYER_LOGIN_QUERY_LOAD_PERKS_FROZEN,
+    PLAYER_LOGIN_QUERY_LOAD_PERKS_MILESTONES,
+    PLAYER_LOGIN_QUERY_LOAD_HOUSING,
+    PLAYER_LOGIN_QUERY_LOAD_HOUSING_DECOR,
+    PLAYER_LOGIN_QUERY_LOAD_HOUSING_ROOMS,
+    PLAYER_LOGIN_QUERY_LOAD_HOUSING_FIXTURES,
+    PLAYER_LOGIN_QUERY_LOAD_HOUSING_CATALOG,
     MAX_PLAYER_LOGIN_QUERY
 };
 
@@ -1118,7 +1158,6 @@ enum class AvgItemLevelCategory : uint32
 };
 
 class Player;
-class Housing;
 
 /// Holder for Battleground data
 struct BGData
@@ -1331,6 +1370,10 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SetCommandStatusOn(uint32 command) { _activeCheats |= command; }
         void SetCommandStatusOff(uint32 command) { _activeCheats &= ~command; }
 
+        bool GetOverrideScreenFlash() const { return overrideScreenFlash; }
+        void SetOverrideScreenFlash(bool value) { overrideScreenFlash = value; }
+        bool IsOverrideScreenFlash() const { return overrideScreenFlash; }
+
         // Played Time Stuff
         time_t m_logintime;
         time_t m_Last_tick;
@@ -1352,10 +1395,15 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SetStableMaster(ObjectGuid stableMaster);
 
         Pet* GetPet() const;
-        Pet* SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float y, float z, float ang, uint32 despwtime, bool* isNew = nullptr);
-        void RemovePet(Pet* pet, PetSaveMode mode, bool returnreagent = false);
+        Pet* SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float y, float z, float ang, uint32 despwtime, bool* isNew = nullptr, bool stampeded = false, bool animalCompanion = false, std::function<void(Pet*, bool)> callback = [](Pet*, bool) {});
+        void RemovePet(Pet* pet, PetSaveMode mode, bool returnreagent = false, bool stampeded = false);
         void DeletePetFromDB(uint32 petNumber);
         void SendTameFailure(PetTameResult result);
+
+        //Animal Companion
+        void SetAnimalCompanion(ObjectGuid guid) { petAnimalCompanionGuid = guid; }
+        ObjectGuid GetAnimalCompanion() { return petAnimalCompanionGuid; }
+        ObjectGuid petAnimalCompanionGuid;
 
         // pet auras
         std::unordered_set<PetAura const*> m_petAuras;
@@ -1450,12 +1498,23 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
                                     return false;
             }
 
+            if (flag.HasFlag(ItemSearchLocation::AccountBank))
+            {
+                for (uint8 i = ACCOUNT_BANK_SLOT_BAG_START; i < ACCOUNT_BANK_SLOT_BAG_END; ++i)
+                    if (Bag* pBag = GetBagByPos(i))
+                        for (uint32 j = 0; j < GetBagSize(pBag); ++j)
+                            if (Item* pItem = GetItemInBag(pBag, j))
+                                if (callback(pItem) == ItemSearchCallbackResult::Stop)
+                                    return false;
+            }
+
             return true;
         }
 
     public:
         void UpdateAverageItemLevelTotal();
         void UpdateAverageItemLevelEquipped();
+        void SendPreloadWorld(int mapID, float x, float y, float z);
 
         uint8 FindEquipSlot(Item const* item, uint8 slot, bool swap) const;
         uint32 GetFreeInventorySlotCount(EnumFlag<ItemSearchLocation> location = ItemSearchLocation::Inventory) const;
@@ -1466,9 +1525,14 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         std::vector<Item*> GetItemListByEntry(uint32 entry, bool inBankAlso = false) const;
         Item* GetItemByPos(uint16 pos) const;
         Item* GetItemByPos(uint8 bag, uint8 slot) const;
+		Item* GetEquippedItem(EquipmentSlots slot) const; //Custom
         Item* GetUseableItemByPos(uint8 bag, uint8 slot) const;
         Bag*  GetBagByPos(uint8 slot) const;
         std::vector<Item*> GetCraftingReagentItemsToDeposit();
+        BagSlotFlags GetItemAutoDepositCategory(Item const* item) const;
+        int8 PickAutoDepositTab(::BankType bank, Item const* item) const;
+        std::vector<Item*> GetItemsForBankAutoDeposit(::BankType bank, bool includeReagents) const;
+        uint32 GetFreeInventorySpace() const;
         Item* GetWeaponForAttack(WeaponAttackType attackType, bool useable = false) const;
         Item* GetShield(bool useable = false) const;
         Item* GetChildItemByGuid(ObjectGuid guid) const;
@@ -1483,7 +1547,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         static bool IsBankPos(uint8 bag, uint8 slot);
         static bool IsChildEquipmentPos(uint16 pos) { return IsChildEquipmentPos(pos >> 8, pos & 255); }
         static bool IsChildEquipmentPos(uint8 bag, uint8 slot);
-        static bool IsAccountBankPos(uint16 pos) { return IsBankPos(pos >> 8, pos & 255); }
+        static bool IsAccountBankPos(uint16 pos) { return IsAccountBankPos(pos >> 8, pos & 255); }
         static bool IsAccountBankPos(uint8 bag, uint8 slot);
         bool IsValidPos(uint16 pos, bool explicit_pos) const { return IsValidPos(pos >> 8, pos & 255, explicit_pos); }
         bool IsValidPos(uint8 bag, uint8 slot, bool explicit_pos) const;
@@ -1496,6 +1560,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SetCharacterBankTabCount(uint8 count) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::NumCharacterBankTabs), count); }
         uint8 GetAccountBankTabCount() const { return m_activePlayerData->NumAccountBankTabs; }
         void SetAccountBankTabCount(uint8 count) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::NumAccountBankTabs), count); }
+        uint64 GetAccountBankCoinage() const { return m_activePlayerData->AccountBankCoinage; }
+        void SetAccountBankCoinage(uint64 coinage) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::AccountBankCoinage), coinage); }
+        void ModifyAccountBankCoinage(int64 delta);
         void SetCharacterBankTabSettings(uint32 tabId, std::string const& name, std::string const& icon, std::string const& description, BagSlotFlags depositFlags)
         {
             auto setter = m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::CharacterBankTabSettings, tabId);
@@ -1523,6 +1590,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SetBagSlotFlag(uint32 bagIndex, EnumFlag<BagSlotFlags> flags) { SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::BagSlotFlags, bagIndex), flags.AsUnderlyingType()); }
         void RemoveBagSlotFlag(uint32 bagIndex, EnumFlag<BagSlotFlags> flags) { RemoveUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::BagSlotFlags, bagIndex), flags.AsUnderlyingType()); }
         void ReplaceAllBagSlotFlags(uint32 bagIndex, EnumFlag<BagSlotFlags> flags) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::BagSlotFlags, bagIndex), flags.AsUnderlyingType()); }
+
+        bool HasBagAnyPriorityFlag(uint8 bagSlot);
         bool HasItemCount(uint32 item, uint32 count = 1, bool inBankAlso = false) const;
         bool HasItemFitToSpellRequirements(SpellInfo const* spellInfo, Item const* ignoreItem = nullptr) const;
         bool CanNoReagentCast(SpellInfo const* spellInfo) const;
@@ -1539,6 +1608,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         InventoryResult CanStoreNewItem(uint8 bag, uint8 slot, ItemPosCountVec& dest, uint32 item, uint32 count, uint32* no_space_count = nullptr) const;
         InventoryResult CanStoreItem(uint8 bag, uint8 slot, ItemPosCountVec& dest, Item* pItem, bool swap = false) const;
         InventoryResult CanStoreItems(Item** items, int count, uint32* offendingItemId) const;
+        void StoreItemInBag(Item* item);
+        void StoreItemInReagentBank(Item* item);
         InventoryResult CanEquipNewItem(uint8 slot, uint16& dest, uint32 item, bool swap) const;
         InventoryResult CanEquipItem(uint8 slot, uint16& dest, Item* pItem, bool swap, bool not_loading = true) const;
 
@@ -1550,6 +1621,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         InventoryResult CanUnequipItems(uint32 item, uint32 count) const;
         InventoryResult CanUnequipItem(uint16 src, bool swap) const;
         InventoryResult CanBankItem(uint8 bag, uint8 slot, ItemPosCountVec& dest, Item* pItem, bool swap, bool not_loading = true, bool reagentBankOnly = false) const;
+        InventoryResult CanAccountBankItem(uint8 bag, uint8 slot, ItemPosCountVec& dest, Item* pItem, bool swap) const;
         InventoryResult CanUseItems() const;
         InventoryResult CanUseItem(Item* pItem, bool not_loading = true) const;
         bool HasItemTotemCategory(uint32 TotemCategory) const;
@@ -1564,8 +1636,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void EquipChildItem(uint8 parentBag, uint8 parentSlot, Item* parentItem);
         void AutoUnequipChildItem(Item* parentItem);
         bool StoreNewItemInBestSlots(uint32 itemId, uint32 amount, ItemContext context);
-        void AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore const& store, ItemContext context = ItemContext::NONE, bool broadcast = false, bool pushed = false, bool createdByPlayer = false);
-        void AutoStoreLoot(uint32 loot_id, LootStore const& store, ItemContext context = ItemContext::NONE, bool broadcast = false, bool pushed = false, bool createdByPlayer = false) { AutoStoreLoot(NULL_BAG, NULL_SLOT, loot_id, store, context, broadcast, pushed, createdByPlayer); }
+        void AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore const& store, ItemContext context = ItemContext::NONE, bool broadcast = false, bool pushed = false, bool createdByPlayer = false, DisplayToastMethod toastMethod = DisplayToastMethod::Default);
+        void AutoStoreLoot(uint32 loot_id, LootStore const& store, ItemContext context = ItemContext::NONE, bool broadcast = false, bool pushed = false, bool createdByPlayer = false, DisplayToastMethod toastMethod = DisplayToastMethod::Default) { AutoStoreLoot(NULL_BAG, NULL_SLOT, loot_id, store, context, broadcast, pushed, createdByPlayer, toastMethod); }
         void StoreLootItem(ObjectGuid lootWorldObjectGuid, uint8 lootSlot, Loot* loot, AELootResult* aeResult = nullptr);
 
         InventoryResult CanTakeMoreSimilarItems(uint32 entry, uint32 count, Item* pItem, uint32* no_space_count = nullptr, uint32* offendingItemId = nullptr) const;
@@ -1634,7 +1706,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         bool IsUseEquipedWeapon(bool mainhand) const;
         bool IsTwoHandUsed() const;
         bool IsUsingTwoHandedWeaponInOneHand() const;
-        void SendNewItem(Item* item, uint32 quantity, bool pushed, bool created, bool broadcast = false, uint32 dungeonEncounterId = 0);
+        void SendNewItem(Item* item, uint32 quantity, bool pushed, bool created, bool broadcast = false, uint32 dungeonEncounterId = 0, WorldPackets::Item::ItemPushResult::DisplayType chatNotifyType = WorldPackets::Item::ItemPushResult::DISPLAY_TYPE_NORMAL);
         bool BuyItemFromVendorSlot(ObjectGuid vendorguid, uint32 vendorslot, uint32 item, uint32 count, uint8 bag, uint8 slot);
         Optional<SellResult> CanSellItemToVendor(Item const* item, uint32 amount) const;
         Optional<SellResult> SellItemToVendor(Item* item, uint32 amount);
@@ -1671,6 +1743,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void LoadCorpse(PreparedQueryResult result);
 
         bool AddItem(uint32 itemId, uint32 count);
+		bool AddItemBonus(uint32 itemId, uint32 count, uint32 bonusId); //Custom
 
         /*********************************************************/
         /***                    GOSSIP SYSTEM                  ***/
@@ -1750,8 +1823,6 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SendQuestUpdate(uint32 questId, bool updateInteractions = true, bool updateGameObjectQuestGiverStatus = false);
         QuestGiverStatus GetQuestDialogStatus(Object const* questGiver) const;
         void SkipQuests(std::span<uint32 const> questIds); // removes quest from log, flags rewarded, but does not give any rewards to player
-        void AddPersonalSummon(ObjectGuid guid);
-        void DespawnAllPersonalSummons();
         void DespawnPersonalSummonsForQuest(uint32 questId);
 
         void SetDailyQuestStatus(uint32 quest_id);
@@ -1878,6 +1949,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SaveToDB(LoginDatabaseTransaction loginTransaction, CharacterDatabaseTransaction trans, bool create = false);
         void SaveInventoryAndGoldToDB(CharacterDatabaseTransaction trans);                    // fast save function for item/money cheating preventing
 
+        static void RemoveRaceGenderModelCustomizations(CharacterDatabaseTransaction trans, ObjectGuid::LowType guid, uint8 race, uint8 gender);
+        static void RemoveShapehiftRaceCustomizations(CharacterDatabaseTransaction trans, ObjectGuid::LowType guid, uint8 oldRace, uint8 newRace);
         static void SaveCustomizations(CharacterDatabaseTransaction trans, ObjectGuid::LowType guid,
             Trinity::IteratorPair<UF::ChrCustomizationChoice const*> customizations);
         static void SavePositionInDB(WorldLocation const& loc, uint16 zoneId, ObjectGuid guid, CharacterDatabaseTransaction trans);
@@ -1902,6 +1975,26 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         bool HasEnoughMoney(uint64 amount) const { return (GetMoney() >= amount); }
         bool HasEnoughMoney(int64 amount) const{ return (amount < 0) || HasEnoughMoney(uint64(amount)); }
         void SetMoney(uint64 value);
+
+        struct PerksPurchaseEntry
+        {
+            int32 VendorItemID = 0;
+            uint32 PurchaseTime = 0;
+            uint8 Refundable = 1;
+        };
+
+        int32 GetPerksCurrency() const { return static_cast<int32>(GetCurrencyQuantity(CURRENCY_TRADERS_TENDER)); }
+        int32 GetPerksTotalEarned() const { return _perksTotalEarned; }
+        int32 GetPerksPurchasedCount() const { return _perksPurchasedCount; }
+        int32 GetPerksFrozenVendorItemID() const { return _perksFrozenVendorItemID; }
+        std::vector<PerksPurchaseEntry> const& GetPerksPurchases() const { return _perksPurchases; }
+        bool ModifyPerksCurrency(int32 amount);
+        void AddPerksPurchase(int32 vendorItemID, uint32 purchaseTime);
+        bool RemovePerksPurchase(int32 vendorItemID);
+        void SetPerksFrozenVendorItem(int32 vendorItemID, WorldPackets::PerksProgram::PerksVendorItem const* itemData = nullptr);
+        void AddPerksMilestone(int32 activityID);
+        bool HasPerksMilestone(int32 activityID) const;
+        std::vector<int32> GetCompletedPerksMilestones() const;
 
         RewardedQuestSet const& getRewardedQuests() const { return m_RewardedQuests; }
         QuestStatusMap& getQuestStatusMap() { return m_QuestStatus; }
@@ -1950,7 +2043,8 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void CharmSpellInitialize();
         void PossessSpellInitialize();
         void VehicleSpellInitialize();
-        void SendRemoveControlBar() const;
+        void SendRemoveControlBar();
+        void SendPetGuids();
         bool HasSpell(uint32 spell) const override;
         bool HasActiveSpell(uint32 spell) const;            // show in spellbook
         SpellInfo const* GetCastSpellInfo(SpellInfo const* spellInfo, TriggerCastFlags& triggerFlag, GetCastSpellInfoContext* context) const override;
@@ -2052,6 +2146,13 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void ApplyTraitEntryChanges(int32 editedConfigId, WorldPackets::Traits::TraitConfig const& newConfig, bool applyTraits, bool consumeCurrencies);
         void RenameTraitConfig(int32 editedConfigId, std::string&& newName);
         void DeleteTraitConfig(int32 deletedConfigId);
+
+        void ShowNeutralPlayerFactionSelectUI();
+
+        void AddMoveImpulse(Position direction);
+
+        void UpdateDynamicFlight(bool apply = false);
+
         void ApplyTraitConfig(int32 configId, bool apply);
         void ApplyTraitEntry(int32 traitNodeEntryId, int32 rank, int32 grantedRanks, bool apply);
         void SetActiveCombatTraitConfigID(int32 traitConfigId) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ActiveCombatTraitConfigID), traitConfigId); }
@@ -2122,50 +2223,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void UpdatePvP(bool state, bool override = false);
         void UpdateZone(uint32 newZone, uint32 newArea);
         void UpdateArea(uint32 newArea);
-        void UpdateCityRestFlag();
         void UpdateHostileAreaState(AreaTableEntry const* area);
         void UpdateZoneDependentAuras(uint32 zone_id);    // zones
         void UpdateAreaDependentAuras(uint32 area_id);    // subzones
-
-    // Housing
-    // House-visit teleport target: set by the door GO script, consumed by MapManager. Empty = own interior.
-    void SetHouseVisitTarget(ObjectGuid ownerGuid) { _houseVisitTargetOwner = ownerGuid; }
-    ObjectGuid GetHouseVisitTarget() const { return _houseVisitTargetOwner; }
-    void ClearHouseVisitTarget() { _houseVisitTargetOwner = ObjectGuid::Empty; }
-    Housing* GetHousing() const;
-    // Endeavor the character contributes to (Set as Active Endeavor); 0 = derive from GetHousing().
-    uint64 GetActiveEndeavorNeighborhood() const { return _activeEndeavorNeighborhood; }
-    void SetActiveEndeavorNeighborhood(uint64 neighborhoodGuid);
-    Housing* GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const;
-    Housing* GetHousingByOwner(ObjectGuid ownerGuid) const;
-    Housing* GetHousingByHouseGuid(ObjectGuid houseGuid) const;
-    std::vector<Housing const*> GetAllHousings() const;
-    bool HasHouseType(uint32 houseExteriorWmoDataId) const;
-    void CreateHousing(ObjectGuid neighborhoodGuid, uint8 plotIndex);
-    void DeleteHousing(ObjectGuid neighborhoodGuid);
-    void SetHousingEditorModeUpdateField(uint8 mode);
-    void UpdateHousingMapId(ObjectGuid houseGuid, int32 mapId);
-    void UpdateHousingLevelFavor(ObjectGuid houseGuid, uint32 level, uint32 favor);
-    bool HousingTutorialChainComplete() const;
-    void UpdateHousingTutorialCVars();
-    void _LoadAccountHousings();
-    void _LoadActiveEndeavor();
-    void _LoadHouseRooms();
-    void _LoadHouseTypes();
-    void SetHouseTypeBit(uint32 houseExteriorWmoDataId);
-    bool HasHouseRoom(uint32 houseRoomId) const;
-    void LearnHouseRoom(uint32 houseRoomId);
-    void SetHouseRoomBit(uint32 houseRoomId);
-    std::vector<uint32> m_houseRoomCollection;
-    bool m_houseRoomCollectionSent = false;
-
-    UF::OptionalUpdateField<UF::PlayerHouseInfoComponentData, int32(WowCS::EntityFragment::PlayerHouseInfoComponent_C), 0> m_playerHouseInfoComponentData;
-    UF::OptionalUpdateField<UF::PlayerInitiativeComponentData, int32(WowCS::EntityFragment::PlayerInitiativeComponent_C), 0> m_playerInitiativeComponentData;
-    std::vector<std::unique_ptr<Housing>> _housings;
-    uint64 _activeEndeavorNeighborhood = 0;
-    ObjectGuid _houseVisitTargetOwner;
-    void SetCurrentHouse(ObjectGuid houseGuid);
-    void UpdateInitiativeFavor(uint32 /*favor*/) { }
 
         void UpdateAfkReport(time_t currTime);
         void UpdatePvPFlag(time_t currTime);
@@ -2252,6 +2312,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void ApplyModDamageDoneNeg(SpellSchools school, int32 mod, bool apply) { ApplyModUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ModDamageDoneNeg, school), mod, apply); }
         void ApplyModDamageDonePercent(SpellSchools school, float pct, bool apply) { ApplyPercentModUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ModDamageDonePercent, school), pct, apply); }
         void SetModDamageDonePercent(uint8 school, float pct) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ModDamageDonePercent, school), pct); }
+        float GetModDamageDonePos(SpellSchools school) { return m_activePlayerData->ModDamageDonePos[school]; }
+        float GetModDamageDoneNeg(SpellSchools school) { return m_activePlayerData->ModDamageDoneNeg[school]; }
+        float GetModDamageDonePercent(SpellSchools school) { return m_activePlayerData->ModDamageDonePercent[school]; }
         void ApplyRatingMod(CombatRating cr, int32 value, bool apply);
         void UpdateRating(CombatRating cr);
         void UpdateAllRatings();
@@ -2293,8 +2356,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void ApplyManaRegenBonus(int32 amount, bool apply);
         void ApplyHealthRegenBonus(int32 amount, bool apply);
         void UpdatePowerRegen(Powers power);
-        void UpdateLeech();
         float GetPowerRegen(Powers power) const;
+
+        void UpdateLeech();
 
         void SetPetSpellPower(uint32 spellPower) { SetUpdateFieldValue(m_values.ModifyValue(&Unit::m_unitData).ModifyValue(&UF::UnitData::PetSpellPower), spellPower); }
 
@@ -2458,7 +2522,24 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         static Team TeamForRace(uint8 race);
         static TeamId TeamIdForRace(uint8 race);
         static uint8 GetFactionGroupForRace(uint8 race);
+        // Chromie Time level band (retail 12.0.x, audit R10). Entry requires
+        // ChromieTimeMinLevel <= level < ChromieTimeMaxEntryLevel; scaling runs to 80; at
+        // ChromieTimeDeactivationLevel the state is force-cleared (12.0.1 patch note:
+        // threshold moved 61 -> 71 -> 81). The @68887 ShowPlayerConditionIDs carry no level
+        // clause (each is just "already in that timeline" - ModifierTree criteria type 300),
+        // so the entry ceiling is server policy: 70 per retail-parity P3; wiki's 68 is
+        // unconfirmed. The level-80 soft exit (auto-accepted return quest + capital
+        // auto-exit) is NYI: quest id and trigger mechanism are unmined (audit R10 deferral).
+        static constexpr uint8 ChromieTimeMinLevel = 10;
+        static constexpr uint8 ChromieTimeMaxEntryLevel = 70;
+        static constexpr uint8 ChromieTimeDeactivationLevel = 81;
+        void SetChromieTime(int32 expansionId);
+        void SetChromieTimeConditionalFlags(bool enabled);
+        void SetTimerunningSeasonID(uint32 seasonId);
+        void SendCtrOptions(WorldPackets::Misc::CTROptionsBlock const* previous = nullptr) const;
         Team GetTeam() const { return m_team; }
+        Team GetNativeTeam() const { return TeamForRace(GetRace()); }
+        void SetTeam(Team team) { m_team = team; }
         TeamId GetTeamId() const { return GetTeamIdForTeam(m_team); }
         void SetFactionForRace(uint8 race);
 
@@ -2487,6 +2568,48 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
         void UpdateSkillsForLevel();
         void ModifySkillBonus(uint32 skillid, int32 val, bool talent);
+
+        // Archaeology: seed active dig sites into the ResearchSites update fields on login when the
+        // player knows the profession and has none yet.
+        void InitializeResearchSites();
+
+        // Archaeology: resolve a Survey (spell 80451) cast - if standing in an active dig site, test
+        // the hidden find, reveal its private lootable GameObject + advance progress on success, and
+        // reply with the survey result packet.
+        void HandleArchaeologySurvey();
+
+        // Archaeology find GameObject guard/callback used by go_archaeology_find.
+        bool CanUseArchaeologyFind(GameObject const* find) const;
+        void OnArchaeologyFindLooted(GameObject* find);
+
+        // Archaeology: swap one active dig-site slot for a fresh surveyable site on the same continent
+        // (progress reset), used when a site is exhausted or found already complete.
+        void ReplaceResearchSite(uint32 siteIndex, uint32 mapId);
+
+        // Archaeology: on login, assign a current research project for each branch the player already
+        // has fragments in but no active project (new fragment gains assign on the fly).
+        void InitializeResearchProjects();
+
+        // Archaeology: the active research project for a branch (ResearchProject.db2 ID), or 0 if none.
+        int32 GetCurrentResearchProject(uint32 branchId) const;
+
+        // Archaeology: ensure a branch has a current project, assigning a fresh one if it has none.
+        // Returns the project ID (existing or new), or 0 if the branch has no eligible projects.
+        uint32 EnsureResearchProject(uint32 branchId);
+
+        // Archaeology: the set of completed research project IDs (from ResearchHistory), used to bias
+        // new project rolls away from repeats.
+        std::unordered_set<uint32> GetCompletedResearchProjects() const;
+
+        // Archaeology: authorize the current project's solve spell through the client-cast known-spell
+        // gate. Resource validation remains in the solve script, which owns the preserved cast weights.
+        bool CanCastResearchProjectSpell(uint32 spellId) const;
+
+        // Archaeology: revalidate mutable player state against one immutable DB2-backed solve plan,
+        // consume its exact accepted resources before the reward effect, then finalize bookkeeping.
+        bool CanSolveResearchProject(ArchaeologySolvePlan const& plan) const;
+        bool ConsumeResearchProjectSolveResources(ArchaeologySolvePlan const& plan);
+        void CompleteResearchProjectSolve(ArchaeologySolvePlan const& plan);
 
         /*********************************************************/
         /***                  PVP SYSTEM                       ***/
@@ -2535,11 +2658,6 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void SetCanTitanGrip(bool value, uint32 penaltySpellId = 0, int32 allowedItemClass = 0, int32 allowedItemSubClassMask = 0);
         void CheckTitanGripPenalty();
         bool CanTameExoticPets() const { return IsGameMaster() || HasAuraType(SPELL_AURA_ALLOW_TAME_PET_TYPE); }
-        bool CanTameMechanicalPets() const
-        {
-            return IsGameMaster() || GetRace() == RACE_GNOME || GetRace() == RACE_GOBLIN
-                || GetRace() == RACE_MECHAGNOME || HasSpell(205154); // Mecha-Bond Imprint Matrix
-        }
 
         void SetRegularAttackTime();
 
@@ -2643,7 +2761,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         bool InBattlegroundQueueForBattlegroundQueueType(BattlegroundQueueTypeId bgQueueTypeId) const;
 
         void SetBattlegroundId(uint32 val, BattlegroundTypeId bgTypeId, BattlegroundQueueTypeId queueId);
-        uint32 AddBattlegroundQueueId(BattlegroundQueueTypeId val);
+        uint32 AddBattlegroundQueueId(BattlegroundQueueTypeId val, uint32 joinTime, uint32 IsInvitedToBGInstanceGUID);
         bool HasFreeBattlegroundQueueId() const;
         void RemoveBattlegroundQueueId(BattlegroundQueueTypeId val);
         void SetInviteForBattlegroundQueueType(BattlegroundQueueTypeId bgQueueTypeId, uint32 instanceId);
@@ -2731,6 +2849,32 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         }
         void Recall() { TeleportTo(m_recall_location, TELE_TO_NONE); }
 
+        void SaveManualRecallPosition()
+        {
+            manual_recall_location.WorldRelocate(*this);
+            manual_recall_instanceId = GetInstanceId();
+        }
+
+        void ManualRecall()
+        {
+            if (IsManualRecallPositionValid())
+            {
+                TeleportTo(manual_recall_location, TELE_TO_NONE, manual_recall_instanceId);
+            }
+        }
+
+        void ClearManualRecallPosition()
+        {
+            manual_recall_location.WorldRelocate(*this);
+            manual_recall_location.m_mapId = 4294967295;
+            manual_recall_instanceId = -1;
+        }
+
+        bool IsManualRecallPositionValid()
+        {
+            return manual_recall_location.IsPositionValid() && manual_recall_location.GetMapId() != 4294967295 && manual_recall_instanceId != -1;
+        }
+
         void SetHomebind(WorldLocation const& loc, uint32 areaId);
         void SendBindPointUpdate() const;
         void SendPlayerBound(ObjectGuid const& binderGuid, uint32 areaId) const;
@@ -2784,11 +2928,12 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void EnablePetControlsOnDismount();
         void UnsummonPetTemporaryIfAny();
         void ResummonPetTemporaryUnSummonedIfAny();
+        void ResummonAnimalCompanionIfAny();
         void UnsummonBattlePetTemporaryIfAny(bool onFlyingMount = false);
         void ResummonBattlePetTemporaryUnSummonedIfAny();
         bool IsPetNeedBeTemporaryUnsummoned() const;
 
-        void SendCinematicStart(uint32 CinematicSequenceId) const;
+        void SendCinematicStart(uint32 CinematicSequenceId);
         void SendMovieStart(uint32 movieId);
 
         int32 DoRandomRoll(int32 minimum, int32 maximum);
@@ -2922,9 +3067,37 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         bool IsReagentBankUnlocked() const { return HasPlayerFlagEx(PLAYER_FLAGS_EX_REAGENT_BANK_UNLOCKED); }
         void UnlockReagentBank() { SetPlayerFlagEx(PLAYER_FLAGS_EX_REAGENT_BANK_UNLOCKED); }
 
+        void SendRuneforgeLegendaryCraftingOpenNpc(ObjectGuid const& guid, bool isUpgrade) const;
+
         void CreateGarrison(uint32 garrSiteId);
         void DeleteGarrison();
         Garrison* GetGarrison() const { return _garrison.get(); }
+        // House-visit teleport target: set by the door GO script, consumed by MapManager. Empty = own interior.
+        void SetHouseVisitTarget(ObjectGuid ownerGuid) { _houseVisitTargetOwner = ownerGuid; }
+        ObjectGuid GetHouseVisitTarget() const { return _houseVisitTargetOwner; }
+        void ClearHouseVisitTarget() { _houseVisitTargetOwner = ObjectGuid::Empty; }
+
+        void CreateHousing(ObjectGuid neighborhoodGuid, uint8 plotIndex);
+        void DeleteHousing(ObjectGuid neighborhoodGuid);
+        Housing* GetHousing() const;
+        Housing* GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const;
+        // Houses belong to the account: _housings also holds the other characters' houses.
+        Housing* GetHousingByOwner(ObjectGuid ownerGuid) const;
+        Housing* GetHousingByHouseGuid(ObjectGuid houseGuid) const;
+        std::vector<Housing const*> GetAllHousings() const;
+        void SetHousingEditorModeUpdateField(uint8 mode);
+        void UpdateHousingMapId(ObjectGuid houseGuid, int32 mapId);
+        void UpdateInitiativeFavor(uint32 favor);
+        void UpdateHousingLevelFavor(ObjectGuid houseGuid, uint32 level, uint32 favor);
+
+        // Writes PlayerHouseInfoComponentData.CurrentHouse (empty on plot-leave); the client tracks plot occupancy from it.
+        void SetCurrentHouse(ObjectGuid houseGuid);
+
+        // The housing tutorial runs while Housing.TutorialsEnabled is set and the character has
+        // not rewarded the whole HOUSING_TUTORIAL_QUEST_CHAIN.
+        bool HousingTutorialChainComplete() const;
+        // Updates housingTutorialsEnabled in GLOBAL_CONFIG_CACHE and re-sends the account data timestamps.
+        void UpdateHousingTutorialCVars();
 
         bool IsAdvancedCombatLoggingEnabled() const { return _advancedCombatLoggingEnabled; }
         void SetAdvancedCombatLogging(bool enabled) { _advancedCombatLoggingEnabled = enabled; }
@@ -2947,6 +3120,12 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
                 .ModifyValue(&UF::RestInfo::Threshold), threshold);
         }
 
+        uint32 GetLastTargetedGO() { return _lastTargetedGO; }
+        void SetLastTargetedGO(uint32 lastTargetedGO) { _lastTargetedGO = lastTargetedGO; }
+
+        uint64 GetLastTargetedGO2() { return _lastTargetedGO2; }
+        void SetLastTargetedGO2(uint64 lastTargetedGO2) { _lastTargetedGO2 = lastTargetedGO2; }
+
         void SendPlayerChoice(ObjectGuid sender, int32 choiceId);
 
         bool MeetPlayerCondition(uint32 conditionId) const;
@@ -2963,18 +3142,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
         void SetAverageItemLevel(float newItemLevel, AvgItemLevelCategory category) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData).ModifyValue(&UF::PlayerData::AvgItemLevel, uint32(category)), newItemLevel); }
 
-        uint32 GetCustomizationChoice(uint32 chrCustomizationOptionId) const
-        {
-            int32 choiceIndex = m_playerData->Customizations.FindIndexIf([chrCustomizationOptionId](UF::ChrCustomizationChoice choice)
-            {
-                return choice.ChrCustomizationOptionID == chrCustomizationOptionId;
-            });
-
-            if (choiceIndex >= 0)
-                return m_playerData->Customizations[choiceIndex].ChrCustomizationChoiceID;
-
-            return 0;
-        }
+        uint32 GetCustomizationChoice(uint32 chrCustomizationOptionId) const;
+        void ClearPreviousCustomizations(std::vector<ChrCustomizationOptionEntry const*> const* oldCustomizations);
+        void ClearPreviousModelCustomizations(const uint32 oldModel);
+        void ClearPreviousRaceGenderCustomizations(const uint8 race, const uint8 gender);
+        void SetMissingCustomizations();
 
         template<typename Iter>
         void SetCustomizations(Trinity::IteratorPair<Iter> customizations, bool markChanged = true)
@@ -2982,7 +3154,6 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
             if (markChanged)
                 m_customizationsChanged = true;
 
-            ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerData).ModifyValue(&UF::PlayerData::Customizations));
             for (auto&& customization : customizations)
             {
                 UF::ChrCustomizationChoice& newChoice = AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData).ModifyValue(&UF::PlayerData::Customizations));
@@ -3022,6 +3193,14 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
         void AddIllusionBlock(uint32 blockValue) { AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::TransmogIllusions)) = blockValue; }
         void AddIllusionFlag(uint32 slot, uint32 flag) { SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::TransmogIllusions, slot), flag); }
+
+        // Account-wide HouseRoom collection (ActivePlayerData::HouseRooms, one bit per HouseRoom ID).
+        bool HasHouseRoom(uint32 houseRoomId) const;
+        void LearnHouseRoom(uint32 houseRoomId);
+
+        // Account-wide house type collection (ActivePlayerData::HouseTypes, one bit per HouseExteriorWmoData ID).
+        bool HasHouseType(uint32 houseExteriorWmoDataId) const;
+        void LearnHouseType(uint32 houseExteriorWmoDataId);
 
         void AddWarbandScenesBlock(uint32 blockValue) { AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::WarbandScenes)) = blockValue; }
         void AddWarbandScenesFlag(uint32 slot, uint32 flag) { SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::WarbandScenes, slot), flag); }
@@ -3106,6 +3285,12 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         UF::UpdateField<UF::PlayerData, int32(WowCS::EntityFragment::CGObject), TYPEID_PLAYER> m_playerData;
         UF::UpdateField<UF::ActivePlayerData, int32(WowCS::EntityFragment::CGObject), TYPEID_ACTIVE_PLAYER> m_activePlayerData;
 
+        // Housing entity fragment (optional - only set when player has housing data)
+        UF::OptionalUpdateField<UF::PlayerHouseInfoComponentData, int32(WowCS::EntityFragment::PlayerHouseInfoComponent_C), 0> m_playerHouseInfoComponentData;
+
+        // Initiative entity fragment (optional - initiative/endeavor state for UI)
+        UF::OptionalUpdateField<UF::PlayerInitiativeComponentData, int32(WowCS::EntityFragment::PlayerInitiativeComponent_C), 0> m_playerInitiativeComponentData;
+
         void SetAreaSpiritHealer(Creature* creature);
         ObjectGuid const& GetSpiritHealerGUID() const { return _areaSpiritHealerGUID; }
         bool CanAcceptAreaSpiritHealFrom(Unit* spiritHealer) const { return spiritHealer->GetGUID() == _areaSpiritHealerGUID; }
@@ -3184,6 +3369,13 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void _LoadRandomBGStatus(PreparedQueryResult result);
         void _LoadGroup(PreparedQueryResult result);
         void _LoadSkills(PreparedQueryResult result);
+        void _LoadResearchSites(PreparedQueryResult result);
+        bool _EnsureResearchSiteFindLocation(uint32 researchSiteId, float& x, float& y);
+        void _UpdateArchaeologySurveyIndicator();
+        void _LoadResearchProjects(PreparedQueryResult result);
+        void _LoadResearchHistory(PreparedQueryResult result);
+        void RecordCompletedProject(uint32 projectId);
+        void AdvanceResearchProject(uint32 branchId, uint32 completedProjectId);
         void _LoadSpells(PreparedQueryResult result, PreparedQueryResult favoritesResult);
         void _LoadStoredAuraTeleportLocations(PreparedQueryResult result);
         bool _LoadHomeBind(PreparedQueryResult result);
@@ -3202,7 +3394,21 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void _LoadCurrency(PreparedQueryResult result);
         void _LoadCUFProfiles(PreparedQueryResult result);
         void _LoadPlayerData(PreparedQueryResult elementsResult, PreparedQueryResult flagsResult);
+        void _LoadHouseRooms();
+        void _LoadAccountHousings();
+        void SetHouseRoomBit(uint32 houseRoomId);
+        void _LoadHouseTypes();
+        void SetHouseTypeBit(uint32 houseExteriorWmoDataId);
+        std::vector<uint32> m_houseRoomCollection;   // for the login SMSG_ACCOUNT_ROOM_COLLECTION_UPDATE
+        bool m_houseRoomCollectionSent = false;
         void _LoadCharacterBankTabSettings(PreparedQueryResult result);
+        void _LoadAccountBankTabSettings();
+        void _LoadAccountBankItems(uint32 timeDiff);
+        void _LoadAccountBankCoinage();
+        void _LoadPerksCurrency(PreparedQueryResult result);
+        void _LoadPerksPurchases(PreparedQueryResult result);
+        void _LoadPerksFrozen(PreparedQueryResult result);
+        void _LoadPerksMilestones(PreparedQueryResult result);
 
         /*********************************************************/
         /***                   SAVE SYSTEM                     ***/
@@ -3219,6 +3425,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void _SaveMonthlyQuestStatus(CharacterDatabaseTransaction trans);
         void _SaveSeasonalQuestStatus(CharacterDatabaseTransaction trans);
         void _SaveSkills(CharacterDatabaseTransaction trans);
+        void _SaveResearchSites(CharacterDatabaseTransaction trans);
+        void _SaveResearchProjects(CharacterDatabaseTransaction trans);
+        void _SaveResearchHistory(CharacterDatabaseTransaction trans);
         void _SaveSpells(CharacterDatabaseTransaction trans);
         void _SaveStoredAuraTeleportLocations(CharacterDatabaseTransaction trans);
         void _SaveEquipmentSets(CharacterDatabaseTransaction trans);
@@ -3233,6 +3442,12 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void _SaveCUFProfiles(CharacterDatabaseTransaction trans);
         void _SavePlayerData(CharacterDatabaseTransaction trans);
         void _SaveCharacterBankTabSettings(CharacterDatabaseTransaction trans) const;
+        void _SaveAccountBankTabSettings(LoginDatabaseTransaction trans) const;
+        void _SaveAccountBankItems(LoginDatabaseTransaction trans);
+        void _SaveAccountBankCoinage(LoginDatabaseTransaction trans) const;
+        void _SavePerksCurrency(CharacterDatabaseTransaction trans);
+        void _SavePerksFrozen(CharacterDatabaseTransaction trans);
+        void _SavePerksMilestones(CharacterDatabaseTransaction trans);
 
         /*********************************************************/
         /***              ENVIRONMENTAL SYSTEM                 ***/
@@ -3265,6 +3480,16 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         uint32 m_currentBuybackSlot;
 
         PlayerCurrenciesMap _currencyStorage;
+
+        int32 _perksCurrency = 0;
+        int32 _perksTotalEarned = 0;
+        int32 _perksPurchasedCount = 0;
+        int32 _perksFrozenVendorItemID = 0;
+        bool _perksCurrencyDirty = false;
+        bool _perksFrozenDirty = false;
+
+        std::vector<PerksPurchaseEntry> _perksPurchases;
+        std::unordered_set<int32> _completedPerksMilestones;
 
         std::vector<Item*> m_itemUpdateQueue;
         bool m_itemUpdateQueueBlocked;
@@ -3371,6 +3596,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         // Recall position
         TeleportLocation m_recall_location;
 
+        // Reusable recall location in spells.
+        // m_recall_location gets reset all the time from teleporting, so can't reliably use this in spells
+        WorldLocation manual_recall_location;
+        uint32 manual_recall_instanceId = -1;
+
         std::unique_ptr<Runes> m_runes;
         EquipmentSetContainer _equipmentSets;
         std::set<uint32> m_changedTransmogOutfits;
@@ -3443,9 +3673,25 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         uint32 _pendingBindId;
         uint32 _pendingBindTimer;
 
+        struct PendingArchaeologyFind
+        {
+            ObjectGuid GameObjectGuid;
+            uint32 ResearchSiteId = 0;
+            uint32 ResearchBranchId = 0;
+        };
+        Optional<PendingArchaeologyFind> _pendingArchaeologyFind;
+        std::unordered_map<uint32 /*researchSiteId*/, std::pair<float, float>> _researchSiteFindLocations;
+        ObjectGuid _houseVisitTargetOwner;
+
         uint32 _activeCheats;
 
+        bool overrideScreenFlash;
+
+        uint32 _lastTargetedGO;
+        uint64 _lastTargetedGO2;
+
         std::unique_ptr<Garrison> _garrison;
+        std::vector<std::unique_ptr<Housing>> _housings;
 
         bool _advancedCombatLoggingEnabled;
 
@@ -3466,7 +3712,20 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         bool _usePvpItemLevels;
         ObjectGuid _areaSpiritHealerGUID;
 
-        GuidVector _personalSummonGUIDs;
+        bool _justPassedBarberChecks;
+
+    public:
+        struct WargameRequest
+        {
+            ObjectGuid OpposingPartyMemberGUID;
+            uint64 QueueID;
+            time_t CreationDate;
+            bool TournamentRules;
+        };
+
+        bool HasWargameRequest() const { return _wargameRequest != nullptr; }
+        WargameRequest* GetWargameRequest() const { return _wargameRequest; }
+        WargameRequest* _wargameRequest;
 
         // Spell cast request handling
     public:
@@ -3474,6 +3733,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void RequestSpellCast(std::unique_ptr<SpellCastRequest> castRequest);
         void CancelPendingCastRequest();
         bool CanRequestSpellCast(SpellInfo const* spell, Unit const* castingUnit) const;
+
+        bool HasQuest(uint32 questID) const;
+        bool TeleportToDigsiteInMap(uint32 mapId);
 
     private:
         std::unique_ptr<SpellCastRequest> _pendingSpellCastRequest;
@@ -3483,6 +3745,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
         Trinity::Containers::FlatSet<uint32> _playerDataElementsNeedSave;
         Trinity::Containers::FlatSet<uint32> _playerDataFlagsNeedSave;
+
+    public:
+        inline static std::function<void(Player*, Unit*)> OnMeetUnit;
 };
 
 TC_GAME_API void AddItemsSetItem(Player* player, Item const* item);

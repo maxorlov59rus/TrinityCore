@@ -133,6 +133,7 @@ class TC_DATABASE_API Field
             return _value == nullptr;
         }
 
+        DatabaseFieldTypes GetType() const { return _meta->Type; }
         Optional<uint8> GetUInt8OrNull() const noexcept;
         Optional<int8> GetInt8OrNull() const noexcept;
         Optional<uint16> GetUInt16OrNull() const noexcept;

@@ -54,35 +54,6 @@
 #include <cmath>
 #include <set>
 
-// BISECT flags (file scope): flip to false to skip the corresponding housing-entry content.
-// BISECT_DEFERRED    - skip the whole deferred500ms block (fixture creates, storage, edit-mode flags, auras)
-// BISECT_HOUSE_SPAWN - skip SpawnHouseForPlot/SpawnFullHouseMeshObjects/SpawnRoomForPlot/SpawnAllDecorForPlot on entry
-// BISECT_MIRROR      - skip the synchronous SendNeighborhoodMapRefresh mirror create at entry
-// BISECT_MAP_SYNC    - skip UpdateHousingMapId + mirror entity reset/rebuild/sync at entry
-// BISECT_AT          - skip the plot AreaTrigger spawn on entry (last unique HousingMap-entry item)
-constexpr bool BISECT_DEFERRED = false;
-constexpr bool BISECT_HOUSE_SPAWN = true;
-constexpr bool BISECT_MIRROR = false;
-constexpr bool BISECT_MAP_SYNC = false;
-constexpr bool BISECT_AT = false;
-
-// BISECT sub-flags inside SpawnHouseForPlot (only consulted when BISECT_HOUSE_SPAWN is true)
-// BISECT_ROOM    - SpawnRoomForPlot (HousingRoomEntity identity + component MeshObject with Geobox)
-// BISECT_ROOT    - SpawnOrMoveHouseRootEntity (exterior root HousingRoomEntity)
-// BISECT_MESHES  - SpawnFullHouseMeshObjects (exterior MeshObjects / door GO tree)
-// BISECT_MIRRORS - Group B HousingMirrorEntity list
-constexpr bool BISECT_ROOM = true;
-constexpr bool BISECT_ROOT = true;
-constexpr bool BISECT_MESHES = true;
-constexpr bool BISECT_MIRRORS = false;
-
-// BISECT sub-flags inside SpawnRoomForPlot (only when BISECT_ROOM is true)
-constexpr bool BISECT_ROOM_IDENTITY = true;
-constexpr bool BISECT_ROOM_MESH = true;
-// Sub-flags of the room component mesh: init data (Geobox + FHousingRoomComponentMesh_C) and identity link (MeshObjects dyn field)
-constexpr bool BISECT_ROOM_MESH_DATA = true;
-constexpr bool BISECT_ROOM_MESH_LINK = true;
-
 namespace
 {
     // DB2 stores the hook yaw clockwise; the client expects its negation.
@@ -277,8 +248,7 @@ void HousingMap::SpawnPlotGameObjects()
 
         if (isOwned)
         {
-            if (BISECT_AT)
-                SpawnPlotAreaTrigger(plot);
+            SpawnPlotAreaTrigger(plot);
             SetPlotGroundCleared(plot, true);
         }
     }
@@ -395,24 +365,20 @@ void HousingMap::SpawnPlotGameObjects()
         RootOverrideMap const* rootOvrPtr = rootOverrides.empty() ? nullptr : &rootOverrides;
 
         GameObject* houseGo = nullptr;
-        // BISECT-HOUSE: map-init spawn of the house must honor the same flag as the entry path
-        if (BISECT_HOUSE_SPAWN)
+        if (housing && housing->HasCustomPosition())
         {
-            if (housing && housing->HasCustomPosition())
-            {
-                Position customPos = housing->GetHousePosition();
-                houseGo = SpawnHouseForPlot(plotIdx, &customPos, exteriorComponentID, houseExteriorWmoDataID, overridesPtr, rootOvrPtr);
-            }
-            else if (!housing && plotInfo->HousePosition)
-            {
-                // Owner offline: the moved house position mirrored from character_housing
-                Position customPos = *plotInfo->HousePosition;
-                houseGo = SpawnHouseForPlot(plotIdx, &customPos, exteriorComponentID, houseExteriorWmoDataID, overridesPtr, rootOvrPtr);
-            }
-            else
-            {
-                houseGo = SpawnHouseForPlot(plotIdx, nullptr, exteriorComponentID, houseExteriorWmoDataID, overridesPtr, rootOvrPtr);
-            }
+            Position customPos = housing->GetHousePosition();
+            houseGo = SpawnHouseForPlot(plotIdx, &customPos, exteriorComponentID, houseExteriorWmoDataID, overridesPtr, rootOvrPtr);
+        }
+        else if (!housing && plotInfo->HousePosition)
+        {
+            // Owner offline: the moved house position mirrored from character_housing
+            Position customPos = *plotInfo->HousePosition;
+            houseGo = SpawnHouseForPlot(plotIdx, &customPos, exteriorComponentID, houseExteriorWmoDataID, overridesPtr, rootOvrPtr);
+        }
+        else
+        {
+            houseGo = SpawnHouseForPlot(plotIdx, nullptr, exteriorComponentID, houseExteriorWmoDataID, overridesPtr, rootOvrPtr);
         }
         if (!houseGo)
             TC_LOG_ERROR("housing", "HousingMap::SpawnPlotGameObjects: FAILED to spawn house for plot {} owned by {}",
@@ -421,7 +387,6 @@ void HousingMap::SpawnPlotGameObjects()
         // Spawn placed decor — live Housing path preferred; otherwise iterate PlotInfo.Decor from the DB.
         if (housing)
         {
-if (BISECT_HOUSE_SPAWN)
             SpawnAllDecorForPlot(plotIdx, housing);
         }
         else
@@ -703,10 +668,8 @@ void HousingMap::SetPlotOwnershipState(uint8 plotIndex, bool owned)
             continue;
 
         // The plot AreaTrigger exists exactly while the plot is owned (see SpawnPlotAreaTrigger).
-        if (owned && BISECT_AT)
+        if (owned)
             SpawnPlotAreaTrigger(plotData);
-        else if (owned && !BISECT_AT)
-        { /* bisect: no AT on entry */ }
         else
             DespawnPlotAreaTrigger(plotIndex);
 
@@ -804,14 +767,12 @@ bool HousingMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
             _neighborhood->UpdatePlotHouseInfo(plotIdx, housing->GetHouseGuid(), ownerBnetGuid);
 
         // Point PlayerMirrorHouse.MapID at this map or the client rejects edit mode.
-        if (BISECT_MAP_SYNC)
-            player->UpdateHousingMapId(housing->GetHouseGuid(), static_cast<int32>(GetId()));
+        player->UpdateHousingMapId(housing->GetHouseGuid(), static_cast<int32>(GetId()));
 
         // Spawn the house if not already present (offline -> online transition)
-        // BISECT-HOUSE: when false, skip ALL house content creation on entry (file-scope flag)
         bool alreadySpawned = _houseGameObjects.find(plotIdx) != _houseGameObjects.end();
 
-        if (BISECT_HOUSE_SPAWN && !alreadySpawned)
+        if (!alreadySpawned)
         {
             int32 exteriorComponentID = static_cast<int32>(housing->GetCoreExteriorComponentID());
             int32 houseExteriorWmoDataID = static_cast<int32>(housing->GetHouseType());
@@ -836,7 +797,7 @@ bool HousingMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
                     SpawnHouseForPlot(plotIdx, nullptr, exteriorComponentID, houseExteriorWmoDataID, overridesPtr, rootOvrPtr);
             }
         }
-        else if (BISECT_HOUSE_SPAWN)
+        else
         {
             // House GO was spawned during map init; apply fixture data and spawn the MeshObjects if not yet done.
             auto meshItr = _meshObjects.find(plotIdx);
@@ -868,8 +829,7 @@ bool HousingMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
             }
         }
 
-        if (BISECT_HOUSE_SPAWN)
-            SpawnAllDecorForPlot(plotIdx, housing);
+        SpawnAllDecorForPlot(plotIdx, housing);
 
         // The session HousingPlayerHouseEntity keeps EntityGUID=Empty; the client's icon picker
         // classifies own vs friend vs stranger by comparing BnetAccount against the local BnetGuid.
@@ -881,17 +841,14 @@ bool HousingMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
     }
 
     // Point the session's Housing/4 mirror at THIS neighborhood before Map::AddPlayerToMap builds the self bundle.
-    if (BISECT_MAP_SYNC)
+    if (WorldSession* session = player->GetSession())
     {
-        if (WorldSession* session = player->GetSession())
-        {
-            HousingNeighborhoodMirrorEntity& mirrorEntity = session->GetHousingNeighborhoodMirrorEntity();
-            if (mirrorEntity.GetGUID() != _neighborhood->GetGuid())
-                mirrorEntity.ResetGuid(_neighborhood->GetGuid());
-            _neighborhood->RebuildMirrorDataFor(player);
-            if (housing)
-                housing->SyncUpdateFields();
-        }
+        HousingNeighborhoodMirrorEntity& mirrorEntity = session->GetHousingNeighborhoodMirrorEntity();
+        if (mirrorEntity.GetGUID() != _neighborhood->GetGuid())
+            mirrorEntity.ResetGuid(_neighborhood->GetGuid());
+        _neighborhood->RebuildMirrorDataFor(player);
+        if (housing)
+            housing->SyncUpdateFields();
     }
 
     if (!Map::AddPlayerToMap(player, initPlayer))
@@ -900,19 +857,9 @@ bool HousingMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
     // Force immediate visibility update so MeshObjects get their CREATE now, not on the next tick.
     player->UpdateVisibilityForPlayer();
 
-    // The client resolves the housing map (plots, pins, roster) from the neighborhood mirror record;
-    // without it it prints "Cannot find neighborhood's map record!" and fails to finish loading the map.
-    // BISECT-MIRROR: when false, skip the mirror create at entry (skip all custom content)
-    constexpr bool BISECT_MIRROR = false;
-    if (WorldSession* session = player->GetSession())
-        if (BISECT_MIRROR)
-            session->SendNeighborhoodMapRefresh();
-
     // ENTER_PLOT must be sent after the AT's UPDATE_OBJECT is flushed; the deferred event gives it time.
     // SetPlayerCurrentPlot here keeps the AT script's alreadyOnPlot guard from double-sending.
-    // BISECT-DEFERRED: set false to skip the whole deferred500ms block (fixture creates, storage, edit-mode flags, auras)
-    constexpr bool BISECT_DEFERRED = false;
-    if (housing && BISECT_DEFERRED)
+    if (housing)
     {
         uint8 plotIndex = housing->GetPlotIndex();
         SetPlayerCurrentPlot(player->GetGUID(), plotIndex);
@@ -1089,10 +1036,7 @@ bool HousingMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
 
     // Retail emits the post-tutorial aura trio and the map-entry aura burst synchronously at map entry.
     SendHousingPostTutorialAuras(player);
-    // BISECT-AURAS: skip manual aura bursts to isolate the post-load disconnect
-    constexpr bool BISECT_AURAS = false;
-    if (BISECT_AURAS)
-        SendNeighborhoodMapEntryAuras(player);
+    SendNeighborhoodMapEntryAuras(player);
 
     // Start the periodic WorldState counter timer; the exact seed doesn't matter as long as the increment pattern is right.
     {
@@ -1671,21 +1615,17 @@ GameObject* HousingMap::SpawnHouseForPlot(uint8 plotIndex, Position const* custo
             faction == NEIGHBORHOOD_FACTION_ALLIANCE ? "Alliance" : "Horde");
 
         // Room entity + Geobox mesh first — the house meshes attach to it and the client validates against the Geobox.
-        if (BISECT_ROOM)
-            SpawnRoomForPlot(plotIndex, plotPos, QuaternionData::fromEulerAnglesZYX(plotPos.GetOrientation(), 0.0f, 0.0f),
-                plotInfo->HouseGuid);
+        SpawnRoomForPlot(plotIndex, plotPos, QuaternionData::fromEulerAnglesZYX(plotPos.GetOrientation(), 0.0f, 0.0f),
+            plotInfo->HouseGuid);
 
         // Exterior root Entity first: the base and roof meshes attach to it.
-        if (BISECT_ROOT)
-            SpawnOrMoveHouseRootEntity(plotIndex, pos,
-                MakeHouseMirrorGuid(plotIndex, static_cast<uint32>(plotInfo->OwnerBnetGuid.GetCounter())));
+        SpawnOrMoveHouseRootEntity(plotIndex, pos,
+            MakeHouseMirrorGuid(plotIndex, static_cast<uint32>(plotInfo->OwnerBnetGuid.GetCounter())));
 
-        if (BISECT_MESHES)
-            SpawnFullHouseMeshObjects(plotIndex, pos, rot, plotInfo->HouseGuid,
-                exteriorComponentID, houseExteriorWmoDataID, faction, fixtureOverrides, rootOverrides);
+        SpawnFullHouseMeshObjects(plotIndex, pos, rot, plotInfo->HouseGuid,
+            exteriorComponentID, houseExteriorWmoDataID, faction, fixtureOverrides, rootOverrides);
 
         // Group B Entity mirrors: one per visible exterior fixture MeshObject, AttachParent = the piece's own MeshObject.
-        if (BISECT_MIRRORS)
         {
             std::vector<std::unique_ptr<HousingMirrorEntity>>& mirrors = _houseMeshMirrorEntities[plotIndex];
             mirrors.clear();
@@ -1744,9 +1684,6 @@ void HousingMap::SpawnRoomForPlot(uint8 plotIndex, Position const& housePos,
 
     // The plot room depends only on the plot: keep an existing one (see DespawnHouseForPlot).
     if (GetRoomIdentityEntity(plotIndex))
-        return;
-
-    if (!BISECT_ROOM_IDENTITY)
         return;
 
     // 1. HouseRoom -> RoomWmoDataID
@@ -1862,12 +1799,6 @@ void HousingMap::SpawnRoomForPlot(uint8 plotIndex, Position const& housePos,
             plotIndex, roomWmoDataID);
     }
 
-    _roomIdentityGuids[plotIndex] = roomIdentityGuid;
-    _roomEntities[plotIndex] = roomIdentityGuid;
-
-    if (!BISECT_ROOM_MESH)
-        return;
-
     // 2. Component MeshObject — attaches to the identity and carries the Geobox.
     Position componentPos(0.0f, 0.0f, 0.0f, 0.0f);
     QuaternionData componentRot;
@@ -1888,20 +1819,16 @@ void HousingMap::SpawnRoomForPlot(uint8 plotIndex, Position const& housePos,
     }
 
     PhasingHandler::InitDbPhaseShift(componentMesh->GetPhaseShift(), PHASE_USE_FLAGS_ALWAYS_VISIBLE, 0, 0);
-    if (BISECT_ROOM_MESH_DATA)
-    {
-        componentMesh->InitHousingRoomComponentData(roomIdentityGuid,
-            roomComponentOptionID, ROOM_COMPONENT_ID,
-            roomComponentType, field24, /*field20*/ 0,
-            houseThemeID, roomComponentTextureID,
-            /*roomComponentTypeParam*/ 0,
-            geoMinX, geoMinY, geoMinZ,
-            geoMaxX, geoMaxY, geoMaxZ);
-    }
+    componentMesh->InitHousingRoomComponentData(roomIdentityGuid,
+        roomComponentOptionID, ROOM_COMPONENT_ID,
+        roomComponentType, field24, /*field20*/ 0,
+        houseThemeID, roomComponentTextureID,
+        /*roomComponentTypeParam*/ 0,
+        geoMinX, geoMinY, geoMinZ,
+        geoMaxX, geoMaxY, geoMaxZ);
 
     // 3. Link: add the component GUID to the identity's MeshObjects array.
-    if (BISECT_ROOM_MESH_LINK)
-        roomIdentity->AddMeshObject(componentMesh->GetGUID());
+    roomIdentity->AddMeshObject(componentMesh->GetGUID());
 
     // 4. Add the component to the map (the identity was AddToMap'd via its Create()).
     if (!AddToMap(componentMesh))

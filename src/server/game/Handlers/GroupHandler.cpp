@@ -29,6 +29,9 @@
 #include "Player.h"
 #include "SocialMgr.h"
 #include "World.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 
 class Aura;
 
@@ -213,6 +216,12 @@ void WorldSession::HandlePartyInviteResponseOpcode(WorldPackets::Party::PartyInv
             return;
         }
 
+#ifdef ELUNA
+        if (Eluna* e = GetPlayer()->GetEluna())
+            if (!e->OnMemberAccept(group, GetPlayer()))
+                return;
+#endif
+
         Player* leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID());
 
         // Forming a new group, create it
@@ -357,19 +366,33 @@ void WorldSession::HandleLeaveGroupOpcode(WorldPackets::Party::LeaveGroup& packe
     }
 }
 
-void WorldSession::HandleSetLootMethodOpcode(WorldPackets::Party::SetLootMethod& /*packet*/)
+void WorldSession::HandleSetLootMethodOpcode(WorldPackets::Party::SetLootMethod& packet)
 {
-    // not allowed to change
-    /*
+    auto sendFailed = [this](WorldPackets::Party::LootMethodFailure reason)
+    {
+        WorldPackets::Party::SetLootMethodFailed setLootMethodFailed;
+        setLootMethodFailed.Reason = reason;
+        SendPacket(setLootMethodFailed.Write());
+    };
+
     Group* group = GetPlayer()->GetGroup(packet.PartyIndex);
     if (!group)
+    {
+        sendFailed(WorldPackets::Party::LootMethodFailure::NotInGroup);
         return;
+    }
 
     if (!group->IsLeader(GetPlayer()->GetGUID()))
+    {
+        sendFailed(WorldPackets::Party::LootMethodFailure::NotLeader);
         return;
+    }
 
     if (group->isLFGGroup())
+    {
+        sendFailed(WorldPackets::Party::LootMethodFailure::LfgGroup);
         return;
+    }
 
     switch (packet.LootMethod)
     {
@@ -379,21 +402,27 @@ void WorldSession::HandleSetLootMethodOpcode(WorldPackets::Party::SetLootMethod&
         case PERSONAL_LOOT:
             break;
         default:
+            sendFailed(WorldPackets::Party::LootMethodFailure::InvalidLootMethod);
             return;
     }
 
     if (packet.LootThreshold < ITEM_QUALITY_UNCOMMON || packet.LootThreshold > ITEM_QUALITY_ARTIFACT)
+    {
+        sendFailed(WorldPackets::Party::LootMethodFailure::InvalidThreshold);
         return;
+    }
 
     if (packet.LootMethod == MASTER_LOOT && !group->IsMember(packet.LootMasterGUID))
+    {
+        sendFailed(WorldPackets::Party::LootMethodFailure::InvalidMasterLooter);
         return;
+    }
 
     // everything's fine, do it
     group->SetLootMethod(static_cast<LootMethod>(packet.LootMethod));
     group->SetMasterLooterGuid(packet.LootMasterGUID);
     group->SetLootThreshold(static_cast<ItemQualities>(packet.LootThreshold));
     group->SendUpdate();
-    */
 }
 
 void WorldSession::HandleMinimapPingOpcode(WorldPackets::Party::MinimapPingClient& packet)

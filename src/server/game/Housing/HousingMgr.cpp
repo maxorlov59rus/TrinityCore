@@ -182,7 +182,6 @@ void HousingMgr::Initialize()
 
 void HousingMgr::LoadHouseDecorData()
 {
-    _decorByItemId.clear();
     for (HouseDecorEntry const* entry : sHouseDecorStore)
     {
         HouseDecorData& data = _houseDecorStore[entry->ID];
@@ -199,8 +198,6 @@ void HousingMgr::LoadHouseDecorData()
         data.ThumbnailFileDataID = entry->ThumbnailFileDataID;
         data.WeightCost = entry->WeightCost > 0 ? entry->WeightCost : 1;
         data.ItemID = entry->ItemID;
-        if (entry->ItemID > 0)
-            _decorByItemId[entry->ItemID] = entry->ID;
         data.InitialScale = entry->InitialScale;
         data.FirstAcquisitionBonus = entry->FirstAcquisitionBonus;
         data.OrderIndex = entry->OrderIndex;
@@ -453,15 +450,6 @@ HouseDecorData const* HousingMgr::GetHouseDecorData(uint32 id) const
         return &itr->second;
 
     return nullptr;
-}
-
-uint32 HousingMgr::GetHouseDecorIdByItemId(int32 itemId) const
-{
-    if (itemId <= 0)
-        return 0;
-
-    auto itr = _decorByItemId.find(itemId);
-    return itr != _decorByItemId.end() ? itr->second : 0;
 }
 
 HouseLevelData const* HousingMgr::GetLevelData(uint32 level) const

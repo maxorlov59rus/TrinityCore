@@ -35,6 +35,7 @@ void AddSC_gm_commandscript();
 void AddSC_go_commandscript();
 void AddSC_housing_commandscript();
 void AddSC_gobject_commandscript();
+void AddSC_housing_commandscript();
 void AddSC_group_commandscript();
 void AddSC_guild_commandscript();
 void AddSC_honor_commandscript();
@@ -60,6 +61,7 @@ void AddSC_tele_commandscript();
 void AddSC_ticket_commandscript();
 void AddSC_titles_commandscript();
 void AddSC_wp_commandscript();
+void AddSC_customnpc_commandscript();
 
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
@@ -84,6 +86,7 @@ void AddCommandsScripts()
 AddSC_go_commandscript();
     AddSC_housing_commandscript();
     AddSC_gobject_commandscript();
+    AddSC_housing_commandscript();
     AddSC_group_commandscript();
     AddSC_guild_commandscript();
     AddSC_honor_commandscript();
@@ -109,4 +112,5 @@ AddSC_go_commandscript();
     AddSC_ticket_commandscript();
     AddSC_titles_commandscript();
     AddSC_wp_commandscript();
+	AddSC_customnpc_commandscript();
 }

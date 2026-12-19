@@ -106,7 +106,7 @@ struct HousingBlueprint
     bool IsAutomaticBackup() const { return (Flags & HOUSING_BLUEPRINT_FLAG_AUTOMATIC_BACKUP) != 0; }
 };
 
-// What importing a blueprint into a house needs and lacks - SMSG_HOUSING_BLUEPRINT_CHECK_RESPONSE.
+// What importing a blueprint into a house needs and lacks - SMSG_HOUSING_BLUEPRINT_CONTENTS.
 struct HousingBlueprintEvaluation
 {
     uint32 UnmetRequirementFlags = 0;

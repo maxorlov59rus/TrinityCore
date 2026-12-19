@@ -833,7 +833,9 @@ void Item::SaveToDB(CharacterDatabaseTransaction trans)
             static ItemModifier const modifiersTable[] =
             {
                 ITEM_MODIFIER_TIMEWALKER_LEVEL,
-                ITEM_MODIFIER_ARTIFACT_KNOWLEDGE_LEVEL
+                ITEM_MODIFIER_ARTIFACT_KNOWLEDGE_LEVEL,
+                ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_1,
+                ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_2,
             };
 
             stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_ITEM_INSTANCE_MODIFIERS);
@@ -846,6 +848,8 @@ void Item::SaveToDB(CharacterDatabaseTransaction trans)
                 stmt->setUInt64(0, GetGUID().GetCounter());
                 stmt->setUInt32(1, GetModifier(ITEM_MODIFIER_TIMEWALKER_LEVEL));
                 stmt->setUInt32(2, GetModifier(ITEM_MODIFIER_ARTIFACT_KNOWLEDGE_LEVEL));
+                stmt->setUInt32(3, GetModifier(ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_1));
+                stmt->setUInt32(4, GetModifier(ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_2));
                 trans->Append(stmt);
             }
 
@@ -920,8 +924,8 @@ bool Item::LoadFromDB(ObjectGuid::LowType guid, ObjectGuid ownerGuid, Field* fie
     //        secondaryItemModifiedAppearanceSpec3, secondaryItemModifiedAppearanceSpec4, secondaryItemModifiedAppearanceSpec5,
     //                38           39           40                41          42           43           44                45          46           47           48                49
     //        gemItemId1, gemBonuses1, gemContext1, gemScalingLevel1, gemItemId2, gemBonuses2, gemContext2, gemScalingLevel2, gemItemId3, gemBonuses3, gemContext3, gemScalingLevel3
-    //                       50                      51
-    //        fixedScalingLevel, artifactKnowledgeLevel FROM item_instance
+    //                       50                      51                     52                     53
+    //        fixedScalingLevel, artifactKnowledgeLevel, craftingModifiedStat1, craftingModifiedStat2 FROM item_instance
 
     // create item before any checks for store correct guid
     // and allow use "FSetState(ITEM_REMOVED); SaveToDB();" for deleting item from DB
@@ -1044,6 +1048,9 @@ bool Item::LoadFromDB(ObjectGuid::LowType guid, ObjectGuid ownerGuid, Field* fie
 
     SetModifier(ITEM_MODIFIER_TIMEWALKER_LEVEL, fields[50].GetUInt32());
     SetModifier(ITEM_MODIFIER_ARTIFACT_KNOWLEDGE_LEVEL, fields[51].GetUInt32());
+
+    SetModifier(ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_1, fields[52].GetUInt32());
+    SetModifier(ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_2, fields[53].GetUInt32());
 
     // Enchants must be loaded after all other bonus/scaling data
     std::vector<std::string_view> enchantmentTokens = Trinity::Tokenize(fields[8].GetStringView(), ' ', false);
@@ -1766,6 +1773,28 @@ Item* Item::CloneItem(uint32 count, Player const* player /*= nullptr*/) const
     return newItem;
 }
 
+bool Item::IsWarbandBound() const
+{
+    ItemBondingType bonding = GetBonding();
+    if (bonding == BIND_WOW_ACCOUNT || bonding == BIND_BNET_ACCOUNT)
+        return true;
+    if (bonding == BIND_BNET_ACCOUNT_UNTIL_EQUIPPED && !HasItemFlag(ITEM_FIELD_FLAG_CONVERTED_WARBOUND))
+        return true;
+    return false;
+}
+
+void Item::ConvertToSoulbound()
+{
+    if (GetBonding() != BIND_BNET_ACCOUNT_UNTIL_EQUIPPED)
+        return;
+    if (HasItemFlag(ITEM_FIELD_FLAG_CONVERTED_WARBOUND))
+        return;
+
+    SetBinding(true);
+    SetItemFlag(ITEM_FIELD_FLAG_CONVERTED_WARBOUND);
+    SetState(ITEM_CHANGED, GetOwner());
+}
+
 bool Item::IsBindedNotWith(Player const* player) const
 {
     // not binded item
@@ -2295,7 +2324,7 @@ uint32 Item::GetItemLevel(Player const* owner) const
 }
 
 uint32 Item::GetItemLevel(ItemTemplate const* itemTemplate, BonusData const& bonusData, uint32 level, uint32 fixedLevel,
-    int32 minItemLevel, int32 minItemLevelCutoff, int32 maxItemLevel, bool pvpBonus, uint32 azeriteLevel, uint32 overrideContentTuningId)
+    int32 minItemLevel, int32 minItemLevelCutoff, int32 maxItemLevel, bool pvpBonus, uint32 azeriteLevel, uint32 overrideContentTuningId, bool applySquish)
 {
     if (!itemTemplate)
         return MIN_ITEM_LEVEL;
@@ -2303,6 +2332,8 @@ uint32 Item::GetItemLevel(ItemTemplate const* itemTemplate, BonusData const& bon
     int32 itemLevel = bonusData.ItemLevel;
     if (AzeriteLevelInfoEntry const* azeriteLevelInfo = sAzeriteLevelInfoStore.LookupEntry(azeriteLevel))
         itemLevel = azeriteLevelInfo->ItemLevel;
+
+    bool skipSquish = false;
 
     if (!bonusData.ItemLevelOffsetCurveId)
     {
@@ -2320,6 +2351,11 @@ uint32 Item::GetItemLevel(ItemTemplate const* itemTemplate, BonusData const& bon
     }
     else
     {
+        // ItemLevelOffsetItemLevel set by ITEM_BONUS_SCALING_CONFIG_AND_REQ_LEVEL is the final
+        // authoritative item level (client displays it as-is); era squish must not be applied to it
+        if (bonusData.ItemLevelOffsetItemLevel)
+            skipSquish = true;
+
         uint32 scalingLevel = bonusData.ItemLevelOffsetItemLevel;
         if (bonusData.ScalingConfigUsesPlayerLevel)
             scalingLevel = fixedLevel ? fixedLevel : level;
@@ -2345,32 +2381,35 @@ uint32 Item::GetItemLevel(ItemTemplate const* itemTemplate, BonusData const& bon
         itemLevel += bonusData.PvpItemLevelBonus;
     }
 
-    if (!bonusData.IgnoreSquish)
+    if (applySquish)
     {
-        if (std::shared_ptr<Realm const> currentRealm = sRealmList->GetCurrentRealm())
+        if (!bonusData.IgnoreSquish && !skipSquish)
         {
-            int32 currentBuild = ClientBuild::GetMinorMajorBugfixVersionForBuild(currentRealm->Build);
-
-            // apply all squishes between items_squish and server_squish
-            for (uint32 squishId = bonusData.ItemSquishEraID + 1; squishId < sItemSquishEraStore.GetNumRows(); ++squishId)
+            if (std::shared_ptr<Realm const> currentRealm = sRealmList->GetCurrentRealm())
             {
-                ItemSquishEraEntry const* squish = sItemSquishEraStore.LookupEntry(squishId);
-                if (!squish || squish->Flags & 0x1)
-                    continue;
+                int32 currentBuild = ClientBuild::GetMinorMajorBugfixVersionForBuild(currentRealm->Build);
 
-                if (squish->Patch > currentBuild)
-                    break;
+                for (uint32 squishId = bonusData.ItemSquishEraID; squishId < sItemSquishEraStore.GetNumRows(); ++squishId)
+                {
+                    ItemSquishEraEntry const* squish = sItemSquishEraStore.LookupEntry(squishId);
+                    if (!squish)
+                        continue;
 
-                if (squish->CurveID)
-                    itemLevel = int32(std::round(sDB2Manager.GetCurveValueAt(squish->CurveID, itemLevel)));
+                    if (squish->Patch > currentBuild)
+                        break;
+
+                    if (squish->CurveID)
+                        itemLevel = int32(std::round(sDB2Manager.GetCurveValueAt(squish->CurveID, itemLevel)));
+                }
             }
         }
+
     }
 
     if (bonusData.ItemLevelOffsetCurveId)
         itemLevel += bonusData.ScalingConfigCraftingQualityItemLevelBonus;
 
-    if (itemTemplate->GetInventoryType() != INVTYPE_NON_EQUIP)
+    if (applySquish && itemTemplate->GetInventoryType() != INVTYPE_NON_EQUIP)
     {
         if (minItemLevel && (!minItemLevelCutoff || itemLevelBeforeUpgrades >= minItemLevelCutoff) && itemLevel < minItemLevel)
             itemLevel = minItemLevel;
@@ -2382,7 +2421,30 @@ uint32 Item::GetItemLevel(ItemTemplate const* itemTemplate, BonusData const& bon
     return std::min(std::max(itemLevel, int32(MIN_ITEM_LEVEL)), int32(MAX_ITEM_LEVEL));
 }
 
-float Item::GetItemStatValue(uint32 index, Player const* owner) const
+int32 Item::GetItemStatType(uint32 index) const
+{
+    ASSERT(index < MAX_ITEM_PROTO_STATS);
+
+    uint32 itemStatType = _bonusData.ItemStatType[index];
+
+    switch (itemStatType)
+    {
+    case ITEM_MOD_MODIFIED_CRAFTING_STAT_1:
+        if (uint32 modifiedStatType = GetModifier(ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_1))
+            return modifiedStatType;
+        break;
+    case ITEM_MOD_MODIFIED_CRAFTING_STAT_2:
+        if (uint32 modifiedStatType = GetModifier(ITEM_MODIFIER_CHANGE_MODIFIED_CRAFTING_STAT_2))
+            return modifiedStatType;
+        break;
+    default:
+        break;
+    }
+
+    return itemStatType;
+}
+
+float Item::GetItemStatValue(uint32 index, uint32 itemLevel) const
 {
     ASSERT(index < MAX_ITEM_PROTO_STATS);
     switch (GetItemStatType(index))
@@ -2394,17 +2456,21 @@ float Item::GetItemStatValue(uint32 index, Player const* owner) const
             break;
     }
 
-    uint32 itemLevel = GetItemLevel(owner);
     if (float randomPropPoints = GetRandomPropertyPoints(itemLevel, GetQuality(), GetTemplate()->GetInventoryType(), GetTemplate()->GetSubClass()))
     {
         float statValue = float(_bonusData.StatPercentEditor[index] * randomPropPoints) * 0.0001f;
         if (GtItemSocketCostPerLevelEntry const* gtCost = sItemSocketCostPerLevelGameTable.GetRow(itemLevel))
             statValue -= float(_bonusData.ItemStatSocketCostMultiplier[index] * gtCost->SocketCost);
 
-        return statValue;
+        return std::round(statValue);
     }
 
     return 0.0f;
+}
+
+float Item::GetItemStatValue(uint32 index, Player const* owner) const
+{
+    return GetItemStatValue(index, GetItemLevel(owner));
 }
 
 Optional<uint32> Item::GetDisenchantLootId() const

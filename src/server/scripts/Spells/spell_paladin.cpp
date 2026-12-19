@@ -59,6 +59,7 @@ enum PaladinSpells
     SPELL_PALADIN_CRUSADING_STRIKES_ENERGIZE     = 406834,
     SPELL_PALADIN_DIVINE_AUXILIARY_ENERGIZE      = 408386,
     SPELL_PALADIN_DIVINE_AUXILIARY_TALENT        = 406158,
+    SPELL_PALADIN_DIVINE_TOLL                    = 375576,
     SPELL_PALADIN_DIVINE_PURPOSE_TRIGGERED       = 223819,
     SPELL_PALADIN_DIVINE_STEED_HUMAN             = 221883,
     SPELL_PALADIN_DIVINE_STEED_DWARF             = 276111,
@@ -124,10 +125,17 @@ enum PaladinSpells
     SPELL_PALADIN_TEMPLAR_VERDICT_DAMAGE         = 224266,
     SPELL_PALADIN_T30_2P_HEARTFIRE_DAMAGE        = 408399,
     SPELL_PALADIN_T30_2P_HEARTFIRE_HEAL          = 408400,
+    SPELL_PALADIN_ARCING_LIGHT_HEAL              = 119952,
+    SPELL_PALADIN_LIGHTS_HAMMER_TICK             = 114918,
+    SPELL_PALADIN_ARCING_LIGHT_DAMAGE            = 114919,
     SPELL_PALADIN_WAKE_OF_ASHES_STUN             = 255941,
-    SPELL_PALADIN_ZEAL_AURA                      = 269571
+    SPELL_PALADIN_ZEAL_AURA                      = 269571,
+    SPELL_PALADIN_RIGHTEOUS_PROTECTOR            = 204074,
+    SPELL_PALADIN_LIGHT_OF_THE_PROTECTOR         = 184092,
+    SPELL_PALADIN_HAND_OF_THE_PROTECTOR          = 213652,
+    SPELL_PALADIN_LIGHTS_CONVICTION              = 414073,
+    SPELL_PALADIN_LIGHT_OF_THE_TITANS            = 378405,
 };
-
 enum PaladinCovenantSpells
 {
     SPELL_PALADIN_ASHEN_HALLOW                   = 316958,
@@ -135,12 +143,10 @@ enum PaladinCovenantSpells
     SPELL_PALADIN_ASHEN_HALLOW_HEAL              = 317223,
     SPELL_PALADIN_ASHEN_HALLOW_ALLOW_HAMMER      = 330382
 };
-
 enum PaladinSpellVisualKit
 {
     PALADIN_VISUAL_KIT_DIVINE_STORM              = 73892
 };
-
 enum PaladinSpellVisual
 {
     PALADIN_VISUAL_SPELL_HOLY_SHOCK_DAMAGE       = 83731,
@@ -148,7 +154,6 @@ enum PaladinSpellVisual
     PALADIN_VISUAL_SPELL_HOLY_SHOCK_HEAL         = 83732,
     PALADIN_VISUAL_SPELL_HOLY_SHOCK_HEAL_CRIT    = 83880
 };
-
 enum PaladinSpellLabel
 {
     SPELL_LABEL_PALADIN_T30_2P_HEARTFIRE         = 2598
@@ -412,15 +417,13 @@ class spell_pal_blinding_light : public SpellScript
 
     void HandleDummy(SpellEffIndex /*effIndex*/) const
     {
-        GetCaster()->CastSpell(GetHitUnit(), SPELL_PALADIN_BLINDING_LIGHT_EFFECT, CastSpellExtraArgsInit{
-            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-            .TriggeringSpell = GetSpell()
-        });
+        if (Unit* target = GetHitUnit())
+            GetCaster()->CastSpell(target, SPELL_PALADIN_BLINDING_LIGHT_EFFECT, true);
     }
 
     void Register() override
     {
-        OnEffectHitTarget += SpellEffectFn(spell_pal_blinding_light::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+        OnEffectHitTarget += SpellEffectFn(spell_pal_blinding_light::HandleDummy, EFFECT_0, SPELL_EFFECT_APPLY_AURA);
     }
 };
 
@@ -473,7 +476,12 @@ struct areatrigger_pal_consecration : AreaTriggerAI
     void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
         if (at->GetCasterGuid() == unit->GetGUID())
-            unit->RemoveAurasDueToSpell(SPELL_PALADIN_CONSECRATION_PROTECTION_AURA, at->GetCasterGuid());
+        {
+            if (Aura* existingAura = unit->GetAura(SPELL_PALADIN_CONSECRATION_PROTECTION_AURA, at->GetCasterGuid()))
+            {
+                existingAura->SetDuration(existingAura->GetDuration() + 4000);
+            }
+        }
 
         unit->RemoveAurasDueToSpell(SPELL_PALADIN_CONSECRATION_DEBUFF, at->GetCasterGuid());
     }
@@ -1165,7 +1173,7 @@ class spell_pal_judgment : public SpellScript
         ({
             SPELL_PALADIN_JUDGMENT_RANK_3,
             SPELL_PALADIN_JUDGMENT_GAIN_HOLY_POWER
-        });
+            });
     }
 
     bool Load() override
@@ -1176,15 +1184,36 @@ class spell_pal_judgment : public SpellScript
     void HandleOnCast() const
     {
         Unit* caster = GetCaster();
-        caster->CastSpell(caster, SPELL_PALADIN_JUDGMENT_GAIN_HOLY_POWER, CastSpellExtraArgsInit{
-            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-            .TriggeringSpell = GetSpell()
-        });
+        caster->CastSpell(caster, SPELL_PALADIN_JUDGMENT_GAIN_HOLY_POWER, true);
+    }
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        if (auto* flag = std::any_cast<bool>(&GetSpell()->m_customArg))
+        {
+            if (*flag)
+            {
+                WorldObject* explicitTarget = GetExplTargetWorldObject();
+                targets.clear();
+                if (explicitTarget)
+                    targets.push_back(explicitTarget);
+                return;
+            }
+        }
+
+        if (GetSpell()->IsTriggered())
+            return;
+
+        WorldObject* explicitTarget = GetExplTargetWorldObject();
+        targets.clear();
+        if (explicitTarget)
+            targets.push_back(explicitTarget);
     }
 
     void Register() override
     {
         OnCast += SpellCastFn(spell_pal_judgment::HandleOnCast);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_pal_judgment::FilterTargets, EFFECT_2, TARGET_UNIT_DEST_AREA_ENEMY);
     }
 };
 
@@ -1394,10 +1423,23 @@ class spell_pal_holy_shock : public SpellScript
 
         if (Unit* unitTarget = GetHitUnit())
         {
-            if (caster->IsFriendlyTo(unitTarget))
-                caster->CastSpell(unitTarget, SPELL_PALADIN_HOLY_SHOCK_HEALING, GetSpell());
-            else
-                caster->CastSpell(unitTarget, SPELL_PALADIN_HOLY_SHOCK_DAMAGE, GetSpell());
+            uint32 targetSpell = caster->IsFriendlyTo(unitTarget) ? SPELL_PALADIN_HOLY_SHOCK_HEALING : SPELL_PALADIN_HOLY_SHOCK_DAMAGE;
+
+            CastSpellExtraArgs args(GetSpell());
+            if (auto* flag = std::any_cast<bool>(&GetSpell()->m_customArg))
+            {
+                if (*flag)
+                    args.SetCustomArg(true);
+            }
+
+            caster->CastSpell(unitTarget, targetSpell, args);
+
+            if (caster->HasAura(SPELL_PALADIN_LIGHTS_CONVICTION))
+            {
+                int32 manaCost = GetSpell()->GetPowerTypeCostAmount(POWER_MANA).value_or(0);
+                if (manaCost > 0)
+                    caster->ModifyPower(POWER_MANA, CalculatePct(manaCost, 50));
+            }
         }
     }
 
@@ -1417,6 +1459,15 @@ class spell_pal_holy_shock_damage_visual : public SpellScript
             && sSpellVisualStore.HasRecord(PALADIN_VISUAL_SPELL_HOLY_SHOCK_DAMAGE_CRIT);
     }
 
+    void CalculateDamage(SpellEffectInfo const&, Unit const*, int32&, int32&, float& pctMod) const
+    {
+        if (auto* flag = std::any_cast<bool>(&GetSpell()->m_customArg))
+        {
+            if (*flag)
+                AddPct(pctMod, -40);
+        }
+    }
+
     void PlayVisual()
     {
         GetCaster()->SendPlaySpellVisual(GetHitUnit(), IsHitCrit() ? PALADIN_VISUAL_SPELL_HOLY_SHOCK_DAMAGE_CRIT : PALADIN_VISUAL_SPELL_HOLY_SHOCK_DAMAGE, 0, 0, 0.0f, false);
@@ -1424,6 +1475,7 @@ class spell_pal_holy_shock_damage_visual : public SpellScript
 
     void Register() override
     {
+        CalcDamage += SpellCalcDamageFn(spell_pal_holy_shock_damage_visual::CalculateDamage);
         AfterHit += SpellHitFn(spell_pal_holy_shock_damage_visual::PlayVisual);
     }
 };
@@ -1437,6 +1489,15 @@ class spell_pal_holy_shock_heal_visual : public SpellScript
             && sSpellVisualStore.HasRecord(PALADIN_VISUAL_SPELL_HOLY_SHOCK_HEAL_CRIT);
     }
 
+    void CalculateHealing(SpellEffectInfo const&, Unit const*, int32&, int32&, float& pctMod) const
+    {
+        if (auto* flag = std::any_cast<bool>(&GetSpell()->m_customArg))
+        {
+            if (*flag)
+                AddPct(pctMod, -40);
+        }
+    }
+
     void PlayVisual()
     {
         GetCaster()->SendPlaySpellVisual(GetHitUnit(), IsHitCrit() ? PALADIN_VISUAL_SPELL_HOLY_SHOCK_HEAL_CRIT : PALADIN_VISUAL_SPELL_HOLY_SHOCK_HEAL, 0, 0, 0.0f, false);
@@ -1444,6 +1505,7 @@ class spell_pal_holy_shock_heal_visual : public SpellScript
 
     void Register() override
     {
+        CalcHealing += SpellCalcHealingFn(spell_pal_holy_shock_heal_visual::CalculateHealing);
         AfterHit += SpellHitFn(spell_pal_holy_shock_heal_visual::PlayVisual);
     }
 };
@@ -1730,19 +1792,67 @@ class spell_pal_selfless_healer : public AuraScript
 // 53600 - Shield of the Righteous
 class spell_pal_shield_of_the_righteous : public SpellScript
 {
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR });
-    }
 
-    void HandleArmor()
+    void HandleOnHit(SpellEffIndex /*effIndex*/)
     {
-        GetCaster()->CastSpell(GetCaster(), SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR, true);
+        if (Player* player = GetCaster()->ToPlayer())
+        {
+            if (GetHitUnit())
+            {
+                if (player->FindNearestCreature(43499, 8) && player->HasAura(SPELL_PALADIN_CONSECRATION)) //if player is standing in his consecration all effects are increased by 20%
+                {
+                    int32 previousDuration = 0;
+
+                    if (Aura* aur = player->GetAura(SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR))
+                        previousDuration = aur->GetDuration();
+
+                    uint32 dmg = GetHitDamage();
+                    dmg += dmg / 5;
+                    SetHitDamage(dmg); //damage is increased by 20%
+
+                    float mastery = player->m_activePlayerData->Mastery;
+
+                    float reduction = ((-25 - mastery / 2.0f) * 120.0f) / 100.0f; //damage reduction is increased by 20%
+                    player->CastSpell(player, SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR, &reduction);
+
+                    if (Aura* aur = player->GetAura(SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR))
+                        aur->SetDuration(aur->GetDuration() + previousDuration);
+                }
+                else
+                {
+                    int32 previousDuration = 0;
+
+                    if (Aura* aur = player->GetAura(SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR))
+                        previousDuration = aur->GetDuration();
+
+                    player->CastSpell(player, SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR, true);
+
+                    if (Aura* aur = player->GetAura(SPELL_PALADIN_SHIELD_OF_THE_RIGHTEOUS_ARMOR))
+                        aur->SetDuration(aur->GetDuration() + previousDuration);
+                }
+
+                if (Aura* aura = player->GetAura(SPELL_PALADIN_RIGHTEOUS_PROTECTOR)) //reduce the CD of Light of the Protector and Avenging Wrath by 3
+                {
+                    uint32 cooldownReduction = aura->GetEffect(EFFECT_0)->GetBaseAmount() * int32(IN_MILLISECONDS);
+
+                    if (player->HasSpell(SPELL_PALADIN_LIGHT_OF_THE_PROTECTOR))
+                        if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_PALADIN_LIGHT_OF_THE_PROTECTOR, DIFFICULTY_NONE))
+                            player->GetSpellHistory()->ReduceChargeCooldown(spellInfo->ChargeCategoryId, cooldownReduction);
+
+                    if (player->HasSpell(SPELL_PALADIN_HAND_OF_THE_PROTECTOR))
+                        if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_PALADIN_HAND_OF_THE_PROTECTOR, DIFFICULTY_NONE))
+                            player->GetSpellHistory()->ReduceChargeCooldown(spellInfo->ChargeCategoryId, cooldownReduction);
+
+                    if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_PALADIN_AVENGING_WRATH, DIFFICULTY_NONE))
+                        player->GetSpellHistory()->ReduceChargeCooldown(spellInfo->ChargeCategoryId, cooldownReduction);
+                }
+            }
+        }
     }
 
     void Register() override
     {
-        AfterCast += SpellCastFn(spell_pal_shield_of_the_righteous::HandleArmor);
+        OnEffectHitTarget += SpellEffectFn(spell_pal_shield_of_the_righteous::HandleOnHit, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
@@ -2026,7 +2136,7 @@ void AddSC_paladin_spell_scripts()
     RegisterSpellScript(spell_pal_blade_of_vengeance);
     RegisterSpellScript(spell_pal_blade_of_vengeance_aoe_target_selector);
     RegisterSpellScript(spell_pal_blessing_of_protection);
-    RegisterSpellScript(spell_pal_blinding_light);
+    RegisterSpellScript(spell_pal_blinding_light); //Modified (need test)
     RegisterSpellScript(spell_pal_crusader_might);
     RegisterSpellScript(spell_pal_crusading_strikes);
     RegisterSpellScript(spell_pal_consecration);
@@ -2069,7 +2179,7 @@ void AddSC_paladin_spell_scripts()
     RegisterSpellScript(spell_pal_righteous_protector);
     RegisterSpellScript(spell_pal_righteous_verdict);
     RegisterSpellScript(spell_pal_selfless_healer);
-    RegisterSpellScript(spell_pal_shield_of_the_righteous);
+    RegisterSpellScript(spell_pal_shield_of_the_righteous); //Modified (need test)
     RegisterSpellScript(spell_pal_shield_of_vengeance);
     RegisterSpellScript(spell_pal_steed_of_liberty);
     RegisterSpellScript(spell_pal_templar_s_verdict);
@@ -2079,4 +2189,5 @@ void AddSC_paladin_spell_scripts()
     RegisterSpellScript(spell_pal_t30_2p_protection_bonus_heal);
     RegisterSpellScript(spell_pal_wake_of_ashes);
     RegisterSpellScript(spell_pal_zeal);
+
 }

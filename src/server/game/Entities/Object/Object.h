@@ -34,10 +34,13 @@
 #include "SpellDefines.h"
 #include "UniqueTrackablePtr.h"
 #include <list>
+#include <unordered_map>
+#ifdef ELUNA
+#include "LuaValue.h"
+#endif
 
 class AreaTrigger;
 class Conversation;
-class MeshObject;
 class Corpse;
 class Creature;
 class CreatureAI;
@@ -46,6 +49,7 @@ class GameObject;
 class InstanceScript;
 class Item;
 class Map;
+class MeshObject;
 class Object;
 class Player;
 class Scenario;
@@ -62,6 +66,10 @@ class UpdateData;
 class WorldObject;
 class WorldPacket;
 class ZoneScript;
+#ifdef ELUNA
+class ElunaEventProcessor;
+class Eluna;
+#endif
 struct FactionTemplateEntry;
 struct Loot;
 struct QuaternionData;
@@ -82,6 +90,7 @@ static constexpr Milliseconds const HEARTBEAT_INTERVAL = 5s + 200ms;
 class TC_GAME_API Object : public BaseEntity
 {
     public:
+        ThisCore::AnyData Variables;
         virtual ~Object();
 
         void AddToWorld() override;
@@ -168,7 +177,9 @@ class TC_GAME_API Object : public BaseEntity
 
         // Housing entity fragments (optional - only set on housing entities)
         bool HasHousingDecorData() const { return m_housingDecorData.has_value(); }
+        // DyeColor.db2 IDs per DecorDyeSlot (0 = undyed); all zero drops the optional DyeSlots.
         void SetHousingDecorDyeSlots(std::array<uint32, 3> const& dyeSlots);
+        // Fills FHousingDecor_C.PetInfo (battle pet bound to this decor); empty GUID clears it.
         void SetHousingDecorPet(ObjectGuid battlePetGuid, uint32 creatureId, std::string petName, uint8 petBehavior,
             ObjectGuid spawnedPet = ObjectGuid::Empty);
         UF::OptionalUpdateField<UF::HousingDecorData, int32(WowCS::EntityFragment::FHousingDecor_C), 0> m_housingDecorData;
@@ -437,8 +448,8 @@ class TC_GAME_API WorldObject : public Object, public WorldLocation
         TempSummon* SummonCreature(uint32 entry, Position const& pos, TempSummonType despawnType = TEMPSUMMON_MANUAL_DESPAWN, Milliseconds despawnTime = 0s, uint32 vehId = 0, uint32 spellId = 0, ObjectGuid privateObjectOwner = ObjectGuid::Empty);
         TempSummon* SummonCreature(uint32 entry, float x, float y, float z, float o = 0, TempSummonType despawnType = TEMPSUMMON_MANUAL_DESPAWN, Milliseconds despawnTime = 0s, ObjectGuid privateObjectOwner = ObjectGuid::Empty);
         TempSummon* SummonPersonalClone(Position const& pos, TempSummonType despawnType = TEMPSUMMON_MANUAL_DESPAWN, Milliseconds despawnTime = 0s, uint32 vehId = 0, uint32 spellId = 0, Player* privateObjectOwner = nullptr);
-        GameObject* SummonGameObject(uint32 entry, Position const& pos, QuaternionData const& rot, Seconds respawnTime, GOSummonType summonType = GO_SUMMON_TIMED_OR_CORPSE_DESPAWN);
-        GameObject* SummonGameObject(uint32 entry, float x, float y, float z, float ang, QuaternionData const& rot, Seconds respawnTime, GOSummonType summonType = GO_SUMMON_TIMED_OR_CORPSE_DESPAWN);
+        GameObject* SummonGameObject(uint32 entry, Position const& pos, QuaternionData const& rot, Seconds respawnTime, GOSummonType summonType = GO_SUMMON_TIMED_OR_CORPSE_DESPAWN, ObjectGuid privateObjectOwner = ObjectGuid::Empty);
+        GameObject* SummonGameObject(uint32 entry, float x, float y, float z, float ang, QuaternionData const& rot, Seconds respawnTime, GOSummonType summonType = GO_SUMMON_TIMED_OR_CORPSE_DESPAWN, ObjectGuid privateObjectOwner = ObjectGuid::Empty);
         Creature*   SummonTrigger(float x, float y, float z, float ang, Milliseconds despawnTime, CreatureAI* (*GetAI)(Creature*) = nullptr);
         void SummonCreatureGroup(uint8 group, std::list<TempSummon*>* list = nullptr);
 
@@ -509,11 +520,15 @@ class TC_GAME_API WorldObject : public Object, public WorldLocation
         template <typename Container>
         void GetGameObjectListWithEntryInGrid(Container& gameObjectContainer, uint32 entry, float maxSearchRange = 250.0f) const;
 
+        void GetGameObjectListWithEntryInGridAppend(std::list<GameObject*>& lList, uint32 uiEntry, float fMaxSearchRange = 250.0f) const;
+
         template <typename Container>
         void GetGameObjectListWithOptionsInGrid(Container& gameObjectContainer, float maxSearchRange, FindGameObjectOptions const& options) const;
 
         template <typename Container>
         void GetCreatureListWithEntryInGrid(Container& creatureContainer, uint32 entry, float maxSearchRange = 250.0f) const;
+
+        void GetCreatureListWithEntryInGridAppend(std::list<Creature*>& lList, uint32 uiEntry, float fMaxSearchRange = 250.0f) const;
 
         template <typename Container>
         void GetCreatureListWithOptionsInGrid(Container& creatureContainer, float maxSearchRange, FindCreatureOptions const& options) const;
@@ -543,11 +558,24 @@ class TC_GAME_API WorldObject : public Object, public WorldLocation
         void SetFarVisible(bool on);
         bool IsVisibilityOverridden() const { return m_visibilityDistanceOverride.has_value(); }
         void SetVisibilityDistanceOverride(VisibilityDistanceType type);
+        void SetVisibilityDistanceOverride(float distance);
         void SetIsStoredInWorldObjectGridContainer(bool apply);
         bool IsAlwaysStoredInWorldObjectGridContainer() const { return m_isStoredInWorldObjectGridContainer; }
         bool IsStoredInWorldObjectGridContainer() const;
 
         uint32  LastUsedScriptID;
+
+#ifdef ELUNA
+        std::unique_ptr <ElunaEventProcessor> elunaMapEvents;
+        std::unique_ptr <ElunaEventProcessor> elunaWorldEvents;
+
+        Eluna* GetEluna() const;
+
+        std::unique_ptr<ElunaEventProcessor>& GetElunaEvents(int32 mapId) { return (mapId == -1) ? elunaWorldEvents : elunaMapEvents; }
+
+        LuaVal lua_data = LuaVal({});
+#endif
+
 
         // Transports
         TransportBase* GetTransport() const { return m_transport; }
@@ -590,6 +618,9 @@ class TC_GAME_API WorldObject : public Object, public WorldLocation
         SmoothPhasing* GetOrCreateSmoothPhasing();
         SmoothPhasing* GetSmoothPhasing() { return _smoothPhasing.get(); }
         SmoothPhasing const* GetSmoothPhasing() const { return _smoothPhasing.get(); }
+
+        Player* FindNearestPlayer(float range, bool alive = true);
+        std::list<Creature*> FindNearestCreatures(std::list<uint32> entrys, float range) const;
 
     protected:
         std::string m_name;
@@ -646,6 +677,19 @@ class TC_GAME_API WorldObject : public Object, public WorldLocation
         bool CanDetect(WorldObject const* obj, bool ignoreStealth, bool checkAlert = false) const;
         bool CanDetectInvisibilityOf(WorldObject const* obj) const;
         bool CanDetectStealthOf(WorldObject const* obj, bool checkAlert = false) const;
+
+        public:
+            std::list<Creature*> FindNearestCreatures(uint32 entry, float range) const;
+            std::list<Creature*> FindAllCreaturesInRange(float range);
+            std::list<Creature*> FindAllUnfriendlyCreaturesInRange(float range);
+            std::list<GameObject*> FindNearestGameObjects(uint32 entry, float range) const;
+            AreaTrigger* SelectNearestAreaTrigger(uint32 spellId, float distance) const;
+            std::list<AreaTrigger*> SelectNearestAreaTriggers(uint32 spellId, float range);
+            std::list<Player*> SelectNearestPlayers(float range, bool alive);
+            Player* SelectRandomPlayerInRange(float range, bool alive);
+            template <typename Container>
+            void GetCreatureListInGrid(Container& creatureContainer, float maxSearchRange = 250.0f) const;
+            ThisCore::AnyData VariableStorage;
 };
 
 namespace Trinity

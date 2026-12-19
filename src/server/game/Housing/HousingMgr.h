@@ -238,7 +238,6 @@ public:
 
     // DB2 data accessors
     HouseDecorData const* GetHouseDecorData(uint32 id) const;
-    uint32 GetHouseDecorIdByItemId(int32 itemId) const;
     HouseLevelData const* GetLevelData(uint32 level) const;
     HouseRoomData const* GetHouseRoomData(uint32 id) const;
     HouseThemeData const* GetHouseThemeData(uint32 id) const;
@@ -414,7 +413,6 @@ private:
 
     // DB2 data stores indexed by ID
     std::unordered_map<uint32, HouseDecorData> _houseDecorStore;
-    std::unordered_map<int32, uint32> _decorByItemId;
     std::unordered_map<uint32, HouseLevelData> _houseLevelDataStore;
     std::unordered_map<uint32, HouseRoomData> _houseRoomStore;
     std::unordered_map<uint32, HouseThemeData> _houseThemeStore;

@@ -182,6 +182,11 @@ enum ShamanSpellLabels
     SPELL_LABEL_SHAMAN_WINDFURY_TOTEM           = 1038,
 };
 
+enum MiscNpcs
+{
+    NPC_HEALING_RAIN_INVISIBLE_STALKER          = 73400
+};
+
 struct spell_sha_maelstrom_weapon_base
 {
     static bool Validate();
@@ -479,9 +484,22 @@ class spell_sha_chain_lightning_energize : public SpellScript
             });
     }
 
+    void HandleAfterCast()
+    {
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        if (Aura* stormkeeper = caster->GetAura(SPELL_SHAMAN_STORMKEEPER))
+        {
+            stormkeeper->DropChargeDelayed(1);
+        }
+    }
+
     void Register() override
     {
         OnEffectLaunch += SpellEffectFn(spell_sha_chain_lightning_energize::HandleScript, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+        AfterCast += SpellCastFn(spell_sha_chain_lightning_energize::HandleAfterCast);
     }
 };
 
@@ -1850,9 +1868,22 @@ class spell_sha_lightning_bolt : public SpellScript
             });
     }
 
+    void HandleAfterCast()
+    {
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        if (Aura* stormkeeper = caster->GetAura(SPELL_SHAMAN_STORMKEEPER))
+        {
+            stormkeeper->DropChargeDelayed(1);
+        }
+    }
+
     void Register() override
     {
         OnEffectLaunch += SpellEffectFn(spell_sha_lightning_bolt::HandleScript, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+        AfterCast += SpellCastFn(spell_sha_lightning_bolt::HandleAfterCast);
     }
 };
 
@@ -3559,4 +3590,5 @@ void AddSC_shaman_spell_scripts()
     RegisterSpellScript(spell_sha_windveil);
     RegisterAreaTriggerAI(areatrigger_sha_arctic_snowstorm);
     RegisterAreaTriggerAI(areatrigger_sha_wind_rush_totem);
+
 }

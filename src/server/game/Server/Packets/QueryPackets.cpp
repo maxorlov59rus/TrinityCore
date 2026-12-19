@@ -97,7 +97,7 @@ ByteBuffer& operator<<(ByteBuffer& data, CreatureStats const& stats)
 
     for (CreatureXDisplay const& display : stats.Display.CreatureDisplay)
     {
-        data << uint32(display.CreatureDisplayID);
+        data << uint32(sObjectMgr->GetRealDisplayId(display.CreatureDisplayID));
         data << float(display.Scale);
         data << float(display.Probability);
     }
@@ -155,6 +155,13 @@ WorldPacket const* QueryCreatureResponse::Write()
 }
 
 void QueryPlayerNames::Read()
+{
+    _worldPacket >> Size<uint32>(Players);
+    for (ObjectGuid& player : Players)
+        _worldPacket >> player;
+}
+
+void QueryPlayerNamesForCommunity::Read()
 {
     _worldPacket >> Size<uint32>(Players);
     for (ObjectGuid& player : Players)
@@ -287,6 +294,16 @@ WorldPacket const* QueryPlayerNamesResponse::Write()
     _worldPacket << Size<uint32>(Players);
     for (NameCacheLookupResult const& lookupResult : Players)
         _worldPacket << lookupResult;
+
+    return &_worldPacket;
+}
+
+WorldPacket const* PrepopulateNameCache::Write()
+{
+    _worldPacket << uint64(Context);
+    _worldPacket << Size<uint32>(Entries);
+    for (Entry const& entry : Entries)
+        _worldPacket << entry.Data;
 
     return &_worldPacket;
 }

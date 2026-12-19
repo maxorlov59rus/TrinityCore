@@ -44,18 +44,31 @@
 #include <memory>
 #include <set>
 #include <unordered_set>
+#ifdef ELUNA
+#include "LuaValue.h"
+#include "ElunaMgr.h"
+#endif
 
 class BaseEntity;
+class MeshObject;
+class HousingRoomEntity;
+class HousingDecorEntity;
 class Battleground;
 class BattlegroundMap;
 class BattlegroundScript;
 class CreatureGroup;
+#ifdef ELUNA
+class Eluna;
+#endif
 class GameObjectModel;
 class Group;
 class InstanceLock;
 class InstanceMap;
 class InstanceScript;
 class InstanceScenario;
+class HousingDecorEntity;
+class HousingRoomEntity;
+class MeshObject;
 class Object;
 class PhaseShift;
 class Player;
@@ -113,6 +126,7 @@ enum TransferAbortReason : uint32
     TRANSFER_ABORT_XREALM_ZONE_DOWN              = 24,  // Transfer Aborted: cross-realm zone is down
     TRANSFER_ABORT_SOLO_PLAYER_SWITCH_DIFFICULTY = 26,  // This instance is already in progress. You may only switch difficulties from inside the instance.
     TRANSFER_ABORT_NOT_CROSS_FACTION_COMPATIBLE  = 33,  // This instance isn't available for cross-faction groups
+    TRANSFER_ABORT_HOUSING_MAX_PLAYERS_IN_HOUSE  = 36,  // Housing: house is full
 };
 
 struct TransferAbortParams
@@ -385,6 +399,7 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         bool IsBattlegroundOrArena() const;
         bool IsScenario() const;
         bool IsGarrison() const;
+        bool IsHouseInterior() const;
         // Currently, this means that every entity added to this map will be marked as active
         bool IsAlwaysActive() const;
         bool GetEntrancePos(int32& mapid, float& x, float& y);
@@ -443,6 +458,8 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         Creature* GetCreature(ObjectGuid const& guid);
         DynamicObject* GetDynamicObject(ObjectGuid const& guid);
         GameObject* GetGameObject(ObjectGuid const& guid);
+        MeshObject* GetMeshObject(ObjectGuid const& guid);
+        HousingRoomEntity* GetHousingRoomEntity(ObjectGuid const& guid);
         Pet* GetPet(ObjectGuid const& guid);
         MeshObject* GetMeshObject(ObjectGuid const& guid);
         HousingRoomEntity* GetHousingRoomEntity(ObjectGuid const& guid);
@@ -595,6 +612,11 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         }
 
         virtual std::string GetDebugInfo() const;
+		
+		std::set<ObjectGuid>& GetInfiniteGameObjects() { return m_infiniteGameObjects; };
+
+        void AddInfiniteGameObject(ObjectGuid object) { m_infiniteGameObjects.insert(object); };
+        void RemoveInfiniteGameObject(ObjectGuid object) { m_infiniteGameObjects.erase(object); };
 
     private:
 
@@ -666,6 +688,10 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         MapRefManager::iterator m_mapRefIter;
 
         int32 m_VisibilityNotifyPeriod;
+
+		typedef std::set<ObjectGuid> InfiniteGameObjects;
+        InfiniteGameObjects m_infiniteGameObjects;
+        InfiniteGameObjects::iterator m_infiniteGameObjectsIter;
 
         typedef std::set<WorldObject*> ActiveNonPlayers;
         ActiveNonPlayers m_activeNonPlayers;
@@ -743,6 +769,8 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         size_t DespawnAll(SpawnObjectType type, ObjectGuid::LowType spawnId);
 
         bool ShouldBeSpawnedOnGridLoad(SpawnObjectType type, ObjectGuid::LowType spawnId) const;
+        // Lets a map type keep DB spawns out of the world (housing: the ground cover of an owned plot).
+        virtual bool IsSpawnSuppressed(SpawnObjectType /*type*/, ObjectGuid::LowType /*spawnId*/) const { return false; }
         template <typename T> bool ShouldBeSpawnedOnGridLoad(ObjectGuid::LowType spawnId) const { return ShouldBeSpawnedOnGridLoad(SpawnData::TypeFor<T>, spawnId); }
 
         SpawnGroupTemplateData const* GetSpawnGroupData(uint32 groupId) const;
@@ -772,6 +800,13 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
 
         void InitSpawnGroupState();
         void UpdateSpawnGroupConditions();
+
+#ifdef ELUNA
+        bool IsTerrainMap() const { return GetTerrain() == nullptr; }
+
+        Eluna* GetEluna() const { return sElunaMgr->Get(_elunaInfo); }
+        LuaVal lua_data = LuaVal({});
+#endif
 
     private:
         // Type specific code for add/remove to/from grid
@@ -838,7 +873,10 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
 
         std::unordered_set<BaseEntity*> _updateObjects;
 
-        MPSCQueue<FarSpellCallback, &FarSpellCallback::QueueLink> _farSpellCallbacks;
+        MPSCQueue<FarSpellCallback> _farSpellCallbacks;
+#ifdef ELUNA
+        ElunaInfo _elunaInfo;
+#endif
 
         /*********************************************************/
         /***                   Phasing                         ***/

@@ -1861,9 +1861,6 @@ void WorldSession::SendNeighborhoodMapRefresh()
     // Mirror entity GUID is the neighborhood GUID; empty = no neighborhood yet.
     HousingNeighborhoodMirrorEntity& mirrorEntity = GetHousingNeighborhoodMirrorEntity();
     Neighborhood* neighborhood = sNeighborhoodMgr.GetNeighborhood(mirrorEntity.GetGUID());
-    TC_LOG_ERROR("housing", "SendNeighborhoodMapRefresh: player={} mirrorGuid={} neighborhood={} haveAtClient={}",
-        player->GetGUID().ToString(), mirrorEntity.GetGUID().ToString(), neighborhood ? neighborhood->GetName() : "<none>",
-        player->HaveAtClient(&mirrorEntity));
     if (!neighborhood)
         return;
 
@@ -2019,8 +2016,6 @@ void WorldSession::HandleNeighborhoodInitiativeServiceStatusCheck(WorldPackets::
     if (!player)
         return;
 
-    TC_LOG_INFO("housing", "HandleNeighborhoodInitiativeServiceStatusCheck: player {}", player->GetGUID().ToString());
-
     // This CMSG's only response.
     sInitiativeManager.SendInitiativeServiceStatus(this, true);
 
@@ -2034,8 +2029,6 @@ void WorldSession::HandleGetAvailableInitiativeRequest(WorldPackets::Neighborhoo
         return;
 
     Neighborhood* neighborhood = sNeighborhoodMgr.ResolveNeighborhood(getAvailableInitiativeRequest.NeighborhoodGuid, player);
-    TC_LOG_INFO("housing", "HandleGetAvailableInitiativeRequest: player {}, neighborhoodGuid {}, resolved {}",
-        player->GetGUID().ToString(), getAvailableInitiativeRequest.NeighborhoodGuid.ToString(), neighborhood ? "yes" : "no");
     if (!neighborhood)
     {
         // Empty response = Flags top-2-bits 0, the client's no-data path.
@@ -2049,28 +2042,6 @@ void WorldSession::HandleGetAvailableInitiativeRequest(WorldPackets::Neighborhoo
     uint64 nhGuid = nhObjGuid.GetCounter();
     sInitiativeManager.SendPlayerInitiativeInfo(this, nhObjGuid, nhGuid);
 
-}
-
-void WorldSession::HandleGetPlayerInitiativeInfoRequest(WorldPackets::Neighborhood::GetPlayerInitiativeInfoRequest const& getPlayerInitiativeInfoRequest)
-{
-    Player* player = GetPlayer();
-    if (!player)
-        return;
-
-    Neighborhood* neighborhood = sNeighborhoodMgr.ResolveNeighborhood(getPlayerInitiativeInfoRequest.NeighborhoodGuid, player);
-    TC_LOG_INFO("housing", "HandleGetPlayerInitiativeInfoRequest: player {}, neighborhoodGuid {}, resolved {}",
-        player->GetGUID().ToString(), getPlayerInitiativeInfoRequest.NeighborhoodGuid.ToString(), neighborhood ? "yes" : "no");
-    if (!neighborhood)
-    {
-        WorldPackets::Housing::GetPlayerInitiativeInfoResult response;
-        response.NeighborhoodGUID = getPlayerInitiativeInfoRequest.NeighborhoodGuid;
-        SendPacket(response.Write());
-        return;
-    }
-
-    ObjectGuid nhObjGuid = neighborhood->GetGuid();
-    uint64 nhGuid = nhObjGuid.GetCounter();
-    sInitiativeManager.SendPlayerInitiativeInfo(this, nhObjGuid, nhGuid);
 }
 
 void WorldSession::HandleGetInitiativeActivityLogRequest(WorldPackets::Neighborhood::GetInitiativeActivityLogRequest const& getInitiativeActivityLogRequest)
@@ -2109,9 +2080,6 @@ void WorldSession::HandleInitiativeUpdateActiveNeighborhood(WorldPackets::Neighb
 
     ObjectGuid nhObjGuid = neighborhood->GetGuid();
     uint64 nhGuid = nhObjGuid.GetCounter();
-
-    // Remember which endeavor this character contributes to (Set as Active Endeavor).
-    player->SetActiveEndeavorNeighborhood(nhGuid);
 
     // Send initiative service status to confirm the service is active
     sInitiativeManager.SendInitiativeServiceStatus(this, true);

@@ -48,6 +48,11 @@ void WorldSession::HandleCollectionItemSetFavorite(WorldPackets::Collections::Co
     }
 }
 
+void WorldSession::HandleMountClearFanfare(WorldPackets::Collections::MountClearFanfare& packet)
+{
+    GetCollectionMgr()->ClearMountFanfare(packet.spellID);
+}
+
 void WorldSession::HandleAddAccountCosmetic(WorldPackets::Collections::AddAccountCosmetic const& addAccountCosmetic)
 {
     Item* cosmeticItem = _player->GetItemByGuid(addAccountCosmetic.ItemGUID);

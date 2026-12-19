@@ -22,6 +22,7 @@
 #include "BattlegroundPackets.h"
 #include "CellImpl.h"
 #include "CharmInfo.h"
+#include "CombatPackets.h"
 #include "Common.h"
 #include "Containers.h"
 #include "DB2Stores.h"
@@ -50,6 +51,9 @@
 #include "Weather.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 #include <G3D/g3dmath.h>
 #include <numeric>
 
@@ -114,7 +118,7 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleNoImmediateEffect,                         // 42 SPELL_AURA_PROC_TRIGGER_SPELL  implemented in AuraEffect::HandleProc
     &AuraEffect::HandleNoImmediateEffect,                         // 43 SPELL_AURA_PROC_TRIGGER_DAMAGE implemented in AuraEffect::HandleProc
     &AuraEffect::HandleAuraTrackCreatures,                        // 44 SPELL_AURA_TRACK_CREATURES
-    &AuraEffect::HandleNULL,                                      // 45 SPELL_AURA_TRACK_RESOURCES implemented clientside
+    &AuraEffect::HandleAuraTrackResources,                        // 45 SPELL_AURA_TRACK_RESOURCES implemented clientside
     &AuraEffect::HandleNULL,                                      // 46 SPELL_AURA_46 (used in test spells 54054 and 54058, and spell 48050) (3.0.8a)
     &AuraEffect::HandleAuraModParryPercent,                       // 47 SPELL_AURA_MOD_PARRY_PERCENT
     &AuraEffect::HandleNoImmediateEffect,                         // 48 SPELL_AURA_PERIODIC_TRIGGER_SPELL_FROM_CLIENT
@@ -159,7 +163,7 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleNoImmediateEffect,                         // 87 SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN implemented in Unit::MeleeDamageBonus and Unit::SpellDamageBonus
     &AuraEffect::HandleNoImmediateEffect,                         // 88 SPELL_AURA_MOD_HEALTH_REGEN_PERCENT implemented in Player::RegenerateHealth
     &AuraEffect::HandleNoImmediateEffect,                         // 89 SPELL_AURA_PERIODIC_DAMAGE_PERCENT
-    &AuraEffect::HandleNULL,                                      // 90 SPELL_AURA_90
+    &AuraEffect::HandleCancelEquipmentStats,                      // 90 unused (4.3.4) old SPELL_AURA_MOD_RESIST_CHANCE
     &AuraEffect::HandleNoImmediateEffect,                         // 91 SPELL_AURA_MOD_DETECT_RANGE implemented in Creature::GetAttackDistance
     &AuraEffect::HandlePreventFleeing,                            // 92 SPELL_AURA_PREVENTS_FLEEING
     &AuraEffect::HandleModUnattackable,                           // 93 SPELL_AURA_MOD_UNATTACKABLE
@@ -386,7 +390,7 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandlePreventResurrection,                       //314 SPELL_AURA_PREVENT_RESURRECTION
     &AuraEffect::HandleNoImmediateEffect,                         //315 SPELL_AURA_UNDERWATER_WALKING
     &AuraEffect::HandleNoImmediateEffect,                         //316 SPELL_AURA_SCHOOL_ABSORB_OVERKILL implemented in Unit::DealDamage()
-    &AuraEffect::HandleNULL,                                      //317 SPELL_AURA_MOD_SPELL_POWER_PCT
+    &AuraEffect::HandleAuraModSpellPowerPercent,                  //317 SPELL_AURA_MOD_SPELL_POWER_PCT
     &AuraEffect::HandleMastery,                                   //318 SPELL_AURA_MASTERY
     &AuraEffect::HandleModMeleeHasteNoRegen,                      //319 SPELL_AURA_MOD_MELEE_HASTE_NO_REGEN
     &AuraEffect::HandleNULL,                                      //320 SPELL_AURA_320
@@ -409,7 +413,7 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleNoImmediateEffect,                         //337 SPELL_AURA_MOD_VENDOR_ITEMS_PRICES
     &AuraEffect::HandleNoImmediateEffect,                         //338 SPELL_AURA_MOD_DURABILITY_LOSS
     &AuraEffect::HandleNoImmediateEffect,                         //339 SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER_PET implemented in Unit::GetUnitCriticalChance and Unit::GetUnitSpellCriticalChance
-    &AuraEffect::HandleNULL,                                      //340 SPELL_AURA_MOD_RESURRECTED_HEALTH_BY_GUILD_MEMBER
+    &AuraEffect::HandleNoImmediateEffect,                         //340 SPELL_AURA_MOD_RESURRECTED_HEALTH_BY_GUILD_MEMBER
     &AuraEffect::HandleModSpellCategoryCooldown,                  //341 SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN
     &AuraEffect::HandleModMeleeRangedHasteNoRegen,                //342 SPELL_AURA_MOD_MELEE_RANGED_HASTE_NO_REGEN
     &AuraEffect::HandleNoImmediateEffect,                         //343 SPELL_AURA_MOD_MELEE_DAMAGE_FROM_CASTER - Implemented in Unit::MeleeDamageBonusTaken
@@ -429,11 +433,11 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleNULL,                                      //357 SPELL_AURA_ENABLE_BOSS1_UNIT_FRAME
     &AuraEffect::HandleNULL,                                      //358 SPELL_AURA_WORGEN_ALTERED_FORM
     &AuraEffect::HandleNoImmediateEffect,                         //359 SPELL_AURA_MOD_HEALING_DONE_VERSUS_AURASTATE implemented in Unit::SpellHealingPctDone
-    &AuraEffect::HandleNULL,                                      //360 SPELL_AURA_PROC_TRIGGER_SPELL_COPY
+    &AuraEffect::HandleNoImmediateEffect,                         //360 SPELL_AURA_PROC_TRIGGER_SPELL_COPY
     &AuraEffect::HandleNoImmediateEffect,                         //361 SPELL_AURA_OVERRIDE_AUTOATTACK_WITH_MELEE_SPELL implemented in Unit::AttackerStateUpdate
-    &AuraEffect::HandleNULL,                                      //362 SPELL_AURA_362
-    &AuraEffect::HandleNULL,                                      //363 SPELL_AURA_MOD_NEXT_SPELL
-    &AuraEffect::HandleUnused,                                    //364 SPELL_AURA_364
+    &AuraEffect::HandleUnused,                                    //362 unused (4.3.4)
+    &AuraEffect::HandleModNextSpell,                              //363 SPELL_AURA_MOD_NEXT_SPELL
+    &AuraEffect::HandleUnused,                                    //364 unused (4.3.4)
     &AuraEffect::HandleNULL,                                      //365 SPELL_AURA_MAX_FAR_CLIP_PLANE
     &AuraEffect::HandleOverrideSpellPowerByAttackPower,           //366 SPELL_AURA_OVERRIDE_SPELL_POWER_BY_AP_PCT
     &AuraEffect::HandleNULL,                                      //367 SPELL_AURA_OVERRIDE_AUTOATTACK_WITH_RANGED_SPELL
@@ -457,7 +461,7 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleNULL,                                      //385 SPELL_AURA_385
     &AuraEffect::HandleUnused,                                    //386 SPELL_AURA_386
     &AuraEffect::HandleUnused,                                    //387 SPELL_AURA_387
-    &AuraEffect::HandleNoImmediateEffect,                         //388 SPELL_AURA_MOD_TAXI_FLIGHT_SPEED implemented in FlightPathMovementGenerator::DoReset
+    &AuraEffect::HandleNULL,                                      //388 SPELL_AURA_MOD_TAXI_FLIGHT_SPEED
     &AuraEffect::HandleUnused,                                    //389 SPELL_AURA_389
     &AuraEffect::HandleUnused,                                    //390 SPELL_AURA_390
     &AuraEffect::HandleUnused,                                    //391 SPELL_AURA_391
@@ -508,14 +512,14 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleNoImmediateEffect,                         //436 SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN implemented in Player::EnvironmentalDamage
     &AuraEffect::HandleAuraSetSpeed,                              //437 SPELL_AURA_SET_SPEED
     &AuraEffect::HandleNULL,                                      //438 SPELL_AURA_PRELOAD_PHASE
-    &AuraEffect::HandleUnused,                                    //439 SPELL_AURA_439
-    &AuraEffect::HandleUnused,                                    //440 SPELL_AURA_440
-    &AuraEffect::HandleNULL,                                      //441 SPELL_AURA_441
-    &AuraEffect::HandleUnused,                                    //442 SPELL_AURA_MOD_READINESS
+    &AuraEffect::HandleNULL,                                      //439
+    &AuraEffect::HandleNULL,                                      //440 SPELL_AURA_MOD_MULTISTRIKE_DAMAGE
+    &AuraEffect::HandleNULL,                                      //441 SPELL_AURA_MOD_MULTISTRIKE_CHANCE
+    &AuraEffect::HandleNULL,                                      //442 SPELL_AURA_MOD_READINESS
     &AuraEffect::HandleAuraModLeech,                              //443 SPELL_AURA_MOD_LEECH implemented in Unit::Leechlife
-    &AuraEffect::HandleUnused,                                    //444 SPELL_AURA_444
-    &AuraEffect::HandleUnused,                                    //445 SPELL_AURA_445
-    &AuraEffect::HandleNULL,                                      //446 SPELL_AURA_BONUS_ACTION_BAR clientside
+    &AuraEffect::HandleNULL,                                      //444
+    &AuraEffect::HandleNULL,                                      //445
+    &AuraEffect::HandleModAdvFlying,                              //446 SPELL_AURA_ADV_FLYING
     &AuraEffect::HandleNoImmediateEffect,                         //447 SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE implemented in KillRewarder::_RewardXP
     &AuraEffect::HandleNULL,                                      //448 SPELL_AURA_448
     &AuraEffect::HandleUnused,                                    //449 SPELL_AURA_449
@@ -559,10 +563,10 @@ NonDefaultConstructible<pAuraEffectHandler> AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleCosmeticMounted,                           //487 SPELL_AURA_COSMETIC_MOUNTED
     &AuraEffect::HandleAuraDisableGravity,                        //488 SPELL_AURA_DISABLE_GRAVITY
     &AuraEffect::HandleModAlternativeDefaultLanguage,             //489 SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE
-    &AuraEffect::HandleNULL,                                      //490 SPELL_AURA_490
+    &AuraEffect::HandleModAlternativeDefaultTeam,                 //490 SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_TEAM
     &AuraEffect::HandleNoImmediateEffect,                         //491 SPELL_AURA_MOD_HONOR_GAIN_PCT implemented in Player::RewardHonor
-    &AuraEffect::HandleNULL,                                      //492 SPELL_AURA_492
-    &AuraEffect::HandleNULL,                                      //493 SPELL_AURA_493
+    &AuraEffect::HandleNULL,                                      //492
+    &AuraEffect::HandleAuraAnimalCompanion,                       //493 SPELL_AURA_ANIMAL_COMPANION
     &AuraEffect::HandleNULL,                                      //494 SPELL_AURA_SET_POWER_POINT_CHARGE
     &AuraEffect::HandleTriggerSpellOnExpire,                      //495 SPELL_AURA_TRIGGER_SPELL_ON_EXPIRE
     &AuraEffect::HandleNULL,                                      //496 SPELL_AURA_ALLOW_CHANGING_EQUIPMENT_IN_TORGHAST
@@ -787,12 +791,12 @@ void AuraEffect::GetApplicationList(Container& applicationContainer) const
     }
 }
 
-SpellEffectValue AuraEffect::CalculateAmount(Unit* caster, Unit* calcTarget)
+SpellEffectValue AuraEffect::CalculateAmount(Unit* caster)
 {
     Unit* unitOwner = GetBase()->GetOwner()->ToUnit();
 
     // default amount calculation
-    SpellEffectValue amount = GetSpellEffectInfo().CalcValue(caster, &m_baseAmount, calcTarget ? calcTarget : unitOwner, nullptr, GetBase()->GetCastItemId(), GetBase()->GetCastItemLevel());
+    SpellEffectValue amount = GetSpellEffectInfo().CalcValue(caster, &m_baseAmount, unitOwner, nullptr, GetBase()->GetCastItemId(), GetBase()->GetCastItemLevel());
 
     // custom amount calculations go here
     switch (GetAuraType())
@@ -1162,13 +1166,7 @@ void AuraEffect::HandleEffect(AuraApplication * aurApp, uint8 mode, bool apply, 
 
     // real aura apply/remove, handle modifier
     if (mode & AURA_EFFECT_HANDLE_CHANGE_AMOUNT_MASK)
-    {
-        // auras scaled by target level have to be recalculated when they land on their target
-        if (m_spellInfo->HasAttribute(SPELL_ATTR8_USE_TARGETS_LEVEL_FOR_SPELL_SCALING))
-            SetAmount(CalculateAmount(GetCaster(), aurApp->GetTarget()));
-
         ApplySpellMod(aurApp->GetTarget(), apply, triggeredBy);
-    }
 
     // call scripts helping/replacing effect handlers
     bool prevented = false;
@@ -2396,6 +2394,19 @@ void AuraEffect::HandleFeignDeath(AuraApplication const* aurApp, uint8 mode, boo
             if (isAffectedByFeignDeath(ref->GetOwner()))
                 ref->ScaleThreat(0.0f);
 
+        bool feignDeathResisted = false;
+        for (auto const& [guid, ref] : target->GetThreatManager().GetThreatenedByMeList())
+        {
+            if (isAffectedByFeignDeath(ref->GetOwner()))
+                ref->ScaleThreat(0.0f);
+            else
+                feignDeathResisted = true;
+        }
+
+        if (feignDeathResisted)
+            if (Player* targetPlayer = target->ToPlayer())
+                targetPlayer->SendDirectMessage(WorldPackets::Combat::FeignDeathResisted().Write());
+
         if (target->GetMap()->IsDungeon()) // feign death does not remove combat in dungeons
         {
             target->AttackStop();
@@ -2803,9 +2814,9 @@ void AuraEffect::HandleAuraMounted(AuraApplication const* aurApp, uint8 mode, bo
                             displayId = Trinity::Containers::SelectRandomContainerElement(usableDisplays)->CreatureDisplayInfoID;
                     }
                 }
-                // Newer mounts leave a stale creature in EffectMiscValue (the brutosaur spell still says White Stallion).
-                if (uint32 vehicleCreatureId = sObjectMgr->GetMountVehicleCreature(mountEntry->ID))
-                    creatureEntry = vehicleCreatureId;
+                // TODO: CREATE TABLE mount_vehicle (mountId, vehicleCreatureId) for future mounts that are vehicles (new mounts no longer have proper data in MiscValue)
+                //if (MountVehicle const* mountVehicle = sObjectMgr->GetMountVehicle(mountEntry->Id))
+                //    creatureEntry = mountVehicle->VehicleCreatureId;
 
                 if (mode & AURA_EFFECT_HANDLE_REAL && !mountEntry->GetFlags().HasFlag(MountFlags::MountEquipmentEffectsSuppressed))
                 {
@@ -2846,23 +2857,42 @@ void AuraEffect::HandleAuraMounted(AuraApplication const* aurApp, uint8 mode, bo
             if (MountCapabilityEntry const* mountCapability = sMountCapabilityStore.LookupEntry(GetAmountAsInt()))
             {
                 target->SetFlightCapabilityID(mountCapability->FlightCapabilityID, true);
+                target->SetDriveCapabilityID(mountCapability->DriveCapabilityID, false);
                 target->CastSpell(target, mountCapability->ModSpellAuraID, this);
+            }
+
+            // Private server: always enable flying for players with riding skills
+            if (Player* player = target->ToPlayer())
+            {
+                if (player->HasSpell(90265) || player->HasSpell(34091) || player->HasSpell(34090))
+                {
+                    target->SetCanFly(true);
+                    if (player->HasAura(404468)) // Steady Flight mode
+                    {
+                        target->SetCanAdvFly(false);
+                    }
+                    else // Skyriding mode (default)
+                    {
+                        target->SetCanAdvFly(true);
+                        target->SetCanDoubleJump(true);
+                        target->SetFlightCapabilityID(1, true);
+                        // Cast Vigor aura - required by CasterAuraSpell check for active abilities
+                        if (!player->HasAura(372773))
+                            player->CastSpell(player, 372773, true);
+                    }
+                }
             }
         }
     }
     else
     {
-        // This aura is already off the list. Another mounted aura here is the mount that
-        // replaced this one. Dismounting would delete its vehicle and drop the passengers.
-        bool const replacedByAnotherMount = target->HasAuraType(SPELL_AURA_MOUNTED);
-
-        if ((mode & AURA_EFFECT_HANDLE_SEND_FOR_CLIENT_MASK) && !replacedByAnotherMount)
+        if (mode & AURA_EFFECT_HANDLE_SEND_FOR_CLIENT_MASK)
             target->Dismount();
 
         //some mounts like Headless Horseman's Mount or broom stick are skill based spell
         // need to remove ALL arura related to mounts, this will stop client crash with broom stick
         // and never endless flying after using Headless Horseman's Mount
-        if ((mode & AURA_EFFECT_HANDLE_REAL) && !replacedByAnotherMount)
+        if (mode & AURA_EFFECT_HANDLE_REAL)
         {
             target->RemoveAurasByType(SPELL_AURA_MOUNTED);
             for (MountEquipmentEntry const* mountEquipmentStore : sMountEquipmentStore)
@@ -2874,8 +2904,19 @@ void AuraEffect::HandleAuraMounted(AuraApplication const* aurApp, uint8 mode, bo
             if (MountCapabilityEntry const* mountCapability = sMountCapabilityStore.LookupEntry(GetAmountAsInt()))
                 target->RemoveAurasDueToSpell(mountCapability->ModSpellAuraID, target->GetGUID());
 
-        if (!replacedByAnotherMount)
-            target->SetFlightCapabilityID(0, true);
+        // Clear all flight flags on dismount
+        target->SetCanFly(false);
+        target->SetCanAdvFly(false);
+        target->SetCanDoubleJump(false);
+        target->SetFlightCapabilityID(0, true);
+        target->SetDriveCapabilityID(0, true);
+        // Remove Vigor aura on dismount
+        target->RemoveAura(372773);
+
+        // Dragonriding updates
+        if (target->GetTypeId() == TYPEID_PLAYER && (mode & AURA_EFFECT_HANDLE_REAL))
+            if (GetMiscValue() == 32158 && GetMiscValueB() == 229) // Dragon mounts
+                target->ToPlayer()->UpdateDynamicFlight(apply);
     }
 }
 
@@ -3027,6 +3068,26 @@ void AuraEffect::HandleAuraCanTurnWhileFalling(AuraApplication const* aurApp, ui
     }
 
     target->SetCanTurnWhileFalling(apply);
+}
+
+void AuraEffect::HandleModAdvFlying(AuraApplication const* aurApp, uint8 mode, bool apply) const
+{
+    if (!(mode & AURA_EFFECT_HANDLE_SEND_FOR_CLIENT_MASK))
+        return;
+
+    Unit* target = aurApp->GetTarget();
+    target->SetCanDoubleJump(apply || target->HasAura(SPELL_DH_DOUBLE_JUMP));
+    target->SetCanFly(apply);
+    target->SetCanAdvFly(apply);
+
+    if (apply)
+    {
+        target->CastSpell(target, 372771, TRIGGERED_FULL_MASK);
+    }
+    else
+    {
+        target->RemoveOwnedAura(372771, target->GetGUID());
+    }
 }
 
 void AuraEffect::HandleIgnoreMovementForces(AuraApplication const* aurApp, uint8 mode, bool apply) const
@@ -3406,18 +3467,55 @@ void AuraEffect::HandleAuraControlVehicle(AuraApplication const* aurApp, uint8 m
         bool seatChange = (mode & AURA_EFFECT_HANDLE_CHANGE_AMOUNT)                             // Seat change on the same direct vehicle
             || target->HasAuraTypeWithCaster(SPELL_AURA_CONTROL_VEHICLE, caster->GetGUID());    // Seat change to a proxy vehicle (for example turret mounted on a siege engine)
 
-        // Mount-vendor passengers keep a second copy of this spell (the dummy their dismount
-        // script watches). Drop that copy only after a real exit from a seat they had taken.
-        // A seat change, or an aura removed before they are sitting, must leave it in place.
-        bool const wasSeated = caster->GetVehicle() != nullptr;
-
         if (!seatChange)
             caster->_ExitVehicle();
         else
             target->GetVehicleKit()->RemovePassenger(caster);  // Only remove passenger from vehicle without launching exit movement or despawning the vehicle
 
-        if (!seatChange && wasSeated && !caster->GetVehicle())
-            caster->RemoveAurasDueToSpell(GetId());
+        // some SPELL_AURA_CONTROL_VEHICLE auras have a dummy effect on the player - remove them
+        caster->RemoveAurasDueToSpell(GetId());
+    }
+}
+
+void AuraEffect::HandleAuraAnimalCompanion(AuraApplication const* /*aurApp*/, uint8 mode, bool apply) const
+{
+    if (!(mode & AURA_EFFECT_HANDLE_CHANGE_AMOUNT_MASK))
+        return;
+
+    Unit* caster = GetCaster();
+    if (!caster)
+        return;
+
+    Player* player = GetCaster()->ToPlayer();
+    if (!player)
+        return;
+
+    if (apply)
+    {
+        if (player->GetPet())
+        {
+            // Refresh pet UI and summon animal companion via trigger spell
+            player->PetSpellInitialize();
+
+            if (uint32 triggerSpell = GetSpellEffectInfo().TriggerSpell)
+                caster->CastSpell(caster, triggerSpell, true);
+        }
+    }
+    else
+    {
+        // Remove animal companion
+        ObjectGuid animalCompanionGuid = player->GetAnimalCompanion();
+        if (!animalCompanionGuid.IsEmpty() && animalCompanionGuid.IsPet())
+        {
+            if (Pet* animalCompanion = ObjectAccessor::GetPet(*player, animalCompanionGuid))
+                player->RemovePet(animalCompanion, PET_SAVE_DISMISS, false, true);
+        }
+
+        player->SetAnimalCompanion(ObjectGuid::Empty);
+
+        // Refresh pet UI for the remaining main pet
+        if (player->GetPet())
+            player->PetSpellInitialize();
     }
 }
 
@@ -5803,6 +5901,12 @@ void AuraEffect::HandlePeriodicTriggerSpellAuraTick(Unit* target, Unit* caster) 
     {
         if (Unit* triggerCaster = triggeredSpellInfo->NeedsToBeTriggeredByCaster(m_spellInfo) ? caster : target)
         {
+#ifdef ELUNA
+            Creature* c = target->ToCreature();
+            if (c && caster)
+                if (Eluna* e = caster->GetEluna())
+                    e->OnDummyEffect(triggerCaster, GetId(), SpellEffIndex(GetEffIndex()), c);
+#endif
             triggerCaster->CastSpell(target, triggerSpellId, CastSpellExtraArgsInit{
                 .TriggerFlags = TRIGGERED_FULL_MASK & ~(TRIGGERED_IGNORE_POWER_COST | TRIGGERED_IGNORE_REAGENT_COST),
                 .TriggeringAura = this
@@ -5967,6 +6071,8 @@ void AuraEffect::HandlePeriodicDamageAurasTick(Unit* target, Unit* caster) const
     Unit::ProcSkillsAndAuras(caster, target, procAttacker, procVictim, PROC_SPELL_TYPE_DAMAGE, PROC_SPELL_PHASE_HIT, hitMask, nullptr, &damageInfo, nullptr);
 
     target->SendPeriodicAuraLog(&pInfo);
+
+    caster->LeechLife(damage, GetSpellInfo());
 }
 
 void AuraEffect::HandlePeriodicHealthLeechAuraTick(Unit* target, Unit* caster) const
@@ -6314,10 +6420,9 @@ void AuraEffect::HandlePeriodicPowerBurnAuraTick(Unit* target, Unit* caster) con
     SpellInfo const* spellProto = GetSpellInfo();
     // maybe has to be sent different to client, but not by SMSG_PERIODICAURALOG
     SpellNonMeleeDamage damageInfo(caster, target, spellProto, GetBase()->GetSpellVisual(), spellProto->SchoolMask, GetBase()->GetCastId());
-    damageInfo.damage = gain * dmgMultiplier;
     damageInfo.periodicLog = true;
     // no SpellDamageBonus for burn mana
-    caster->CalculateSpellDamageTaken(&damageInfo);
+    caster->CalculateSpellDamageTaken(&damageInfo, int32(gain * dmgMultiplier), spellProto);
 
     Unit::DealDamageMods(damageInfo.attacker, damageInfo.target, damageInfo.damage, &damageInfo.absorb);
 
@@ -6338,6 +6443,8 @@ void AuraEffect::HandlePeriodicPowerBurnAuraTick(Unit* target, Unit* caster) con
     Unit::ProcSkillsAndAuras(caster, target, procAttacker, procVictim, spellTypeMask, PROC_SPELL_PHASE_HIT, hitMask, nullptr, &dotDamageInfo, nullptr);
 
     caster->SendSpellNonMeleeDamageLog(&damageInfo);
+
+    caster->LeechLife(damageInfo.damage, spellProto);
 }
 
 float AuraEffect::CalcPeriodicCritChance(Unit const* caster) const
@@ -6428,8 +6535,7 @@ void AuraEffect::HandleProcTriggerDamageAuraProc(AuraApplication* aurApp, ProcEv
     SpellNonMeleeDamage damageInfo(target, triggerTarget, GetSpellInfo(), GetBase()->GetSpellVisual(), GetSpellInfo()->SchoolMask, GetBase()->GetCastId());
     uint32 damage = target->SpellDamageBonusDone(triggerTarget, GetSpellInfo(), GetAmountAsInt(), SPELL_DIRECT_DAMAGE, GetSpellEffectInfo(), 1, nullptr, this);
     damage = triggerTarget->SpellDamageBonusTaken(target, GetSpellInfo(), damage, SPELL_DIRECT_DAMAGE);
-    damageInfo.damage = damage;
-    target->CalculateSpellDamageTaken(&damageInfo);
+    target->CalculateSpellDamageTaken(&damageInfo, damage, GetSpellInfo());
     Unit::DealDamageMods(damageInfo.attacker, damageInfo.target, damageInfo.damage, &damageInfo.absorb);
     TC_LOG_DEBUG("spells.aura.effect", "AuraEffect::HandleProcTriggerDamageAuraProc: Triggering {} spell damage from aura {} proc", damage, GetId());
     target->DealSpellDamage(&damageInfo, true);
@@ -6463,10 +6569,7 @@ void AuraEffect::HandleEnableAltPower(AuraApplication const* aurApp, uint8 mode,
         return;
 
     if (apply)
-    {
         aurApp->GetTarget()->SetMaxPower(POWER_ALTERNATE_POWER, powerEntry->MaxPower);
-        aurApp->GetTarget()->SetPower(POWER_ALTERNATE_POWER, powerEntry->StartPower);
-    }
     else
         aurApp->GetTarget()->SetMaxPower(POWER_ALTERNATE_POWER, 0);
 }
@@ -6800,8 +6903,9 @@ void AuraEffect::HandleStoreTeleportReturnPoint(AuraApplication const* aurApp, u
 
     if (apply)
         playerTarget->AddStoredAuraTeleportLocation(GetSpellInfo()->Id);
-    else if (!playerTarget->GetSession()->isLogingOut())
-        playerTarget->RemoveStoredAuraTeleportLocation(GetSpellInfo()->Id);
+    else if (WorldSession const* session = playerTarget->GetSession())
+        if (!session->isLogingOut())
+            playerTarget->RemoveStoredAuraTeleportLocation(GetSpellInfo()->Id);
 }
 
 void AuraEffect::HandleMountRestrictions(AuraApplication const* aurApp, uint8 mode, bool /*apply*/) const
@@ -6898,6 +7002,95 @@ void AuraEffect::HandleAuraActAsControlZone(AuraApplication const* aurApp, uint8
 
     if (GameObject* controlZone = auraOwner->SummonGameObject(gameobjectTemplate->entry, auraOwner->GetPosition(), QuaternionData::fromOrientation(aurApp->GetTarget()->GetOrientation()), 24h, GO_SUMMON_TIMED_OR_CORPSE_DESPAWN))
         controlZone->SetSpellId(GetSpellInfo()->Id);
+}
+
+void AuraEffect::HandleAuraTrackResources(AuraApplication const* aurApp, uint8 mode, bool /*apply*/) const
+{
+    if (!(mode & AURA_EFFECT_HANDLE_SEND_FOR_CLIENT_MASK))
+        return;
+
+    Unit* target = aurApp->GetTarget();
+
+    if (!target->IsPlayer())
+        return;
+}
+
+void AuraEffect::HandleCancelEquipmentStats(AuraApplication const* aurApp, uint8 mode, bool /*apply*/) const
+{
+    if (!(mode & AURA_EFFECT_HANDLE_REAL))
+        return;
+
+    Player* playerTarget = aurApp->GetTarget()->ToPlayer();
+    if (!playerTarget)
+        return;
+
+    // apply / remove equiment stats & effects
+    for (uint16 slot = EQUIPMENT_SLOT_START; slot <= EQUIPMENT_SLOT_END; ++slot)
+    {
+        if (Item* item = playerTarget->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+        {
+            playerTarget->_ApplyItemBonuses(item, slot, true);
+            playerTarget->ApplyEnchantment(item, EnchantmentSlot(slot), true);
+            playerTarget->ApplyItemEquipSpell(item, false, true);
+        }
+    }
+}
+
+void AuraEffect::HandleModAlternativeDefaultTeam(AuraApplication const* aurApp, uint8 mode, bool apply) const
+{
+    if (!(mode & AURA_EFFECT_HANDLE_SEND_FOR_CLIENT_MASK))
+        return;
+
+    Player* target = aurApp->GetTarget()->ToPlayer();
+    if (!target)
+        return;
+
+    Team nativeTeam = target->GetNativeTeam();
+    Team oppositeTeam = (target->GetTeam() == ALLIANCE) ? HORDE : ALLIANCE;
+
+    if (apply)
+        target->SetTeam(oppositeTeam);
+    else
+    {
+        if (target->HasAuraType(GetAuraType()))
+            return;
+
+        target->SetTeam(nativeTeam);
+    }
+}
+
+void AuraEffect::HandleModNextSpell(AuraApplication const* aurApp, uint8 mode, bool apply) const
+{
+    if (!(mode & AURA_EFFECT_HANDLE_REAL))
+        return;
+
+    Unit* target = aurApp->GetTarget();
+    if (!target->IsPlayer())
+        return;
+
+    Player* player = target->ToPlayer();
+    if (!player)
+        return;
+
+    uint32 triggeredSpellId = GetSpellEffectInfo().TriggerSpell;
+    if (apply)
+        player->AddTemporarySpell(triggeredSpellId);
+    else
+        player->RemoveTemporarySpell(triggeredSpellId);
+}
+
+void AuraEffect::HandleAuraModSpellPowerPercent(AuraApplication const* aurApp, uint8 mode, bool /*apply*/) const
+{
+    if (!(mode & (AURA_EFFECT_HANDLE_CHANGE_AMOUNT_MASK | AURA_EFFECT_HANDLE_STAT)))
+        return;
+
+    Unit* target = aurApp->GetTarget();
+
+    if (!target->IsPlayer())
+        return;
+
+    // Recalculate bonus
+    target->ToPlayer()->UpdateSpellDamageAndHealingBonus();
 }
 
 template TC_GAME_API void AuraEffect::GetTargetList(std::list<Unit*>&) const;

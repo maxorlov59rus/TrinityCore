@@ -34,6 +34,16 @@
 #include "SpellScript.h"
 #include "TaskScheduler.h"
 #include "TemporarySummon.h"
+#include "Creature.h"
+#include "CombatAI.h"
+#include "Group.h"
+#include "MotionMaster.h"
+#include "PhasingHandler.h"
+#include "ScriptedCreature.h"
+#include "InstanceScript.h"
+#include "SpellInfo.h"
+#include "EventMap.h"
+#include <iostream>
 
 enum MageSpells
 {
@@ -125,7 +135,25 @@ enum MageSpells
     SPELL_MAGE_CHAIN_REACTION                    = 278310,
     SPELL_MAGE_TOUCH_OF_THE_MAGI_EXPLODE         = 210833,
     SPELL_MAGE_WILDFIRE_TALENT                   = 383489,
-    SPELL_MAGE_WINTERS_CHILL                     = 228358
+    SPELL_MAGE_WINTERS_CHILL                     = 228358,
+    SPELL_MAGE_HYPOTHERMIA                       = 41425,
+    SPELL_MAGE_GLACIAL_INSULATION                = 235297,
+    SPELL_MAGE_BRAIN_FREEZE                      = 190447,
+    SPELL_MAGE_BRAIN_FREEZE_AURA                 = 190446,
+    SPELL_MAGE_GLARITY_OF_THOUGHT                = 195351,
+    SPELL_MAGE_FROZEN_TOUCH                      = 205030,
+    SPELL_MAGE_WATER_JET                         = 135029,
+    SPELL_MAGE_TOUCH_OF_THE_MAGI_AURA            = 210824,
+    SPELL_MAGE_RULE_OF_THREES_BUFF               = 264774,
+    SPELL_ARCANE_CHARGE                          = 36032,
+    SPELL_MAGE_RULE_OF_THREES                    = 264354,
+
+    SPELL_MAGE_FROZEN_ORB                        = 84714,
+    SPELL_MAGE_ICICLE_PERIODIC_TRIGGER           = 148023,
+    SPELL_MAGE_FROSTBOLT                         = 116,
+    SPELL_MAGE_GLACIAL_SPIKE                     = 199786,
+    SPELL_MAGE_PRISMATIC_BARRIER                 = 235450,
+
 };
 
 // 110909 - Alter Time Aura
@@ -317,11 +345,11 @@ class spell_mage_blazing_barrier : public AuraScript
         return ValidateSpellInfo({ SPELL_MAGE_BLAZING_BARRIER_TRIGGER });
     }
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& canBeRecalculated)
+    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
     {
-        canBeRecalculated = false;
-        if (Unit* caster = GetCaster())
-            amount = caster->SpellBaseHealingBonusDone(GetSpellInfo()->GetSchoolMask()) * 7.0f;
+        amount = CalculatePct(GetUnitOwner()->GetMaxHealth(), 20);
+        if (Player const* player = GetUnitOwner()->ToPlayer())
+            AddPct(amount, player->GetRatingBonusValue(CR_VERSATILITY_DAMAGE_DONE) + player->GetTotalAuraModifier(SPELL_AURA_MOD_VERSATILITY));
     }
 
     void HandleProc(AuraEffect* /*aurEff*/, ProcEventInfo& eventInfo)
@@ -618,7 +646,7 @@ class spell_mage_ethereal_blink : public AuraScript
 
     void Register() override
     {
-        OnEffectProc += AuraEffectProcFn(spell_mage_ethereal_blink::HandleProc, EFFECT_1, SPELL_AURA_PROC_TRIGGER_SPELL);
+        OnEffectProc += AuraEffectProcFn(spell_mage_ethereal_blink::HandleProc, EFFECT_1, SPELL_EFFECT_APPLY_AURA);
     }
 };
 
@@ -843,7 +871,7 @@ class spell_mage_flame_on : public AuraScript
    {
        return ValidateSpellInfo({ SPELL_MAGE_FIRE_BLAST })
            && sSpellCategoryStore.HasRecord(sSpellMgr->AssertSpellInfo(SPELL_MAGE_FIRE_BLAST, DIFFICULTY_NONE)->ChargeCategoryId)
-           && ValidateSpellEffect({ { spellInfo->Id, EFFECT_2 } });
+           && ValidateSpellEffect({ { spellInfo->Id, EFFECT_0 } });
    }
 
    void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& canBeRecalculated)
@@ -854,7 +882,7 @@ class spell_mage_flame_on : public AuraScript
 
    void Register() override
    {
-        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_mage_flame_on::CalculateAmount, EFFECT_1, SPELL_AURA_CHARGE_RECOVERY_MULTIPLIER);
+        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_mage_flame_on::CalculateAmount, EFFECT_0, SPELL_EFFECT_APPLY_AURA);
    }
 };
 
@@ -1206,34 +1234,6 @@ class spell_mage_ice_barrier : public AuraScript
     }
 };
 
-// 45438 - Ice Block
-class spell_mage_ice_block : public SpellScript
-{
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_MAGE_EVERWARM_SOCKS });
-    }
-
-    void PreventStunWithEverwarmSocks(WorldObject*& target)
-    {
-        if (GetCaster()->HasAura(SPELL_MAGE_EVERWARM_SOCKS))
-            target = nullptr;
-    }
-
-    void PreventEverwarmSocks(WorldObject*& target)
-    {
-        if (!GetCaster()->HasAura(SPELL_MAGE_EVERWARM_SOCKS))
-            target = nullptr;
-    }
-
-    void Register() override
-    {
-        OnObjectTargetSelect += SpellObjectTargetSelectFn(spell_mage_ice_block::PreventStunWithEverwarmSocks, EFFECT_0, TARGET_UNIT_CASTER);
-        OnObjectTargetSelect += SpellObjectTargetSelectFn(spell_mage_ice_block::PreventEverwarmSocks, EFFECT_5, TARGET_UNIT_CASTER);
-        OnObjectTargetSelect += SpellObjectTargetSelectFn(spell_mage_ice_block::PreventEverwarmSocks, EFFECT_6, TARGET_UNIT_CASTER);
-    }
-};
-
 // Ice Lance - 30455
 class spell_mage_ice_lance : public SpellScript
 {
@@ -1283,10 +1283,25 @@ class spell_mage_ice_lance : public SpellScript
         caster->CastSpell(target, SPELL_MAGE_ICE_LANCE_TRIGGER, args);
     }
 
+    void HandleAfterHit()
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster && !target)
+            return;
+
+        if (target->IsAlive() && !caster->HasSpell(SPELL_MAGE_GLACIAL_SPIKE))
+        {
+            caster->Variables.Set("IciclesTarget", target->GetGUID());
+            caster->CastSpell(caster, SPELL_MAGE_ICICLE_PERIODIC_TRIGGER, true);
+        }
+    }
+
     void Register() override
     {
         OnEffectLaunchTarget += SpellEffectFn(spell_mage_ice_lance::IndexTarget, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
         OnEffectHitTarget += SpellEffectFn(spell_mage_ice_lance::HandleOnHit, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+        AfterHit += SpellHitFn(spell_mage_ice_lance::HandleAfterHit);
     }
 
     std::vector<ObjectGuid> _orderedTargets;
@@ -1643,7 +1658,6 @@ class spell_mage_molten_fury : public AuraScript
         OnEffectProc += AuraEffectProcFn(spell_mage_molten_fury::HandleEffectProc, EFFECT_0, SPELL_AURA_DUMMY);
     }
 };
-
 enum SilvermoonPolymorph
 {
     NPC_AUROSALIA       = 18744
@@ -1687,21 +1701,66 @@ uint32 const spell_mage_polymorph_visual::PolymorhForms[6] =
 // 235450 - Prismatic Barrier
 class spell_mage_prismatic_barrier : public AuraScript
 {
-    bool Validate(SpellInfo const* spellInfo) override
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellEffect({ { spellInfo->Id, EFFECT_5 } });
+        return ValidateSpellInfo({ SPELL_MAGE_PRISMATIC_BARRIER });
     }
 
     void CalculateAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& canBeRecalculated)
     {
         canBeRecalculated = false;
         if (Unit* caster = GetCaster())
-            amount = CalculatePct(caster->GetMaxHealth(), GetEffectInfo(EFFECT_5).CalcValue(caster));
+        {
+            int32 pct = 20;
+
+            SpellInfo const* spellInfo = GetSpellInfo();
+
+            if (spellInfo->GetEffects().size() > 1)
+            {
+                SpellEffectInfo const& effectInfo = spellInfo->GetEffect(EFFECT_1);
+                if (effectInfo.CalcValue(caster) > 0)
+                {
+                    pct = effectInfo.CalcValue(caster);
+                }
+            }
+
+            amount = int32(CalculatePct(caster->GetMaxHealth(), pct));
+        }
+    }
+
+    void HandleAfterApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (Unit* target = GetTarget())
+        {
+            if (Aura* aura = target->GetAura(GetId()))
+            {
+                aura->SetNeedClientUpdateForTargets();
+            }
+        }
+    }
+
+    void HandleAbsorb(AuraEffect* aurEff, DamageInfo& dmgInfo, uint32& absorbAmount)
+    {
+        if (!(GetSpellInfo()->GetSchoolMask() & dmgInfo.GetSchoolMask()))
+            return;
+
+        absorbAmount = std::min(uint32(aurEff->GetAmount()), dmgInfo.GetDamage());
+
+        if (absorbAmount > 0 && GetTarget())
+        {
+            if (Aura* aura = GetTarget()->GetAura(GetId()))
+            {
+                aura->SetNeedClientUpdateForTargets();
+            }
+        }
     }
 
     void Register() override
     {
         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_mage_prismatic_barrier::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);
+        AfterEffectApply += AuraEffectApplyFn(spell_mage_prismatic_barrier::HandleAfterApply, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL);
+        OnEffectAbsorb += AuraEffectAbsorbFn(spell_mage_prismatic_barrier::HandleAbsorb, EFFECT_0);
     }
 };
 
@@ -2198,7 +2257,6 @@ void AddSC_mage_spell_scripts()
     RegisterSpellScript(spell_mage_hot_streak_ignite_marker);
     RegisterSpellScript(spell_mage_hyper_impact);
     RegisterSpellScript(spell_mage_ice_barrier);
-    RegisterSpellScript(spell_mage_ice_block);
     RegisterSpellScript(spell_mage_ice_lance);
     RegisterSpellScript(spell_mage_ice_lance_damage);
     RegisterSpellScript(spell_mage_ignite);
@@ -2230,4 +2288,5 @@ void AddSC_mage_spell_scripts()
     RegisterSpellScript(spell_mage_water_elemental_freeze);
     RegisterSpellScriptWithArgs(spell_mage_wildfire_crit, "spell_mage_wildfire_area_crit", SPELL_AURA_MOD_CRIT_PCT, EFFECT_3);
     RegisterSpellScriptWithArgs(spell_mage_wildfire_crit, "spell_mage_wildfire_caster_crit", SPELL_AURA_ADD_PCT_MODIFIER, EFFECT_2);
+
 }

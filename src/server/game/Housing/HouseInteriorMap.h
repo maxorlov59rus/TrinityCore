@@ -118,21 +118,7 @@ public:
     /// Where the house puts people: the entry hall at the interior origin (SMSG_NEW_WORLD on entry).
     /// Where entering players appear: the placed starter door decor's position when it exists,
     /// else the entry hall origin.
-
     Position GetEntryPosition() const;
-
-    /// The interior has no terrain/vmap collision of its own: the floor of every room is a flat
-    /// plane at originZ + FloorIndex * 12 (the same formula the meshes are placed with).
-    float GetMinHeight(PhaseShift const& phaseShift, float x, float y) override;
-    float GetGridHeight(PhaseShift const& phaseShift, float x, float y) override;
-    float GetStaticHeight(PhaseShift const& phaseShift, float x, float y, float z, bool checkVMap = true, float maxSearchDist = DEFAULT_HEIGHT_SEARCH) override;
-
-    /// Floor Z of the room the position lies in (highest room floor not above the position),
-    /// or originZ when the position is outside every room.
-    float GetFloorZ(Position const& pos) const;
-
-    /// Map tick: keeps players of the collision-less interior on the room floors (Z and XY guard).
-    void Update(uint32 diff) override;
 
     /// Spawn all placed decor for the owner's house on the interior map.
     void SpawnInteriorDecor(Housing* housing);
@@ -193,22 +179,6 @@ private:
         int32 factionThemeID, DoorwayState const* doorway);
     MeshObject* CreateRoomComponentMesh(Housing::Room const& room, RoomComponentData const& comp,
         RoomComponentOptionEntry const* option, Position const& roomPos);
-
-    struct RoomFloorBox
-    {
-        float MinX;
-        float MaxX;
-        float MinY;
-        float MaxY;
-        float FloorZ;
-    };
-    std::vector<RoomFloorBox> _roomFloors;
-    std::vector<std::pair<uint32, uint32>> _lockedGrids;
-    float _maxFloorZ = 0.1f;
-    std::unordered_map<ObjectGuid, Position> _lastSafePositions;
-
-    void RebuildRoomFloorCache();
-    bool IsInsideInteriorFloor(Position const& pos) const;
 
     ObjectGuid _owner;
     Player* _loadingPlayer; ///< @workaround Player not in ObjectAccessor during login

@@ -152,6 +152,7 @@ void AuraApplication::_InitFlags(Unit* caster, uint32 effMask)
     };
 
     if (GetBase()->GetSpellInfo()->HasAttribute(SPELL_ATTR8_AURA_POINTS_ON_CLIENT)
+        || GetBase()->GetSpellInfo()->HasAttribute(SPELL_ATTR8_MASTERY_AFFECTS_POINTS)
         || std::ranges::any_of(GetBase()->GetAuraEffects(), effectNeedsAmount))
         _flags |= AFLAG_SCALABLE;
 }
@@ -1622,7 +1623,7 @@ void Aura::HandleAuraSpecificMods(AuraApplication const* aurApp, Unit* caster, b
                 break;
             case SPELLFAMILY_ROGUE:
                 // Remove Vanish on stealth remove
-                if (GetId() == 1784)
+                if (GetId() == 1784 or GetId() == 115191)
                     target->RemoveAurasWithFamily(SPELLFAMILY_ROGUE, flag128(0x0000800, 0, 0, 0), target->GetGUID());
                 break;
         }
@@ -2813,4 +2814,18 @@ void DynObjAura::FillTargetMap(std::unordered_map<Unit*, uint32>& targets, Unit*
         for (Unit* unit : units)
             targets[unit] |= 1 << spellEffectInfo.EffectIndex;
     }
+}
+
+uint32 Aura::GetMaxStackAmount() const
+{
+    uint32 maxStackAmount = m_spellInfo->StackAmount;
+
+    if (GetCaster() && GetCaster()->IsPlayer())
+    {
+        Player* playerCaster = GetCaster()->ToPlayer();
+        playerCaster->ApplySpellMod(m_spellInfo, SpellModOp::Doses, maxStackAmount);
+        playerCaster->ApplySpellMod(m_spellInfo, SpellModOp::MaxAuraStacks, maxStackAmount);
+    }
+
+    return maxStackAmount;
 }

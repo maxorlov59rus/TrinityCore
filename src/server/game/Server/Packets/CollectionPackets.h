@@ -39,6 +39,15 @@ namespace WorldPackets
             bool IsFavorite = false;
         };
 
+        class MountClearFanfare final : public ClientPacket
+        {
+        public:
+            MountClearFanfare(WorldPacket&& packet) : ClientPacket(CMSG_MOUNT_CLEAR_FANFARE, std::move(packet)) { }
+
+            void Read() override;
+            uint32 spellID = 0;
+        };
+
         class AddAccountCosmetic final : public ClientPacket
         {
         public:
@@ -63,7 +72,7 @@ namespace WorldPackets
         {
             int32 ID = 0;
             ItemCollectionType Type = ItemCollectionType::None;
-            Timestamp<> DeleteDete;
+            int64 Unknown1110 = 0;
             int32 Flags = 0;
         };
 
@@ -74,7 +83,7 @@ namespace WorldPackets
 
             WorldPacket const* Write() override;
 
-            uint32 Token = 0;
+            uint32 Unknown1110_1 = 0;
             ItemCollectionType Type = ItemCollectionType::None;
             bool Unknown1110_2 = false;
             std::vector<ItemCollectionItemData> Items;

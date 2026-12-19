@@ -16,20 +16,12 @@
  */
 
 #include "Player.h"
-#include "Neighborhood.h"
-#include "HouseInteriorMap.h"
-#include "HousingDefines.h"
-#include "HousingMap.h"
-#include "HousingMgr.h"
-#include "HousingNeighborhoodMirrorEntity.h"
-#include "HousingPlayerHouseEntity.h"
-#include "Housing.h"
-#include "NeighborhoodMgr.h"
-#include "InitiativeManager.h"
 #include "AreaTrigger.h"
 #include "Account.h"
 #include "AccountMgr.h"
 #include "AchievementMgr.h"
+#include "ArchaeologyMgr.h"
+#include "ArchaeologyPackets.h"
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
 #include "AzeriteEmpoweredItem.h"
@@ -46,7 +38,6 @@
 #include "Channel.h"
 #include "ChannelMgr.h"
 #include "CharacterCache.h"
-#include "CharacterDatabase.h"
 #include "CharacterDatabaseCleaner.h"
 #include "CharacterTemplateDataStore.h"
 #include "CharacterPackets.h"
@@ -60,6 +51,8 @@
 #include "CombatPackets.h"
 #include "Common.h"
 #include "ConditionMgr.h"
+#include "Config.h"
+#include "Conversation.h"
 #include "Containers.h"
 #include "CreatureAI.h"
 #include "DB2Stores.h"
@@ -75,6 +68,7 @@
 #include "GarrisonMgr.h"
 #include "GitRevision.h"
 #include "GossipDef.h"
+#include "GridDefines.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "Group.h"
@@ -83,6 +77,17 @@
 #include "GameTime.h"
 #include "Guild.h"
 #include "GuildMgr.h"
+#include "HouseInteriorMap.h"
+#include "Housing.h"
+#include "HousingDefines.h"
+#include "HousingMap.h"
+#include "HousingMgr.h"
+#include "HousingMirrorEntity.h"
+#include "HousingNeighborhoodMirrorEntity.h"
+#include "HousingPackets.h"
+#include "HousingPlayerHouseEntity.h"
+#include "HousingRoomEntity.h"
+#include "InitiativeManager.h"
 #include "InstanceLockMgr.h"
 #include "InstancePackets.h"
 #include "InstanceScript.h"
@@ -100,9 +105,12 @@
 #include "MailPackets.h"
 #include "MapManager.h"
 #include "MapUtils.h"
+#include "MeshObject.h"
 #include "MiscPackets.h"
 #include "MotionMaster.h"
 #include "MovementPackets.h"
+#include "Neighborhood.h"
+#include "NeighborhoodMgr.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Opcodes.h"
@@ -112,9 +120,11 @@
 #include "Pet.h"
 #include "PetPackets.h"
 #include "PoolMgr.h"
+#include "PerksProgramMgr.h"
 #include "PetitionMgr.h"
 #include "PhasingHandler.h"
 #include "PlayerChoice.h"
+#include "QuaternionData.h"
 #include "QueryCallback.h"
 #include "QueryHolder.h"
 #include "QueryResultStructured.h"
@@ -154,10 +164,14 @@
 #include "World.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 #include "WorldStateMgr.h"
 #include "WorldStatePackets.h"
 #include <boost/dynamic_bitset.hpp>
 #include <G3D/g3dmath.h>
+#include <cmath>
 #include <sstream>
 
 // corpse reclaim times
@@ -167,6 +181,7 @@
 enum PlayerSpells
 {
     SPELL_EXPERIENCE_ELIMINATED = 206662,
+    SPELL_ARCHAEOLOGY_STANDING_ON_IT = 210837,
 };
 
 static uint32 corpseReclaimDelay[MAX_DEATH_COUNT] = { 30, 60, 120 };
@@ -346,6 +361,9 @@ Player::Player(WorldSession* session) : Unit(true), m_sceneMgr(this)
     SetPendingBind(0, 0);
 
     _activeCheats = CHEAT_NONE;
+
+    overrideScreenFlash = false;
+
     healthBeforeDuel = 0;
     manaBeforeDuel = 0;
 
@@ -363,6 +381,8 @@ Player::Player(WorldSession* session) : Unit(true), m_sceneMgr(this)
     _restMgr = std::make_unique<RestMgr>(this);
 
     _usePvpItemLevels = false;
+
+    _justPassedBarberChecks = false;
 }
 
 Player::~Player()
@@ -480,10 +500,10 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
     SetWatchedFactionIndex(-1);
 
     SetCustomizations(Trinity::Containers::MakeIteratorPair(createInfo->Customizations.begin(), createInfo->Customizations.end()));
+    SetMissingCustomizations();
     SetRestState(REST_TYPE_XP, (GetSession()->IsARecruiter() || GetSession()->GetRecruiterId() != 0) ? REST_STATE_RAF_LINKED : REST_STATE_NORMAL);
     SetRestState(REST_TYPE_HONOR, REST_STATE_NORMAL);
     SetNativeGender(Gender(createInfo->Sex));
-    SetInventorySlotCount(INVENTORY_DEFAULT_SIZE);
 
     // set starting level
     SetLevel(GetStartLevel(createInfo->Race, createInfo->Class, createInfo->TemplateSet), false);
@@ -566,6 +586,15 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
     GetThreatManager().Initialize();
 
     return true;
+}
+
+void Player::SendPreloadWorld(int mapID, float x, float y, float z) {
+    WorldPackets::Misc::PreloadWorld packet;
+    packet.MapID = mapID;
+    packet.x = x;
+    packet.y = y;
+    packet.z = z;
+    SendDirectMessage(packet.Write());
 }
 
 bool Player::StoreNewItemInBestSlots(uint32 itemId, uint32 amount, ItemContext context)
@@ -679,6 +708,11 @@ uint32 Player::EnvironmentalDamage(EnviromentalDamage type, uint32 damage)
         }
 
         UpdateCriteria(CriteriaType::DieFromEnviromentalDamage, 1, type);
+
+#ifdef ELUNA
+        if (Eluna* e = GetEluna())
+            e->OnPlayerKilledByEnvironment(this, type);
+#endif
     }
 
     return final_damage;
@@ -715,6 +749,8 @@ void Player::UpdateMirrorTimers(uint32 diff)
         switch (type)
         {
             case MIRROR_TIMER_FATIGUE:
+                if (!sConfigMgr->GetBoolDefault("fatigue.enabled", true)) // If "fatigue.enabled" is disabled the fatigue timer never activates
+                    return false;
                 if (!IsAlive() && !HasPlayerFlag(PLAYER_FLAGS_GHOST))
                     return false;
                 return ((m_MirrorTimerFlags & UNDERWATER_INDARKWATER) != 0
@@ -1090,7 +1126,12 @@ void Player::Update(uint32 p_time)
     {
         SetTeleportState(TeleportState::NotTeleporting); // skip state check inside TeleportTo
         TeleportTo(m_teleport_dest, m_teleport_options, m_teleportSpellId);
-    }
+	}
+
+    if (_justPassedBarberChecks)
+        _justPassedBarberChecks = false;
+
+    sScriptMgr->OnPlayerUpdate(this, p_time);
 }
 
 void Player::Heartbeat()
@@ -1217,17 +1258,6 @@ bool Player::TeleportTo(TeleportLocation const& teleportLocation, TeleportToOpti
 
     if (GetTeleportState() != TeleportState::NotTeleporting)
         return false;
-
-    // Auras flagged to be removed outside dungeons and raids drop when leaving instance maps
-    if (MapEntry const* mapEntry = sMapStore.LookupEntry(teleportLocation.Location.GetMapId()))
-    {
-        bool isEnteringInstance = mapEntry->IsDungeon() || mapEntry->IsRaid();
-        RemoveAppliedAuras([isEnteringInstance](AuraApplication const* aurApp) -> bool
-        {
-            bool removeOutsideInstance = aurApp->GetBase()->GetSpellInfo()->HasAttribute(SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS);
-            return removeOutsideInstance && !isEnteringInstance;
-        });
-    }
 
     // preparing unsummon pet if lost (we must get pet before teleportation or will not find it later)
     Pet* pet = GetPet();
@@ -1396,9 +1426,6 @@ bool Player::TeleportTo(TeleportLocation const& teleportLocation, TeleportToOpti
         // remove all areatriggers entities
         RemoveAllAreaTriggers();
 
-        // despawn all personal summons
-        DespawnAllPersonalSummons();
-
         // stop spellcasting
         // not attempt interrupt teleportation spell at caster teleport
         if (!(options & TELE_TO_SPELL))
@@ -1521,6 +1548,8 @@ void Player::AddToWorld()
     GetSession()->GetBattlenetAccount().AddToWorld();
     if (GetSession()->HasHousingPlayerHouseEntity())
         GetSession()->GetHousingPlayerHouseEntity().AddToWorld();
+    if (GetSession()->HasHousingNeighborhoodMirrorEntity())
+        GetSession()->GetHousingNeighborhoodMirrorEntity().AddToWorld();
 }
 
 void Player::RemoveFromWorld()
@@ -1540,6 +1569,8 @@ void Player::RemoveFromWorld()
         sBattlefieldMgr->HandlePlayerLeaveZone(this, m_zoneUpdateId);
     }
 
+    if (GetSession()->HasHousingNeighborhoodMirrorEntity())
+        GetSession()->GetHousingNeighborhoodMirrorEntity().RemoveFromWorld();
     if (GetSession()->HasHousingPlayerHouseEntity())
         GetSession()->GetHousingPlayerHouseEntity().RemoveFromWorld();
     GetSession()->GetBattlenetAccount().RemoveFromWorld();
@@ -1553,9 +1584,6 @@ void Player::RemoveFromWorld()
     ///- It will crash when updating the ObjectAccessor
     ///- The player should only be removed when logging out
     Unit::RemoveFromWorld();
-
-    // despawn personal summons
-    DespawnAllPersonalSummons();
 
     for (ItemMap::iterator iter = mMitems.begin(); iter != mMitems.end(); ++iter)
         iter->second->RemoveFromWorld();
@@ -1644,6 +1672,19 @@ void Player::Regenerate(Powers power)
 
     int32 curValue = GetPower(power);
     float addvalue = GetPowerRegen(power) * 0.001f * m_regenTimer;
+
+    // Vigor regen scales with forward velocity during advanced flying
+    if (power == POWER_ALTERNATE_MOUNT && m_movementInfo.HasMovementFlag(MOVEMENTFLAG_ADV_FLYING) && m_movementInfo.advFlying)
+    {
+        if (FlightCapabilityEntry const* flightCapability = sFlightCapabilityStore.LookupEntry(GetFlightCapabilityID()))
+        {
+            if (flightCapability->VigorRegenMaxVelCoefficient > 0.0f && flightCapability->MaxVel > 0.0f)
+            {
+                float velocityPct = std::min(m_movementInfo.advFlying->forwardVelocity / flightCapability->MaxVel, 1.0f);
+                addvalue *= 1.0f + velocityPct * flightCapability->VigorRegenMaxVelCoefficient;
+            }
+        }
+    }
 
     int32 minPower = powerType->MinPower;
     int32 maxPower = GetMaxPower(power);
@@ -2292,6 +2333,19 @@ void Player::GiveLevel(uint8 level)
     if (IsMaxLevel())
         UpdateCriteria(CriteriaType::ReachMaxLevel);
 
+    // Retail 12.0.x hard-exits Chromie Time at the deactivation level (81): the state is
+    // force-cleared and the player is returned to their faction capital (audit R10/M7;
+    // 12.0.1 patch note moved the threshold 61 -> 71 -> 81). The level-80 soft exit
+    // (auto-accepted return quest + capital auto-exit) is NYI - data unmined, see Player.h.
+    if (level >= ChromieTimeDeactivationLevel && m_activePlayerData->UiChromieTimeExpansionID != 0)
+    {
+        SetChromieTime(0);
+        if (GetTeam() == ALLIANCE)
+            TeleportTo(0, -8833.38f, 628.628f, 94.0066f, 1.06535f); // Stormwind
+        else
+            TeleportTo(1, 1569.97f, -4397.41f, 16.0472f, 0.543025f); // Orgrimmar
+    }
+
     PushQuests();
 
     sScriptMgr->OnPlayerLevelChanged(this, oldLevel);
@@ -2800,7 +2854,7 @@ bool Player::AddSpell(uint32 spellId, bool active, bool learning, bool dependent
 
             if (active)
             {
-                if (spellInfo->IsPassive() && HandlePassiveSpellLearn(spellInfo))
+                if (spellInfo->IsPassive() && HandlePassiveSpellLearn(spellInfo) && !HasAura(spellId))
                     CastSpell(this, spellId, true);
             }
             else if (IsInWorld())
@@ -3134,6 +3188,11 @@ void Player::LearnSpell(uint32 spell_id, bool dependent, int32 fromSkill /*= 0*/
             learnedSpellInfo.TraitDefinitionID = int32(trait->DefinitionId);
         learnedSpells.SuppressMessaging = suppressMessaging;
         SendDirectMessage(learnedSpells.Write());
+
+#ifdef ELUNA
+        if (Eluna* e = GetEluna())
+            e->OnLearnSpell(this, spell_id);
+#endif
     }
 
     // learn all disabled higher ranks and required spells (recursive)
@@ -3522,64 +3581,94 @@ void Player::BuildCreateUpdateBlockForPlayer(UpdateData* data, Player* target) c
             if (item)
                 item->BuildCreateUpdateBlockForPlayer(data, target);
 
-        // Housing session entities must ride every self create block; the client drops them on each map transfer.
+        // Housing session entities and per-plot proxies must ride every self create block; the client drops them on each map transfer.
         if (!target->HaveAtClient(&GetSession()->GetBattlenetAccount()))
             GetSession()->GetBattlenetAccount().BuildCreateUpdateBlockForPlayer(data, target);
-        if (GetSession()->HasHousingPlayerHouseEntity())
-        {
-            HousingPlayerHouseEntity& houseEntity = GetSession()->GetHousingPlayerHouseEntity();
-            bool const atClient = target->HaveAtClient(&houseEntity);
-            bool const canSee = GetSession()->CanSeeHousingPlayerHouseEntity();
-            if (!atClient && canSee)
-            {
-                TC_LOG_ERROR("housing", "SELF CREATE HouseEntity guid={} lvl={} int={} ext={} room={} fixture={}",
-                    houseEntity.GetGUID().ToString(),
-                    *houseEntity.m_housingPlayerHouseData->Level,
-                    *houseEntity.m_housingPlayerHouseData->InteriorDecorPlacementBudget,
-                    *houseEntity.m_housingPlayerHouseData->ExteriorDecorPlacementBudget,
-                    *houseEntity.m_housingPlayerHouseData->RoomPlacementBudget,
-                    *houseEntity.m_housingPlayerHouseData->ExteriorFixtureBudget);
-                houseEntity.BuildCreateUpdateBlockForPlayer(data, target);
-            }
-            else
-                TC_LOG_ERROR("housing", "SELF CREATE HouseEntity SKIPPED guid={} atClient={} canSee={}",
-                    houseEntity.GetGUID().ToString(), atClient, canSee);
-        }
-
-        // Diagnostic: fields carried by the self CREATE bundle.
-        if (m_playerHouseInfoComponentData.has_value())
-        {
-            TC_LOG_ERROR("housing", "SELF CREATE PlayerHouseInfoComponent: CurrentHouse={} EditorMode={} Houses={}",
-                (*m_playerHouseInfoComponentData->CurrentHouse).ToString(),
-                uint32(*m_playerHouseInfoComponentData->EditorMode),
-                uint32(m_playerHouseInfoComponentData->Houses.size()));
-            for (uint32 i = 0; i < m_playerHouseInfoComponentData->Houses.size(); ++i)
-            {
-                UF::PlayerMirrorHouse const& h = m_playerHouseInfoComponentData->Houses[i];
-                TC_LOG_ERROR("housing", "  SELF CREATE House[{}]: HouseGUID={} NeighborhoodGUID={} Level={} Favor={} InitiativeFavor={} MapID={} PlotID={}",
-                    i, h.HouseGUID.ToString(), h.NeighborhoodGUID.ToString(), h.Level, h.Favor, h.InitiativeFavor, h.MapID, h.PlotID);
-            }
-        }
-        else
-            TC_LOG_ERROR("housing", "SELF CREATE PlayerHouseInfoComponent: <missing>");
-
-        if (m_playerInitiativeComponentData.has_value())
-            TC_LOG_ERROR("housing", "SELF CREATE PlayerInitiativeComponent: NeighborhoodGUID={}", (*m_playerInitiativeComponentData->NeighborhoodGUID).ToString());
-        else
-            TC_LOG_ERROR("housing", "SELF CREATE PlayerInitiativeComponent: <missing>");
-
-        // The client resolves house ownership and neighborhood data from the Housing/4 mirror
-        // record; without it IsInsideOwnedHouse stays false and placement budgets read 0.
+        if (!target->HaveAtClient(&GetSession()->GetHousingPlayerHouseEntity()) && GetSession()->CanSeeHousingPlayerHouseEntity())
+            GetSession()->GetHousingPlayerHouseEntity().BuildCreateUpdateBlockForPlayer(data, target);
         Map const* map = FindMap();
-        if (map && (dynamic_cast<HousingMap const*>(map) || dynamic_cast<HouseInteriorMap const*>(map)))
+        if (map && map->GetEntry()->IsNeighborhood() && !target->HaveAtClient(&GetSession()->GetHousingNeighborhoodMirrorEntity()))
+            GetSession()->GetHousingNeighborhoodMirrorEntity().BuildCreateUpdateBlockForPlayer(data, target);
+
+        if (GetMap() && (GetMap()->IsHouseInterior() || (GetMap()->GetEntry() && GetMap()->GetEntry()->IsNeighborhood())))
         {
-            if (GetSession()->HasHousingNeighborhoodMirrorEntity())
+            uint8 ownPlotIndex = INVALID_PLOT_INDEX;
+            if (Housing const* ownHousing = GetHousing())
+                ownPlotIndex = ownHousing->GetPlotIndex();
+
+            uint32 proxyCount = 0;
+            uint32 mirrorCount = 0;
+            uint32 skipOwn = 0;
+            uint32 skipEmpty = 0;
+            uint32 skipUnoccupied = 0;
+            HousingMap* hmap = dynamic_cast<HousingMap*>(GetMap());
+            Neighborhood const* nbh = hmap ? hmap->GetNeighborhood() : nullptr;
+            if (nbh)
             {
-                HousingNeighborhoodMirrorEntity& mirrorEntity = GetSession()->GetHousingNeighborhoodMirrorEntity();
-                if (!target->HaveAtClient(&mirrorEntity) && !mirrorEntity.GetGUID().IsEmpty())
+                for (Neighborhood::PlotInfo const& plot : nbh->GetPlots())
                 {
-                    TC_LOG_ERROR("housing", "SELF CREATE NeighborhoodMirror guid={}", mirrorEntity.GetGUID().ToString());
-                    mirrorEntity.BuildCreateUpdateBlockForPlayer(data, target);
+                    if (!plot.IsOccupied())
+                    {
+                        ++skipUnoccupied;
+                        continue;
+                    }
+                    if (plot.PlotIndex == ownPlotIndex)
+                    {
+                        ++skipOwn;
+                        continue;
+                    }
+                    if (plot.HouseGuid.IsEmpty())
+                    {
+                        ++skipEmpty;
+                        continue;
+                    }
+
+                    uint32 bnetId = static_cast<uint32>(plot.OwnerBnetGuid.GetCounter());
+                    ObjectGuid mirrorGuid = hmap->GetHouseMirrorGuid(plot.PlotIndex);
+                    if (mirrorGuid.IsEmpty())
+                        mirrorGuid = hmap->MakeHouseMirrorGuid(plot.PlotIndex, bnetId);
+
+                    HousingPlayerHouseEntity proxy(GetSession(), plot.HouseGuid);
+                    proxy.SetObjectType(TYPEID_HOUSING_ENTITY);
+                    proxy.SetBnetAccount(plot.OwnerBnetGuid);
+                    proxy.SetCosmeticOwner(plot.OwnerGuid);
+                    proxy.SetPlotIndex(static_cast<int32>(plot.PlotIndex));
+                    proxy.SetLevel(plot.HouseLevel);
+                    proxy.SetFavor(plot.HouseFavor);
+                    proxy.SetBudgets(
+                        sHousingMgr.GetInteriorDecorBudgetForLevel(plot.HouseLevel),
+                        sHousingMgr.GetExteriorDecorBudgetForLevel(plot.HouseLevel),
+                        sHousingMgr.GetRoomBudgetForLevel(plot.HouseLevel),
+                        sHousingMgr.GetFixtureBudgetForLevel(plot.HouseLevel));
+                    proxy.SetEntityGUID(mirrorGuid);
+                    proxy.BuildCreateUpdateBlockForPlayer(data, target);
+                    ++proxyCount;
+
+                    for (HousingMirrorEntity* bm : hmap->GetHouseMeshMirrors(plot.PlotIndex))
+                    {
+                        bm->BuildCreateUpdateBlockForPlayer(data, target);
+                        ++mirrorCount;
+                    }
+                }
+            }
+            TC_LOG_DEBUG("housing", "Player::BuildCreateUpdateBlockForPlayer: housing-map create blocks for {}: "
+                "proxies={} mirrors={} skipOwn={} skipEmpty={} skipUnoccupied={} ownPlotIdx={}",
+                target->GetGUID().ToString(), proxyCount, mirrorCount, skipOwn, skipEmpty, skipUnoccupied, uint32(ownPlotIndex));
+
+            if (hmap && ownPlotIndex != INVALID_PLOT_INDEX)
+            {
+                for (HousingMirrorEntity* ownMeshMirror : hmap->GetHouseMeshMirrors(ownPlotIndex))
+                    ownMeshMirror->BuildCreateUpdateBlockForPlayer(data, target);
+            }
+
+            if (hmap && nbh)
+            {
+                for (Neighborhood::PlotInfo const& plot : nbh->GetPlots())
+                {
+                    if (!plot.IsOccupied() || plot.HouseGuid.IsEmpty())
+                        continue;
+                    if (HousingRoomEntity* roomId = hmap->GetRoomIdentityEntity(plot.PlotIndex))
+                        roomId->BuildCreateUpdateBlockForPlayer(data, target);
                 }
             }
         }
@@ -3713,6 +3802,8 @@ void Player::ClearValuesChangesMask()
 {
     m_values.ClearChangesMask(&Player::m_playerData);
     m_values.ClearChangesMask(&Player::m_activePlayerData);
+    m_values.ClearChangesMask(&Player::m_playerHouseInfoComponentData);
+    m_values.ClearChangesMask(&Player::m_playerInitiativeComponentData);
     Unit::ClearValuesChangesMask();
 }
 
@@ -3756,6 +3847,9 @@ void Player::DeleteFromDB(ObjectGuid playerguid, uint32 accountId, bool updateRe
 
     // Convert guid to low GUID for CharacterNameData, but also other methods on success
     ObjectGuid::LowType guid = playerguid.GetCounter();
+    // The house dies with the character on every removal path (final purge after the undelete
+    // window, account unlink); the delete request already handled it, this is idempotent.
+    sHousingMgr.DeleteHouseForOwner(playerguid);
     uint32 charDeleteMethod = sWorld->getIntConfig(CONFIG_CHARDELETE_METHOD);
     CharacterCacheEntry const* characterInfo = sCharacterCache->GetCharacterCacheByGuid(playerguid);
     std::string name;
@@ -3784,6 +3878,13 @@ void Player::DeleteFromDB(ObjectGuid playerguid, uint32 accountId, bool updateRe
 
     LoginDatabaseTransaction loginTransaction = LoginDatabase.BeginTransaction();
     LoginDatabasePreparedStatement* loginStmt = nullptr;
+
+    // purge the deleted character's warband group memberships (phantom members otherwise
+    // survive until the next full group resave)
+    loginStmt = LoginDatabase.GetPreparedStatement(LOGIN_DEL_ACCOUNT_WARBAND_MEMBER);
+    loginStmt->setUInt32(0, accountId);
+    loginStmt->setUInt64(1, guid);
+    loginTransaction->Append(loginStmt);
 
     CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
     if (ObjectGuid::LowType guildId = sCharacterCache->GetCharacterGuildIdByGuid(playerguid))
@@ -3851,7 +3952,7 @@ void Player::DeleteFromDB(ObjectGuid playerguid, uint32 accountId, bool updateRe
                     do
                     {
                         Field* fields = resultItems->Fetch();
-                        uint64 mailId = fields[53].GetUInt64();
+                        uint64 mailId = fields[54].GetUInt64();
                         if (Item* mailItem = _LoadMailedItem(playerguid, nullptr, mailId, nullptr, fields, Trinity::Containers::MapGetValuePtr(additionalData, fields[0].GetUInt64())))
                             itemsByMail[mailId].push_back(mailItem);
 
@@ -4179,6 +4280,18 @@ void Player::DeleteFromDB(ObjectGuid playerguid, uint32 accountId, bool updateRe
             stmt->setUInt64(0, guid);
             trans->Append(stmt);
 
+            stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_RESEARCH_SITE);
+            stmt->setUInt64(0, guid);
+            trans->Append(stmt);
+
+            stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_RESEARCH_PROJECT);
+            stmt->setUInt64(0, guid);
+            trans->Append(stmt);
+
+            stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_RESEARCH_HISTORY);
+            stmt->setUInt64(0, guid);
+            trans->Append(stmt);
+
             stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHAR_STATS);
             stmt->setUInt64(0, guid);
             trans->Append(stmt);
@@ -4416,6 +4529,11 @@ void Player::ResurrectPlayer(float restore_percent, bool applySickness)
 
     // recast lost by death auras of any items held in the inventory
     CastAllObtainSpells();
+
+#ifdef ELUNA
+    if (Eluna* e = GetEluna())
+        e->OnResurrect(this);
+#endif
 
     if (!applySickness)
         return;
@@ -4782,13 +4900,11 @@ void Player::RepopAtGraveyard()
     // note: this can be called also when the player is alive
     // for example from WorldSession::HandleMovementOpcodes
 
-    bool noGhostOnRelease = false;
-    for (AreaTableEntry const* area = sAreaTableStore.LookupEntry(GetAreaId()); area && !noGhostOnRelease; area = sAreaTableStore.LookupEntry(area->ParentAreaID))
-        noGhostOnRelease = area->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease);
+    AreaTableEntry const* zone = sAreaTableStore.LookupEntry(GetAreaId());
 
     bool shouldResurrect = false;
     // Such zones are considered unreachable as a ghost and the player must be automatically revived
-    if ((!IsAlive() && noGhostOnRelease) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
+    if ((!IsAlive() && zone && zone->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease)) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
     {
         shouldResurrect = true;
         SpawnCorpseBones();
@@ -4828,9 +4944,6 @@ void Player::RepopAtGraveyard()
 bool Player::CanJoinConstantChannelInZone(ChatChannelsEntry const* channel, AreaTableEntry const* zone) const
 {
     if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneBased) && zone->GetFlags().HasFlag(AreaFlags::NoChatChannels))
-        return false;
-
-    if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneAttackAlerts) && zone->GetFlags().HasFlag(AreaFlags::NoLocalDefenseChannel))
         return false;
 
     if (channel->GetFlags().HasFlag(ChatChannelFlags::OnlyInCities) && !zone->GetFlags().HasFlag(AreaFlags::AllowTradeChannel))
@@ -5635,6 +5748,12 @@ bool Player::UpdateFishingSkill(int32 expansion)
 {
     TC_LOG_DEBUG("entities.player.skills", "Player::UpdateFishingSkill: Player '{}' ({}) Expansion: {}", GetName(), GetGUID().ToString(), expansion);
 
+    if (sConfigMgr->GetBoolDefault("fishing_fix.enabled", true))
+    {
+        if (expansion == -3) // hackfix until another solution is invented
+            expansion = 0;
+    }
+
     uint32 fishingSkill = GetProfessionSkillForExp(SKILL_FISHING, expansion);
     if (!fishingSkill || !HasSkill(fishingSkill))
         return false;
@@ -5710,6 +5829,11 @@ bool Player::UpdateSkillPro(uint16 skillId, int32 chance, uint32 step)
             break;
         }
     }
+
+#ifdef ELUNA
+    if (Eluna* e = GetEluna())
+        e->OnSkillChange(this, skillId, new_value);
+#endif
 
     UpdateSkillEnchantments(skillId, value, new_value);
     UpdateCriteria(CriteriaType::SkillRaised, skillId);
@@ -6000,6 +6124,14 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
             UpdateCriteria(CriteriaType::AchieveSkillStep, id);
         }
     }
+
+    // Archaeology: seed active dig sites and research projects the moment the profession is
+    // learned mid-session; the login path already covers players who had it when loading.
+    if (id == SKILL_ARCHAEOLOGY && newVal)
+    {
+        InitializeResearchSites();
+        InitializeResearchProjects();
+    }
 }
 
 uint32 Player::GetProfessionSkillForExp(uint32 skill, int32 expansion) const
@@ -6286,6 +6418,7 @@ bool Player::UpdatePosition(float x, float y, float z, float orientation, bool t
         SetGroupUpdateFlag(GROUP_UPDATE_FLAG_POSITION);
 
     CheckAreaExplore();
+    _UpdateArchaeologySurveyIndicator();
 
     return true;
 }
@@ -6327,13 +6460,28 @@ void Player::SendDirectMessage(WorldPacket const* data) const
     m_session->SendPacket(data);
 }
 
-void Player::SendCinematicStart(uint32 CinematicSequenceId) const
+void Player::SendCinematicStart(uint32 CinematicSequenceId)
 {
     WorldPackets::Misc::TriggerCinematic packet;
     packet.CinematicID = CinematicSequenceId;
-    SendDirectMessage(packet.Write());
+
     if (CinematicSequencesEntry const* sequence = sCinematicSequencesStore.LookupEntry(CinematicSequenceId))
+    {
+        if (CinematicCameraEntry const* camera = sCinematicCameraStore.LookupEntry(sequence->Camera[0]))
+        {
+            if (camera->ConversationID)
+            {
+                if (Conversation* conversation = Conversation::CreateConversation(camera->ConversationID, this, GetPosition(), GetGUID()))
+                    packet.ConversationGuid = conversation->GetGUID();
+                else
+                    TC_LOG_ERROR("entities.player", "SendCinematicStart: Failed to create conversation {} for cinematic {}", camera->ConversationID, CinematicSequenceId);
+            }
+        }
+
         _cinematicMgr->BeginCinematic(sequence);
+    }
+
+    SendDirectMessage(packet.Write());
 }
 
 void Player::SendMovieStart(uint32 movieId)
@@ -6370,6 +6518,11 @@ void Player::CheckAreaExplore()
     if (offset >= m_activePlayerData->BitVectors->Values[PLAYER_DATA_FLAG_EXPLORED_ZONES_INDEX].Values.size()
         || !(m_activePlayerData->BitVectors->Values[PLAYER_DATA_FLAG_EXPLORED_ZONES_INDEX].Values[offset] & val))
     {
+#ifdef ELUNA
+        if (Eluna* e = GetEluna())
+            e->OnDiscoverArea(this, GetAreaId());
+#endif
+
         AddExploredZones(offset, val);
 
         UpdateCriteria(CriteriaType::RevealWorldMapOverlay, GetAreaId());
@@ -6471,24 +6624,8 @@ void Player::UpdateZoneAndAreaId()
 
 void Player::UpdateIndoorsOutdoorsAuras()
 {
-    if (!sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
-        return;
-
-    SpellAttr0 const flags = IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS;
-    RemoveAppliedAuras([this, flags](AuraApplication const* aurApp)
-    {
-        Aura const* aura = aurApp->GetBase();
-        if (!aura->GetSpellInfo()->HasAttribute(flags))
-            return false;
-
-        // A ride aura cast by a passenger (a mount vendor) has to survive this check.
-        // Stripping it ejects them. The mount aura itself is self-cast and still drops.
-        if (Unit* caster = aura->GetCaster())
-            if (caster->GetVehicleBase() == this)
-                return false;
-
-        return true;
-    });
+    if (sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
+        RemoveAurasWithAttribute(IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS);
 }
 
 void Player::UpdateTavernRestingState()
@@ -6550,6 +6687,84 @@ uint8 Player::GetFactionGroupForRace(uint8 race)
             return faction->FactionGroup;
 
     return 1;
+}
+
+void Player::SetChromieTime(int32 expansionId)
+{
+    // Snapshot the pre-change CtrOptions so the SMSG can carry [previous, current].
+    WorldPackets::Misc::CTROptionsBlock previous;
+    previous.ConditionalFlags.assign(m_playerData->CtrOptions->ConditionalFlags.begin(),
+        m_playerData->CtrOptions->ConditionalFlags.end());
+    previous.FactionGroup = m_playerData->CtrOptions->FactionGroup;
+    previous.ChromieTimeExpansionMask = m_playerData->CtrOptions->ChromieTimeExpansionMask;
+
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData)
+        .ModifyValue(&UF::ActivePlayerData::UiChromieTimeExpansionID), expansionId);
+
+    // ChromieTimeExpansionMask comes from the DB2 entry's ExpansionMask, not 1 << id.
+    // Confirmed via 12.0.5 sniff: Pandaria (id=8) -> mask 0x10, Legion (id=10) -> mask 0x40.
+    uint32 expansionMask = 0;
+    if (expansionId > 0)
+        if (UIChromieTimeExpansionInfoEntry const* entry = sUIChromieTimeExpansionInfoStore.LookupEntry(uint32(expansionId)))
+            expansionMask = uint32(entry->ExpansionMask);
+
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData)
+        .ModifyValue(&UF::PlayerData::CtrOptions)
+        .ModifyValue(&UF::CTROptions::ChromieTimeExpansionMask), expansionMask);
+
+    SetChromieTimeConditionalFlags(expansionId > 0);
+
+    // Retail keeps FactionGroup populated from the player's faction independent of chromie
+    // state and never resets it on deselect (capture A rec 2149: fg 0->3 with mask 0 before
+    // any chromie interaction; equivalents B 2229 / C 1462). Alliance = 3 (Player|Alliance)
+    // is sniff-verified; the Horde value (expected 5 = Player|Horde per FactionTemplate)
+    // is unverified - no Horde 12.0.5+ sniff exists (audit R5 deferral).
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData)
+        .ModifyValue(&UF::PlayerData::CtrOptions)
+        .ModifyValue(&UF::CTROptions::FactionGroup), GetFactionGroupForRace(GetRace()));
+
+    SendCtrOptions(&previous);
+    PhasingHandler::OnConditionChange(this);
+}
+
+void Player::SetChromieTimeConditionalFlags(bool enabled)
+{
+    // Read current flags, modify, and write back as a whole
+    std::vector<uint32> conditionalFlags(m_playerData->CtrOptions->ConditionalFlags.begin(),
+        m_playerData->CtrOptions->ConditionalFlags.end());
+
+    if (conditionalFlags.empty())
+        conditionalFlags.push_back(0);
+
+    if (enabled)
+        conditionalFlags[0] |= 1;
+    else
+        conditionalFlags[0] &= ~1u;
+
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData)
+        .ModifyValue(&UF::PlayerData::CtrOptions)
+        .ModifyValue(&UF::CTROptions::ConditionalFlags), std::move(conditionalFlags));
+}
+
+void Player::SetTimerunningSeasonID(uint32 seasonId)
+{
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData)
+        .ModifyValue(&UF::ActivePlayerData::TimerunningSeasonID), int32(seasonId));
+}
+
+void Player::SendCtrOptions(WorldPackets::Misc::CTROptionsBlock const* previous /*= nullptr*/) const
+{
+    WorldPackets::Misc::SetCtrOptions ctrOptions;
+    ctrOptions.Current.ConditionalFlags.assign(m_playerData->CtrOptions->ConditionalFlags.begin(),
+        m_playerData->CtrOptions->ConditionalFlags.end());
+    ctrOptions.Current.FactionGroup = m_playerData->CtrOptions->FactionGroup;
+    ctrOptions.Current.ChromieTimeExpansionMask = m_playerData->CtrOptions->ChromieTimeExpansionMask;
+
+    // Sniffs show retail always sends two blocks: previous + current. With no transition
+    // (e.g. login pulse) both blocks are identical to the current state.
+    ctrOptions.Previous = previous ? *previous : ctrOptions.Current;
+
+    SendDirectMessage(ctrOptions.Write());
 }
 
 void Player::SetFactionForRace(uint8 race)
@@ -7110,6 +7325,217 @@ void Player::_SaveCurrency(CharacterDatabaseTransaction trans)
     }
 }
 
+void Player::_LoadPerksCurrency(PreparedQueryResult result)
+{
+    if (result)
+    {
+        Field* fields = result->Fetch();
+        // currency field (index 0) is now ignored - we read from CurrencyID 2032 instead
+        _perksTotalEarned = fields[1].GetInt32();
+        _perksPurchasedCount = fields[2].GetInt32();
+    }
+
+    // Always sync PerksProgramCurrency updatefield from the real currency system (loaded by _LoadCurrency before this)
+    int32 realCurrency = static_cast<int32>(GetCurrencyQuantity(CURRENCY_TRADERS_TENDER));
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::PerksProgramCurrency), realCurrency);
+
+    TC_LOG_DEBUG("network", "_LoadPerksCurrency: currency={} (from CurrencyID 2032), totalEarned={}, purchasedCount={}", realCurrency, _perksTotalEarned, _perksPurchasedCount);
+}
+
+void Player::_LoadPerksPurchases(PreparedQueryResult result)
+{
+    _perksPurchases.clear();
+    if (!result)
+        return;
+
+    do
+    {
+        Field* fields = result->Fetch();
+
+        PerksPurchaseEntry entry;
+        entry.VendorItemID = fields[0].GetInt32();
+        entry.PurchaseTime = fields[1].GetUInt32();
+        entry.Refundable = fields[2].GetUInt8();
+
+        _perksPurchases.push_back(entry);
+    } while (result->NextRow());
+}
+
+void Player::_LoadPerksFrozen(PreparedQueryResult result)
+{
+    _perksFrozenVendorItemID = 0;
+    if (!result)
+        return;
+
+    _perksFrozenVendorItemID = result->Fetch()[0].GetInt32();
+
+    // Set FrozenPerksVendorItem UpdateField with full item data from the manager
+    if (_perksFrozenVendorItemID != 0)
+    {
+        if (PerksProgramVendorItemData const* itemData = sPerksProgramMgr->GetVendorItem(_perksFrozenVendorItemID))
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::FrozenPerksVendorItem), itemData->PacketData);
+    }
+}
+
+void Player::_SavePerksCurrency(CharacterDatabaseTransaction trans)
+{
+    if (!_perksCurrencyDirty)
+        return;
+
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_PERKS_CURRENCY);
+    stmt->setUInt64(0, GetGUID().GetCounter());
+    stmt->setInt32(1, _perksCurrency);
+    stmt->setInt32(2, _perksTotalEarned);
+    stmt->setInt32(3, _perksPurchasedCount);
+    trans->Append(stmt);
+
+    _perksCurrencyDirty = false;
+}
+
+void Player::_SavePerksFrozen(CharacterDatabaseTransaction trans)
+{
+    if (!_perksFrozenDirty)
+        return;
+
+    if (_perksFrozenVendorItemID != 0)
+    {
+        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_PERKS_FROZEN);
+        stmt->setUInt64(0, GetGUID().GetCounter());
+        stmt->setInt32(1, _perksFrozenVendorItemID);
+        trans->Append(stmt);
+    }
+    else
+    {
+        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_PERKS_FROZEN);
+        stmt->setUInt64(0, GetGUID().GetCounter());
+        trans->Append(stmt);
+    }
+
+    _perksFrozenDirty = false;
+}
+
+bool Player::ModifyPerksCurrency(int32 amount)
+{
+    int32 currentAmount = static_cast<int32>(GetCurrencyQuantity(CURRENCY_TRADERS_TENDER));
+
+    if (amount < 0 && currentAmount < -amount)
+        return false;
+
+    // Use the core currency system - this updates character_currencies and sends SetCurrency to client
+    if (amount > 0)
+        AddCurrency(CURRENCY_TRADERS_TENDER, static_cast<uint32>(amount));
+    else
+        RemoveCurrency(CURRENCY_TRADERS_TENDER, -amount);
+
+    // Sync PerksProgramCurrency updatefield so the vendor UI reflects the change
+    int32 newAmount = static_cast<int32>(GetCurrencyQuantity(CURRENCY_TRADERS_TENDER));
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::PerksProgramCurrency), newAmount);
+
+    _perksCurrencyDirty = true;
+    return true;
+}
+
+void Player::AddPerksPurchase(int32 vendorItemID, uint32 purchaseTime)
+{
+    PerksPurchaseEntry entry;
+    entry.VendorItemID = vendorItemID;
+    entry.PurchaseTime = purchaseTime;
+    entry.Refundable = 1;
+    _perksPurchases.push_back(entry);
+
+    _perksPurchasedCount++;
+    _perksCurrencyDirty = true;
+
+    // Persist immediately
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_PERKS_PURCHASE);
+    stmt->setUInt64(0, GetGUID().GetCounter());
+    stmt->setInt32(1, vendorItemID);
+    stmt->setUInt32(2, purchaseTime);
+    stmt->setUInt8(3, 1);
+    CharacterDatabase.Execute(stmt);
+}
+
+bool Player::RemovePerksPurchase(int32 vendorItemID)
+{
+    for (auto itr = _perksPurchases.begin(); itr != _perksPurchases.end(); ++itr)
+    {
+        if (itr->VendorItemID == vendorItemID)
+        {
+            _perksPurchases.erase(itr);
+            _perksPurchasedCount = std::max(0, _perksPurchasedCount - 1);
+            _perksCurrencyDirty = true;
+
+            CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_PERKS_PURCHASE);
+            stmt->setUInt64(0, GetGUID().GetCounter());
+            stmt->setInt32(1, vendorItemID);
+            CharacterDatabase.Execute(stmt);
+            return true;
+        }
+    }
+    return false;
+}
+
+void Player::SetPerksFrozenVendorItem(int32 vendorItemID, WorldPackets::PerksProgram::PerksVendorItem const* itemData)
+{
+    _perksFrozenVendorItemID = vendorItemID;
+    _perksFrozenDirty = true;
+
+    // Update FrozenPerksVendorItem UpdateField
+    if (itemData)
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::FrozenPerksVendorItem), *itemData);
+    else
+    {
+        WorldPackets::PerksProgram::PerksVendorItem emptyItem;
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::FrozenPerksVendorItem), emptyItem);
+    }
+}
+
+void Player::_LoadPerksMilestones(PreparedQueryResult result)
+{
+    _completedPerksMilestones.clear();
+    if (!result)
+        return;
+
+    do
+    {
+        _completedPerksMilestones.insert(result->Fetch()[0].GetInt32());
+    } while (result->NextRow());
+}
+
+void Player::_SavePerksMilestones(CharacterDatabaseTransaction trans)
+{
+    if (_completedPerksMilestones.empty())
+        return;
+
+    // Replace the full set each save (small table, safe to do)
+    CharacterDatabasePreparedStatement* delStmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_PERKS_MILESTONES);
+    delStmt->setUInt64(0, GetGUID().GetCounter());
+    trans->Append(delStmt);
+
+    for (int32 activityID : _completedPerksMilestones)
+    {
+        CharacterDatabasePreparedStatement* insStmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_PERKS_MILESTONE);
+        insStmt->setUInt64(0, GetGUID().GetCounter());
+        insStmt->setInt32(1, activityID);
+        trans->Append(insStmt);
+    }
+}
+
+void Player::AddPerksMilestone(int32 activityID)
+{
+    _completedPerksMilestones.insert(activityID);
+}
+
+bool Player::HasPerksMilestone(int32 activityID) const
+{
+    return _completedPerksMilestones.count(activityID) > 0;
+}
+
+std::vector<int32> Player::GetCompletedPerksMilestones() const
+{
+    return std::vector<int32>(_completedPerksMilestones.begin(), _completedPerksMilestones.end());
+}
+
 void Player::SendCurrencies() const
 {
     WorldPackets::Misc::SetupCurrency packet;
@@ -7319,6 +7745,13 @@ void Player::ModifyCurrency(uint32 id, int32 amount, CurrencyGainSource gainSour
     // TODO: FirstCraftOperationID, LastSpendTime & Toasts
 
     SendDirectMessage(packet.Write());
+
+    if (id == CURRENCY_TRADERS_TENDER)
+    {
+        int32 newAmount = static_cast<int32>(itr->second.Quantity);
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::PerksProgramCurrency), newAmount);
+        _perksCurrencyDirty = true;
+    }
 }
 
 void Player::AddCurrency(uint32 id, uint32 amount, CurrencyGainSource gainSource/* = CurrencyGainSource::Cheat*/)
@@ -7622,7 +8055,12 @@ void Player::UpdateArea(uint32 newArea)
     else
         _restMgr->RemoveRestFlag(REST_FLAG_IN_FACTION_AREA);
 
-    UpdateCityRestFlag();
+#ifdef ELUNA
+    // We only want the hook to trigger when the old and new area is actually different
+    if (Eluna* e = GetEluna())
+        if (oldArea != newArea)
+            e->OnUpdateArea(this, oldArea, newArea);
+#endif
 
     PushQuests();
 
@@ -7635,19 +8073,8 @@ void Player::UpdateArea(uint32 newArea)
     if (oldArea != newArea)
     {
         UpdateCriteria(CriteriaType::EnterArea, newArea);
-        UpdateCriteria(CriteriaType::LeaveArea, oldArea, newArea);
+        UpdateCriteria(CriteriaType::LeaveArea, oldArea);
     }
-}
-
-void Player::UpdateCityRestFlag()
-{
-    AreaTableEntry const* zone = sAreaTableStore.LookupEntry(m_zoneUpdateId);
-    AreaTableEntry const* area = sAreaTableStore.LookupEntry(m_areaUpdateId);
-    if (zone && zone->GetFlags().HasFlag(AreaFlags::LinkedChat) && (!pvpInfo.IsHostile || zone->IsSanctuary())
-        && !(area && area->GetFlags2().HasFlag(AreaFlags2::ForceNoResting)))
-        _restMgr->SetRestFlag(REST_FLAG_IN_CITY);
-    else
-        _restMgr->RemoveRestFlag(REST_FLAG_IN_CITY);
 }
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea)
@@ -7692,9 +8119,13 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea)
     UpdateHostileAreaState(zone);
 
     if (zone->GetFlags().HasFlag(AreaFlags::LinkedChat)) // Is in a capital city
+    {
+        if (!pvpInfo.IsHostile || zone->IsSanctuary())
+            _restMgr->SetRestFlag(REST_FLAG_IN_CITY);
         pvpInfo.IsInNoPvPArea = true;
-
-    UpdateCityRestFlag();
+    }
+    else
+        _restMgr->RemoveRestFlag(REST_FLAG_IN_CITY);
 
     UpdatePvPState();
 
@@ -8003,8 +8434,16 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
         return;
 
     uint32 itemLevel = item->GetItemLevel(this);
+
+    // stat scaling uses raw (unsquished) item level for items with a scaling config offset curve
+    BonusData const* bonus = item->GetBonus();
+    uint32 rawItemLevel = itemLevel;
+    if (bonus->ItemLevelOffsetCurveId)
+        rawItemLevel = Item::GetItemLevel(proto, *bonus, GetLevel(), item->GetModifier(ITEM_MODIFIER_TIMEWALKER_LEVEL),
+            0, 0, 0, false, 0, item->GetModifier(ITEM_MODIFIER_CONTENT_TUNING_ID), false);
+
     float combatRatingMultiplier = 1.0f;
-    if (GtCombatRatingsMultByILvl const* ratingMult = sCombatRatingsMultByILvlGameTable.GetRow(itemLevel))
+    if (GtCombatRatingsMultByILvl const* ratingMult = sCombatRatingsMultByILvlGameTable.GetRow(rawItemLevel))
         combatRatingMultiplier = GetIlvlStatMultiplier(ratingMult, proto->GetInventoryType());
 
     for (uint8 i = 0; i < MAX_ITEM_PROTO_STATS; ++i)
@@ -8013,7 +8452,7 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
         if (statType == -1)
             continue;
 
-        float val = item->GetItemStatValue(i, this);
+        float val = item->GetItemStatValue(i, rawItemLevel);
         if (val == 0)
             continue;
 
@@ -8021,7 +8460,7 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
         switch (statType)
         {
             case ITEM_MOD_STAMINA:
-                if (GtStaminaMultByILvl const* staminaMult = sStaminaMultByILvlGameTable.GetRow(itemLevel))
+                if (GtStaminaMultByILvl const* staminaMult = sStaminaMultByILvlGameTable.GetRow(rawItemLevel))
                     val *= GetIlvlStatMultiplier(staminaMult, proto->GetInventoryType());
                 break;
             case ITEM_MOD_DEFENSE_SKILL_RATING:
@@ -8272,7 +8711,8 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
         }
     }
 
-    if (uint32 armor = proto->GetArmor(itemLevel))
+    uint32 armor = proto->GetArmor(rawItemLevel);
+    if (armor)
     {
         HandleStatFlatModifier(UNIT_MOD_ARMOR, TOTAL_VALUE, float(armor), apply);
         if (proto->GetClass() == ITEM_CLASS_ARMOR && proto->GetSubClass() == ITEM_SUBCLASS_ARMOR_SHIELD)
@@ -8493,10 +8933,6 @@ void Player::ApplyEquipSpell(SpellInfo const* spellInfo, Item* item, bool apply,
     {
         // Cannot be used in this stance/form
         if (spellInfo->CheckShapeshift(GetShapeshiftForm()) != SPELL_CAST_OK)
-            return;
-
-        // Cannot be used above this level
-        if (spellInfo->MaxPassiveAuraLevel && GetLevel() > spellInfo->MaxPassiveAuraLevel)
             return;
 
         if (formChange)                                    // check aura active state from other form
@@ -9666,6 +10102,103 @@ uint32 Player::GetItemCountWithLimitCategory(uint32 limitCategory, Item* skipIte
     return count;
 }
 
+BagSlotFlags Player::GetItemAutoDepositCategory(Item const* item) const
+{
+    ItemTemplate const* proto = item->GetTemplate();
+    if (!proto)
+        return BagSlotFlags::None;
+
+    // Junk takes precedence (ITEM_QUALITY_POOR is grey items the user wants to vendor)
+    if (proto->GetQuality() == ITEM_QUALITY_POOR)
+        return BagSlotFlags::PriorityJunk;
+
+    // Crafting reagents (items flagged USED_IN_A_TRADESKILL) get their own bin
+    if (proto->IsCraftingReagent())
+        return BagSlotFlags::PriorityReagents;
+
+    switch (proto->GetClass())
+    {
+        case ITEM_CLASS_WEAPON:
+        case ITEM_CLASS_ARMOR:
+            return BagSlotFlags::PriorityEquipment;
+        case ITEM_CLASS_CONSUMABLE:
+            return BagSlotFlags::PriorityConsumables;
+        case ITEM_CLASS_TRADE_GOODS:
+            return BagSlotFlags::PriorityTradeGoods;
+        case ITEM_CLASS_QUEST:
+            return BagSlotFlags::PriorityQuestItems;
+        default:
+            return BagSlotFlags::None;
+    }
+}
+
+static constexpr BagSlotFlags AllPriorityFlags =
+BagSlotFlags::PriorityEquipment | BagSlotFlags::PriorityConsumables |
+BagSlotFlags::PriorityTradeGoods | BagSlotFlags::PriorityJunk |
+BagSlotFlags::PriorityQuestItems | BagSlotFlags::PriorityReagents;
+
+int8 Player::PickAutoDepositTab(::BankType bank, Item const* item) const
+{
+    BagSlotFlags itemCategory = GetItemAutoDepositCategory(item);
+
+    auto pick = [&](auto const& tabs) -> int8
+    {
+        int8 fallback = -1;
+        for (std::size_t i = 0; i < tabs.size(); ++i)
+        {
+            BagSlotFlags flags = static_cast<BagSlotFlags>(int32(*tabs[i].DepositFlags));
+
+            // "Cleanup: Ignore this tab" - opt out of auto-deposit entirely
+            if ((flags & BagSlotFlags::DisableAutoSort) != BagSlotFlags::None)
+                continue;
+
+            // First match on the item's specific category wins
+            if (itemCategory != BagSlotFlags::None && (flags & itemCategory) != BagSlotFlags::None)
+                return int8(i);
+
+            // Remember the first tab with no priority filters as a generic fallback
+            if (fallback < 0 && (flags & AllPriorityFlags) == BagSlotFlags::None)
+                fallback = int8(i);
+        }
+        return fallback;
+    };
+
+    return (bank == ::BankType::Account)
+        ? pick(m_activePlayerData->AccountBankTabSettings)
+        : pick(m_activePlayerData->CharacterBankTabSettings);
+}
+
+std::vector<Item*> Player::GetItemsForBankAutoDeposit(::BankType bank, bool includeReagents) const
+{
+    std::vector<Item*> itemList;
+    ForEachItem(ItemSearchLocation::Inventory, [&itemList, bank, includeReagents](Item* item)
+    {
+        ItemTemplate const* proto = item->GetTemplate();
+        if (!proto)
+            return ItemSearchCallbackResult::Continue;
+
+        // Quest items and non-empty bags never auto-deposit
+        if (proto->GetClass() == ITEM_CLASS_QUEST || item->IsNotEmptyBag())
+            return ItemSearchCallbackResult::Continue;
+
+        if (bank == ::BankType::Account)
+        {
+            // Account bank rejects character-soulbound items (only warbound / BoA / unbound allowed)
+            if (item->IsSoulBound() && !item->IsAccountBound())
+                return ItemSearchCallbackResult::Continue;
+
+            // The "Include tradeable reagents" checkbox in the warband bank UI
+            if (!includeReagents && proto->IsCraftingReagent())
+                return ItemSearchCallbackResult::Continue;
+        }
+
+        itemList.push_back(item);
+        return ItemSearchCallbackResult::Continue;
+    });
+
+    return itemList;
+}
+
 std::vector<Item*> Player::GetCraftingReagentItemsToDeposit()
 {
     std::vector<Item*> itemList = std::vector<Item*>();
@@ -9712,6 +10245,12 @@ Item* Player::GetItemByPos(uint8 bag, uint8 slot) const
     return nullptr;
 }
 
+//Need for custom script
+Item* Player::GetEquippedItem(EquipmentSlots slot) const
+{
+    return GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+}
+
 //Does additional check for disarmed weapons
 Item* Player::GetUseableItemByPos(uint8 bag, uint8 slot) const
 {
@@ -9729,10 +10268,31 @@ Bag* Player::GetBagByPos(uint8 bag) const
 {
     if ((bag >= INVENTORY_SLOT_BAG_START && bag < INVENTORY_SLOT_BAG_END)
         || (bag >= BANK_SLOT_BAG_START && bag < BANK_SLOT_BAG_END)
-        || (bag >= REAGENT_BAG_SLOT_START && bag < REAGENT_BAG_SLOT_END))
+        || (bag >= REAGENT_BAG_SLOT_START && bag < REAGENT_BAG_SLOT_END)
+        || (bag >= ACCOUNT_BANK_SLOT_BAG_START && bag < ACCOUNT_BANK_SLOT_BAG_END))
         if (Item* item = GetItemByPos(INVENTORY_SLOT_BAG_0, bag))
             return item->ToBag();
     return nullptr;
+}
+
+uint32 Player::GetFreeInventorySpace() const
+{
+    uint32 freeSpace = 0;
+
+    for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+    {
+        Item* item = GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+        if (!item)
+            freeSpace += 1;
+    }
+
+    for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; i++)
+    {
+        if (Bag* bag = GetBagByPos(i))
+            freeSpace += bag->GetFreeSlots();
+    }
+
+    return freeSpace;
 }
 
 Item* Player::GetWeaponForAttack(WeaponAttackType attackType, bool useable /*= false*/) const
@@ -9859,6 +10419,8 @@ bool Player::IsBagPos(uint16 pos)
         return true;
     if (bag == INVENTORY_SLOT_BAG_0 && (slot >= REAGENT_BAG_SLOT_START && slot < REAGENT_BAG_SLOT_END))
         return true;
+    if (bag == INVENTORY_SLOT_BAG_0 && (slot >= ACCOUNT_BANK_SLOT_BAG_START && slot < ACCOUNT_BANK_SLOT_BAG_END))
+        return true;
     return false;
 }
 
@@ -9867,9 +10429,11 @@ bool Player::IsChildEquipmentPos(uint8 bag, uint8 slot)
     return bag == INVENTORY_SLOT_BAG_0 && (slot >= CHILD_EQUIPMENT_SLOT_START && slot < CHILD_EQUIPMENT_SLOT_END);
 }
 
-bool Player::IsAccountBankPos(uint8 bag, uint8 /*slot*/)
+bool Player::IsAccountBankPos(uint8 bag, uint8 slot)
 {
     if (bag >= ACCOUNT_BANK_SLOT_BAG_START && bag < ACCOUNT_BANK_SLOT_BAG_END)
+        return true;
+    if (bag == INVENTORY_SLOT_BAG_0 && slot >= ACCOUNT_BANK_SLOT_BAG_START && slot < ACCOUNT_BANK_SLOT_BAG_END)
         return true;
     return false;
 }
@@ -9908,6 +10472,10 @@ bool Player::IsValidPos(uint8 bag, uint8 slot, bool explicit_pos) const
 
         // bank bag slots
         if (slot >= BANK_SLOT_BAG_START && slot < BANK_SLOT_BAG_END)
+            return true;
+
+        // account bank bag slots
+        if (slot >= ACCOUNT_BANK_SLOT_BAG_START && slot < ACCOUNT_BANK_SLOT_BAG_END)
             return true;
 
         return false;
@@ -9968,6 +10536,22 @@ void Player::SetInventorySlotCount(uint8 slots)
     }
 
     SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::NumBackpackSlots), slots);
+}
+
+bool Player::HasBagAnyPriorityFlag(uint8 bagSlot)
+{
+    if (GetBagSlotFlags(bagSlot).HasFlag(BagSlotFlags::PriorityConsumables))
+        return true;
+    if (GetBagSlotFlags(bagSlot).HasFlag(BagSlotFlags::PriorityEquipment))
+        return true;
+    if (GetBagSlotFlags(bagSlot).HasFlag(BagSlotFlags::PriorityJunk))
+        return true;
+    if (GetBagSlotFlags(bagSlot).HasFlag(BagSlotFlags::PriorityQuestItems))
+        return true;
+    if (GetBagSlotFlags(bagSlot).HasFlag(BagSlotFlags::PriorityTradeGoods))
+        return true;
+
+    return false;
 }
 
 void Player::UpdateInventorySlotCount()
@@ -10139,6 +10723,163 @@ InventoryResult Player::CanStoreItem(uint8 bag, uint8 slot, ItemPosCountVec& des
         return EQUIP_ERR_ITEM_NOT_FOUND;
     uint32 count = pItem->GetCount();
     return CanStoreItem(bag, slot, dest, pItem->GetEntry(), count, pItem, swap, nullptr);
+}
+
+void Player::StoreItemInBag(Item* item)
+{
+    if (!item)
+        return;
+    uint32 itemQuality = item->GetQuality();
+    uint32 itemClass = item->GetTemplate()->GetClass();
+    ItemPosCountVec dest;
+    //Then we check all the bags + inventory. But we don't want to store items in flagged bags
+    if (itemQuality != ITEM_QUALITY_POOR)
+    {
+        //First we prioritize the bag with Priority flags
+        for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; i++)
+        {
+            Bag* pbag = GetBagByPos(i);
+            if (pbag)
+            {
+                if (GetBagSlotFlags(i - INVENTORY_SLOT_BAG_START).HasFlag(BagSlotFlags::PriorityEquipment)
+                    && (itemClass == ITEM_CLASS_ARMOR || itemClass == ITEM_CLASS_WEAPON))
+                {
+                    if (CanStoreItem(i, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+                    {
+                        StoreItem(dest, item, true);
+                        return;
+                    }
+                }
+                if (GetBagSlotFlags(i - INVENTORY_SLOT_BAG_START).HasFlag(BagSlotFlags::PriorityConsumables) && itemClass == ITEM_CLASS_CONSUMABLE)
+                {
+                    if (CanStoreItem(i, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+                    {
+                        StoreItem(dest, item, true);
+                        return;
+                    }
+                }
+                if (GetBagSlotFlags(i - INVENTORY_SLOT_BAG_START).HasFlag(BagSlotFlags::PriorityQuestItems) && itemClass == ITEM_CLASS_QUEST)
+                {
+                    if (CanStoreItem(i, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+                    {
+                        StoreItem(dest, item, true);
+                        return;
+                    }
+                }
+                if (GetBagSlotFlags(i - INVENTORY_SLOT_BAG_START).HasFlag(BagSlotFlags::PriorityTradeGoods) && itemClass == ITEM_CLASS_TRADE_GOODS)
+                {
+                    if (CanStoreItem(i, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+                    {
+                        StoreItem(dest, item, true);
+                        return;
+                    }
+                }
+            }
+        }
+
+        if (CanStoreItem(INVENTORY_SLOT_BAG_0, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+        {
+            StoreItem(dest, item, true);
+            return;
+        }
+
+        for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; i++)
+        {
+            Bag* pbag = GetBagByPos(i);
+            if (pbag)
+            {
+                if (HasBagAnyPriorityFlag(i - INVENTORY_SLOT_BAG_START)) //to ignore the flagged bags
+                    continue;
+                if (CanStoreItem(i, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+                {
+                    StoreItem(dest, item, true);
+                    return;
+                }
+            }
+        }
+    }
+    else //for junk
+    {
+        //First we prioritize the bag with Priority flags
+        for (uint8 i = INVENTORY_SLOT_BAG_END - 1; i >= INVENTORY_SLOT_BAG_START; --i)
+        {
+            Bag* pbag = GetBagByPos(i);
+            if (pbag)
+            {
+                if (GetBagSlotFlags(i - INVENTORY_SLOT_BAG_START).HasFlag(BagSlotFlags::PriorityJunk))
+                    for (uint8 j = GetBagSize(pbag); j > 0; j--)
+                    {
+                        if (CanStoreItem(i, j - 1, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+                        {
+                            StoreItem(dest, item, true);
+                            return;
+                        }
+                    }
+            }
+        }
+
+        for (uint8 i = INVENTORY_SLOT_BAG_END - 1; i >= INVENTORY_SLOT_BAG_START; --i)
+        {
+            Bag* pbag = GetBagByPos(i);
+            if (pbag)
+            {
+                if (HasBagAnyPriorityFlag(i - INVENTORY_SLOT_BAG_START)) //to ignore the flagged bags
+                    continue;
+                for (uint8 j = GetBagSize(pbag); j > 0; j--)
+                {
+                    if (CanStoreItem(i, j - 1, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+                    {
+                        StoreItem(dest, item, true);
+                        return;
+                    }
+                }
+            }
+        }
+
+        uint8 endbackpackSlot = INVENTORY_SLOT_ITEM_START + GetInventorySlotCount();
+        for (uint8 i = endbackpackSlot; i > 0; i--)
+        {
+            if (CanStoreItem(INVENTORY_SLOT_BAG_0, i - 1, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+            {
+                StoreItem(dest, item, true);
+                return;
+            }
+        }
+
+    }
+
+    //In case we don't have any place in other bags we store in all the remaining bags
+    if (CanStoreItem(INVENTORY_SLOT_BAG_0, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+    {
+        StoreItem(dest, item, true);
+        return;
+    }
+
+    for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; i++)
+    {
+        Bag* pbag = GetBagByPos(i);
+        if (pbag)
+        {
+            if (CanStoreItem(i, NULL_SLOT, dest, item, false) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+            {
+                StoreItem(dest, item, true);
+                return;
+            }
+        }
+    }
+}
+
+void Player::StoreItemInReagentBank(Item* item)
+{
+    if (!item)
+        return;
+
+    ItemPosCountVec dest;
+    if (CanBankItem(NULL_BAG, NULL_SLOT, dest, item, false, true, true) == EQUIP_ERR_OK && !(dest.size() == 1 && dest[0].pos == item->GetPos()))
+    {
+        BankItem(dest, item, true);
+        return;
+    }
 }
 
 bool Player::HasItemTotemCategory(uint32 TotemCategory) const
@@ -11187,6 +11928,19 @@ InventoryResult Player::CanBankItem(uint8 bag, uint8 slot, ItemPosCountVec& dest
                 return res;
         }
 
+        if (bag == INVENTORY_SLOT_BAG_0 && slot >= ACCOUNT_BANK_SLOT_BAG_START && slot < ACCOUNT_BANK_SLOT_BAG_END)
+        {
+            if (!pItem->IsBag())
+                return EQUIP_ERR_WRONG_SLOT;
+
+            if (slot - ACCOUNT_BANK_SLOT_BAG_START >= GetAccountBankTabCount())
+                return EQUIP_ERR_NO_BANK_SLOT;
+
+            res = CanUseItem(pItem, not_loading);
+            if (res != EQUIP_ERR_OK)
+                return res;
+        }
+
         res = CanStoreItem_InSpecificSlot(bag, slot, dest, pProto, count, swap, pItem);
         if (res != EQUIP_ERR_OK)
             return res;
@@ -11280,6 +12034,93 @@ InventoryResult Player::CanBankItem(uint8 bag, uint8 slot, ItemPosCountVec& dest
     }
 
     return reagentBankOnly ? EQUIP_ERR_REAGENT_BANK_FULL : EQUIP_ERR_BANK_FULL;
+}
+
+InventoryResult Player::CanAccountBankItem(uint8 bag, uint8 slot, ItemPosCountVec& dest, Item* pItem, bool swap) const
+{
+    if (!pItem)
+        return swap ? EQUIP_ERR_CANT_SWAP : EQUIP_ERR_ITEM_NOT_FOUND;
+
+    // Check: no character-soulbound items allowed (only warbound/BoA/unbound)
+    if (pItem->IsSoulBound() && !pItem->IsAccountBound())
+        return EQUIP_ERR_NO_SOULBOUND_ITEM_IN_ACCOUNT_BANK;
+
+    // Check: no quest items in account bank
+    if (pItem->GetTemplate()->GetClass() == ITEM_CLASS_QUEST)
+        return EQUIP_ERR_CANT_SWAP;
+
+    uint32 count = pItem->GetCount();
+    ItemTemplate const* pProto = pItem->GetTemplate();
+
+    // Specific slot requested
+    if (bag != NULL_BAG && slot != NULL_SLOT)
+    {
+        if (bag >= ACCOUNT_BANK_SLOT_BAG_START && bag < ACCOUNT_BANK_SLOT_BAG_END)
+        {
+            InventoryResult res = CanStoreItem_InSpecificSlot(bag, slot, dest, pProto, count, swap, pItem);
+            if (res != EQUIP_ERR_OK)
+                return res;
+
+            if (count == 0)
+                return EQUIP_ERR_OK;
+        }
+        return EQUIP_ERR_BANK_FULL;
+    }
+
+    // Specific bag requested
+    if (bag != NULL_BAG && slot == NULL_SLOT)
+    {
+        if (bag >= ACCOUNT_BANK_SLOT_BAG_START && bag < ACCOUNT_BANK_SLOT_BAG_END)
+        {
+            // Account bank tab bags are generic ITEM_SUBCLASS_CONTAINER bags, so
+            // both passes run with non_specialized=true (matching CanBankItem).
+            // First merge with existing stacks (only meaningful for stackables).
+            if (pProto->GetMaxStackSize() != 1)
+            {
+                InventoryResult res = CanStoreItem_InBag(bag, dest, pProto, count, true, true, pItem, NULL_BAG, NULL_SLOT);
+                if (res != EQUIP_ERR_OK)
+                    return res;
+
+                if (count == 0)
+                    return EQUIP_ERR_OK;
+            }
+
+            // Then try empty slots - this must run even when the merge pass returned
+            // EQUIP_ERR_OK without fully placing the stack (no matching stacks found).
+            InventoryResult res = CanStoreItem_InBag(bag, dest, pProto, count, false, true, pItem, NULL_BAG, NULL_SLOT);
+            if (res != EQUIP_ERR_OK)
+                return res;
+
+            if (count == 0)
+                return EQUIP_ERR_OK;
+        }
+        return EQUIP_ERR_BANK_FULL;
+    }
+
+    // No specific bag/slot: search all account bank bags
+    // First pass: try to merge with existing stacks (non_specialized=true - see above)
+    for (uint8 i = ACCOUNT_BANK_SLOT_BAG_START; i < ACCOUNT_BANK_SLOT_BAG_END; i++)
+    {
+        InventoryResult res = CanStoreItem_InBag(i, dest, pProto, count, true, true, pItem, bag, slot);
+        if (res != EQUIP_ERR_OK)
+            continue;
+
+        if (count == 0)
+            return EQUIP_ERR_OK;
+    }
+
+    // Second pass: try empty slots
+    for (uint8 i = ACCOUNT_BANK_SLOT_BAG_START; i < ACCOUNT_BANK_SLOT_BAG_END; i++)
+    {
+        InventoryResult res = CanStoreItem_InBag(i, dest, pProto, count, false, true, pItem, bag, slot);
+        if (res != EQUIP_ERR_OK)
+            continue;
+
+        if (count == 0)
+            return EQUIP_ERR_OK;
+    }
+
+    return EQUIP_ERR_BANK_FULL;
 }
 
 InventoryResult Player::CanUseItems() const
@@ -11413,6 +12254,15 @@ InventoryResult Player::CanUseItem(ItemTemplate const* proto, bool skipRequiredL
         if (ChrSpecialization(artifact->ChrSpecializationID) != GetPrimarySpecialization())
             return EQUIP_ERR_CANT_USE_ITEM;
 
+#ifdef ELUNA
+    if (Eluna* e = GetEluna())
+    {
+        InventoryResult eres = e->OnCanUseItem(this, proto->GetId());
+        if (eres != EQUIP_ERR_OK)
+            return eres;
+    }
+#endif
+
     return EQUIP_ERR_OK;
 }
 
@@ -11512,6 +12362,11 @@ Item* Player::StoreNewItem(ItemPosCountVec const& pos, uint32 itemId, bool updat
             CharacterDatabase.Execute(stmt);
         }
 
+#ifdef ELUNA
+        if (Eluna* e = GetEluna())
+            e->OnAdd(this, item);
+#endif
+
         if (addToCollection)
             GetSession()->GetCollectionMgr()->OnItemAdded(item);
 
@@ -11532,6 +12387,8 @@ Item* Player::StoreNewItem(ItemPosCountVec const& pos, uint32 itemId, bool updat
 
         if (item->GetTemplate()->GetInventoryType() != INVTYPE_NON_EQUIP)
             UpdateAverageItemLevelTotal();
+
+        item->CheckArtifactRelicSlotUnlock(this);
     }
 
     return item;
@@ -11780,6 +12637,14 @@ Item* Player::EquipItem(uint16 pos, Item* pItem, bool update)
 
         ApplyEquipCooldown(pItem2);
 
+#ifdef ELUNA
+        if (Eluna* e = GetEluna())
+        {
+            e->OnEquip(this, pItem2, bag, slot); // This should be removed in the future
+            e->OnItemEquip(this, pItem2, slot);
+        }
+#endif
+
         return pItem2;
     }
 
@@ -11791,6 +12656,14 @@ Item* Player::EquipItem(uint16 pos, Item* pItem, bool update)
     UpdateCriteria(CriteriaType::EquipItemInSlot, slot, pItem->GetEntry());
 
     UpdateAverageItemLevelEquipped();
+
+#ifdef ELUNA
+    if (Eluna* e = GetEluna())
+    {
+        e->OnEquip(this, pItem, bag, slot); // This should be removed in the future
+        e->OnItemEquip(this, pItem, slot);
+    }
+#endif
 
     return pItem;
 }
@@ -11917,6 +12790,14 @@ void Player::QuickEquipItem(uint16 pos, Item* pItem)
 
         UpdateCriteria(CriteriaType::EquipItem, pItem->GetEntry());
         UpdateCriteria(CriteriaType::EquipItemInSlot, slot, pItem->GetEntry());
+
+#ifdef ELUNA
+        if (Eluna* e = GetEluna())
+        {
+            e->OnEquip(this, pItem, (pos >> 8), slot); // This should be removed in the future
+            e->OnItemEquip(this, pItem, slot);
+        }
+#endif
     }
 }
 
@@ -12004,31 +12885,35 @@ void Player::SetVisibleItemSlot(uint8 slot, Item const* item)
                 }
             }
 
-            auto getSecondaryItemModifiedAppearance = [isTransmogDisplayed](UF::TransmogOutfitSlotData const& secondaryTransmogOutfitItem) -> int32
-            {
-                if (isTransmogDisplayed(static_cast<TransmogOutfitDisplayType>(*secondaryTransmogOutfitItem.AppearanceDisplayType))
-                    || static_cast<TransmogOutfitDisplayType>(*secondaryTransmogOutfitItem.AppearanceDisplayType) == TransmogOutfitDisplayType::Equipped)
-                {
-                    if (ItemModifiedAppearanceEntry const* itemModifiedAppearance = sItemModifiedAppearanceStore.LookupEntry(secondaryTransmogOutfitItem.ItemModifiedAppearanceID))
-                    {
-                        TransmogHolidayEntry const* transmogHoliday = sTransmogHolidayStore.LookupEntry(itemModifiedAppearance->ItemID);
-                        if (!transmogHoliday || IsHolidayActive(static_cast<HolidayIds>(transmogHoliday->RequiredTransmogHoliday)))
-                            return secondaryTransmogOutfitItem.ItemModifiedAppearanceID;
-                    }
-                }
-                return 0;
-            };
+			auto getSecondaryItemModifiedAppearance = [isTransmogDisplayed](UF::TransmogOutfitSlotData const& secondaryTransmogOutfitItem) -> int32
+			{
+				if (isTransmogDisplayed(static_cast<TransmogOutfitDisplayType>(*secondaryTransmogOutfitItem.AppearanceDisplayType)))
+				{
+					if (ItemModifiedAppearanceEntry const* itemModifiedAppearance = sItemModifiedAppearanceStore.LookupEntry(secondaryTransmogOutfitItem.ItemModifiedAppearanceID))
+					{
+						TransmogHolidayEntry const* transmogHoliday = sTransmogHolidayStore.LookupEntry(itemModifiedAppearance->ItemID);
+						if (!transmogHoliday || IsHolidayActive(static_cast<HolidayIds>(transmogHoliday->RequiredTransmogHoliday)))
+							return secondaryTransmogOutfitItem.ItemModifiedAppearanceID;
+					}
+				}
+				return 0;
+			};
 
-            if (TransmogOutfitSlotInfoEntry const* secondarySlot = sTransmogOutfitSlotInfoStore.LookupEntry(slotInfo->Slot->SecondarySlotID))
-                if (TransmogMgr::TransmogOutfitSlotAndOptionInfo const* secondarySlotInfo = TransmogMgr::GetSlotAndOption(secondarySlot->GetSlot(), transmogSlotOption))
-                    secondaryItemModifiedAppearanceId = getSecondaryItemModifiedAppearance(m_activePlayerData->ViewedOutfit->Slots[secondarySlotInfo->SlotIndex]);
+			if (TransmogOutfitSlotInfoEntry const* secondarySlot = sTransmogOutfitSlotInfoStore.LookupEntry(slotInfo->Slot->SecondarySlotID))
+				if (TransmogMgr::TransmogOutfitSlotAndOptionInfo const* secondarySlotInfo = TransmogMgr::GetSlotAndOption(secondarySlot->GetSlot(), transmogSlotOption))
+				{
+					int32 outfitSecondary = getSecondaryItemModifiedAppearance(m_activePlayerData->ViewedOutfit->Slots[secondarySlotInfo->SlotIndex]);
+					if (outfitSecondary)
+						secondaryItemModifiedAppearanceId = outfitSecondary;
+				}
 
-            if (TransmogOutfitSlotOptionEntry const* secondarySlotOption = sTransmogOutfitSlotOptionInfoStore.LookupEntry(slotInfo->SlotOption ? slotInfo->SlotOption->SecondaryOptionID : 0))
-                if (TransmogMgr::TransmogOutfitSlotAndOptionInfo const* secondarySlotInfo = TransmogMgr::GetSlotAndOption(slotInfo->Slot->GetSlot(), secondarySlotOption->GetOption()))
-                    secondaryItemModifiedAppearanceId = getSecondaryItemModifiedAppearance(m_activePlayerData->ViewedOutfit->Slots[secondarySlotInfo->SlotIndex]);
-
-            if (secondaryItemModifiedAppearanceId)
-                hasTransmog = true;
+			if (TransmogOutfitSlotOptionEntry const* secondarySlotOption = sTransmogOutfitSlotOptionInfoStore.LookupEntry(slotInfo->SlotOption ? slotInfo->SlotOption->SecondaryOptionID : 0))
+				if (TransmogMgr::TransmogOutfitSlotAndOptionInfo const* secondarySlotInfo = TransmogMgr::GetSlotAndOption(slotInfo->Slot->GetSlot(), secondarySlotOption->GetOption()))
+				{
+					int32 outfitSecondary = getSecondaryItemModifiedAppearance(m_activePlayerData->ViewedOutfit->Slots[secondarySlotInfo->SlotIndex]);
+					if (outfitSecondary)
+						secondaryItemModifiedAppearanceId = outfitSecondary;
+				}
 
             if (isTransmogDisplayed(static_cast<TransmogOutfitDisplayType>(*transmogOutfitItem.IllusionDisplayType)))
             {
@@ -12052,9 +12937,13 @@ void Player::VisualizeItem(uint8 slot, Item* pItem)
         return;
 
     // check also  BIND_ON_ACQUIRE and BIND_QUEST for .additem or .additemset case by GM (not binded at adding to inventory)
-    if (pItem->GetBonding() == BIND_ON_EQUIP || pItem->GetBonding() == BIND_ON_ACQUIRE || pItem->GetBonding() == BIND_QUEST)
+    if (pItem->GetBonding() == BIND_ON_EQUIP || pItem->GetBonding() == BIND_ON_ACQUIRE || pItem->GetBonding() == BIND_QUEST
+        || pItem->GetBonding() == BIND_WOW_ACCOUNT || pItem->GetBonding() == BIND_BNET_ACCOUNT
+        || pItem->GetBonding() == BIND_BNET_ACCOUNT_UNTIL_EQUIPPED)
     {
         pItem->SetBinding(true);
+        if (pItem->GetBonding() == BIND_BNET_ACCOUNT_UNTIL_EQUIPPED)
+            pItem->ConvertToSoulbound();
         if (IsInWorld())
             GetSession()->GetCollectionMgr()->AddItemAppearance(pItem);
     }
@@ -12136,6 +13025,10 @@ void Player::RemoveItem(uint8 bag, uint8 slot, bool update)
                         default:
                             break;
                     }
+#ifdef ELUNA
+                    if (Eluna* e = GetEluna())
+                        e->OnItemUnEquip(this, pItem, slot);
+#endif
                 }
             }
 
@@ -12281,6 +13174,11 @@ void Player::DestroyItem(uint8 bag, uint8 slot, bool update)
 
                 // equipment visual show
                 SetVisibleItemSlot(slot, nullptr);
+
+#ifdef ELUNA
+                if (Eluna* e = GetEluna())
+                    e->OnItemUnEquip(this, pItem, slot);
+#endif
             }
 
             m_items[slot] = nullptr;
@@ -12852,7 +13750,7 @@ void Player::SwapItem(uint16 src, uint16 dst)
 
             RemoveItem(srcbag, srcslot, true);
             StoreItem(dest, pSrcItem, true);
-            if (IsBankPos(src))
+            if (IsBankPos(src) || IsAccountBankPos(src))
                 ItemAddedQuestCheck(pSrcItem->GetEntry(), pSrcItem->GetCount());
         }
         else if (IsBankPos(dst))
@@ -12868,6 +13766,21 @@ void Player::SwapItem(uint16 src, uint16 dst)
             RemoveItem(srcbag, srcslot, true);
             BankItem(dest, pSrcItem, true);
             ItemRemovedQuestCheck(pSrcItem->GetEntry(), pSrcItem->GetCount());
+        }
+        else if (IsAccountBankPos(dst))
+        {
+            ItemPosCountVec dest;
+            InventoryResult msg = CanAccountBankItem(dstbag, dstslot, dest, pSrcItem, false);
+            if (msg != EQUIP_ERR_OK)
+            {
+                SendEquipError(msg, pSrcItem, nullptr);
+                return;
+            }
+
+            RemoveItem(srcbag, srcslot, true);
+            BankItem(dest, pSrcItem, true);
+            if (!IsBankPos(src) && !IsAccountBankPos(src))
+                ItemRemovedQuestCheck(pSrcItem->GetEntry(), pSrcItem->GetCount());
         }
         else if (IsEquipmentPos(dst))
         {
@@ -12897,6 +13810,8 @@ void Player::SwapItem(uint16 src, uint16 dst)
             msg = CanStoreItem(dstbag, dstslot, sDest, pSrcItem, false);
         else if (IsBankPos(dst))
             msg = CanBankItem(dstbag, dstslot, sDest, pSrcItem, false);
+        else if (IsAccountBankPos(dst))
+            msg = CanAccountBankItem(dstbag, dstslot, sDest, pSrcItem, false);
         else if (IsEquipmentPos(dst))
             msg = CanEquipItem(dstslot, eDest, pSrcItem, false);
         else
@@ -12914,7 +13829,7 @@ void Player::SwapItem(uint16 src, uint16 dst)
 
                 if (IsInventoryPos(dst))
                     StoreItem(sDest, pSrcItem, true);
-                else if (IsBankPos(dst))
+                else if (IsBankPos(dst) || IsAccountBankPos(dst))
                     BankItem(sDest, pSrcItem, true);
                 else if (IsEquipmentPos(dst))
                 {
@@ -12952,6 +13867,8 @@ void Player::SwapItem(uint16 src, uint16 dst)
         msg = CanStoreItem(dstbag, dstslot, sDest, pSrcItem, true);
     else if (IsBankPos(dst))
         msg = CanBankItem(dstbag, dstslot, sDest, pSrcItem, true);
+    else if (IsAccountBankPos(dst))
+        msg = CanAccountBankItem(dstbag, dstslot, sDest, pSrcItem, true);
     else if (IsEquipmentPos(dst))
     {
         msg = CanEquipItem(dstslot, eDest, pSrcItem, true);
@@ -12972,6 +13889,8 @@ void Player::SwapItem(uint16 src, uint16 dst)
         msg = CanStoreItem(srcbag, srcslot, sDest2, pDstItem, true);
     else if (IsBankPos(src))
         msg = CanBankItem(srcbag, srcslot, sDest2, pDstItem, true);
+    else if (IsAccountBankPos(src))
+        msg = CanAccountBankItem(srcbag, srcslot, sDest2, pDstItem, true);
     else if (IsEquipmentPos(src))
     {
         msg = CanEquipItem(srcslot, eDest2, pDstItem, true);
@@ -13062,7 +13981,7 @@ void Player::SwapItem(uint16 src, uint16 dst)
     // add to dest
     if (IsInventoryPos(dst))
         StoreItem(sDest, pSrcItem, true);
-    else if (IsBankPos(dst))
+    else if (IsBankPos(dst) || IsAccountBankPos(dst))
         BankItem(sDest, pSrcItem, true);
     else if (IsEquipmentPos(dst))
     {
@@ -13074,7 +13993,7 @@ void Player::SwapItem(uint16 src, uint16 dst)
     // add to src
     if (IsInventoryPos(src))
         StoreItem(sDest2, pDstItem, true);
-    else if (IsBankPos(src))
+    else if (IsBankPos(src) || IsAccountBankPos(src))
         BankItem(sDest2, pDstItem, true);
     else if (IsEquipmentPos(src))
         EquipItem(eDest2, pDstItem, true);
@@ -14008,7 +14927,7 @@ void Player::SendItemPassives()
     SendDirectMessage(sendItemPassives.Write());
 }
 
-void Player::SendNewItem(Item* item, uint32 quantity, bool pushed, bool created, bool broadcast /*= false*/, uint32 dungeonEncounterId /*= 0*/)
+void Player::SendNewItem(Item* item, uint32 quantity, bool pushed, bool created, bool broadcast /*= false*/, uint32 dungeonEncounterId /*= 0*/, WorldPackets::Item::ItemPushResult::DisplayType chatNotifyType /*= WorldPackets::Item::ItemPushResult::DISPLAY_TYPE_NORMAL*/)
 {
     if (!item)  // prevent crash
         return;
@@ -14036,7 +14955,7 @@ void Player::SendNewItem(Item* item, uint32 quantity, bool pushed, bool created,
     packet.ItemGUID = item->GetGUID();
 
     packet.Pushed = pushed;
-    packet.ChatNotifyType = WorldPackets::Item::ItemPushResult::DISPLAY_TYPE_NORMAL;
+    packet.ChatNotifyType = chatNotifyType;
     packet.Created = created;
     //packet.IsBonusRoll;
 
@@ -14331,16 +15250,30 @@ void Player::OnGossipSelect(WorldObject* source, int32 gossipOptionId, uint32 me
             break;
         case GossipOptionNpc::GarrisonRecruitment: // NYI
             break;
-        case GossipOptionNpc::ChromieTimeNpc: // NYI
+        case GossipOptionNpc::ChromieTimeNpc:
+            handled = false;
             break;
-        case GossipOptionNpc::RuneforgeLegendaryCrafting: // NYI
-            break;
-        case GossipOptionNpc::RuneforgeLegendaryUpgrade: // NYI
-            break;
+        case GossipOptionNpc::RuneforgeLegendaryCrafting:
+            PlayerTalkClass->SendCloseGossip();
+            SendRuneforgeLegendaryCraftingOpenNpc(source->GetGUID(), false);
+            handled = false;
+        case GossipOptionNpc::RuneforgeLegendaryUpgrade:
+            PlayerTalkClass->SendCloseGossip();
+            SendRuneforgeLegendaryCraftingOpenNpc(source->GetGUID(), true);
+            handled = false;
         case GossipOptionNpc::ProfessionsCraftingOrder: // NYI
             break;
-        case GossipOptionNpc::ProfessionsCustomerOrder: // NYI
+        case GossipOptionNpc::ProfessionsCustomerOrder:
+        {
+            // The clerk opens through SMSG_CRAFTING_HOUSE_HELLO_RESPONSE alone, not GOSSIP_OPTION_NPC_INTERACTION.
+            PlayerTalkClass->GetInteractionData().StartInteraction(guid, PlayerInteractionType::ProfessionsCustomerOrder);
+
+            WorldPackets::Housing::CraftingHouseHelloResponse craftingHouseHello;
+            craftingHouseHello.Guid = guid;
+            craftingHouseHello.OpenForBusiness = true;  // clear raises CRAFTING_HOUSE_DISABLED instead
+            SendDirectMessage(craftingHouseHello.Write());
             break;
+        }
         case GossipOptionNpc::BarbersChoice: // NYI - unknown if needs sending
             break;
         default:
@@ -14835,13 +15768,17 @@ void Player::AddQuestAndCheckCompletion(Quest const* quest, Object* questGiver)
     if (!questGiver)
         return;
 
-    if (quest->GetAcceptConversationID())
-        Conversation::CreateConversation(*quest->GetAcceptConversationID(), this, *this, GetGUID(), nullptr);
-
     switch (questGiver->GetTypeId())
     {
         case TYPEID_UNIT:
             PlayerTalkClass->ClearMenus();
+
+#ifdef ELUNA
+            if (Eluna* e = GetEluna())
+                e->OnQuestAccept(this, questGiver->ToCreature(), quest);
+#endif
+
+            sScriptMgr->OnQuestAccept(this, questGiver->ToCreature(), quest);
             questGiver->ToCreature()->AI()->OnQuestAccept(this, quest);
             break;
         case TYPEID_ITEM:
@@ -14877,6 +15814,12 @@ void Player::AddQuestAndCheckCompletion(Quest const* quest, Object* questGiver)
         }
         case TYPEID_GAMEOBJECT:
             PlayerTalkClass->ClearMenus();
+
+#ifdef ELUNA
+            if (Eluna* e = GetEluna())
+                e->OnQuestAccept(this, questGiver->ToGameObject(), quest);
+#endif
+
             questGiver->ToGameObject()->AI()->OnQuestAccept(this, quest);
             break;
         default:
@@ -15374,7 +16317,6 @@ void Player::RewardQuest(Quest const* quest, LootItemType rewardType, uint32 rew
 
     if (uint32 skill = quest->GetRewardSkillId())
         UpdateSkillPro(skill, 1000, quest->GetRewardSkillPoints());
-
     uint32 XP = GetQuestXPReward(quest);
 
     int32 moneyRew = 0;
@@ -15454,12 +16396,12 @@ void Player::RewardQuest(Quest const* quest, LootItemType rewardType, uint32 rew
     UpdateCriteria(CriteriaType::CompleteQuest, quest->GetQuestId());
     UpdateCriteria(CriteriaType::CompleteAnyReplayQuest, 1);
 
-    if (std::find(std::begin(HOUSING_TUTORIAL_QUEST_CHAIN), std::end(HOUSING_TUTORIAL_QUEST_CHAIN), quest->GetQuestId())
-        != std::end(HOUSING_TUTORIAL_QUEST_CHAIN))
-        UpdateHousingTutorialCVars();
-
     // make full db save
     SaveToDB(false);
+
+    if (std::find(std::begin(HOUSING_TUTORIAL_QUEST_CHAIN), std::end(HOUSING_TUTORIAL_QUEST_CHAIN), quest_id)
+        != std::end(HOUSING_TUTORIAL_QUEST_CHAIN))
+        UpdateHousingTutorialCVars();
 
     if (quest->HasFlag(QUEST_FLAGS_FLAGS_PVP))
     {
@@ -15498,9 +16440,6 @@ void Player::RewardQuest(Quest const* quest, LootItemType rewardType, uint32 rew
         else if (GameObject* goQGiver = questGiver->ToGameObject())
             goQGiver->AI()->OnQuestReward(this, quest, rewardType, rewardId);
     }
-
-    if (quest->GetRewardConversationID())
-        Conversation::CreateConversation(*quest->GetRewardConversationID(), this, *this, GetGUID(), nullptr);
 
     sScriptMgr->OnQuestStatusChange(this, quest_id);
     sScriptMgr->OnQuestStatusChange(this, quest, oldStatus, QUEST_STATUS_REWARDED);
@@ -16307,6 +17246,11 @@ QuestGiverStatus Player::GetQuestDialogStatus(Object const* questgiver) const
     {
         case TYPEID_GAMEOBJECT:
         {
+#ifdef ELUNA
+            if (Eluna* e = GetEluna())
+                e->GetDialogStatus(this, questgiver->ToGameObject());
+#endif
+
             if (GameObjectAI* ai = questgiver->ToGameObject()->AI())
                 if (Optional<QuestGiverStatus> questStatus = ai->GetDialogStatus(this))
                     return *questStatus;
@@ -16316,6 +17260,11 @@ QuestGiverStatus Player::GetQuestDialogStatus(Object const* questgiver) const
         }
         case TYPEID_UNIT:
         {
+#ifdef ELUNA
+            if (Eluna* e = GetEluna())
+                e->GetDialogStatus(this, questgiver->ToCreature());
+#endif
+
             Creature const* questGiverCreature = questgiver->ToCreature();
             if (!questGiverCreature->IsInteractionAllowedWhileHostile() && questGiverCreature->IsHostileTo(this))
                 return QuestGiverStatus::None;
@@ -16484,48 +17433,22 @@ void Player::SkipQuests(std::span<uint32 const> questIds)
         UpdateObjectVisibility();
 }
 
-void Player::AddPersonalSummon(ObjectGuid guid)
-{
-    _personalSummonGUIDs.push_back(guid);
-}
-
-void Player::DespawnAllPersonalSummons()
-{
-    for (ObjectGuid const& guid : _personalSummonGUIDs)
-    {
-        if (Creature* creature = ObjectAccessor::GetCreature(*this, guid))
-            creature->DespawnOrUnsummon();
-    }
-    _personalSummonGUIDs.clear();
-}
-
 void Player::DespawnPersonalSummonsForQuest(uint32 questId)
 {
-    GuidVector personalSummonGUIDsCopy = _personalSummonGUIDs;
-    for (auto itr = _personalSummonGUIDs.begin(); itr != _personalSummonGUIDs.end(); )
+    std::list<Creature*> creatureList;
+    GetCreatureListWithOptionsInGrid(creatureList, 100.0f, { .IgnorePhases = true, .PrivateObjectOwnerGuid = GetGUID() }); // we might want to replace this with SummonList in Player at some point
+
+    for (Creature* creature : creatureList)
     {
-        Creature* creature = ObjectAccessor::GetCreature(*this, *itr);
-        if (!creature)
-        {
-            itr++;
-            continue;
-        }
-
         CreatureSummonedData const* summonedData = sObjectMgr->GetCreatureSummonedData(creature->GetEntry());
-        if (!summonedData || !summonedData->DespawnOnQuestsRemoved)
-        {
-            itr++;
+        if (!summonedData)
             continue;
-        }
 
-        if (std::find(summonedData->DespawnOnQuestsRemoved->begin(), summonedData->DespawnOnQuestsRemoved->end(), questId) == summonedData->DespawnOnQuestsRemoved->end())
+        if (summonedData->DespawnOnQuestsRemoved)
         {
-            itr++;
-            continue;
+            if (std::find(summonedData->DespawnOnQuestsRemoved->begin(), summonedData->DespawnOnQuestsRemoved->end(), questId) != summonedData->DespawnOnQuestsRemoved->end())
+                creature->DespawnOrUnsummon();
         }
-
-        creature->DespawnOrUnsummon();
-        itr = _personalSummonGUIDs.erase(itr);
     }
 }
 
@@ -17544,7 +18467,7 @@ void Player::SendQuestReward(Quest const* quest, Creature const* questGiver, uin
             if (Quest const* rewardQuest = GetNextQuest(questGiver, quest))
                 packet.UseQuestReward = CanTakeQuest(rewardQuest, false);
 
-        if (questGiver->IsQuestGiver() && !quest->HasFlagEx(QUEST_FLAGS_EX_SUPPRESS_GOSSIP_COMPLETE))
+        if (questGiver->IsQuestGiver())
             packet.LaunchQuest = !packet.UseQuestReward && (GetQuestDialogStatus(questGiver) & ~QuestGiverStatusFutureMask) != QuestGiverStatus::None;
     }
 
@@ -18179,7 +19102,7 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
         // "taxi_path, dungeonDifficulty, totalKills, todayKills, yesterdayKills, chosenTitle, watchedFaction, drunk, "
         // "health, power1, power2, power3, power4, power5, power6, power7, power8, power9, power10, instance_id, activeTalentGroup, lootSpecId, exploredZones, knownTitles, actionBars, "
         // "raidDifficulty, legacyRaidDifficulty, fishingSteps, honor, honorLevel, honorRestState, honorRestBonus, numRespecs, "
-        // "personalTabardEmblemStyle, personalTabardEmblemColor, personalTabardBorderStyle, personalTabardBorderColor, personalTabardBackgroundColor, transmogOutfitEquippedId, transmogOutfitLocked "
+        // "personalTabardEmblemStyle, personalTabardEmblemColor, personalTabardBorderStyle, personalTabardBorderColor, personalTabardBackgroundColor, transmogOutfitEquippedId, transmogOutfitLocked, chromieTimeExpansionId, timerunningSeasonId "
         // "FROM characters c LEFT JOIN character_fishingsteps cfs ON c.guid = cfs.guid WHERE c.guid = ?", CONNECTION_ASYNC);
 
         ObjectGuid::LowType guid;
@@ -18260,6 +19183,8 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
         int32 personalTabardBackgroundColor;
         int32 transmogOutfitEquippedId;
         bool transmogOutfitLocked;
+        uint8 chromieTimeExpansionId;
+        uint32 timerunningSeasonId;
 
         explicit PlayerLoadData(Field const* fields)
         {
@@ -18344,6 +19269,8 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
             personalTabardBackgroundColor = fields[i++].GetInt32();
             transmogOutfitEquippedId = fields[i++].GetInt32();
             transmogOutfitLocked = fields[i++].GetBool();
+            chromieTimeExpansionId = fields[i++].GetUInt8();
+            timerunningSeasonId = fields[i++].GetUInt32();
         }
 
     } fields(result->Fetch());
@@ -18445,6 +19372,8 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     }
 
     SetCustomizations(Trinity::Containers::MakeIteratorPair(customizations.begin(), customizations.end()), false);
+    SetMissingCustomizations();
+
     SetInventorySlotCount(fields.inventorySlots);
     SetBackpackAutoSortDisabled(fields.inventoryBagFlags.HasFlag(BagSlotFlags::DisableAutoSort));
     SetBackpackSellJunkDisabled(fields.inventoryBagFlags.HasFlag(BagSlotFlags::ExcludeJunkSell));
@@ -18479,6 +19408,38 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     //Other way is to saves m_team into characters table.
     SetFactionForRace(GetRace());
 
+    // Restore Chromie Time state from DB. A character at or above the deactivation level
+    // restores nothing: the update fields stay zeroed and the next save persists 0, so a
+    // stale DB value (e.g. written before a level-up cleared the state) cannot resurrect
+    // chromie time on login (audit R8/m3, SRV CHR-4; band per audit R10).
+    if (fields.chromieTimeExpansionId > 0 && GetLevel() < ChromieTimeDeactivationLevel)
+    {
+        if (UIChromieTimeExpansionInfoEntry const* entry = sUIChromieTimeExpansionInfoStore.LookupEntry(uint32(fields.chromieTimeExpansionId)))
+        {
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData)
+                .ModifyValue(&UF::ActivePlayerData::UiChromieTimeExpansionID),
+                int32(fields.chromieTimeExpansionId));
+
+            SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData)
+                .ModifyValue(&UF::PlayerData::CtrOptions)
+                .ModifyValue(&UF::CTROptions::ChromieTimeExpansionMask),
+                uint32(entry->ExpansionMask));
+
+            SetChromieTimeConditionalFlags(true);
+        }
+    }
+
+    if (fields.timerunningSeasonId)
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData)
+            .ModifyValue(&UF::ActivePlayerData::TimerunningSeasonID),
+            int32(fields.timerunningSeasonId));
+
+    // Always set FactionGroup on CtrOptions (needed for party sync and content tuning)
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData)
+        .ModifyValue(&UF::PlayerData::CtrOptions)
+        .ModifyValue(&UF::CTROptions::FactionGroup),
+        GetFactionGroupForRace(GetRace()));
+
     // load home bind and check in same time class/race pair, it used later for restore broken positions
     if (!_LoadHomeBind(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_HOME_BIND)))
         return false;
@@ -18501,6 +19462,10 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     _LoadGroup(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_GROUP));
 
     _LoadCurrency(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_CURRENCY));
+    _LoadPerksCurrency(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_PERKS_CURRENCY));
+    _LoadPerksPurchases(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_PERKS_PURCHASES));
+    _LoadPerksFrozen(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_PERKS_FROZEN));
+    _LoadPerksMilestones(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_PERKS_MILESTONES));
     SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::LifetimeHonorableKills), fields.totalKills);
     SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::TodayHonorableKills), fields.totalKills);
     SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::YesterdayHonorableKills), fields.yesterdayKills);
@@ -18532,14 +19497,19 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
 
             if (BattlegroundPlayer const* bgPlayer = currentBg->GetBattlegroundPlayerData(GetGUID()))
             {
-                AddBattlegroundQueueId(bgPlayer->queueTypeId);
-                m_bgData.bgTypeID = BattlegroundTypeId(bgPlayer->queueTypeId.BattlemasterListId);
+                BattlegroundQueue& bgQueue = sBattlegroundMgr->GetBattlegroundQueue(bgPlayer->queueTypeId);
+                GroupQueueInfo ginfo;
+                if (bgQueue.GetPlayerGroupInfoData(GetGUID(), &ginfo))
+                {
+                    AddBattlegroundQueueId(bgPlayer->queueTypeId, ginfo.JoinTime, ginfo.IsInvitedToBGInstanceGUID);
+                    m_bgData.bgTypeID = BattlegroundTypeId(bgPlayer->queueTypeId.BattlemasterListId);
 
-                //join player to battleground group
-                currentBg->EventPlayerLoggedIn(this);
+                    //join player to battleground group
+                    currentBg->EventPlayerLoggedIn(this);
 
-                SetInviteForBattlegroundQueueType(bgPlayer->queueTypeId, currentBg->GetInstanceID());
-                SetMercenaryForBattlegroundQueueType(bgPlayer->queueTypeId, currentBg->IsPlayerMercenaryInBattleground(GetGUID()));
+                    SetInviteForBattlegroundQueueType(bgPlayer->queueTypeId, currentBg->GetInstanceID());
+                    SetMercenaryForBattlegroundQueueType(bgPlayer->queueTypeId, currentBg->IsPlayerMercenaryInBattleground(GetGUID()));
+                }
             }
         }
         // Bg was not found - go to Entry Point
@@ -18680,12 +19650,9 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
         // try finding instance by id first
         map = sMapMgr->FindMap(mapId, instanceId);
     }
-    else if (mapEntry->InstanceType == MAP_HOUSE_NEIGHBORHOOD && instanceId)
-    {
-        // Housing map instances are keyed by neighborhood id; CreateMap would build a plain world Map
-        // lacking plots, house and neighborhood data.
-        map = sMapMgr->FindOrCreateHousingMap(mapId, instanceId);
-    }
+    // Interior instance id is the owner's GUID counter, so log back into the visited house.
+    else if (mapEntry->IsHouseInterior() && instanceId)
+        SetHouseVisitTarget(ObjectGuid::Create<HighGuid::Player>(instanceId));
 
     // Map could be changed before
     mapEntry = sMapStore.LookupEntry(mapId);
@@ -18701,6 +19668,12 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     }
 
     // NOW player must have valid map
+    // Neighborhood instance id selects the neighborhood the player logged out in.
+    if (!map && instanceId && mapEntry && mapEntry->IsNeighborhood())
+        if (Neighborhood const* neighborhood = sNeighborhoodMgr.GetNeighborhoodByCounter(instanceId))
+            if (sHousingMgr.GetWorldMapIdByNeighborhoodMapId(neighborhood->GetNeighborhoodMapID()) == mapId)
+                map = sMapMgr->FindOrCreateHousingMap(mapId, instanceId);
+
     // load the player's map here if it's not already loaded
     bool isNewMap = false;
     if (!map)
@@ -18841,6 +19814,12 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     _LoadSkills(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_SKILLS));
     UpdateSkillsForLevel(); //update skills after load, to make sure they are correctly update at player load
 
+    _LoadResearchSites(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_RESEARCH_SITES)); // Archaeology: restore persisted dig sites
+    InitializeResearchSites(); // Archaeology: seed active dig sites if none persisted and the profession is known
+    _LoadResearchHistory(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_RESEARCH_HISTORY)); // Archaeology: restore completed projects (before project rolls so they avoid repeats)
+    _LoadResearchProjects(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_RESEARCH_PROJECTS)); // Archaeology: restore active research projects
+    InitializeResearchProjects(); // Archaeology: backfill a project for branches with fragments but none active
+
     SetNumRespecs(fields.numRespecs);
     SetPrimarySpecialization(fields.primarySpecialization);
     SetActiveTalentGroup(fields.activeTalentGroup);
@@ -18901,6 +19880,8 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     m_reputationMgr->LoadFromDB(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_REPUTATION));
 
     _LoadCharacterBankTabSettings(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_BANK_TAB_SETTINGS));
+    _LoadAccountBankTabSettings();
+    _LoadAccountBankCoinage();
 
     _LoadInventory(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_INVENTORY),
         holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_ARTIFACTS),
@@ -18909,6 +19890,8 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
         holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_AZERITE_UNLOCKED_ESSENCES),
         holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_AZERITE_EMPOWERED),
         time_diff);
+
+    _LoadAccountBankItems(time_diff);
 
     // update items with duration and realtime
     UpdateItemDuration(time_diff, true);
@@ -19054,52 +20037,17 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
         holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_GARRISON_FOLLOWER_ABILITIES)))
         _garrison = std::move(garrison);
 
-    _InitHonorLevelOnLoadFromDB(fields.honor, fields.honorLevel);
-
-    _restMgr->LoadRestBonus(REST_TYPE_HONOR, fields.honorRestState, fields.honorRestBonus);
-    if (time_diff > 0)
-    {
-        //speed collect rest bonus in offline, in logout, far from tavern, city (section/in hour)
-        float bubble0 = 0.031f;
-        //speed collect rest bonus in offline, in logout, in tavern, city (section/in hour)
-        float bubble1 = 0.125f;
-        float bubble = fields.is_logout_resting > 0
-            ? bubble1 * sWorld->getRate(RATE_REST_OFFLINE_IN_TAVERN_OR_CITY)
-            : bubble0 * sWorld->getRate(RATE_REST_OFFLINE_IN_WILDERNESS);
-
-        _restMgr->AddRestBonus(REST_TYPE_XP, time_diff * _restMgr->CalcExtraPerSec(REST_TYPE_XP, bubble));
-    }
-
-    // Unlock battle pet system if it's enabled in bnet account
-    if (GetSession()->GetBattlePetMgr()->IsBattlePetSystemEnabled())
-        LearnSpell(BattlePets::SPELL_BATTLE_PET_TRAINING, false);
-
-    m_achievementMgr->CheckAllAchievementCriteria(this);
-    m_questObjectiveCriteriaMgr->CheckAllQuestObjectiveCriteria(this);
-
-    PushQuests();
-
-    for (TransmogIllusionEntry const* transmogIllusion : sTransmogIllusionStore)
-    {
-        if (!transmogIllusion->GetFlags().HasFlag(TransmogIllusionFlags::PlayerConditionGrantsOnLogin))
-            continue;
-
-        if (GetSession()->GetCollectionMgr()->HasTransmogIllusion(transmogIllusion->ID))
-            continue;
-
-        if (!ConditionMgr::IsPlayerMeetingCondition(this, transmogIllusion->UnlockConditionID))
-            continue;
-
-        GetSession()->GetCollectionMgr()->AddTransmogIllusion(transmogIllusion->ID);
-    }
+    std::unique_ptr<Housing> housing = std::make_unique<Housing>(this);
+    if (housing->LoadFromDB(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_HOUSING),
+        holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_HOUSING_DECOR),
+        holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_HOUSING_ROOMS),
+        holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_HOUSING_FIXTURES),
+        holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_HOUSING_CATALOG)))
+        _housings.push_back(std::move(housing));
 
     _LoadAccountHousings();
     _LoadHouseRooms();
     _LoadHouseTypes();
-    _LoadActiveEndeavor();
-
-    if (GetSession())
-        sInitiativeManager.SendRewardsAvailable(this);
 
     // Only preset the HousingModesUnlocked bit; the client owns and reports the rest of the tutorial state.
     if (GetSession())
@@ -19114,40 +20062,42 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
             WowCS::GetRawFragmentData(m_playerHouseInfoComponentData));
     }
 
-    // The housing panel renders owned houses from this list - with it empty the level tab shows 0.
-    if (m_playerHouseInfoComponentData.has_value())
+    // plot.HouseGuid must match the Housing/4 mirror verbatim, or the client renders the own plot as unowned.
+    for (auto const& h : _housings)
     {
-        ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-            .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+        if (!h || h->GetHouseGuid().IsEmpty())
+            continue;
 
-        for (std::unique_ptr<Housing> const& housing : _housings)
+        Neighborhood const* nh = sNeighborhoodMgr.GetNeighborhood(h->GetNeighborhoodGuid());
+        ObjectGuid entryHouseGuid = h->GetHouseGuid();  // fallback when neighborhood lookup fails
+        if (nh)
         {
-            if (!housing || housing->GetHouseGuid().IsEmpty())
-                continue;
-
-            // plot.HouseGuid must match the Housing/4 mirror verbatim, or the client renders the own plot as unowned.
-            Neighborhood const* neighborhood = sNeighborhoodMgr.GetNeighborhood(housing->GetNeighborhoodGuid());
-            ObjectGuid entryHouseGuid = housing->GetHouseGuid();
-            if (neighborhood)
-                if (Neighborhood::PlotInfo const* plotInfo = neighborhood->GetPlotInfo(housing->GetPlotIndex()))
-                    if (!plotInfo->HouseGuid.IsEmpty())
-                        entryHouseGuid = plotInfo->HouseGuid;
-
-            UF::PlayerMirrorHouse& mirrorHouse = AddDynamicUpdateFieldValue(
-                m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-                    .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
-            mirrorHouse.HouseGUID = entryHouseGuid;
-            mirrorHouse.NeighborhoodGUID = housing->GetNeighborhoodGuid();
-            mirrorHouse.Level = housing->GetLevel();
-            mirrorHouse.Favor = housing->GetFavor();
-            mirrorHouse.PlotID = housing->GetPlotIndex();
-
-            // MapID from DB2 data so the dashboard works before entering the neighborhood.
-            mirrorHouse.MapID = 0;
-            if (neighborhood)
-                if (NeighborhoodMapData const* nmData = sHousingMgr.GetNeighborhoodMapData(neighborhood->GetNeighborhoodMapID()))
-                    mirrorHouse.MapID = nmData->MapID;
+            if (Neighborhood::PlotInfo const* pi = nh->GetPlotInfo(h->GetPlotIndex()))
+                if (!pi->HouseGuid.IsEmpty())
+                    entryHouseGuid = pi->HouseGuid;
         }
+
+        UF::PlayerMirrorHouse& mirrorHouse = AddDynamicUpdateFieldValue(
+            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+        mirrorHouse.HouseGUID = entryHouseGuid;
+        mirrorHouse.NeighborhoodGUID = h->GetNeighborhoodGuid();
+        mirrorHouse.Level = h->GetLevel();
+        mirrorHouse.Favor = static_cast<uint32>(std::min<uint64>(h->GetFavor64(), std::numeric_limits<uint32>::max()));
+        mirrorHouse.PlotID = h->GetPlotIndex();
+
+        // MapID from DB2 data so the dashboard works before entering the neighborhood.
+        mirrorHouse.MapID = 0;
+        if (nh)
+            if (NeighborhoodMapData const* nmData = sHousingMgr.GetNeighborhoodMapData(nh->GetNeighborhoodMapID()))
+                mirrorHouse.MapID = nmData->MapID;
+
+        TC_LOG_DEBUG("housing", "Player::LoadFromDB: PlayerMirrorHouse: HouseGuid={} (h->GetHouseGuid={}) NeighborhoodGuid={} PlotID={} Level={} MapID={} Favor={}",
+            entryHouseGuid.ToString(), h->GetHouseGuid().ToString(), h->GetNeighborhoodGuid().ToString(), mirrorHouse.PlotID, mirrorHouse.Level, mirrorHouse.MapID, mirrorHouse.Favor);
+
+        uint64 nhGuid = h->GetNeighborhoodGuid().GetCounter();
+        if (ActiveInitiative* activeInit = sInitiativeManager.GetActiveInitiative(nhGuid))
+            mirrorHouse.InitiativeFavor = sInitiativeManager.GetPlayerContribution(nhGuid, activeInit->InitiativeID, GetGUID().GetCounter());
     }
 
     // The client's C_NeighborhoodInitiative Lua API reads initiative state from this fragment.
@@ -19245,7 +20195,113 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
                     InsertSetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerInitiativeComponentData, 0)
                         .ModifyValue(&UF::PlayerInitiativeComponentData::Houses), h->GetHouseGuid());
             }
+
+            TC_LOG_DEBUG("housing", "Player::LoadFromDB: Populated PlayerInitiativeComponentData: "
+                "InitiativeID={} CycleID={} Progress={:.1f}/{:.0f} Milestone={} Duration={}",
+                activeInit->InitiativeID, cycleID, currentProgress, progressRequired,
+                currentMilestoneID, remainingDuration);
         }
+    }
+
+    // Pre-populate Housing/4 and Housing/3 before BuildCreateUpdateBlockForPlayer runs so the CREATE carries the full Houses array.
+    if (GetSession() && !_housings.empty() && _housings[0] && !_housings[0]->GetNeighborhoodGuid().IsEmpty())
+    {
+        // The house the login bundle advertises: the map's house on a neighborhood map, the interior's house inside one, else the first.
+        Housing* primeHousing = _housings[0].get();
+        if (HousingMap const* loginHousingMap = dynamic_cast<HousingMap const*>(FindMap()))
+        {
+            if (Neighborhood const* loginNeighborhood = loginHousingMap->GetNeighborhood())
+                if (Housing* mapHousing = GetHousingForNeighborhood(loginNeighborhood->GetGuid()))
+                    primeHousing = mapHousing;
+        }
+        else if (HouseInteriorMap const* loginInteriorMap = dynamic_cast<HouseInteriorMap const*>(FindMap()))
+        {
+            if (Housing* interiorHousing = GetHousingByOwner(loginInteriorMap->GetOwnerGuid()))
+                primeHousing = interiorHousing;
+        }
+
+        // Re-prime our own plot before the mirror reads it; on a fresh server AddPlayerToMap would run too late.
+        if (Neighborhood* neighborhood = sNeighborhoodMgr.GetNeighborhood(primeHousing->GetNeighborhoodGuid()))
+        {
+            ObjectGuid bnetGuid = GetSession() ? GetSession()->GetBattlenetAccountGUID() : ObjectGuid::Empty;
+            neighborhood->UpdatePlotHouseInfo(primeHousing->GetPlotIndex(),
+                                              primeHousing->GetHouseGuid(),
+                                              bnetGuid);
+
+            HousingNeighborhoodMirrorEntity& mirrorEntity = GetSession()->GetHousingNeighborhoodMirrorEntity();
+            mirrorEntity.ResetGuid(neighborhood->GetGuid()); // GUID must match the neighborhood's
+            mirrorEntity.SetName(neighborhood->GetName());
+            mirrorEntity.SetOwnerGUID(neighborhood->GetClientOwnerGuid());
+
+            // Fill every plot slot synchronously; placeholders keep empty plots aligned with their indices.
+            mirrorEntity.ClearHouses();
+            for (auto const& plot : neighborhood->GetPlots())
+            {
+                if (plot.IsOccupied() && !plot.HouseGuid.IsEmpty())
+                    mirrorEntity.AddHouse(plot.HouseGuid, plot.OwnerGuid);
+                else
+                    mirrorEntity.AddHouse(ObjectGuid::Empty, ObjectGuid::Empty);
+            }
+
+            // Add managers
+            mirrorEntity.ClearManagers();
+            for (auto const& member : neighborhood->GetMembers())
+            {
+                if (member.Role == NEIGHBORHOOD_ROLE_MANAGER || member.Role == NEIGHBORHOOD_ROLE_OWNER)
+                {
+                    ObjectGuid bnetGuid;
+                    if (Player* managerPlayer = ObjectAccessor::FindPlayer(member.PlayerGuid))
+                        bnetGuid = managerPlayer->GetSession()->GetBattlenetAccountGUID();
+                    mirrorEntity.AddManager(bnetGuid, member.PlayerGuid);
+                }
+            }
+
+            TC_LOG_DEBUG("housing", "Player::LoadFromDB: Pre-populated Housing/4 mirror entity with {} plots from neighborhood {}",
+                MAX_NEIGHBORHOOD_PLOTS, neighborhood->GetName());
+
+            // Re-key Housing/3 to the prime house; Housing::LoadFromDB left it keyed to the house loaded last.
+            if (!primeHousing->GetHouseGuid().IsEmpty())
+                primeHousing->SyncUpdateFields();
+        }
+    }
+
+    _InitHonorLevelOnLoadFromDB(fields.honor, fields.honorLevel);
+
+    _restMgr->LoadRestBonus(REST_TYPE_HONOR, fields.honorRestState, fields.honorRestBonus);
+    if (time_diff > 0)
+    {
+        //speed collect rest bonus in offline, in logout, far from tavern, city (section/in hour)
+        float bubble0 = 0.031f;
+        //speed collect rest bonus in offline, in logout, in tavern, city (section/in hour)
+        float bubble1 = 0.125f;
+        float bubble = fields.is_logout_resting > 0
+            ? bubble1 * sWorld->getRate(RATE_REST_OFFLINE_IN_TAVERN_OR_CITY)
+            : bubble0 * sWorld->getRate(RATE_REST_OFFLINE_IN_WILDERNESS);
+
+        _restMgr->AddRestBonus(REST_TYPE_XP, time_diff * _restMgr->CalcExtraPerSec(REST_TYPE_XP, bubble));
+    }
+
+    // Unlock battle pet system if it's enabled in bnet account
+    if (GetSession()->GetBattlePetMgr()->IsBattlePetSystemEnabled())
+        LearnSpell(BattlePets::SPELL_BATTLE_PET_TRAINING, false);
+
+    m_achievementMgr->CheckAllAchievementCriteria(this);
+    m_questObjectiveCriteriaMgr->CheckAllQuestObjectiveCriteria(this);
+
+    PushQuests();
+
+    for (TransmogIllusionEntry const* transmogIllusion : sTransmogIllusionStore)
+    {
+        if (!transmogIllusion->GetFlags().HasFlag(TransmogIllusionFlags::PlayerConditionGrantsOnLogin))
+            continue;
+
+        if (GetSession()->GetCollectionMgr()->HasTransmogIllusion(transmogIllusion->ID))
+            continue;
+
+        if (!ConditionMgr::IsPlayerMeetingCondition(this, transmogIllusion->UnlockConditionID))
+            continue;
+
+        GetSession()->GetCollectionMgr()->AddTransmogIllusion(transmogIllusion->ID);
     }
 
     return true;
@@ -19506,9 +20562,6 @@ void Player::_LoadAuras(PreparedQueryResult auraResult, PreparedQueryResult effe
         }
         while (auraResult->NextRow());
     }
-
-    // TODO: finish dragonriding - this forces old flight mode
-    AddAura(404468, this);
 }
 
 void Player::_LoadGlyphAuras()
@@ -19558,9 +20611,9 @@ void Player::_LoadInventory(PreparedQueryResult result, PreparedQueryResult arti
     //        secondaryItemModifiedAppearanceSpec3, secondaryItemModifiedAppearanceSpec4, secondaryItemModifiedAppearanceSpec5,
     //                38           39           40                41          42           43           44                45          46           47           48                49
     //        gemItemId1, gemBonuses1, gemContext1, gemScalingLevel1, gemItemId2, gemBonuses2, gemContext2, gemScalingLevel2, gemItemId3, gemBonuses3, gemContext3, gemScalingLevel3
-    //                       50                      51
-    //        fixedScalingLevel, artifactKnowledgeLevel
-    //         52    53
+    //                       50                      51                     52                     53
+    //        fixedScalingLevel, artifactKnowledgeLevel, craftingModifiedStat1, craftingModifiedStat2 FROM item_instance
+    //         54    55
     //        bag, slot
     // FROM character_inventory ci
     // JOIN item_instance ii ON ci.item = ii.guid
@@ -19601,8 +20654,8 @@ void Player::_LoadInventory(PreparedQueryResult result, PreparedQueryResult arti
                 if (ItemAdditionalLoadInfo* addionalDataPtr = Trinity::Containers::MapGetValuePtr(additionalData, fields[0].GetUInt64()))
                     item->LoadAdditionalDataFromDB(this, addionalDataPtr);
 
-                ObjectGuid bagGuid = fields[52].GetUInt64() ? ObjectGuid::Create<HighGuid::Item>(fields[52].GetUInt64()) : ObjectGuid::Empty;
-                uint8 slot = fields[53].GetUInt8();
+                ObjectGuid bagGuid = fields[54].GetUInt64() ? ObjectGuid::Create<HighGuid::Item>(fields[54].GetUInt64()) : ObjectGuid::Empty;
+                uint8 slot = fields[55].GetUInt8();
 
                 GetSession()->GetCollectionMgr()->CheckHeirloomUpgrades(item);
                 GetSession()->GetCollectionMgr()->AddItemAppearance(item);
@@ -19646,6 +20699,13 @@ void Player::_LoadInventory(PreparedQueryResult result, PreparedQueryResult arti
                             QuickEquipItem(dest, item);
                     }
                     else if (IsBankPos(INVENTORY_SLOT_BAG_0, slot))
+                    {
+                        ItemPosCountVec dest;
+                        err = CanBankItem(INVENTORY_SLOT_BAG_0, slot, dest, item, false, false);
+                        if (err == EQUIP_ERR_OK)
+                            item = BankItem(dest, item, true);
+                    }
+                    else if (IsAccountBankPos(INVENTORY_SLOT_BAG_0, slot))
                     {
                         ItemPosCountVec dest;
                         err = CanBankItem(INVENTORY_SLOT_BAG_0, slot, dest, item, false, false);
@@ -19885,7 +20945,7 @@ Item* Player::_LoadMailedItem(ObjectGuid const& playerGuid, Player* player, uint
 
     Item* item = NewItemOrBag(proto);
 
-    ObjectGuid ownerGuid = fields[52].GetUInt64() ? ObjectGuid::Create<HighGuid::Player>(fields[52].GetUInt64()) : ObjectGuid::Empty;
+    ObjectGuid ownerGuid = fields[54].GetUInt64() ? ObjectGuid::Create<HighGuid::Player>(fields[52].GetUInt64()) : ObjectGuid::Empty;
     if (!item->LoadFromDB(itemGuid, ownerGuid, fields, itemEntry))
     {
         TC_LOG_ERROR("entities.player", "Player::_LoadMailedItems: Item (GUID: {}) in mail ({}) doesn't exist, deleted from mail.", itemGuid, mailId);
@@ -20785,6 +21845,156 @@ void Player::_LoadCharacterBankTabSettings(PreparedQueryResult result)
         AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::CharacterBankTabSettings));
 }
 
+void Player::_LoadAccountBankTabSettings()
+{
+    // the warband bank is account-global, its state lives in the auth database
+    LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_SEL_ACCOUNT_BANK_TAB_SETTINGS);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    if (PreparedQueryResult result = LoginDatabase.Query(stmt))
+    {
+        uint8 tabCount = 0;
+        do
+        {
+            Field* fields = result->Fetch();
+            uint8 tabId = fields[0].GetUInt8();
+            if (tabId >= (ACCOUNT_BANK_SLOT_BAG_END - ACCOUNT_BANK_SLOT_BAG_START))
+                continue;
+
+            SetAccountBankTabSettings(tabId, fields[1].GetString(), fields[2].GetString(),
+                fields[3].GetString(), static_cast<BagSlotFlags>(fields[4].GetUInt32()));
+            tabCount = std::max(tabCount, uint8(tabId + 1));
+        } while (result->NextRow());
+
+        SetAccountBankTabCount(tabCount);
+    }
+
+    while (m_activePlayerData->AccountBankTabSettings.size() < *m_activePlayerData->NumAccountBankTabs)
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::AccountBankTabSettings));
+}
+
+void Player::_LoadAccountBankCoinage()
+{
+    LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_SEL_ACCOUNT_BANK_COINAGE);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    if (PreparedQueryResult result = LoginDatabase.Query(stmt))
+        SetAccountBankCoinage((*result)[0].GetUInt64());
+}
+
+void Player::ModifyAccountBankCoinage(int64 delta)
+{
+    int64 current = int64(GetAccountBankCoinage());
+    int64 next = current + delta;
+    if (next < 0)
+        next = 0;
+    if (uint64(next) > MAX_MONEY_AMOUNT)
+        next = int64(MAX_MONEY_AMOUNT);
+    SetAccountBankCoinage(uint64(next));
+}
+
+void Player::_LoadAccountBankItems(uint32 timeDiff)
+{
+    // the slot map lives in the auth database, every item row was pulled into this realm's
+    // database by the login migration before the character load started
+    QueryResult result = CharacterDatabase.Query(GetAccountBankItemsQuery(LoginDatabase.GetConnectionInfo()->database,
+        GetSession()->GetBattlenetAccountId()).c_str());
+
+    // Same field layout as character_inventory load (SelectItemInstanceContent), with
+    // abi.bag (tab index 0-4) at field 54 and abi.slot at field 55.
+
+    // Ensure every owned tab has its bag item before contents are placed: a tab bought on
+    // another character of the account has no bag object on this one yet
+    for (uint8 tabIndex = 0; tabIndex < GetAccountBankTabCount(); ++tabIndex)
+    {
+        uint8 bagSlot = ACCOUNT_BANK_SLOT_BAG_START + tabIndex;
+        Bag* bag = GetBagByPos(bagSlot);
+        if (!bag)
+        {
+            // Create the bag item for this tab if it doesn't exist yet
+            if (Item* bagItem = Item::CreateItem(ITEM_ACCOUNT_BANK_TAB_BAG, 1, ItemContext::NONE, this))
+            {
+                uint16 bagPos = (INVENTORY_SLOT_BAG_0 << 8) | bagSlot;
+                bagItem->SetContainer(nullptr);
+                bagItem->SetSlot(bagSlot);
+                StoreItem(ItemPosCountVec(1, ItemPosCount(bagPos, 1)), bagItem, true);
+                bagItem->SetState(ITEM_UNCHANGED, this);
+                bag = bagItem->ToBag();
+
+                TC_LOG_DEBUG("entities.player", "Player::_LoadAccountBankItems: Created account bank bag for tab {} at slot {}", tabIndex, bagSlot);
+            }
+
+            if (!bag)
+            {
+                TC_LOG_ERROR("entities.player", "Player::_LoadAccountBankItems: Player '{}' ({}) failed to create account bank bag for tab {}.",
+                    GetName(), GetGUID().ToString(), tabIndex);
+                continue;
+            }
+        }
+    }
+
+    if (!result)
+        return;
+
+    uint32 zoneId = GetZoneId();
+    CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+
+    m_itemUpdateQueueBlocked = true;
+    do
+    {
+        Field* fields = result->Fetch();
+        if (Item* item = _LoadItem(trans, zoneId, timeDiff, fields))
+        {
+            uint8 tabIndex = fields[54].GetUInt8();
+            uint8 slot = fields[55].GetUInt8();
+
+            if (tabIndex >= GetAccountBankTabCount())
+            {
+                TC_LOG_ERROR("entities.player", "Player::_LoadAccountBankItems: Player '{}' ({}) has account bank item ({}, entry: {}) in tab {} which exceeds tab count {}. Skipping.",
+                    GetName(), GetGUID().ToString(), item->GetGUID().ToString(), item->GetEntry(), tabIndex, GetAccountBankTabCount());
+                item->DeleteFromDB(trans);
+                delete item;
+                continue;
+            }
+
+            uint8 bagSlot = ACCOUNT_BANK_SLOT_BAG_START + tabIndex;
+
+            // Bag should already exist from the pre-creation loop above
+            Bag* bag = GetBagByPos(bagSlot);
+            if (!bag)
+            {
+                TC_LOG_ERROR("entities.player", "Player::_LoadAccountBankItems: Player '{}' ({}) failed to get account bank bag for tab {} after pre-creation.",
+                    GetName(), GetGUID().ToString(), tabIndex);
+                item->DeleteFromDB(trans);
+                delete item;
+                continue;
+            }
+
+            GetSession()->GetCollectionMgr()->CheckHeirloomUpgrades(item);
+            GetSession()->GetCollectionMgr()->AddItemAppearance(item);
+
+            ItemPosCountVec dest;
+            InventoryResult err = CanStoreItem(bagSlot, slot, dest, item);
+            if (err == EQUIP_ERR_OK)
+            {
+                item = StoreItem(dest, item, true);
+                item->SetState(ITEM_UNCHANGED, this);
+            }
+            else
+            {
+                TC_LOG_ERROR("entities.player", "Player::_LoadAccountBankItems: Player '{}' ({}) has account bank item ({}, entry: {}) which can't be loaded (tab {}, slot {}) by reason {}. Item will be sent by mail.",
+                    GetName(), GetGUID().ToString(), item->GetGUID().ToString(), item->GetEntry(), tabIndex, slot, uint32(err));
+                item->DeleteFromInventoryDB(trans);
+
+                MailDraft draft(GetSession()->GetTrinityString(LANG_NOT_EQUIPPED_ITEM), "There were problems with equipping item(s).");
+                draft.AddItem(item);
+                draft.SendMailTo(trans, this, MailSender(this, MAIL_STATIONERY_GM), MAIL_CHECK_MASK_COPIED);
+            }
+        }
+    } while (result->NextRow());
+
+    m_itemUpdateQueueBlocked = false;
+    CharacterDatabase.CommitTransaction(trans);
+}
+
 /*********************************************************/
 /***                   SAVE SYSTEM                     ***/
 /*********************************************************/
@@ -20957,6 +22167,8 @@ void Player::SaveToDB(LoginDatabaseTransaction loginTransaction, CharacterDataba
         stmt->setInt32(index++, m_playerData->PersonalTabard->BackgroundColor);
         stmt->setInt32(index++, m_activePlayerData->TransmogMetadata->TransmogOutfitID);
         stmt->setBool(index++, m_activePlayerData->TransmogMetadata->Locked);
+        stmt->setUInt8(index++, uint8(m_activePlayerData->UiChromieTimeExpansionID));
+        stmt->setUInt32(index++, uint32(m_activePlayerData->TimerunningSeasonID));
     }
     else
     {
@@ -21109,6 +22321,8 @@ void Player::SaveToDB(LoginDatabaseTransaction loginTransaction, CharacterDataba
         stmt->setInt32(index++, m_playerData->PersonalTabard->BackgroundColor);
         stmt->setInt32(index++, m_activePlayerData->TransmogMetadata->TransmogOutfitID);
         stmt->setBool(index++, m_activePlayerData->TransmogMetadata->Locked);
+        stmt->setUInt8(index++, uint8(m_activePlayerData->UiChromieTimeExpansionID));
+        stmt->setUInt32(index++, uint32(m_activePlayerData->TimerunningSeasonID));
 
         // Index
         stmt->setUInt64(index, GetGUID().GetCounter());
@@ -21144,6 +22358,9 @@ void Player::SaveToDB(LoginDatabaseTransaction loginTransaction, CharacterDataba
     _SaveActions(trans);
     _SaveAuras(trans);
     _SaveSkills(trans);
+    _SaveResearchSites(trans);
+    _SaveResearchProjects(trans);
+    _SaveResearchHistory(trans);
     _SaveStoredAuraTeleportLocations(trans);
     m_achievementMgr->SaveToDB(trans);
     m_reputationMgr->SaveToDB(trans);
@@ -21154,11 +22371,20 @@ void Player::SaveToDB(LoginDatabaseTransaction loginTransaction, CharacterDataba
     GetSession()->SaveTutorialsData(trans);                 // changed only while character in game
     GetSession()->SaveInstanceTimeRestrictions(trans);
     _SaveCurrency(trans);
+    _SavePerksCurrency(trans);
+    _SavePerksFrozen(trans);
+    _SavePerksMilestones(trans);
     _SaveCUFProfiles(trans);
     _SavePlayerData(trans);
     _SaveCharacterBankTabSettings(trans);
+    _SaveAccountBankTabSettings(loginTransaction);
+    _SaveAccountBankItems(loginTransaction);
+    _SaveAccountBankCoinage(loginTransaction);
     if (_garrison)
         _garrison->SaveToDB(trans);
+    for (auto const& h : _housings)
+        if (h)
+            h->SaveToDB(trans);
 
     // check if stats should only be saved on logout
     // save stats can be out of transaction
@@ -21208,17 +22434,117 @@ void Player::SaveInventoryAndGoldToDB(CharacterDatabaseTransaction trans)
 template<typename iterator>
 void SavePlayerCustomizations(CharacterDatabaseTransaction trans, ObjectGuid::LowType guid, Trinity::IteratorPair<iterator> customizations)
 {
-    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_CUSTOMIZATIONS);
-    stmt->setUInt64(0, guid);
-    trans->Append(stmt);
-
     for (auto&& customization : customizations)
     {
-        stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHARACTER_CUSTOMIZATION);
+        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHARACTER_CUSTOMIZATION);
         stmt->setUInt64(0, guid);
         stmt->setUInt32(1, customization.ChrCustomizationOptionID);
         stmt->setUInt32(2, customization.ChrCustomizationChoiceID);
         trans->Append(stmt);
+    }
+}
+
+uint32 Player::GetCustomizationChoice(uint32 chrCustomizationOptionId) const
+{
+    int32 choiceIndex = m_playerData->Customizations.FindIndexIf([chrCustomizationOptionId](UF::ChrCustomizationChoice choice)
+    {
+        return choice.ChrCustomizationOptionID == chrCustomizationOptionId;
+    });
+
+    if (choiceIndex >= 0)
+        return m_playerData->Customizations[choiceIndex].ChrCustomizationChoiceID;
+
+    return 0;
+}
+
+void Player::ClearPreviousCustomizations(std::vector<ChrCustomizationOptionEntry const*> const* oldCustomizations)
+{
+    for (const auto optionEntry : *oldCustomizations)
+    {
+        const int32 index = m_playerData->Customizations.FindIndexIf([optionEntry](UF::ChrCustomizationChoice const& choice) { return choice.ChrCustomizationOptionID == optionEntry->ID; });
+        if (index >= 0)
+            RemoveDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData).ModifyValue(&UF::PlayerData::Customizations), index);
+    }
+}
+
+void Player::ClearPreviousModelCustomizations(const uint32 oldModel)
+{
+    if (std::vector<ChrCustomizationOptionEntry const*> const* oldModelCustomizations = sDB2Manager.GetCustomiztionOptions(oldModel))
+    {
+        ClearPreviousCustomizations(oldModelCustomizations);
+    }
+}
+
+void Player::ClearPreviousRaceGenderCustomizations(const uint8 race, const uint8 gender)
+{
+    if (std::vector<ChrCustomizationOptionEntry const*> const* oldRaceGenderCustomizations = sDB2Manager.GetCustomiztionOptions(race, gender))
+    {
+        ClearPreviousCustomizations(oldRaceGenderCustomizations);
+    }
+}
+
+// Force apply race specific druid customizations if they are not set (at character creation & occasionally on race change when previously using race-specific forms)
+void Player::SetMissingCustomizations()
+{
+    if (GetClass() == CLASS_DRUID)
+    {
+        const std::array<ShapeshiftForm, 5> shapeshiftForms = { FORM_BEAR_FORM, FORM_CAT_FORM, FORM_TRAVEL_FORM, FORM_FLIGHT_FORM_EPIC, FORM_AQUATIC_FORM };
+        for (const auto shapeshiftForm : shapeshiftForms)
+        {
+            if (ChrCustomizationChoiceEntry const* customization = sDB2Manager.GetShapeshiftRaceDefaultOptions(GetRace(), shapeshiftForm))
+            {
+                const int32 index = m_playerData->Customizations.FindIndexIf([customization](UF::ChrCustomizationChoice const& choice) { return int32(choice.ChrCustomizationOptionID) == customization->ChrCustomizationOptionID; });
+                if (index < 0)
+                {
+                    UF::ChrCustomizationChoice& defaultChoice = AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData).ModifyValue(&UF::PlayerData::Customizations));
+                    defaultChoice.ChrCustomizationOptionID = customization->ChrCustomizationOptionID;
+                    defaultChoice.ChrCustomizationChoiceID = customization->ID;
+                    m_customizationsChanged = true;
+                }
+            }
+        }
+    }
+}
+
+void RemoveShapeshiftFormRaceCustomizations(CharacterDatabaseTransaction trans, ObjectGuid::LowType guid, ShapeshiftFormModelData const* shapeshiftFormModelData, const uint8 newRace)
+{
+    for (const auto choice : *shapeshiftFormModelData->Choices)
+    {
+        if (ChrCustomizationReqEntry const* customizationReq = sChrCustomizationReqStore.LookupEntry(choice->ChrCustomizationReqID))
+        {
+            if (!customizationReq->RaceMask.HasRace(newRace))
+            {
+                CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_CUSTOMIZATION_CHOICE);
+                stmt->setUInt64(0, guid);
+                stmt->setUInt32(1, choice->ChrCustomizationOptionID);
+                stmt->setUInt32(2, choice->ID);
+                trans->Append(stmt);
+            }
+        }
+    }
+}
+
+void Player::RemoveShapehiftRaceCustomizations(CharacterDatabaseTransaction trans, ObjectGuid::LowType guid, uint8 oldRace, uint8 newRace)
+{
+    static const std::vector<ShapeshiftForm> shapeshiftForms = { FORM_BEAR_FORM, FORM_CAT_FORM, FORM_TRAVEL_FORM, FORM_FLIGHT_FORM_EPIC, FORM_AQUATIC_FORM };
+    for (const auto shapeshiftForm : shapeshiftForms)
+    {
+        if (ShapeshiftFormModelData const* shapeshiftFormModelData = sDB2Manager.GetShapeshiftFormModelData(oldRace, shapeshiftForm))
+            RemoveShapeshiftFormRaceCustomizations(trans, guid, shapeshiftFormModelData, newRace);
+    }
+}
+
+void Player::RemoveRaceGenderModelCustomizations(CharacterDatabaseTransaction trans, ObjectGuid::LowType guid, uint8 race, uint8 gender)
+{
+    if (std::vector<ChrCustomizationOptionEntry const*> const* modelCustomizations = sDB2Manager.GetCustomiztionOptions(race, gender))
+    {
+        for (const auto option : *modelCustomizations)
+        {
+            CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_CUSTOMIZATION);
+            stmt->setUInt64(0, guid);
+            stmt->setUInt32(1, option->ID);
+            trans->Append(stmt);
+        }
     }
 }
 
@@ -21234,6 +22560,10 @@ void Player::_SaveCustomizations(CharacterDatabaseTransaction trans)
         return;
 
     m_customizationsChanged = false;
+
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_CUSTOMIZATIONS);
+    stmt->setUInt64(0, GetGUID().GetCounter());
+    trans->Append(stmt);
 
     SavePlayerCustomizations(trans, GetGUID().GetCounter(), Trinity::Containers::MakeIteratorPair(m_playerData->Customizations.begin(), m_playerData->Customizations.end()));
 }
@@ -21477,16 +22807,25 @@ void Player::_SaveInventory(CharacterDatabaseTransaction trans)
             }
         }
 
+        // Items stored INSIDE an account bank tab bag are persisted per battle.net account in
+        // _SaveAccountBankItems, so skip the per-character inventory position write for them.
+        // The tab bag itself (sitting in INVENTORY_SLOT_BAG_0 at slots ACCOUNT_BANK_SLOT_BAG_START..END)
+        // is per-character and MUST go through the normal character_inventory save path.
+        bool isAccountBankItem = container && IsAccountBankPos(INVENTORY_SLOT_BAG_0, container->GetSlot());
+
         switch (item->GetState())
         {
             case ITEM_NEW:
             case ITEM_CHANGED:
-                stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_INVENTORY_ITEM);
-                stmt->setUInt64(0, GetGUID().GetCounter());
-                stmt->setUInt64(1, container ? container->GetGUID().GetCounter() : UI64LIT(0));
-                stmt->setUInt8 (2, item->GetSlot());
-                stmt->setUInt64(3, item->GetGUID().GetCounter());
-                trans->Append(stmt);
+                if (!isAccountBankItem)
+                {
+                    stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_INVENTORY_ITEM);
+                    stmt->setUInt64(0, GetGUID().GetCounter());
+                    stmt->setUInt64(1, container ? container->GetGUID().GetCounter() : UI64LIT(0));
+                    stmt->setUInt8 (2, item->GetSlot());
+                    stmt->setUInt64(3, item->GetGUID().GetCounter());
+                    trans->Append(stmt);
+                }
                 break;
             case ITEM_REMOVED:
                 stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHAR_INVENTORY_BY_ITEM);
@@ -21839,6 +23178,76 @@ void Player::_SaveMonthlyQuestStatus(CharacterDatabaseTransaction trans)
     m_MonthlyQuestChanged = false;
 }
 
+void Player::_SaveResearchSites(CharacterDatabaseTransaction trans)
+{
+    // Rewrite the character's active dig sites from the ResearchSites / ResearchSiteProgress update
+    // fields (delete-all + reinsert; the set is small and always rewritten together).
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_RESEARCH_SITE);
+    stmt->setUInt64(0, GetGUID().GetCounter());
+    trans->Append(stmt);
+
+    uint32 const count = m_activePlayerData->ResearchSites[0].size();
+    for (uint32 i = 0; i < count; ++i)
+    {
+        uint32 const siteId = m_activePlayerData->ResearchSites[0][i];
+        float findX = 0.0f, findY = 0.0f;
+        _EnsureResearchSiteFindLocation(siteId, findX, findY);
+
+        stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHARACTER_RESEARCH_SITE);
+        stmt->setUInt64(0, GetGUID().GetCounter());
+        stmt->setUInt16(1, siteId);
+        stmt->setUInt32(2, m_activePlayerData->ResearchSiteProgress[0][i]);
+        stmt->setFloat(3, findX);
+        stmt->setFloat(4, findY);
+        trans->Append(stmt);
+    }
+}
+
+void Player::_SaveResearchProjects(CharacterDatabaseTransaction trans)
+{
+    // Rewrite the character's active research projects from the Research update field (delete-all +
+    // reinsert; one entry per active branch).
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_RESEARCH_PROJECT);
+    stmt->setUInt64(0, GetGUID().GetCounter());
+    trans->Append(stmt);
+
+    uint32 const count = m_activePlayerData->Research[0].size();
+    for (uint32 i = 0; i < count; ++i)
+    {
+        int16 projectId = m_activePlayerData->Research[0][i].ResearchProjectID;
+        if (!projectId)
+            continue;
+
+        ResearchProjectEntry const* project = sResearchProjectStore.LookupEntry(uint32(projectId));
+        if (!project || !sArchaeologyMgr->IsResearchBranchEnabled(project->ResearchBranchID))
+            continue;
+
+        stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHARACTER_RESEARCH_PROJECT);
+        stmt->setUInt64(0, GetGUID().GetCounter());
+        stmt->setUInt32(1, uint32(projectId));
+        trans->Append(stmt);
+    }
+}
+
+void Player::_SaveResearchHistory(CharacterDatabaseTransaction trans)
+{
+    // Rewrite the character's completed research projects from ResearchHistory (delete-all + reinsert).
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_CHARACTER_RESEARCH_HISTORY);
+    stmt->setUInt64(0, GetGUID().GetCounter());
+    trans->Append(stmt);
+
+    auto const& completed = m_activePlayerData->ResearchHistory->CompletedProjects;
+    for (uint32 i = 0; i < completed.size(); ++i)
+    {
+        stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHARACTER_RESEARCH_HISTORY);
+        stmt->setUInt64(0, GetGUID().GetCounter());
+        stmt->setUInt32(1, completed[i].ProjectID);
+        stmt->setInt64(2, completed[i].FirstCompleted);
+        stmt->setUInt32(3, completed[i].CompletionCount);
+        trans->Append(stmt);
+    }
+}
+
 void Player::_SaveSkills(CharacterDatabaseTransaction trans)
 {
     CharacterDatabasePreparedStatement* stmt;
@@ -22109,6 +23518,74 @@ void Player::_SaveCharacterBankTabSettings(CharacterDatabaseTransaction trans) c
         stmt->setString(4, *tabSetting.Description);
         stmt->setInt32(5, *tabSetting.DepositFlags);
         trans->Append(stmt);
+    }
+}
+
+void Player::_SaveAccountBankTabSettings(LoginDatabaseTransaction trans) const
+{
+    uint32 bnetAccountId = GetSession()->GetBattlenetAccountId();
+
+    LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_DEL_ACCOUNT_BANK_TAB_SETTINGS);
+    stmt->setUInt32(0, bnetAccountId);
+    trans->Append(stmt);
+
+    for (std::size_t i = 0; i < m_activePlayerData->AccountBankTabSettings.size(); ++i)
+    {
+        UF::BankTabSettings const& tabSetting = m_activePlayerData->AccountBankTabSettings[i];
+        stmt = LoginDatabase.GetPreparedStatement(LOGIN_INS_ACCOUNT_BANK_TAB_SETTINGS);
+        stmt->setUInt32(0, bnetAccountId);
+        stmt->setUInt8(1, i);
+        stmt->setString(2, *tabSetting.Name);
+        stmt->setString(3, *tabSetting.Icon);
+        stmt->setString(4, *tabSetting.Description);
+        stmt->setInt32(5, *tabSetting.DepositFlags);
+        trans->Append(stmt);
+    }
+}
+
+void Player::_SaveAccountBankCoinage(LoginDatabaseTransaction trans) const
+{
+    uint32 bnetAccountId = GetSession()->GetBattlenetAccountId();
+    if (!bnetAccountId)
+        return;
+
+    LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_REP_ACCOUNT_BANK_COINAGE);
+    stmt->setUInt32(0, bnetAccountId);
+    stmt->setUInt64(1, GetAccountBankCoinage());
+    trans->Append(stmt);
+}
+
+void Player::_SaveAccountBankItems(LoginDatabaseTransaction trans)
+{
+    uint32 bnetAccountId = GetSession()->GetBattlenetAccountId();
+
+    // Delete all account bank item positions - they will be re-inserted below
+    LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_DEL_ACCOUNT_BANK_ITEMS_BY_BNET);
+    stmt->setUInt32(0, bnetAccountId);
+    trans->Append(stmt);
+
+    // Re-insert current positions
+    for (uint8 tabIndex = 0; tabIndex < GetAccountBankTabCount(); ++tabIndex)
+    {
+        uint8 bagSlot = ACCOUNT_BANK_SLOT_BAG_START + tabIndex;
+        Bag* bag = GetBagByPos(bagSlot);
+        if (!bag)
+            continue;
+
+        for (uint32 slot = 0; slot < bag->GetBagSize(); ++slot)
+        {
+            Item* item = bag->GetItemByPos(slot);
+            if (!item)
+                continue;
+
+            stmt = LoginDatabase.GetPreparedStatement(LOGIN_REP_ACCOUNT_BANK_ITEM);
+            stmt->setUInt32(0, bnetAccountId);
+            stmt->setUInt8(1, tabIndex);
+            stmt->setUInt8(2, slot);
+            stmt->setUInt64(3, item->GetGUID().GetCounter());
+            stmt->setUInt32(4, sRealmList->GetCurrentRealmId().Realm);
+            trans->Append(stmt);
+        }
     }
 }
 
@@ -22444,7 +23921,7 @@ Pet* Player::GetPet() const
     return nullptr;
 }
 
-void Player::RemovePet(Pet* pet, PetSaveMode mode, bool returnreagent)
+void Player::RemovePet(Pet* pet, PetSaveMode mode, bool returnreagent, bool stampeded /*= false*/)
 {
     if (!pet)
         pet = GetPet();
@@ -22495,11 +23972,32 @@ void Player::RemovePet(Pet* pet, PetSaveMode mode, bool returnreagent)
 
     pet->CombatStop();
 
+    if (pet->IsAnimalCompanion())
+        SetAnimalCompanion(ObjectGuid::Empty);
+
     // exit areatriggers before saving to remove auras applied by them
     pet->ExitAllAreaTriggers();
 
+    // Stampeded/animal companion pets are not in PetStable, skip all stable logic
+    if (pet->IsInStampeded() || pet->IsAnimalCompanion())
+    {
+        SetMinion(pet, false, true);
+        pet->AddObjectToRemoveList();
+        pet->m_removed = true;
+
+        if (pet->isControlled())
+        {
+            WorldPackets::Pet::PetSpells petSpellsPacket;
+            SendDirectMessage(petSpellsPacket.Write());
+
+            if (GetGroup())
+                SetGroupUpdateFlag(GROUP_UPDATE_FLAG_PET);
+        }
+        return;
+    }
+
     // only if current pet in slot
-    pet->SavePetToDB(mode);
+    pet->SavePetToDB(mode, stampeded);
 
     PetStable::PetInfo const* currentPet = m_petStable->GetCurrentPet();
     ASSERT(currentPet && currentPet->PetNumber == pet->GetCharmInfo()->GetPetNumber());
@@ -22529,10 +24027,12 @@ void Player::RemovePet(Pet* pet, PetSaveMode mode, bool returnreagent)
     pet->AddObjectToRemoveList();
     pet->m_removed = true;
 
+    WorldPackets::Pet::PetGuids guids;
+    SendDirectMessage(guids.Write());
+
     if (pet->isControlled())
     {
-        WorldPackets::Pet::PetSpells petSpellsPacket;
-        SendDirectMessage(petSpellsPacket.Write());
+        SendRemoveControlBar();
 
         if (GetGroup())
             SetGroupUpdateFlag(GROUP_UPDATE_FLAG_PET);
@@ -22718,7 +24218,7 @@ void Player::TextEmote(std::string_view text, WorldObject const* /*= nullptr*/, 
 
     WorldPackets::Chat::Chat packet;
     packet.Initialize(CHAT_MSG_EMOTE, LANG_UNIVERSAL, this, this, _text);
-    SendMessageToSetInRange(packet.Write(), sWorld->getFloatConfig(CONFIG_LISTEN_RANGE_TEXTEMOTE), true, !GetSession()->HasPermission(rbac::RBAC_PERM_TWO_SIDE_INTERACTION_CHAT), true);
+    SendMessageToSetInRange(packet.Write(), sWorld->getFloatConfig(CONFIG_LISTEN_RANGE_TEXTEMOTE), true);
 }
 
 void Player::WhisperAddon(std::string const& text, std::string const& prefix, bool isLogged, Player* receiver)
@@ -22983,10 +24483,18 @@ void Player::CharmSpellInitialize()
     SendDirectMessage(petSpells.Write());
 }
 
-void Player::SendRemoveControlBar() const
+void Player::SendRemoveControlBar()
 {
-    WorldPackets::Pet::PetSpells packet;
-    SendDirectMessage(packet.Write());
+    WorldPackets::Pet::PetClearSpells petClearSpells;
+    SendDirectMessage(petClearSpells.Write());
+}
+
+void Player::SendPetGuids()
+{
+    WorldPackets::Pet::PetGuids guids;
+    for (Unit* unit : m_Controlled)
+        guids.PetGUIDs.push_back(unit->GetGUID());
+    SendDirectMessage(guids.Write());
 }
 
 int32 Player::IsAffectedBySpellmod(SpellInfo const* spellInfo, SpellModifier const* mod, Spell const* spell)
@@ -23547,10 +25055,6 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc 
     {
         // not let cheating with start flight mounted
         RemoveAurasByType(SPELL_AURA_MOUNTED);
-
-        if (SpellShapeshiftFormEntry const* shapeshift = sSpellShapeshiftFormStore.LookupEntry(GetShapeshiftForm()))
-            if (shapeshift->GetFlags().HasFlag(SpellShapeshiftFormFlags::StanceCancelsAtFlightmaster))
-                RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
 
         if (GetDisplayId() != GetNativeDisplayId())
             RestoreDisplayId(true);
@@ -25007,6 +26511,12 @@ void Player::UpdateVisibilityOf(Trinity::IteratorPair<WorldObject**> targets)
             case TYPEID_CONVERSATION:
                 UpdateVisibilityOf(target->ToConversation(), udata, newVisibleObjects);
                 break;
+            case TYPEID_MESH_OBJECT:
+                UpdateVisibilityOf(target->ToMeshObject(), udata, newVisibleObjects);
+                break;
+            case TYPEID_HOUSING_ENTITY:
+                UpdateVisibilityOf(static_cast<HousingRoomEntity*>(target), udata, newVisibleObjects);
+                break;
             default:
                 break;
         }
@@ -25192,6 +26702,8 @@ template void Player::UpdateVisibilityOf(DynamicObject* target, UpdateData& data
 template void Player::UpdateVisibilityOf(AreaTrigger*   target, UpdateData& data, std::set<WorldObject*>& visibleNow);
 template void Player::UpdateVisibilityOf(SceneObject*   target, UpdateData& data, std::set<WorldObject*>& visibleNow);
 template void Player::UpdateVisibilityOf(Conversation*  target, UpdateData& data, std::set<WorldObject*>& visibleNow);
+template void Player::UpdateVisibilityOf(MeshObject*           target, UpdateData& data, std::set<WorldObject*>& visibleNow);
+template void Player::UpdateVisibilityOf(HousingRoomEntity*    target, UpdateData& data, std::set<WorldObject*>& visibleNow);
 
 void Player::UpdateObjectVisibility(bool forced)
 {
@@ -25407,6 +26919,22 @@ void Player::SendInitialPacketsBeforeAddToMap()
     // worldServerInfo.RestrictedAccountMaxMoney; /// @todo
     worldServerInfo.DifficultyID = GetMap()->GetDifficultyID();
     // worldServerInfo.XRealmPvpAlert;  /// @todo
+    // House fields are filled inside a house interior only; a neighborhood map carries just that map's neighborhood.
+    if (HouseInteriorMap* interiorMap = dynamic_cast<HouseInteriorMap*>(GetMap()))
+    {
+        if (Housing* housing = GetHousingByOwner(interiorMap->GetOwnerGuid()))
+        {
+            worldServerInfo.HouseGUID = housing->GetHouseGuid();
+            worldServerInfo.HouseOwnerAccountGUID = GetSession()->GetBattlenetAccountGUID();
+            worldServerInfo.HouseCosmeticOwnerGUID = housing->GetOwnerGuid();
+            worldServerInfo.NeighborhoodGUID = housing->GetNeighborhoodGuid();
+        }
+    }
+    else if (HousingMap* housingMap = dynamic_cast<HousingMap*>(GetMap()))
+    {
+        if (Neighborhood* neighborhood = housingMap->GetNeighborhood())
+            worldServerInfo.NeighborhoodGUID = neighborhood->GetGuid();
+    }
     SendDirectMessage(worldServerInfo.Write());
 
     // Spell modifiers
@@ -25442,30 +26970,47 @@ void Player::SendInitialPacketsBeforeAddToMap()
     initialSetup.ServerExpansionLevel = sWorld->getIntConfig(CONFIG_EXPANSION);
     SendDirectMessage(initialSetup.Write());
 
+    // Account-wide bank lock: grant to this session if no other session for the same
+    // Bnet account already holds it. Without this flag the client shows the
+    // "The bank is being used by another member of your Warband" prompt.
+    if (!sWorld->IsAccountInventoryLockAcquired(GetSession()->GetBattlenetAccountGUID(), GetSession()))
+        SetPlayerLocalFlag(PLAYER_LOCAL_FLAG_HAS_ACCOUNT_BANK_LOCK);
+
+    // Retail sends SMSG_SET_CTR_OPTIONS during login to every player regardless of chromie
+    // state (captures A/B/C: pulses appear in all 32 non-chromie sessions too - audit M4),
+    // and the first send of a session carries a default-empty Previous block
+    // ([ (0,0,0,[]), current ] - A rec 721 / B 485 / C 469, audit m2).
+    WorldPackets::Misc::CTROptionsBlock emptyPrevious;
+    SendCtrOptions(&emptyPrevious);
+
     SetMovedUnit(this);
 }
 
 void Player::SendInitialPacketsAfterAddToMap()
 {
-    // Mark the session entities created by the self create bundle before UpdateVisibilityForPlayer, or they are created twice.
+    // Mark the session entities created by Map::AddPlayerToMap before UpdateVisibilityForPlayer, or they are created twice.
     m_clientGUIDs.insert(GetSession()->GetBattlenetAccount().GetGUID());
-    if (GetSession()->HasHousingPlayerHouseEntity())
-    {
-        if (Housing* housing = GetHousing())
-        {
-            // Populate the Account storage BEFORE the self create bundle ships the Account CREATE:
-            // the client ingests the FHousingStorage_C Decor map only from a full CREATE, never
-            // from a values re-send. Without this the catalog entries arrive as a VALUES_UPDATE
-            // after login and the client counts them as placed against the room budget.
-            housing->PopulateCatalogStorageEntries();
-            housing->SyncUpdateFields();
-            TC_LOG_ERROR("housing", "SendInitialPacketsAfterAddToMap: populated storage on session housing this={} entries={} before CREATE",
-                (void*)housing, uint32(GetSession()->GetBattlenetAccount().GetHousingDecorStorageEntries().size()));
-        }
-        m_clientGUIDs.insert(GetSession()->GetHousingPlayerHouseEntity().GetGUID());
-    }
+    m_clientGUIDs.insert(GetSession()->GetHousingPlayerHouseEntity().GetGUID());
+    if (GetMap()->GetEntry()->IsNeighborhood())
+        m_clientGUIDs.insert(GetSession()->GetHousingNeighborhoodMirrorEntity().GetGUID());
 
     UpdateVisibilityForPlayer();
+
+    // Send the full account room collection once per login.
+    if (!m_houseRoomCollectionSent)
+    {
+        m_houseRoomCollectionSent = true;
+        WorldPackets::Housing::AccountRoomCollectionUpdate roomCollection;
+        for (uint32 houseRoomId : m_houseRoomCollection)
+            roomCollection.AddSingle(houseRoomId, false);
+        SendDirectMessage(roomCollection.Write());
+
+        // Houses leveled before the awards were granted get them now.
+        for (std::unique_ptr<Housing> const& ownedHousing : _housings)
+            ownedHousing->GrantLevelAwards(2, ownedHousing->GetLevel());
+    }
+
+    SetPlayerLocalFlag(PLAYER_LOCAL_FLAG_ACCOUNT_SECURED);
 
     // Send map wide vignettes before UpdateZone, that will send zone wide vignettes
     // But first send on new map will wipe all vignettes on client
@@ -25486,12 +27031,6 @@ void Player::SendInitialPacketsAfterAddToMap()
     UpdateZone(newzone, newarea);                            // also call SendInitWorldStates();
 
     GetSession()->SendLoadCUFProfiles();
-
-    // The client gates the whole housing UI (including its micro menu button) on the housing
-    // service being announced and on the houses info it normally requests itself - neither is
-    // asked for until the panel is already open, so both are pushed once the player is in world.
-    GetSession()->SendPlayerHousesInfo();
-    TC_LOG_ERROR("housing", "Player::SendInitialPacketsAfterAddToMap: housing service status announced to {}", GetGUID().ToString());
 
     CastSpell(this, 836, true);                             // LOGINEFFECT
 
@@ -25549,6 +27088,65 @@ void Player::SendInitialPacketsAfterAddToMap()
 
     if (_garrison)
         _garrison->SendRemoteInfo();
+
+    // The one unprompted housing message of the login burst: SMSG_INITIATIVE_REWARD_AVAILABLE for an unclaimed milestone.
+    sInitiativeManager.SendRewardsAvailable(this);
+
+    // No unprompted housing SMSGs here: housing state rides the Player CREATE bundle as UpdateField data.
+    if (HousingMap* housingMap = dynamic_cast<HousingMap*>(GetMap()))
+    {
+        Neighborhood* neighborhood = housingMap->GetNeighborhood();
+        if (neighborhood)
+        {
+            Housing* housing = GetHousingForNeighborhood(neighborhood->GetGuid());
+
+            HousingNeighborhoodMirrorEntity& mirrorEntity = GetSession()->GetHousingNeighborhoodMirrorEntity();
+            mirrorEntity.SetName(neighborhood->GetName());
+            mirrorEntity.SetOwnerGUID(neighborhood->GetClientOwnerGuid());
+            mirrorEntity.ClearHouses();
+            for (auto const& plot : neighborhood->GetPlots())
+            {
+                if (plot.IsOccupied() && !plot.HouseGuid.IsEmpty())
+                    mirrorEntity.AddHouse(plot.HouseGuid, plot.OwnerGuid);
+                else
+                    mirrorEntity.AddHouse(ObjectGuid::Empty, ObjectGuid::Empty);
+            }
+            mirrorEntity.ClearManagers();
+            for (auto const& member : neighborhood->GetMembers())
+            {
+                if (member.Role == NEIGHBORHOOD_ROLE_MANAGER || member.Role == NEIGHBORHOOD_ROLE_OWNER)
+                {
+                    ObjectGuid bnetGuid;
+                    if (Player* managerPlayer = ObjectAccessor::FindPlayer(member.PlayerGuid))
+                        bnetGuid = managerPlayer->GetSession()->GetBattlenetAccountGUID();
+                    mirrorEntity.AddManager(bnetGuid, member.PlayerGuid);
+                }
+            }
+
+            if (housing)
+            {
+                HousingPlayerHouseEntity& houseEntity = GetSession()->GetHousingPlayerHouseEntity();
+                houseEntity.SetBnetAccount(GetSession()->GetBattlenetAccountGUID());
+                houseEntity.SetCosmeticOwner(housing->GetOwnerGuid());
+                houseEntity.SetEntityGUID(housing->GetHouseGuid());
+                houseEntity.SetPlotIndex(static_cast<int32>(housing->GetPlotIndex()));
+                houseEntity.SetLevel(housing->GetLevel());
+                houseEntity.SetFavor(housing->GetFavor64());
+                houseEntity.SetBudgets(
+                    housing->GetMaxInteriorDecorBudget(),
+                    housing->GetMaxExteriorDecorBudget(),
+                    housing->GetMaxRoomBudget(),
+                    housing->GetMaxFixtureBudget()
+                );
+
+                // Populate FHousingStorage_C so the BNetAccount CREATE bundle serialises the Decor map.
+                housing->PopulateCatalogStorageEntries();
+            }
+
+            // Re-prime the map state; the setter-only refresh above rides a VALUES_UPDATE the client's map-icon build ignores.
+            GetSession()->SendNeighborhoodMapRefresh();
+        }
+    }
 
     UpdateItemLevelAreaBasedScaling();
 
@@ -26156,15 +27754,15 @@ void Player::SetBattlegroundId(uint32 val, BattlegroundTypeId bgTypeId, Battlegr
     m_bgData.queueId = queueId;
 }
 
-uint32 Player::AddBattlegroundQueueId(BattlegroundQueueTypeId val)
+uint32 Player::AddBattlegroundQueueId(BattlegroundQueueTypeId val, uint32 joinTime, uint32 IsInvitedToBGInstanceGUID)
 {
     for (uint8 i=0; i < PLAYER_MAX_BATTLEGROUND_QUEUES; ++i)
     {
         if (m_bgBattlegroundQueueID[i].bgQueueTypeId == BATTLEGROUND_QUEUE_NONE || m_bgBattlegroundQueueID[i].bgQueueTypeId == val)
         {
             m_bgBattlegroundQueueID[i].bgQueueTypeId = val;
-            m_bgBattlegroundQueueID[i].invitedToInstance = 0;
-            m_bgBattlegroundQueueID[i].joinTime = GameTime::GetGameTime();
+            m_bgBattlegroundQueueID[i].invitedToInstance = IsInvitedToBGInstanceGUID;
+            m_bgBattlegroundQueueID[i].joinTime = joinTime;
             m_bgBattlegroundQueueID[i].mercenary = HasAura(SPELL_MERCENARY_CONTRACT_HORDE) || HasAura(SPELL_MERCENARY_CONTRACT_ALLIANCE);
             return i;
         }
@@ -26260,12 +27858,10 @@ float Player::GetReputationPriceDiscount(Creature const* creature) const
 
 float Player::GetReputationPriceDiscount(FactionTemplateEntry const* factionTemplate) const
 {
-    ReputationRank rank = REP_NEUTRAL;
-    if (sChrRacesStore.AssertEntry(GetRace())->GetFlags().HasFlag(ChrRacesFlag::ExaltedWithAllVendors))
-        rank = REP_EXALTED;
-    else if (factionTemplate && factionTemplate->Faction)
-        rank = GetReputationRank(factionTemplate->Faction);
+    if (!factionTemplate || !factionTemplate->Faction)
+        return 1.0f;
 
+    ReputationRank rank = GetReputationRank(factionTemplate->Faction);
     if (rank <= REP_NEUTRAL)
         return 1.0f;
 
@@ -26510,6 +28106,7 @@ void Player::SummonIfPossible(bool agree)
     // expire and auto declined
     if (m_summon_expire < GameTime::GetGameTime())
     {
+        SendDirectMessage(WorldPackets::Movement::SummonCancel().Write());
         broadcastSummonResponse(false);
         return;
     }
@@ -27235,13 +28832,15 @@ void Player::UpdateLiquidMirrorTimerFlagsOnPositionChange(Optional<LiquidData> c
                 m_MirrorTimerFlags |= UNDERWATER_INDARKWATER;
         }
 
+        bool const hasSafeLiquidType = newLiquidData->type_flags.HasFlag(map_liquidHeaderTypeFlags::Water | map_liquidHeaderTypeFlags::Ocean);
+
         // Lava state (any contact)
-        if (newLiquidData->type_flags.HasFlag(map_liquidHeaderTypeFlags::Magma))
+        if (newLiquidData->type_flags.HasFlag(map_liquidHeaderTypeFlags::Magma) && !hasSafeLiquidType)
             if (GetLiquidStatus() & MAP_LIQUID_STATUS_IN_CONTACT)
                 m_MirrorTimerFlags |= UNDERWATER_INLAVA;
 
         // Slime state (any contact)
-        if (newLiquidData->type_flags.HasFlag(map_liquidHeaderTypeFlags::Slime))
+        if (newLiquidData->type_flags.HasFlag(map_liquidHeaderTypeFlags::Slime) && !hasSafeLiquidType)
             if (GetLiquidStatus() & MAP_LIQUID_STATUS_IN_CONTACT)
                 m_MirrorTimerFlags |= UNDERWATER_INSLIME;
     }
@@ -27554,7 +29153,7 @@ void Player::InitRunes()
         SetRuneCooldown(i, 1.0f);                                       // reset cooldowns
 }
 
-void Player::AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore const& store, ItemContext context, bool broadcast, bool pushed, bool createdByPlayer)
+void Player::AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore const& store, ItemContext context, bool broadcast, bool pushed, bool createdByPlayer, DisplayToastMethod /*toastMethod*/)
 {
     Loot loot(nullptr, ObjectGuid::Empty, LOOT_NONE, nullptr);
     loot.FillLoot(loot_id, store, this, true, false, LOOT_MODE_DEFAULT, context);
@@ -27622,6 +29221,11 @@ void Player::StoreLootItem(ObjectGuid lootWorldObjectGuid, uint8 lootSlot, Loot*
             else
                 aeResult->Add(newitem, item->count, GetLootTypeForClient(loot->loot_type), loot->GetDungeonEncounterId());
 
+#ifdef ELUNA
+            if (Eluna* e = GetEluna())
+                e->OnLootItem(this, newitem, item->count, this->GetLootGUID());
+#endif
+
             if (newitem)
                 ApplyItemLootedSpell(newitem, true);
             else
@@ -27655,6 +29259,631 @@ void Player::StoreLootItem(ObjectGuid lootWorldObjectGuid, uint8 lootSlot, Loot*
     // LootItem is being removed (looted) from the container, delete it from the DB.
     if (loot->loot_type == LOOT_ITEM)
         sLootItemStorage->RemoveStoredLootItemForContainer(lootWorldObjectGuid.GetCounter(), item->type, item->itemid, item->count, item->LootListId);
+}
+
+void Player::HandleArchaeologySurvey()
+{
+    // A successful Survey reveals a private, branch-specific lootable find at the hidden position and
+    // advances site progress immediately. Dig/open-lock and fragment award then use the normal
+    // GameObject chest path. Retail also spawns an approximate red/yellow/green direction tool on
+    // misses and applies Standing On It while the player is over the hidden point.
+    //
+    // PROVISIONAL-FROM-FORK (evry/master-track/archaeology 9d7a0c6254 / 107b2cea57): the 8/40/80
+    // distance bands, the 8/20/40 degree facing cones and the 2-4 yd tool spawn ring come from the
+    // fork's retail observation, not from a captured server rule.
+    constexpr uint32 SPELL_ARCHAEOLOGY_SURVEY = 80451;
+    constexpr uint32 GO_SURVEY_TOOL_GREEN = 204272;
+    constexpr uint32 GO_SURVEY_TOOL_YELLOW = 206589;
+    constexpr uint32 GO_SURVEY_TOOL_RED = 206590;
+    constexpr float SURVEY_FIND_DISTANCE = 8.0f;
+    constexpr float SURVEY_GREEN_DISTANCE = 40.0f;
+    constexpr float SURVEY_YELLOW_DISTANCE = 80.0f;
+    // Max |tool facing -> find| lean per band, in radians.
+    constexpr float SURVEY_FACING_CONE_GREEN = float(8.0 * M_PI / 180.0);
+    constexpr float SURVEY_FACING_CONE_YELLOW = float(20.0 * M_PI / 180.0);
+    constexpr float SURVEY_FACING_CONE_RED = float(40.0 * M_PI / 180.0);
+    constexpr float SURVEY_TOOL_SPAWN_MIN = 2.0f;
+    constexpr float SURVEY_TOOL_SPAWN_MAX = 4.0f;
+    constexpr Seconds SURVEY_TOOL_DURATION = 5s;
+    constexpr Seconds ARCHAEOLOGY_FIND_DURATION = 2min;
+
+    if (!HasSkill(SKILL_ARCHAEOLOGY))
+        return;
+
+    // Survey tools occupy the reference implementation's second GameObject slot. Recasting removes
+    // the previous tool before creating its replacement, so stale guidance cannot make a
+    // later cast appear inert.
+    if (GameObject* previousTool = GetMap()->GetGameObject(m_ObjectSlot[1]))
+    {
+        uint32 const entry = previousTool->GetEntry();
+        if (entry == GO_SURVEY_TOOL_GREEN || entry == GO_SURVEY_TOOL_YELLOW || entry == GO_SURVEY_TOOL_RED)
+        {
+            if (previousTool->GetSpellId() == SPELL_ARCHAEOLOGY_SURVEY)
+                previousTool->SetSpellId(0);
+
+            RemoveGameObject(previousTool, true);
+            m_ObjectSlot[1] = ObjectGuid::Empty;
+        }
+    }
+
+    // Only one revealed, unconsumed find may exist for a player. Clear an expired/despawned token
+    // lazily; owned GameObjects are also removed by normal player cleanup.
+    if (_pendingArchaeologyFind)
+    {
+        if (GameObject* pendingFind = GetMap()->GetGameObject(_pendingArchaeologyFind->GameObjectGuid))
+            if (pendingFind->isSpawned())
+                return;
+
+        _pendingArchaeologyFind.reset();
+    }
+
+    uint32 const mapId = GetMapId();
+    float const px = GetPositionX();
+    float const py = GetPositionY();
+
+    // Find which of the player's active dig sites (on this map) they are standing in.
+    uint32 siteId = 0;
+    uint32 siteIndex = 0;
+    ArchaeologyDigSiteInfo const* info = nullptr;
+    uint32 const siteCount = m_activePlayerData->ResearchSites[0].size();
+    for (uint32 i = 0; i < siteCount; ++i)
+    {
+        uint32 candidate = m_activePlayerData->ResearchSites[0][i];
+        ResearchSiteEntry const* site = sResearchSiteStore.LookupEntry(candidate);
+        if (!site || uint32(site->MapID) != mapId)
+            continue;
+
+        if (sArchaeologyMgr->IsInsideDigSite(candidate, px, py))
+        {
+            siteId = candidate;
+            siteIndex = i;
+            info = sArchaeologyMgr->GetDigSiteInfo(candidate);
+            break;
+        }
+    }
+
+    if (!siteId || !info)
+        return; // not standing in one of the player's active dig sites
+
+    uint32 const progressSize = m_activePlayerData->ResearchSiteProgress[0].size();
+    uint32 progress = siteIndex < progressSize ? m_activePlayerData->ResearchSiteProgress[0][siteIndex] : 0;
+    if (progress >= info->FindCount)
+    {
+        // Site already fully surveyed (e.g. persisted full from before exhaust/replace existed):
+        // cycle it now instead of no-oping, so the player is never stuck on a dead site.
+        ReplaceResearchSite(siteIndex, mapId);
+        return;
+    }
+
+    float fx, fy;
+    if (!_EnsureResearchSiteFindLocation(siteId, fx, fy))
+        return;
+
+    float const dist = GetExactDist2d(fx, fy);
+    // Reveal when strictly inside the band; dist == 8.0f is still green guidance.
+    bool found = dist < SURVEY_FIND_DISTANCE;
+
+    if (found)
+    {
+        uint32 const findGameObjectId = sArchaeologyMgr->GetFindGameObjectId(info->BranchID);
+        if (!findGameObjectId)
+            found = false;
+        else
+        {
+            // Sibling: ArchaeologyMgr::IsUsableFindTerrain / Creature spawn - resolve Z from
+            // MAX_HEIGHT, not player Z. UpdateGroundPositionZ searches downward from the seed; on
+            // inclines the dig XY ground can sit above the player and the GO clips underground.
+            float const fz = GetMap()->GetHeight(GetPhaseShift(), fx, fy, MAX_HEIGHT, true, MAX_FALL_DISTANCE);
+            if (fz <= INVALID_HEIGHT || !Trinity::IsValidMapCoord(fx, fy, fz))
+                found = false;
+            else
+            {
+                float const facing = GetOrientation();
+                if (GameObject* find = SummonGameObject(findGameObjectId, Position(fx, fy, fz, facing),
+                    QuaternionData::fromEulerAnglesZYX(facing, 0.0f, 0.0f), ARCHAEOLOGY_FIND_DURATION,
+                    GO_SUMMON_TIMED_OR_CORPSE_DESPAWN, GetGUID()))
+                {
+                    _pendingArchaeologyFind = PendingArchaeologyFind
+                    {
+                        .GameObjectGuid = find->GetGUID(),
+                        .ResearchSiteId = siteId,
+                        .ResearchBranchId = info->BranchID
+                    };
+
+                    ++progress;
+                    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchSiteProgress, 0).ModifyValue(siteIndex), progress);
+                    UpdateCriteria(CriteriaType::FindResearchObject, findGameObjectId);
+                    RemoveAurasDueToSpell(SPELL_ARCHAEOLOGY_STANDING_ON_IT);
+
+                    // Progress advances at reveal on retail. Generate and retain the next point now so
+                    // relog/restart cannot relocate an in-progress site's hidden find.
+                    if (progress < info->FindCount)
+                    {
+                        _researchSiteFindLocations.erase(siteId);
+                        float nextX, nextY;
+                        _EnsureResearchSiteFindLocation(siteId, nextX, nextY);
+                    }
+                }
+                else
+                    found = false;
+            }
+        }
+    }
+    if (!found)
+    {
+        uint32 const toolEntry = dist < SURVEY_GREEN_DISTANCE ? GO_SURVEY_TOOL_GREEN
+            : dist < SURVEY_YELLOW_DISTANCE ? GO_SURVEY_TOOL_YELLOW
+            : GO_SURVEY_TOOL_RED;
+        float const facingCone = dist < SURVEY_GREEN_DISTANCE ? SURVEY_FACING_CONE_GREEN
+            : dist < SURVEY_YELLOW_DISTANCE ? SURVEY_FACING_CONE_YELLOW
+            : SURVEY_FACING_CONE_RED;
+
+        // Retail spawns the theodolite beside the player (small ring), not under feet.
+        float const spawnAngle = frand(0.0f, float(2 * M_PI));
+        float const spawnDist = frand(SURVEY_TOOL_SPAWN_MIN, SURVEY_TOOL_SPAWN_MAX);
+        float const tx = px + spawnDist * std::cos(spawnAngle);
+        float const ty = py + spawnDist * std::sin(spawnAngle);
+        float const tz = GetMap()->GetHeight(GetPhaseShift(), tx, ty, MAX_HEIGHT, true, MAX_FALL_DISTANCE);
+        if (tz > INVALID_HEIGHT && Trinity::IsValidMapCoord(tx, ty, tz))
+        {
+            // Facing is tool->find with a band-dependent cone (red noisier than yellow/green).
+            // PROVISIONAL-FROM-FORK 107b2cea57.
+            Position const toolPos(tx, ty, tz);
+            float const facing = Position::NormalizeOrientation(
+                toolPos.GetAbsoluteAngle(fx, fy) + frand(-facingCone, facingCone));
+            if (GameObject* tool = SummonGameObject(toolEntry, Position(tx, ty, tz, facing),
+                QuaternionData::fromEulerAnglesZYX(facing, 0.0f, 0.0f), SURVEY_TOOL_DURATION))
+            {
+                tool->SetSpellId(SPELL_ARCHAEOLOGY_SURVEY);
+                m_ObjectSlot[1] = tool->GetGUID();
+            }
+        }
+    }
+
+    WorldPackets::Archaeology::SurveyCast survey;
+    survey.TotalFinds = progress;
+    survey.NumFindsCompleted = info->FindCount;
+    survey.ResearchBranchID = info->BranchID;
+    survey.SuccessfulFind = found;
+    SendDirectMessage(survey.Write());
+
+    // Exhaust and replace once every find is collected (retail single-slot replacement).
+    if (found && progress >= info->FindCount)
+    {
+        ReplaceResearchSite(siteIndex, mapId);
+        UpdateCriteria(CriteriaType::ExhaustAnyResearchSite);
+    }
+}
+
+bool Player::CanUseArchaeologyFind(GameObject const* find) const
+{
+    if (!find || !_pendingArchaeologyFind || !HasSkill(SKILL_ARCHAEOLOGY))
+        return false;
+
+    return _pendingArchaeologyFind->GameObjectGuid == find->GetGUID() &&
+        find->GetOwnerGUID() == GetGUID() &&
+        find->GetPrivateObjectOwner() == GetGUID() &&
+        find->GetEntry() == sArchaeologyMgr->GetFindGameObjectId(_pendingArchaeologyFind->ResearchBranchId);
+}
+
+void Player::OnArchaeologyFindLooted(GameObject* find)
+{
+    if (!CanUseArchaeologyFind(find))
+        return;
+
+    uint32 const branchId = _pendingArchaeologyFind->ResearchBranchId;
+    _pendingArchaeologyFind.reset();
+
+    // PROVISIONAL-FROM-FORK (evry/master-track/archaeology 24a970f7c7): the first successful
+    // unique-find acquisition grants +1 Archaeology (reveal / reopen do not). Guaranteed for the
+    // observed skill range; near-cap chance curves are not modelled.
+    UpdateSkillPro(SKILL_ARCHAEOLOGY, 1000, 1);
+
+    // The normal chest loot path has already granted the branch currency (+ optional provisional
+    // keystone). Surface the branch's current project immediately; login remains the disconnect fallback.
+    EnsureResearchProject(branchId);
+}
+
+bool Player::_EnsureResearchSiteFindLocation(uint32 researchSiteId, float& x, float& y)
+{
+    auto itr = _researchSiteFindLocations.find(researchSiteId);
+    if (itr != _researchSiteFindLocations.end() &&
+        sArchaeologyMgr->IsInsideDigSite(researchSiteId, itr->second.first, itr->second.second))
+    {
+        x = itr->second.first;
+        y = itr->second.second;
+        return true;
+    }
+
+    if (!sArchaeologyMgr->GenerateFindLocation(researchSiteId, x, y, GetMap(), GetPhaseShift()))
+        return false;
+
+    _researchSiteFindLocations[researchSiteId] = { x, y };
+    return true;
+}
+
+void Player::_UpdateArchaeologySurveyIndicator()
+{
+    // Must match HandleArchaeologySurvey's reveal radius.
+    constexpr float SURVEY_FIND_DISTANCE = 8.0f;
+
+    bool standingOnFind = false;
+    if (HasSkill(SKILL_ARCHAEOLOGY))
+    {
+        if (_pendingArchaeologyFind)
+        {
+            if (GameObject* find = GetMap()->GetGameObject(_pendingArchaeologyFind->GameObjectGuid))
+            {
+                if (find->isSpawned())
+                {
+                    if (HasAura(SPELL_ARCHAEOLOGY_STANDING_ON_IT))
+                        RemoveAurasDueToSpell(SPELL_ARCHAEOLOGY_STANDING_ON_IT);
+                    return;
+                }
+            }
+
+            _pendingArchaeologyFind.reset();
+        }
+
+        uint32 const mapId = GetMapId();
+        uint32 const siteCount = m_activePlayerData->ResearchSites[0].size();
+        for (uint32 i = 0; i < siteCount; ++i)
+        {
+            uint32 const siteId = m_activePlayerData->ResearchSites[0][i];
+            ResearchSiteEntry const* site = sResearchSiteStore.LookupEntry(siteId);
+            if (!site || site->MapID < 0 || uint32(site->MapID) != mapId ||
+                !sArchaeologyMgr->IsInsideDigSite(siteId, GetPositionX(), GetPositionY()))
+                continue;
+
+            ArchaeologyDigSiteInfo const* info = sArchaeologyMgr->GetDigSiteInfo(siteId);
+            uint32 const progressSize = m_activePlayerData->ResearchSiteProgress[0].size();
+            uint32 const progress = i < progressSize ? m_activePlayerData->ResearchSiteProgress[0][i] : 0;
+            if (!info || progress >= info->FindCount)
+                break;
+
+            float fx, fy;
+            standingOnFind = _EnsureResearchSiteFindLocation(siteId, fx, fy) &&
+                GetExactDist2d(fx, fy) < SURVEY_FIND_DISTANCE;
+            break;
+        }
+    }
+
+    if (standingOnFind)
+    {
+        if (!HasAura(SPELL_ARCHAEOLOGY_STANDING_ON_IT))
+            CastSpell(this, SPELL_ARCHAEOLOGY_STANDING_ON_IT, true);
+    }
+    else if (HasAura(SPELL_ARCHAEOLOGY_STANDING_ON_IT))
+        RemoveAurasDueToSpell(SPELL_ARCHAEOLOGY_STANDING_ON_IT);
+}
+
+void Player::ReplaceResearchSite(uint32 siteIndex, uint32 mapId)
+{
+    // Swap one active dig-site slot for a fresh surveyable site on the same continent (progress
+    // reset). The client picks up the new site from the ResearchSites update field. If the continent
+    // has no other surveyable site the slot is left as-is.
+    uint32 const siteCount = m_activePlayerData->ResearchSites[0].size();
+    if (siteIndex >= siteCount)
+        return;
+
+    std::vector<uint32> activeSites;
+    activeSites.reserve(siteCount);
+    for (uint32 i = 0; i < siteCount; ++i)
+        activeSites.push_back(m_activePlayerData->ResearchSites[0][i]);
+
+    uint32 const replacement = sArchaeologyMgr->RollReplacementSite(mapId, activeSites);
+    if (!replacement)
+        return;
+
+    _researchSiteFindLocations.erase(m_activePlayerData->ResearchSites[0][siteIndex]);
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchSites, 0).ModifyValue(siteIndex), uint16(replacement));
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchSiteProgress, 0).ModifyValue(siteIndex), 0u);
+
+    float x, y;
+    _EnsureResearchSiteFindLocation(replacement, x, y);
+}
+
+void Player::_LoadResearchSites(PreparedQueryResult result)
+{
+    // Restore persisted active dig sites into the ResearchSites / ResearchSiteProgress update fields.
+    // SELECT researchSiteId, progress, findX, findY FROM character_research_site WHERE guid = ?
+    if (!result)
+        return;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        uint16 siteId = fields[0].GetUInt16();
+        uint32 progress = fields[1].GetUInt32();
+        float findX = fields[2].GetFloat();
+        float findY = fields[3].GetFloat();
+
+        // A persisted row can name any ResearchSite.db2 entry on the continent, including
+        // non-Archaeology overlays such as warfront phases. Do not expose a site the server cannot
+        // drive; InitializeResearchSites replaces the missing slot below.
+        if (!sArchaeologyMgr->IsSurveyableDigSite(siteId))
+        {
+            TC_LOG_WARN("entities.player.loading", "Player::_LoadResearchSites: player ({}, name: '{}') has unsupported research site {}. Replacing it with a surveyable site.",
+                GetGUID().ToString(), GetName(), siteId);
+            continue;
+        }
+
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchSites, 0).ModifyValue()) = siteId;
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchSiteProgress, 0).ModifyValue()) = progress;
+
+        if (sArchaeologyMgr->IsInsideDigSite(siteId, findX, findY))
+            _researchSiteFindLocations[siteId] = { findX, findY };
+        else
+            _EnsureResearchSiteFindLocation(siteId, findX, findY);
+    } while (result->NextRow());
+}
+
+void Player::InitializeResearchSites()
+{
+    // Every continent ArchaeologyMgr can fully drive (branch mapping + polygon + wired find
+    // object) is seeded: Eastern Kingdoms (0), Kalimdor (1), Outland (530), Northrend (571),
+    // Pandaria (870) and, through the Draenor/Legion/BfA companion world SQL, Draenor (1116),
+    // the Broken Isles (1220), Kul Tiras (1642) and Zandalar (1643). The map list is derived
+    // from the loaded stores, so continents added later through the world DB need no core change.
+    //
+    // PROVISIONAL-FROM-FORK (evry/master-track/archaeology 80890c6a9f, extended by eb4525d6bf and
+    // b59c8db8ff): four active sites per continent, and the only eligibility test is "knows the
+    // profession and the site is surveyable". Retail gates dig sites on more than that.
+    if (!HasSkill(SKILL_ARCHAEOLOGY))
+        return;
+
+    std::vector<uint32> activeSites;
+    activeSites.reserve(m_activePlayerData->ResearchSites[0].size() + 16);
+    for (uint16 siteId : m_activePlayerData->ResearchSites[0])
+        activeSites.push_back(siteId);
+
+    for (uint32 mapId : sArchaeologyMgr->GetSurveyableMapIds())
+    {
+        uint32 activeCount = 0;
+        for (uint32 siteId : activeSites)
+            if (ResearchSiteEntry const* site = sResearchSiteStore.LookupEntry(siteId))
+                if (uint32(site->MapID) == mapId)
+                    ++activeCount;
+
+        if (activeCount >= 4)
+            continue;
+
+        for (uint32 siteId : sArchaeologyMgr->RollResearchSitesForMap(mapId, 4 - activeCount, activeSites))
+        {
+            AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchSites, 0).ModifyValue()) = uint16(siteId);
+            AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchSiteProgress, 0).ModifyValue()) = 0u;
+            activeSites.push_back(siteId);
+
+            float x, y;
+            _EnsureResearchSiteFindLocation(siteId, x, y);
+        }
+    }
+}
+
+int32 Player::GetCurrentResearchProject(uint32 branchId) const
+{
+    uint32 const count = m_activePlayerData->Research[0].size();
+    for (uint32 i = 0; i < count; ++i)
+    {
+        int16 projectId = m_activePlayerData->Research[0][i].ResearchProjectID;
+        if (!projectId)
+            continue;
+
+        if (ResearchProjectEntry const* project = sResearchProjectStore.LookupEntry(uint32(projectId)))
+            if (project->ResearchBranchID == branchId)
+                return projectId;
+    }
+    return 0;
+}
+
+std::unordered_set<uint32> Player::GetCompletedResearchProjects() const
+{
+    std::unordered_set<uint32> completed;
+    for (UF::CompletedProject const& project : m_activePlayerData->ResearchHistory->CompletedProjects)
+        completed.insert(project.ProjectID);
+    return completed;
+}
+
+uint32 Player::EnsureResearchProject(uint32 branchId)
+{
+    if (!sArchaeologyMgr->IsResearchBranchEnabled(branchId))
+        return 0;
+
+    if (int32 existing = GetCurrentResearchProject(branchId))
+        return uint32(existing);
+
+    uint32 projectId = sArchaeologyMgr->RollResearchProject(branchId, GetCompletedResearchProjects());
+    if (!projectId)
+        return 0;
+
+    UF::Research& research = AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::Research, 0).ModifyValue());
+    research.ResearchProjectID = int16(projectId);
+    return projectId;
+}
+
+void Player::InitializeResearchProjects()
+{
+    // Backfill a current project for any branch the player already has fragments in but no active
+    // project (e.g. characters that earned fragments before projects were implemented). Fresh fragment
+    // gains assign on the fly in HandleArchaeologySurvey, so this only matters on the first login after
+    // the feature lands. Currencies are already loaded by this point in LoadFromDB.
+    if (!HasSkill(SKILL_ARCHAEOLOGY))
+        return;
+
+    for (ResearchBranchEntry const* branch : sResearchBranchStore)
+    {
+        if (!branch->CurrencyID || GetCurrencyQuantity(branch->CurrencyID) == 0)
+            continue;
+
+        EnsureResearchProject(branch->ID);
+    }
+}
+
+void Player::_LoadResearchProjects(PreparedQueryResult result)
+{
+    // Restore the character's active research projects into the Research update field.
+    // SELECT projectId FROM character_research_project WHERE guid = ?
+    if (!result)
+        return;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        uint32 projectId = fields[0].GetUInt32();
+        ResearchProjectEntry const* project = sResearchProjectStore.LookupEntry(projectId);
+        if (!project || !sArchaeologyMgr->IsResearchBranchEnabled(project->ResearchBranchID))
+            continue;
+
+        UF::Research& research = AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::Research, 0).ModifyValue());
+        research.ResearchProjectID = int16(projectId);
+    } while (result->NextRow());
+}
+
+bool Player::CanCastResearchProjectSpell(uint32 spellId) const
+{
+    if (!HasSkill(SKILL_ARCHAEOLOGY))
+        return false;
+
+    ResearchProjectEntry const* project = sArchaeologyMgr->GetProjectBySpellId(spellId);
+    if (!project || !sArchaeologyMgr->IsResearchBranchEnabled(project->ResearchBranchID))
+        return false;
+
+    // Only the branch's current project may be solved.
+    if (GetCurrentResearchProject(project->ResearchBranchID) != int32(project->ID))
+        return false;
+
+    return true;
+}
+
+bool Player::CanSolveResearchProject(ArchaeologySolvePlan const& plan) const
+{
+    if (!HasSkill(SKILL_ARCHAEOLOGY) || !sArchaeologyMgr->IsResearchBranchEnabled(plan.BranchID))
+        return false;
+
+    ResearchProjectEntry const* project = sResearchProjectStore.LookupEntry(plan.ProjectID);
+    if (!project || project->ResearchBranchID != plan.BranchID ||
+        project->RequiredWeight != plan.RequiredWeight ||
+        GetCurrentResearchProject(plan.BranchID) != int32(plan.ProjectID))
+        return false;
+
+    if (plan.FragmentCount && !HasCurrency(plan.FragmentCurrencyID, plan.FragmentCount))
+        return false;
+
+    if (plan.KeystoneCount && !HasItemCount(plan.KeystoneItemID, plan.KeystoneCount))
+        return false;
+
+    return true;
+}
+
+bool Player::ConsumeResearchProjectSolveResources(ArchaeologySolvePlan const& plan)
+{
+    if (!CanSolveResearchProject(plan))
+        return false;
+
+    // The final cast check and this commit run synchronously on the player's world thread. Validate
+    // every resource first, then consume the exact normalized plan before the reward spell effect.
+    if (plan.KeystoneCount &&
+        DestroyItemCount(plan.KeystoneItemID, plan.KeystoneCount, true) != plan.KeystoneCount)
+        return false;
+
+    if (plan.FragmentCount)
+        RemoveCurrency(plan.FragmentCurrencyID, plan.FragmentCount, CurrencyDestroyReason::Spell);
+
+    return true;
+}
+
+void Player::CompleteResearchProjectSolve(ArchaeologySolvePlan const& plan)
+{
+    // The script calls this only after its exact resource plan committed. Keep an expected-project
+    // guard so a completed cast cannot finalize a different or already-advanced project.
+    if (GetCurrentResearchProject(plan.BranchID) != int32(plan.ProjectID))
+        return;
+
+    ResearchProjectEntry const* project = sResearchProjectStore.LookupEntry(plan.ProjectID);
+    if (!project)
+        return;
+
+    RecordCompletedProject(plan.ProjectID);
+    UpdateCriteria(CriteriaType::CompleteResearchProject, plan.ProjectID);
+    UpdateCriteria(CriteriaType::CompleteAnyResearchProject, project->Rarity, plan.BranchID);
+    AdvanceResearchProject(plan.BranchID, plan.ProjectID);
+
+    // Solve skill-ups follow SkillLineAbility.NumSkillUps for Archaeology (commons 5 / rares 15).
+    // Spells with no Archaeology SkillLineAbility row grant nothing. Generic UpdateCraftSkill skips
+    // these rows because their SkillupSkillLineID is 0.
+    if (project->SpellID > 0)
+    {
+        SkillLineAbilityMapBounds const bounds = sSpellMgr->GetSkillLineAbilityMapBounds(uint32(project->SpellID));
+        for (SkillLineAbilityMap::const_iterator itr = bounds.first; itr != bounds.second; ++itr)
+        {
+            SkillLineAbilityEntry const* ability = itr->second;
+            if (!ability || ability->SkillLine != SKILL_ARCHAEOLOGY || ability->NumSkillUps <= 0)
+                continue;
+
+            UpdateSkillPro(SKILL_ARCHAEOLOGY, 1000, uint32(ability->NumSkillUps));
+            break;
+        }
+    }
+}
+
+void Player::RecordCompletedProject(uint32 projectId)
+{
+    auto history = m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchHistory);
+
+    // Bump the completion count if this project has been solved before.
+    auto const& completed = m_activePlayerData->ResearchHistory->CompletedProjects;
+    for (uint32 i = 0; i < completed.size(); ++i)
+    {
+        if (uint32(completed[i].ProjectID) == projectId)
+        {
+            auto entry = history.ModifyValue(&UF::ResearchHistory::CompletedProjects, i);
+            SetUpdateFieldValue(entry.ModifyValue(&UF::CompletedProject::CompletionCount), uint32(completed[i].CompletionCount) + 1);
+            return;
+        }
+    }
+
+    auto entry = AddDynamicUpdateFieldValue(history.ModifyValue(&UF::ResearchHistory::CompletedProjects));
+    entry.ModifyValue(&UF::CompletedProject::ProjectID).SetValue(projectId);
+    entry.ModifyValue(&UF::CompletedProject::FirstCompleted).SetValue(int64(GameTime::GetGameTime()));
+    entry.ModifyValue(&UF::CompletedProject::CompletionCount).SetValue(1u);
+}
+
+void Player::AdvanceResearchProject(uint32 branchId, uint32 completedProjectId)
+{
+    // Drop the completed project from the active list, then roll the branch's next project.
+    uint32 const count = m_activePlayerData->Research[0].size();
+    for (uint32 i = 0; i < count; ++i)
+    {
+        if (uint32(m_activePlayerData->Research[0][i].ResearchProjectID) == completedProjectId)
+        {
+            RemoveDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::Research, 0).ModifyValue(), i);
+            break;
+        }
+    }
+
+    EnsureResearchProject(branchId);
+}
+
+void Player::_LoadResearchHistory(PreparedQueryResult result)
+{
+    // Restore completed research projects into the ResearchHistory update field.
+    // SELECT projectId, firstCompleted, completionCount FROM character_research_history WHERE guid = ?
+    if (!result)
+        return;
+
+    auto history = m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ResearchHistory);
+    do
+    {
+        Field* fields = result->Fetch();
+        uint32 projectId = fields[0].GetUInt32();
+        if (!sResearchProjectStore.HasRecord(projectId))
+            continue;
+
+        auto entry = AddDynamicUpdateFieldValue(history.ModifyValue(&UF::ResearchHistory::CompletedProjects));
+        entry.ModifyValue(&UF::CompletedProject::ProjectID).SetValue(projectId);
+        entry.ModifyValue(&UF::CompletedProject::FirstCompleted).SetValue(fields[1].GetInt64());
+        entry.ModifyValue(&UF::CompletedProject::CompletionCount).SetValue(fields[2].GetUInt32());
+    } while (result->NextRow());
 }
 
 void Player::_LoadSkills(PreparedQueryResult result)
@@ -28077,6 +30306,11 @@ TalentLearnResult Player::LearnTalent(uint32 talentId, int32* spellOnCooldown)
 
     TC_LOG_DEBUG("misc", "Player::LearnTalent: TalentID: {} Spell: {} Group: {}\n", talentId, spellid, GetActiveTalentGroup());
 
+#ifdef ELUNA
+    if (Eluna* e = GetEluna())
+        e->OnLearnTalents(this, talentId, spellid);
+#endif
+
     return TALENT_LEARN_OK;
 }
 
@@ -28392,6 +30626,22 @@ void Player::ResummonPetTemporaryUnSummonedIfAny()
         delete NewPet;
 
     m_temporaryUnsummonedPetNumber = 0;
+}
+
+void Player::ResummonAnimalCompanionIfAny()
+{
+    if (GetPet() && GetAnimalCompanion().IsEmpty())
+    {
+        Unit::AuraEffectList const& animalCompanion = GetAuraEffectsByType(SPELL_AURA_ANIMAL_COMPANION);
+        for (AuraEffect const* aurEff : animalCompanion)
+        {
+            if (uint32 triggerSpell = aurEff->GetSpellEffectInfo().TriggerSpell)
+            {
+                if (sSpellMgr->GetSpellInfo(triggerSpell, DIFFICULTY_NONE))
+                    CastSpell(this, triggerSpell, true);
+            }
+        }
+    }
 }
 
 void Player::UnsummonBattlePetTemporaryIfAny(bool onFlyingMount /*= false*/)
@@ -29809,6 +32059,29 @@ void Player::DeleteTraitConfig(int32 deletedConfigId)
     m_traitConfigStates[deletedConfigId] = PLAYERSPELL_REMOVED;
 }
 
+void Player::AddMoveImpulse(Position direction)
+{
+    WorldPackets::Movement::MoveAddImpulse impulse;
+    impulse.MoverGUID = GetGUID();
+    impulse.SequenceIndex = m_movementCounter++;
+    impulse.Direction = direction;
+    SendMessageToSet(impulse.Write(), true);
+}
+
+void Player::UpdateDynamicFlight(bool apply)
+{
+    if (apply)
+    {
+        if (!HasAuraType(SPELL_AURA_ADV_FLYING))
+            AddAura(SPELL_DYNAMIC_FLIGHT, this);
+    }
+    else
+    {
+        if (HasAuraType(SPELL_AURA_ADV_FLYING))
+            RemoveAura(SPELL_DYNAMIC_FLIGHT);
+    }
+}
+
 void Player::ApplyTraitConfig(int32 configId, bool apply)
 {
     UF::TraitConfig const* traitConfig = GetTraitConfig(configId);
@@ -29818,6 +32091,14 @@ void Player::ApplyTraitConfig(int32 configId, bool apply)
     for (UF::TraitEntry const& traitEntry : traitConfig->Entries)
         if (!apply || TraitMgr::CanApplyTraitNode(*traitConfig, traitEntry))
             ApplyTraitEntry(traitEntry.TraitNodeEntryID, traitEntry.Rank, traitEntry.GrantedRanks, apply);
+
+    // Apply hero talent (SubTree) entries - these are stored separately from regular entries
+    for (UF::TraitSubTreeCache const& subTree : traitConfig->SubTrees)
+    {
+        if (!apply || subTree.Active)
+            for (UF::TraitEntry const& traitEntry : subTree.Entries)
+                ApplyTraitEntry(traitEntry.TraitNodeEntryID, traitEntry.Rank, traitEntry.GrantedRanks, apply);
+    }
 }
 
 void Player::ApplyTraitEntry(int32 traitNodeEntryId, int32 rank, int32 grantedRanks, bool apply)
@@ -30012,6 +32293,42 @@ bool Player::AddItem(uint32 itemId, uint32 count)
     return true;
 }
 
+void Player::SendRuneforgeLegendaryCraftingOpenNpc(ObjectGuid const& guid, bool isUpgrade) const
+{
+    WorldPackets::Misc::LegendaryCraftingOpenNpc packet;
+    packet.ObjGUID = guid;
+    packet.IsUpgrade = isUpgrade;
+    SendDirectMessage(packet.Write());
+}
+
+bool Player::AddItemBonus(uint32 itemId, uint32 count, uint32 bonusId)
+{
+    std::vector<int32> bonusListIDs;
+    uint32 noSpaceForCount = 0;
+    ItemPosCountVec dest;
+    InventoryResult msg = CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count, &noSpaceForCount);
+    if (msg != EQUIP_ERR_OK)
+        count -= noSpaceForCount;
+
+    bonusListIDs.push_back(bonusId);
+
+    if (count == 0 || dest.empty())
+    {
+        /// @todo Send to mailbox if no space
+        ChatHandler(GetSession()).PSendSysMessage("You don't have any space in your bags.");
+        return false;
+    }
+
+    Item* item = StoreNewItem(dest, itemId, true, GenerateItemRandomBonusListId(itemId), GuidSet(), ItemContext::NONE, &bonusListIDs, true);
+
+    if (item)
+    {
+        SendNewItem(item, count, true, false, true);
+    }
+
+    return true;
+}
+
 PetStable& Player::GetOrInitPetStable()
 {
     if (!m_petStable)
@@ -30029,8 +32346,12 @@ void Player::AddPetToUpdateFields(PetStable::PetInfo const& pet, PetSaveMode slo
     ufPet.ModifyValue(&UF::StablePetInfo::CreatureID).SetValue(pet.CreatureId);
     ufPet.ModifyValue(&UF::StablePetInfo::DisplayID).SetValue(pet.DisplayId);
     ufPet.ModifyValue(&UF::StablePetInfo::ExperienceLevel).SetValue(pet.Level);
-    ufPet.ModifyValue(&UF::StablePetInfo::PetFlags).SetValue(flags);
+    uint8 petFlags = flags;
+    if (pet.IsFavorite)
+        petFlags |= PET_STABLE_FAVORITE;
+    ufPet.ModifyValue(&UF::StablePetInfo::PetFlags).SetValue(petFlags);
     ufPet.ModifyValue(&UF::StablePetInfo::Name).SetValue(pet.Name);
+    ufPet.ModifyValue(&UF::StablePetInfo::Specialization).SetValue(pet.SpecializationId);
 }
 
 void Player::SetPetSlot(uint32 petNumber, PetSaveMode dstPetSlot)
@@ -30099,7 +32420,7 @@ void Player::SetPetSlot(uint32 petNumber, PetSaveMode dstPetSlot)
         if (dstPet)
         {
             CreatureTemplate const* creatureInfo = sObjectMgr->GetCreatureTemplate(dstPet->CreatureId);
-            if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), CanTameMechanicalPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
+            if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
             {
                 sess->SendPetStableResult(StableResult::CantControlExotic);
                 return;
@@ -30125,7 +32446,7 @@ void Player::SetPetSlot(uint32 petNumber, PetSaveMode dstPetSlot)
         }
 
         CreatureTemplate const* creatureInfo = sObjectMgr->GetCreatureTemplate(srcPet->CreatureId);
-        if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), CanTameMechanicalPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
+        if (!creatureInfo || !creatureInfo->IsTameable(CanTameExoticPets(), creatureInfo->GetDifficulty(DIFFICULTY_NONE)))
         {
             sess->SendPetStableResult(StableResult::CantControlExotic);
             return;
@@ -30435,8 +32756,8 @@ void Player::_LoadPetStable(uint32 summonedPetNumber, PreparedQueryResult result
 
     m_petStable = std::make_unique<PetStable>();
 
-    //         0      1        2      3    4           5     6     7        8          9       10      11        12              13       14              15
-    // SELECT id, entry, modelid, level, exp, Reactstate, slot, name, renamed, curhealth, curmana, abdata, savetime, CreatedBySpell, PetType, specialization FROM character_pet WHERE owner = ?
+    //         0      1        2      3    4           5     6     7        8          9       10      11        12              13       14            15        16
+    // SELECT id, entry, modelid, level, exp, Reactstate, slot, name, renamed, curhealth, curmana, abdata, savetime, CreatedBySpell, PetType, specialization, favorite FROM character_pet WHERE owner = ?
     if (result)
     {
 
@@ -30460,6 +32781,7 @@ void Player::_LoadPetStable(uint32 summonedPetNumber, PreparedQueryResult result
             petInfo.CreatedBySpellId = fields[13].GetUInt32();
             petInfo.Type = PetType(fields[14].GetUInt8());
             petInfo.SpecializationId = fields[15].GetUInt16();
+            petInfo.IsFavorite = fields[16].GetBool();
             if (slot >= PET_SAVE_FIRST_ACTIVE_SLOT && slot < PET_SAVE_LAST_ACTIVE_SLOT)
             {
                 m_petStable->ActivePets[slot] = std::move(petInfo);
@@ -30506,6 +32828,496 @@ void Player::DeleteGarrison()
     {
         _garrison->Delete();
         _garrison.reset();
+    }
+}
+
+void Player::CreateHousing(ObjectGuid neighborhoodGuid, uint8 plotIndex)
+{
+    std::unique_ptr<Housing> housing(new Housing(this));
+    if (housing->Create(neighborhoodGuid, plotIndex) == HOUSING_RESULT_SUCCESS)
+    {
+        // Immediately persist to DB so housing survives server restarts
+        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+        housing->SaveToDB(trans);
+        CharacterDatabase.CommitTransaction(trans);
+
+        // Update PlayerHouseInfoComponentData::Houses UpdateField so dashboard works mid-session
+        UF::PlayerMirrorHouse& mirrorHouse = AddDynamicUpdateFieldValue(
+            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+        mirrorHouse.HouseGUID = housing->GetHouseGuid();
+        mirrorHouse.NeighborhoodGUID = housing->GetNeighborhoodGuid();
+        mirrorHouse.Level = housing->GetLevel();
+        mirrorHouse.Favor = 0;
+        mirrorHouse.MapID = static_cast<int32>(GetMapId());
+        mirrorHouse.PlotID = housing->GetPlotIndex();
+
+        TC_LOG_DEBUG("housing", "Player::CreateHousing: PlayerMirrorHouse: HouseGuid={} NeighborhoodGuid={} PlotID={} Level={} MapID={}",
+            housing->GetHouseGuid().ToString(), housing->GetNeighborhoodGuid().ToString(), mirrorHouse.PlotID, mirrorHouse.Level, mirrorHouse.MapID);
+
+        _housings.push_back(std::move(housing));
+    }
+}
+
+void Player::DeleteHousing(ObjectGuid neighborhoodGuid)
+{
+    auto it = std::find_if(_housings.begin(), _housings.end(),
+        [&neighborhoodGuid](std::unique_ptr<Housing> const& h) { return h && h->GetNeighborhoodGuid() == neighborhoodGuid; });
+    if (it != _housings.end())
+    {
+        ObjectGuid const houseGuid = (*it)->GetHouseGuid();
+
+        // Drop the matching PlayerHouseInfoComponentData::Houses entry, or the client keeps rendering the sold house as owned.
+        if (m_playerHouseInfoComponentData.has_value())
+        {
+            auto const& houses = m_playerHouseInfoComponentData->Houses;
+            for (std::size_t i = 0; i < houses.size(); ++i)
+            {
+                if (houses[i].HouseGUID == houseGuid || houses[i].NeighborhoodGUID == neighborhoodGuid)
+                {
+                    RemoveDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses), i);
+                    break;
+                }
+            }
+        }
+
+        (*it)->Delete();
+        _housings.erase(it);
+    }
+}
+
+bool Player::HousingTutorialChainComplete() const
+{
+    return std::ranges::all_of(HOUSING_TUTORIAL_QUEST_CHAIN, [this](uint32 questId)
+    {
+        return IsQuestRewarded(questId);
+    });
+}
+
+void Player::UpdateHousingTutorialCVars()
+{
+    if (!GetSession())
+        return;
+
+    bool const tutorialEnabled = sWorld->getBoolConfig(CONFIG_HOUSING_TUTORIALS_ENABLED) && !HousingTutorialChainComplete();
+
+    AccountData const* configCache = GetSession()->GetAccountData(GLOBAL_CONFIG_CACHE);
+    std::string configData = configCache ? configCache->Data : "";
+    bool configModified = false;
+
+    // Set or replace a CVar value in the config string
+    auto ensureCVar = [&](std::string_view cvarName, std::string_view value)
+    {
+        std::string setPrefix = std::string("SET ") + std::string(cvarName) + " \"";
+        size_t pos = configData.find(setPrefix);
+        if (pos != std::string::npos)
+        {
+            size_t valStart = pos + setPrefix.size();
+            size_t valEnd = configData.find('"', valStart);
+            if (valEnd != std::string::npos)
+            {
+                std::string oldVal = configData.substr(valStart, valEnd - valStart);
+                if (oldVal != value)
+                {
+                    configData.replace(valStart, valEnd - valStart, value);
+                    configModified = true;
+                }
+            }
+        }
+        else
+        {
+            if (!configData.empty() && configData.back() != '\n')
+                configData += '\n';
+            configData += "SET ";
+            configData += cvarName;
+            configData += " \"";
+            configData += value;
+            configData += "\"\n";
+            configModified = true;
+        }
+    };
+
+    ensureCVar("closedInfoFramesAccountWide", HOUSING_MODES_UNLOCKED_CVAR);
+    ensureCVar("housingTutorialsEnabled", tutorialEnabled ? "1" : "0");
+
+    if (configModified)
+    {
+        GetSession()->SetAccountData(GLOBAL_CONFIG_CACHE, GameTime::GetGameTime(), configData);
+        // Re-send the timestamps so the client re-fetches GLOBAL_CONFIG_CACHE instead of
+        // keeping the copy it fetched during auth.
+        GetSession()->SendAccountDataTimes(GetGUID(), GLOBAL_CACHE_MASK);
+        TC_LOG_DEBUG("housing", "Player::UpdateHousingTutorialCVars: Account {} housingTutorialsEnabled={}",
+            GetSession()->GetAccountId(), tutorialEnabled ? "1" : "0");
+    }
+}
+
+Housing* Player::GetHousing() const
+{
+    if (_housings.empty())
+        return nullptr;
+
+    // If on a HousingMap, return the housing for that map's neighborhood
+    if (IsInWorld())
+    {
+        if (HousingMap* housingMap = dynamic_cast<HousingMap*>(GetMap()))
+        {
+            if (Neighborhood* neighborhood = housingMap->GetNeighborhood())
+            {
+                ObjectGuid neighborhoodGuid = neighborhood->GetGuid();
+                for (auto const& h : _housings)
+                    if (h && h->GetNeighborhoodGuid() == neighborhoodGuid)
+                        return h.get();
+            }
+        }
+    }
+
+    // Inside a house interior: the house of that interior (any character of the account may be in it).
+    // When the interior's house is not resolvable on this session, return nothing - falling through to
+    // "own, then the account's first" surfaces an unrelated house (e.g. the sibling's) inside someone
+    // else's interior and poisons CurrentHouse/HouseInfo/interior spawn decisions with it.
+    if (IsInWorld())
+        if (HouseInteriorMap* interiorMap = dynamic_cast<HouseInteriorMap*>(GetMap()))
+            return GetHousingByOwner(interiorMap->GetOwnerGuid());
+
+    // Default: this character's own house, then the account's first
+    if (Housing* own = GetHousingByOwner(GetGUID()))
+        return own;
+    return _housings[0].get();
+}
+
+Housing* Player::GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const
+{
+    for (auto const& h : _housings)
+        if (h && h->GetNeighborhoodGuid() == neighborhoodGuid)
+            return h.get();
+    return nullptr;
+}
+
+Housing* Player::GetHousingByOwner(ObjectGuid ownerGuid) const
+{
+    for (auto const& h : _housings)
+        if (h && h->GetOwnerGuid() == ownerGuid)
+            return h.get();
+    return nullptr;
+}
+
+Housing* Player::GetHousingByHouseGuid(ObjectGuid houseGuid) const
+{
+    for (auto const& h : _housings)
+        if (h && h->GetHouseGuid() == houseGuid)
+            return h.get();
+    return nullptr;
+}
+
+std::vector<Housing const*> Player::GetAllHousings() const
+{
+    std::vector<Housing const*> result;
+    result.reserve(_housings.size());
+    for (auto const& h : _housings)
+        if (h)
+            result.push_back(h.get());
+    return result;
+}
+
+void Player::SetHousingEditorModeUpdateField(uint8 mode)
+{
+    if (m_playerHouseInfoComponentData.has_value())
+    {
+        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+            .ModifyValue(&UF::PlayerHouseInfoComponentData::EditorMode), mode);
+    }
+}
+
+void Player::UpdateHousingMapId(ObjectGuid houseGuid, int32 mapId)
+{
+    if (!m_playerHouseInfoComponentData.has_value())
+        return;
+
+    // DynamicUpdateField nested fields are PublicSet=false, so we snapshot, clear,
+    // and re-add entries with the updated MapID.
+    struct HouseSnapshot
+    {
+        ObjectGuid HouseGUID;
+        ObjectGuid NeighborhoodGUID;
+        uint32 Level;
+        uint32 Favor;
+        uint32 InitiativeFavor;
+        int32 MapID;
+        int32 PlotID;
+    };
+
+    UF::PlayerHouseInfoComponentData const& data = *m_playerHouseInfoComponentData;
+    bool found = false;
+    std::vector<HouseSnapshot> snapshots;
+    snapshots.reserve(data.Houses.size());
+
+    for (uint32 i = 0; i < data.Houses.size(); ++i)
+    {
+        HouseSnapshot s;
+        s.HouseGUID = data.Houses[i].HouseGUID;
+        s.NeighborhoodGUID = data.Houses[i].NeighborhoodGUID;
+        s.Level = data.Houses[i].Level;
+        s.Favor = data.Houses[i].Favor;
+        s.InitiativeFavor = data.Houses[i].InitiativeFavor;
+        s.PlotID = data.Houses[i].PlotID;
+
+        if (data.Houses[i].HouseGUID == houseGuid)
+        {
+            s.MapID = mapId;
+            found = true;
+        }
+        else
+        {
+            s.MapID = data.Houses[i].MapID;
+        }
+        snapshots.push_back(s);
+    }
+
+    if (!found)
+    {
+        TC_LOG_ERROR("housing", "Player::UpdateHousingMapId: House {} not found in PlayerHouseInfoComponentData for player {}",
+            houseGuid.ToString(), GetGUID().ToString());
+        return;
+    }
+
+    ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+
+    for (auto const& s : snapshots)
+    {
+        UF::PlayerMirrorHouse& h = AddDynamicUpdateFieldValue(
+            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+        h.HouseGUID = s.HouseGUID;
+        h.NeighborhoodGUID = s.NeighborhoodGUID;
+        h.Level = s.Level;
+        h.Favor = s.Favor;
+        h.InitiativeFavor = s.InitiativeFavor;
+        h.MapID = s.MapID;
+        h.PlotID = s.PlotID;
+    }
+
+    TC_LOG_DEBUG("housing", "Player::UpdateHousingMapId: Updated house {} MapID to {} for player {}",
+        houseGuid.ToString(), mapId, GetGUID().ToString());
+}
+
+void Player::SetCurrentHouse(ObjectGuid houseGuid)
+{
+    if (!m_playerHouseInfoComponentData.has_value())
+        return;
+
+    if (*m_playerHouseInfoComponentData->CurrentHouse == houseGuid)
+        return;
+
+    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+        .ModifyValue(&UF::PlayerHouseInfoComponentData::CurrentHouse), houseGuid);
+
+    TC_LOG_DEBUG("housing", "Player::SetCurrentHouse: player={} currentHouse={}",
+        GetGUID().ToString(), houseGuid.IsEmpty() ? "<empty>" : houseGuid.ToString());
+}
+
+void Player::_LoadAccountHousings()
+{
+    // Houses belong to the account; every character loads the houses bought by the account's other characters.
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_OWNERS);
+    stmt->setUInt32(0, GetSession()->GetAccountId());
+    stmt->setUInt64(1, GetGUID().GetCounter());
+    PreparedQueryResult owners = CharacterDatabase.Query(stmt);
+    if (!owners)
+        return;
+
+        do
+        {
+            ObjectGuid::LowType const ownerLow = (*owners)[0].GetUInt64();
+            auto query = [ownerLow](CharacterDatabaseStatements index)
+                {
+                    CharacterDatabasePreparedStatement* ownerStmt = CharacterDatabase.GetPreparedStatement(index);
+                    ownerStmt->setUInt64(0, ownerLow);
+                    return CharacterDatabase.Query(ownerStmt);
+                };
+
+            std::unique_ptr<Housing> housing = std::make_unique<Housing>(this, ObjectGuid::Create<HighGuid::Player>(ownerLow));
+            bool const loaded = housing->LoadFromDB(query(CHAR_SEL_CHARACTER_HOUSING), query(CHAR_SEL_CHARACTER_HOUSING_DECOR),
+                query(CHAR_SEL_CHARACTER_HOUSING_ROOMS), query(CHAR_SEL_CHARACTER_HOUSING_FIXTURES), query(CHAR_SEL_CHARACTER_HOUSING_CATALOG));
+            // A dropped row here makes IsHouseOwnerAccount fail inside that house's interior for every
+            // sibling - the loader of record must say so.
+            TC_LOG_INFO("housing", "Player::_LoadAccountHousings: {} (account {}) account housing owner {} -> {}",
+                GetGUID().ToString(), GetSession()->GetAccountId(), ownerLow, loaded ? "loaded" : "LoadFromDB FAILED (no character_housing row?)");
+            if (loaded)
+                _housings.push_back(std::move(housing));
+        } while (owners->NextRow());
+}
+
+void Player::_LoadHouseRooms()
+{
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_ROOMS);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
+    {
+        do
+        {
+            uint32 const houseRoomId = (*result)[0].GetUInt32();
+            SetHouseRoomBit(houseRoomId);
+            m_houseRoomCollection.push_back(houseRoomId);
+        } while (result->NextRow());
+    }
+}
+
+void Player::SetHouseRoomBit(uint32 houseRoomId)
+{
+    uint32 const block = houseRoomId / 32;
+    while (m_activePlayerData->HouseRooms.size() <= block)
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseRooms)) = 0;
+
+    SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseRooms, block), 1u << (houseRoomId % 32));
+}
+
+bool Player::HasHouseRoom(uint32 houseRoomId) const
+{
+    uint32 const block = houseRoomId / 32;
+    return block < m_activePlayerData->HouseRooms.size() && (m_activePlayerData->HouseRooms[block] & (1u << (houseRoomId % 32))) != 0;
+}
+
+void Player::LearnHouseRoom(uint32 houseRoomId)
+{
+    if (HasHouseRoom(houseRoomId))
+        return;
+
+    // A learned room only sets its HouseRooms bit (no collection packet).
+    SetHouseRoomBit(houseRoomId);
+
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_ACCOUNT_HOUSING_ROOM);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    stmt->setUInt32(1, houseRoomId);
+    CharacterDatabase.Execute(stmt);
+}
+
+void Player::_LoadHouseTypes()
+{
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_HOUSE_TYPES);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
+    {
+        do
+        {
+            SetHouseTypeBit((*result)[0].GetUInt32());
+        } while (result->NextRow());
+    }
+}
+
+void Player::SetHouseTypeBit(uint32 houseExteriorWmoDataId)
+{
+    uint32 const block = houseExteriorWmoDataId / 32;
+    while (m_activePlayerData->HouseTypes.size() <= block)
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes)) = 0;
+
+    SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes, block), 1u << (houseExteriorWmoDataId % 32));
+}
+
+bool Player::HasHouseType(uint32 houseExteriorWmoDataId) const
+{
+    uint32 const block = houseExteriorWmoDataId / 32;
+    return block < m_activePlayerData->HouseTypes.size() && (m_activePlayerData->HouseTypes[block] & (1u << (houseExteriorWmoDataId % 32))) != 0;
+}
+
+void Player::LearnHouseType(uint32 houseExteriorWmoDataId)
+{
+    if (HasHouseType(houseExteriorWmoDataId))
+        return;
+
+    SetHouseTypeBit(houseExteriorWmoDataId);
+
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_ACCOUNT_HOUSING_HOUSE_TYPE);
+    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
+    stmt->setUInt32(1, houseExteriorWmoDataId);
+    CharacterDatabase.Execute(stmt);
+}
+
+void Player::UpdateHousingLevelFavor(ObjectGuid houseGuid, uint32 level, uint32 favor)
+{
+    if (!m_playerHouseInfoComponentData.has_value())
+        return;
+
+    // Houses[] is a dynamic field of plain structs: rebuild it with the new level/favor for this house.
+    UF::PlayerHouseInfoComponentData const& data = *m_playerHouseInfoComponentData;
+    std::vector<UF::PlayerMirrorHouse> houses;
+    houses.reserve(data.Houses.size());
+    for (uint32 i = 0; i < data.Houses.size(); ++i)
+        houses.push_back(data.Houses[i]);
+    bool found = false;
+    for (UF::PlayerMirrorHouse& house : houses)
+    {
+        if (house.HouseGUID != houseGuid)
+            continue;
+
+        if (house.Level == level && house.Favor == favor)
+            return;
+
+        house.Level = level;
+        house.Favor = favor;
+        found = true;
+    }
+
+    if (!found)
+        return;
+
+    ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+    for (UF::PlayerMirrorHouse const& house : houses)
+        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+            .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses)) = house;
+}
+
+void Player::UpdateInitiativeFavor(uint32 favor)
+{
+    if (!m_playerHouseInfoComponentData.has_value())
+        return;
+
+    UF::PlayerHouseInfoComponentData const& data = *m_playerHouseInfoComponentData;
+
+    struct HouseSnapshot
+    {
+        ObjectGuid HouseGUID;
+        ObjectGuid NeighborhoodGUID;
+        uint32 Level;
+        uint32 Favor;
+        uint32 InitiativeFavor;
+        int32 MapID;
+        int32 PlotID;
+    };
+
+    std::vector<HouseSnapshot> snapshots;
+    snapshots.reserve(data.Houses.size());
+
+    for (uint32 i = 0; i < data.Houses.size(); ++i)
+    {
+        HouseSnapshot s;
+        s.HouseGUID = data.Houses[i].HouseGUID;
+        s.NeighborhoodGUID = data.Houses[i].NeighborhoodGUID;
+        s.Level = data.Houses[i].Level;
+        s.Favor = data.Houses[i].Favor;
+        s.InitiativeFavor = favor;
+        s.MapID = data.Houses[i].MapID;
+        s.PlotID = data.Houses[i].PlotID;
+        snapshots.push_back(s);
+    }
+
+    ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+
+    for (auto const& s : snapshots)
+    {
+        UF::PlayerMirrorHouse& h = AddDynamicUpdateFieldValue(
+            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
+                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
+        h.HouseGUID = s.HouseGUID;
+        h.NeighborhoodGUID = s.NeighborhoodGUID;
+        h.Level = s.Level;
+        h.Favor = s.Favor;
+        h.InitiativeFavor = s.InitiativeFavor;
+        h.MapID = s.MapID;
+        h.PlotID = s.PlotID;
     }
 }
 
@@ -30871,11 +33683,13 @@ Guild const* Player::GetGuild() const
     return guildId ? sGuildMgr->GetGuildById(guildId) : nullptr;
 }
 
-Pet* Player::SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float y, float z, float ang, uint32 duration, bool* isNew /*= nullptr*/)
+Pet* Player::SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float y, float z, float ang, uint32 duration, bool* isNew /*= nullptr*/, bool stampeded /*= false*/, bool animalCompanion /*= false*/, std::function<void(Pet*, bool)> callBack /*[](Pet*, bool) {}*/)
 {
     PetStable& petStable = GetOrInitPetStable();
 
     Pet* pet = new Pet(this, SUMMON_PET);
+    pet->SetStampeded(stampeded);
+    pet->SetAnimalCompanion(animalCompanion);
 
     if (pet->LoadPetFromDB(this, entry, 0, false, slot))
     {
@@ -30885,6 +33699,7 @@ Pet* Player::SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float 
         if (isNew)
             *isNew = false;
 
+        callBack(pet, true);
         return pet;
     }
 
@@ -30892,6 +33707,7 @@ Pet* Player::SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float 
     if (!entry)
     {
         delete pet;
+        callBack(nullptr, false);
         return nullptr;
     }
 
@@ -30902,6 +33718,7 @@ Pet* Player::SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float 
     {
         TC_LOG_ERROR("misc", "Player::SummonPet: Pet ({}, Entry: {}) not summoned. Suggested coordinates aren't valid (X: {} Y: {})", pet->GetGUID().ToString(), pet->GetEntry(), pet->GetPositionX(), pet->GetPositionY());
         delete pet;
+        callBack(nullptr, false);
         return nullptr;
     }
 
@@ -30913,6 +33730,8 @@ Pet* Player::SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float 
         delete pet;
         return nullptr;
     }
+
+    SendPetGuids();
 
     if (petStable.GetCurrentPet())
         RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT);
@@ -30954,6 +33773,8 @@ Pet* Player::SummonPet(uint32 entry, Optional<PetSaveMode> slot, float x, float 
 
     if (isNew)
         *isNew = true;
+
+    callBack(pet, true);
 
     return pet;
 }
@@ -31292,9 +34113,12 @@ void Player::UpdateAverageItemLevelTotal()
 {
     std::array<std::tuple<InventoryType, uint32, ObjectGuid>, EQUIPMENT_SLOT_END> bestItemLevels = { };
     bestItemLevels.fill({ INVTYPE_NON_EQUIP, 0, ObjectGuid::Empty });
+    std::array<std::tuple<InventoryType, uint32, ObjectGuid>, EQUIPMENT_SLOT_END> bestPvpItemLevels = { };
+    bestPvpItemLevels.fill({ INVTYPE_NON_EQUIP, 0, ObjectGuid::Empty });
     float sum = 0;
+    float pvpSum = 0;
 
-    ForEachItem(ItemSearchLocation::Everywhere, [this, &bestItemLevels, &sum](Item* item)
+    ForEachItem(ItemSearchLocation::Everywhere, [this, &bestItemLevels, &bestPvpItemLevels, &sum, &pvpSum](Item* item)
     {
         ItemTemplate const* itemTemplate = item->GetTemplate();
         if (itemTemplate && itemTemplate->GetInventoryType() < INVTYPE_PROFESSION_TOOL)
@@ -31303,32 +34127,81 @@ void Player::UpdateAverageItemLevelTotal()
             if (item->IsEquipped())
             {
                 uint32 itemLevel = item->GetItemLevel(this);
+
+                uint32 azeriteLevel = 0;
+                if (AzeriteItem const* azeriteItem = item->ToAzeriteItem())
+                    azeriteLevel = azeriteItem->GetEffectiveLevel();
+                uint32 pvpItemLevel = Item::GetItemLevel(itemTemplate, *item->GetBonus(), GetLevel(),
+                    item->GetModifier(ITEM_MODIFIER_TIMEWALKER_LEVEL), 0, 0, 0, true, azeriteLevel, 0);
+
                 InventoryType inventoryType = itemTemplate->GetInventoryType();
+
                 std::tuple<InventoryType, uint32, ObjectGuid>& slotData = bestItemLevels[item->GetSlot()];
                 if (itemLevel > std::get<1>(slotData))
                 {
                     sum += itemLevel - std::get<1>(slotData);
                     slotData = { inventoryType, itemLevel, item->GetGUID() };
                 }
+
+                std::tuple<InventoryType, uint32, ObjectGuid>& pvpSlotData = bestPvpItemLevels[item->GetSlot()];
+                if (pvpItemLevel > std::get<1>(pvpSlotData))
+                {
+                    pvpSum += pvpItemLevel - std::get<1>(pvpSlotData);
+                    pvpSlotData = { inventoryType, pvpItemLevel, item->GetGUID() };
+                }
             }
             else if (CanEquipItem(NULL_SLOT, dest, item, true, false) == EQUIP_ERR_OK)
             {
                 uint32 itemLevel = item->GetItemLevel(this);
+
+                uint32 azeriteLevel = 0;
+                if (AzeriteItem const* azeriteItem = item->ToAzeriteItem())
+                    azeriteLevel = azeriteItem->GetEffectiveLevel();
+                uint32 pvpItemLevel = Item::GetItemLevel(itemTemplate, *item->GetBonus(), GetLevel(),
+                    item->GetModifier(ITEM_MODIFIER_TIMEWALKER_LEVEL), 0, 0, 0, true, azeriteLevel, 0);
+
                 InventoryType inventoryType = itemTemplate->GetInventoryType();
-                ForEachEquipmentSlot(inventoryType, m_canDualWield, m_canTitanGrip, [&bestItemLevels, item, itemLevel, inventoryType, &sum](EquipmentSlots slot, bool checkDuplicateGuid = false)
+                ForEachEquipmentSlot(inventoryType, m_canDualWield, m_canTitanGrip,
+                    [&bestItemLevels, &bestPvpItemLevels, item, itemLevel, pvpItemLevel, inventoryType, &sum, &pvpSum](EquipmentSlots slot, bool checkDuplicateGuid = false)
                 {
+                    bool skipNormal = false;
+                    bool skipPvp = false;
+
                     if (checkDuplicateGuid)
                     {
                         for (std::tuple<InventoryType, uint32, ObjectGuid> const& slotData : bestItemLevels)
                             if (std::get<2>(slotData) == item->GetGUID())
-                                return;
+                            {
+                                skipNormal = true;
+                                break;
+                            }
+
+                        for (std::tuple<InventoryType, uint32, ObjectGuid> const& pvpSlotData : bestPvpItemLevels)
+                            if (std::get<2>(pvpSlotData) == item->GetGUID())
+                            {
+                                skipPvp = true;
+                                break;
+                            }
                     }
 
-                    std::tuple<InventoryType, uint32, ObjectGuid>& slotData = bestItemLevels[slot];
-                    if (itemLevel > std::get<1>(slotData))
+                    if (!skipNormal)
                     {
-                        sum += itemLevel - std::get<1>(slotData);
-                        slotData = { inventoryType, itemLevel, item->GetGUID() };
+                        std::tuple<InventoryType, uint32, ObjectGuid>& slotData = bestItemLevels[slot];
+                        if (itemLevel > std::get<1>(slotData))
+                        {
+                            sum += itemLevel - std::get<1>(slotData);
+                            slotData = { inventoryType, itemLevel, item->GetGUID() };
+                        }
+                    }
+
+                    if (!skipPvp)
+                    {
+                        std::tuple<InventoryType, uint32, ObjectGuid>& pvpSlotData = bestPvpItemLevels[slot];
+                        if (pvpItemLevel > std::get<1>(pvpSlotData))
+                        {
+                            pvpSum += pvpItemLevel - std::get<1>(pvpSlotData);
+                            pvpSlotData = { inventoryType, pvpItemLevel, item->GetGUID() };
+                        }
                     }
                 });
             }
@@ -31341,14 +34214,21 @@ void Player::UpdateAverageItemLevelTotal()
     if (!m_canTitanGrip && std::get<0>(mainHand) == INVTYPE_2HWEAPON)
         sum += std::get<1>(mainHand);
 
+    std::tuple<InventoryType, uint32, ObjectGuid> const& pvpMainHand = bestPvpItemLevels[EQUIPMENT_SLOT_MAINHAND];
+    if (!m_canTitanGrip && std::get<0>(pvpMainHand) == INVTYPE_2HWEAPON)
+        pvpSum += std::get<1>(pvpMainHand);
+
     sum /= 16.0f;
+    pvpSum /= 16.0f;
     SetAverageItemLevel(sum, AvgItemLevelCategory::Base);
+    SetAverageItemLevel(pvpSum, AvgItemLevelCategory::Pvp);
 }
 
 void Player::UpdateAverageItemLevelEquipped()
 {
     float totalItemLevel = 0;
     float totalItemLevelEffective = 0;
+    float totalPvpItemLevel = 0;
     for (uint8 i = EQUIPMENT_SLOT_START; i < EQUIPMENT_SLOT_END; i++)
     {
         if (Item* pItem = GetItemByPos(INVENTORY_SLOT_BAG_0, i))
@@ -31362,20 +34242,28 @@ void Player::UpdateAverageItemLevelEquipped()
             uint32 itemLevelEffective = Item::GetItemLevel(pItem->GetTemplate(), *pItem->GetBonus(), GetEffectiveLevel(), pItem->GetModifier(ITEM_MODIFIER_TIMEWALKER_LEVEL),
                 m_unitData->MinItemLevel, m_unitData->MinItemLevelCutoff, IsUsingPvpItemLevels() && pItem->GetTemplate()->HasFlag(ITEM_FLAG3_IGNORE_ITEM_LEVEL_CAP_IN_PVP) ? 0 : m_unitData->MaxItemLevel,
                 IsUsingPvpItemLevels(), azeriteLevel, 0);
+            uint32 pvpItemLevel = Item::GetItemLevel(pItem->GetTemplate(), *pItem->GetBonus(), GetLevel(), pItem->GetModifier(ITEM_MODIFIER_TIMEWALKER_LEVEL),
+                0, 0, 0,
+                true, azeriteLevel, 0);
             totalItemLevel += itemLevel;
             totalItemLevelEffective += itemLevelEffective;
+            totalPvpItemLevel += pvpItemLevel;
             if (!m_canTitanGrip && i == EQUIPMENT_SLOT_MAINHAND && pItem->GetTemplate()->GetInventoryType() == INVTYPE_2HWEAPON) // 2h weapon counts twice
             {
                 totalItemLevel += itemLevel;
                 totalItemLevelEffective += itemLevelEffective;
+                totalPvpItemLevel += pvpItemLevel;
             }
         }
     }
 
     totalItemLevel /= 16.0;
     totalItemLevelEffective /= 16.0;
+    totalPvpItemLevel /= 16.0;
     SetAverageItemLevel(totalItemLevel, AvgItemLevelCategory::EquippedBase);
     SetAverageItemLevel(totalItemLevelEffective, AvgItemLevelCategory::EquippedEffective);
+    SetAverageItemLevel(totalPvpItemLevel, AvgItemLevelCategory::PvpWeighted);
+    SetAverageItemLevel(totalItemLevelEffective, AvgItemLevelCategory::EquippedEffectiveWeighted);
 }
 
 void Player::SetWarModeDesired(bool enabled)
@@ -31623,7 +34511,28 @@ void Player::EquipTransmogOutfit(uint32 id, TransmogSituationTrigger trigger, Op
     {
         for (UF::TransmogOutfitSlotData const& slot : transmogOutfit->Slots)
         {
-            uint32 slotIndex = TransmogMgr::GetSlotAndOption(static_cast<TransmogOutfitSlot>(*slot.Slot), static_cast<TransmogOutfitSlotOption>(*slot.SlotOption))->SlotIndex;
+            TransmogMgr::TransmogOutfitSlotAndOptionInfo const* slotInfo = TransmogMgr::GetSlotAndOption(static_cast<TransmogOutfitSlot>(*slot.Slot), static_cast<TransmogOutfitSlotOption>(*slot.SlotOption));
+            if (!slotInfo)
+                continue;
+
+            int32 equipSlot = slotInfo->Slot->InventorySlotEnum;
+            if (slotInfo->Slot->HasFlag(TransmogOutfitSlotFlags::IsSecondarySlot))
+            {
+                for (TransmogMgr::TransmogOutfitSlotAndOptionInfo const& primarySlotInfo : TransmogMgr::GetAllSlots())
+                {
+                    if (!primarySlotInfo.Slot->HasFlag(TransmogOutfitSlotFlags::IsSecondarySlot)
+                        && primarySlotInfo.Slot->SecondarySlotID == static_cast<int32>(slotInfo->Slot->ID))
+                    {
+                        equipSlot = primarySlotInfo.Slot->InventorySlotEnum;
+                        break;
+                    }
+                }
+            }
+
+            if (equipSlot < 0 || equipSlot >= EQUIPMENT_SLOT_END || !GetItemByPos(INVENTORY_SLOT_BAG_0, equipSlot))
+                continue;
+
+            uint32 slotIndex = slotInfo->SlotIndex;
             auto viewedOutfitSlot = viewedOutfit.ModifyValue(&UF::TransmogOutfitData::Slots, slotIndex);
             SetUpdateFieldValue(viewedOutfitSlot.ModifyValue(&UF::TransmogOutfitSlotData::SheatheCategory), slot.SheatheCategory);
             if (static_cast<TransmogOutfitDisplayType>(*slot.AppearanceDisplayType) != TransmogOutfitDisplayType::Unassigned)
@@ -31756,21 +34665,25 @@ void Player::_SaveCharacterSelectOutfit(CharacterDatabaseTransaction trans) cons
                     itemModifiedAppearanceId = m_playerData->VisibleItems[i].ItemModifiedAppearanceID;
 
                 if (ItemModifiedAppearanceEntry const* itemModifiedAppearance = sItemModifiedAppearanceStore.LookupEntry(itemModifiedAppearanceId))
-                {
-                    TransmogHolidayEntry const* transmogHoliday = sTransmogHolidayStore.LookupEntry(itemModifiedAppearance->ItemID);
-                    if (!transmogHoliday || IsHolidayActive(static_cast<HolidayIds>(transmogHoliday->RequiredTransmogHoliday)))
-                    {
-                        if (ItemEntry const* itemEntry = sItemStore.LookupEntry(itemModifiedAppearance->ItemID))
-                        {
-                            visibleItemId = itemEntry->ID;
-                            subClass = itemEntry->SubclassID;
-                            inventoryType = static_cast<InventoryType>(itemEntry->InventoryType);
-                        }
+				{
+					TransmogHolidayEntry const* transmogHoliday = sTransmogHolidayStore.LookupEntry(itemModifiedAppearance->ItemID);
+					if (!transmogHoliday || IsHolidayActive(static_cast<HolidayIds>(transmogHoliday->RequiredTransmogHoliday)))
+					{
+						if (ItemEntry const* item = sItemStore.LookupEntry(itemModifiedAppearance->ItemID))
+						{
+							visibleItemId = item->ID;
+							subClass = item->SubclassID;
 
-                        if (ItemAppearanceEntry const* itemAppearance = sItemAppearanceStore.LookupEntry(itemModifiedAppearance->ItemAppearanceID))
-                            displayId = itemAppearance->ItemDisplayInfoID;
-                    }
-                }
+							if (auto originalItem = sItemStore.LookupEntry(itemId))
+							{
+								inventoryType = static_cast<InventoryType>(originalItem->InventoryType);
+							}
+						}
+
+						if (ItemAppearanceEntry const* itemAppearance = sItemAppearanceStore.LookupEntry(itemModifiedAppearance->ItemAppearanceID))
+							displayId = itemAppearance->ItemDisplayInfoID;
+					}
+				}
 
                 if (SpellItemEnchantmentEntry const* spellItemEnchantment = sSpellItemEnchantmentStore.LookupEntry(transmogOutfitSlot.SpellItemEnchantmentID))
                     itemVisual = spellItemEnchantment->ItemVisual;
@@ -32015,6 +34928,13 @@ void Player::ExecutePendingSpellCastRequest()
             triggerFlag = TRIGGERED_FULL_MASK;
         }
 
+        // The research UI casts a project's own SpellID, which is never learned into the spellbook.
+        // Fail closed unless this exact solve script is enabled and the player's current state permits it;
+        // otherwise the spell's CREATE_ITEM effect could run without the bookkeeping script.
+        if (plrCaster->CanCastResearchProjectSpell(spellInfo->Id) &&
+            sObjectMgr->HasEnabledSpellScript(spellInfo->Id, "spell_archaeology_solve"))
+            allow = true;
+
         if (!allow)
         {
             CancelPendingCastRequest();
@@ -32073,6 +34993,8 @@ void Player::ExecutePendingSpellCastRequest()
 
     spell->m_fromClient = true;
     std::ranges::copy(_pendingSpellCastRequest->CastRequest.Misc, std::ranges::begin(spell->m_misc.Raw.Data));
+    if (!_pendingSpellCastRequest->CastRequest.Weight.empty())
+        spell->m_customArg = std::move(_pendingSpellCastRequest->CastRequest.Weight);
     spell->prepare(targets);
 
     _pendingSpellCastRequest = nullptr;
@@ -32197,446 +35119,41 @@ bool Player::CanExecutePendingSpellCastRequest()
     return true;
 }
 
-Housing* Player::GetHousing() const
+void Player::ShowNeutralPlayerFactionSelectUI()
 {
-    if (_housings.empty())
-        return nullptr;
+    WorldPackets::Misc::FactionSelectUI packet;
+    GetSession()->SendPacket(packet.Write());
+}
 
-    // If on a HousingMap, return the housing for that map's neighborhood
-    if (IsInWorld())
+bool Player::HasQuest(uint32 questID) const
+{
+    if (questID == 0)
+        return false;
+    try
     {
-        if (HousingMap* housingMap = dynamic_cast<HousingMap*>(GetMap()))
-        {
-            if (Neighborhood* neighborhood = housingMap->GetNeighborhood())
-            {
-                ObjectGuid neighborhoodGuid = neighborhood->GetGuid();
-                for (auto const& h : _housings)
-                    if (h && h->GetNeighborhoodGuid() == neighborhoodGuid)
-                        return h.get();
-            }
-        }
+        for (uint8 itr = 0; itr < MAX_QUEST_LOG_SIZE; ++itr)
+            if (GetQuestSlotQuestId(itr) == questID)
+                return true;
+    }
+    catch (...)
+    {
+
     }
 
-    // Inside a house interior: the house of that interior (any character of the account may be in it).
-    // When the interior's house is not resolvable on this session, return nothing - falling through to
-    // "own, then the account's first" surfaces an unrelated house (e.g. the sibling's) inside someone
-    // else's interior and poisons CurrentHouse/HouseInfo/interior spawn decisions with it.
-    if (IsInWorld())
-        if (HouseInteriorMap* interiorMap = dynamic_cast<HouseInteriorMap*>(GetMap()))
-            return GetHousingByOwner(interiorMap->GetOwnerGuid());
-
-    // Default: this character's own house, then the account's first
-    if (Housing* own = GetHousingByOwner(GetGUID()))
-        return own;
-    return _housings[0].get();
+    return false;
 }
 
-Housing* Player::GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const
+bool Player::TeleportToDigsiteInMap(uint32 mapId)
 {
-    for (auto const& h : _housings)
-        if (h && h->GetNeighborhoodGuid() == neighborhoodGuid)
-            return h.get();
-    return nullptr;
-}
+    std::set<uint32> sites;
 
-Housing* Player::GetHousingByOwner(ObjectGuid ownerGuid) const
-{
-    for (auto const& h : _housings)
-        if (h && h->GetOwnerGuid() == ownerGuid)
-            return h.get();
-    return nullptr;
-}
+    if (sites.empty())
+        return false;
 
-Housing* Player::GetHousingByHouseGuid(ObjectGuid houseGuid) const
-{
-    for (auto const& h : _housings)
-        if (h && h->GetHouseGuid() == houseGuid)
-            return h.get();
-    return nullptr;
-}
+    MapEntry const* map = sMapStore.LookupEntry(mapId);
+    if (!map)
+        return false;
 
-std::vector<Housing const*> Player::GetAllHousings() const
-{
-    std::vector<Housing const*> result;
-    result.reserve(_housings.size());
-    for (auto const& h : _housings)
-        if (h)
-            result.push_back(h.get());
-    return result;
-}
+    return true;
 
-bool Player::HasHouseType(uint32 houseExteriorWmoDataId) const
-{
-    uint32 const block = houseExteriorWmoDataId / 32;
-    return block < m_activePlayerData->HouseTypes.size() && (m_activePlayerData->HouseTypes[block] & (1u << (houseExteriorWmoDataId % 32))) != 0;
-}
-
-void Player::CreateHousing(ObjectGuid neighborhoodGuid, uint8 plotIndex)
-{
-    std::unique_ptr<Housing> housing(new Housing(this));
-    if (housing->Create(neighborhoodGuid, plotIndex) == HOUSING_RESULT_SUCCESS)
-    {
-        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
-        housing->SaveToDB(trans);
-        CharacterDatabase.CommitTransaction(trans);
-
-        UF::PlayerMirrorHouse& mirrorHouse = AddDynamicUpdateFieldValue(
-            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
-        mirrorHouse.HouseGUID = housing->GetHouseGuid();
-        mirrorHouse.NeighborhoodGUID = housing->GetNeighborhoodGuid();
-        mirrorHouse.Level = housing->GetLevel();
-        mirrorHouse.Favor = 0;
-        mirrorHouse.MapID = static_cast<int32>(GetMapId());
-        mirrorHouse.PlotID = housing->GetPlotIndex();
-
-        TC_LOG_DEBUG("housing", "Player::CreateHousing: PlayerMirrorHouse: HouseGuid={} NeighborhoodGuid={} PlotID={} Level={} MapID={}",
-            housing->GetHouseGuid().ToString(), housing->GetNeighborhoodGuid().ToString(), mirrorHouse.PlotID, mirrorHouse.Level, mirrorHouse.MapID);
-
-        _housings.push_back(std::move(housing));
-    }
-}
-
-void Player::DeleteHousing(ObjectGuid neighborhoodGuid)
-{
-    auto it = std::find_if(_housings.begin(), _housings.end(),
-        [&neighborhoodGuid](std::unique_ptr<Housing> const& h) { return h && h->GetNeighborhoodGuid() == neighborhoodGuid; });
-    if (it != _housings.end())
-    {
-        ObjectGuid const houseGuid = (*it)->GetHouseGuid();
-
-        // Drop the matching PlayerHouseInfoComponentData::Houses entry, or the client keeps rendering the sold house as owned.
-        if (m_playerHouseInfoComponentData.has_value())
-        {
-            auto const& houses = m_playerHouseInfoComponentData->Houses;
-            for (std::size_t i = 0; i < houses.size(); ++i)
-            {
-                if (houses[i].HouseGUID == houseGuid || houses[i].NeighborhoodGUID == neighborhoodGuid)
-                {
-                    RemoveDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-                        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses), i);
-                    break;
-                }
-            }
-        }
-
-        (*it)->Delete();
-        _housings.erase(it);
-    }
-}
-
-void Player::SetHousingEditorModeUpdateField(uint8 mode)
-{
-    if (m_playerHouseInfoComponentData.has_value())
-    {
-        SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-            .ModifyValue(&UF::PlayerHouseInfoComponentData::EditorMode), mode);
-    }
-}
-
-void Player::SetCurrentHouse(ObjectGuid houseGuid)
-{
-    if (!m_playerHouseInfoComponentData.has_value())
-    {
-        TC_LOG_ERROR("housing", "SetCurrentHouse: PlayerHouseInfoComponentData missing for {}", GetGUID().ToString());
-        return;
-    }
-
-    TC_LOG_ERROR("housing", "SetCurrentHouse: {} -> {}", GetGUID().ToString(), houseGuid.ToString());
-    SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-        .ModifyValue(&UF::PlayerHouseInfoComponentData::CurrentHouse), houseGuid);
-}
-
-bool Player::HousingTutorialChainComplete() const
-{
-    return std::ranges::all_of(HOUSING_TUTORIAL_QUEST_CHAIN, [this](uint32 questId)
-    {
-        return IsQuestRewarded(questId);
-    });
-}
-
-void Player::UpdateHousingTutorialCVars()
-{
-    if (!GetSession())
-        return;
-
-    bool const tutorialEnabled = sWorld->getBoolConfig(CONFIG_HOUSING_TUTORIALS_ENABLED) && !HousingTutorialChainComplete();
-
-    AccountData const* configCache = GetSession()->GetAccountData(GLOBAL_CONFIG_CACHE);
-    std::string configData = configCache ? configCache->Data : "";
-    bool configModified = false;
-
-    // Set or replace a CVar value in the config string
-    auto ensureCVar = [&](std::string_view cvarName, std::string_view value)
-    {
-        std::string setPrefix = std::string("SET ") + std::string(cvarName) + " \"";
-        size_t pos = configData.find(setPrefix);
-        if (pos != std::string::npos)
-        {
-            size_t valStart = pos + setPrefix.size();
-            size_t valEnd = configData.find('"', valStart);
-            if (valEnd != std::string::npos)
-            {
-                std::string oldVal = configData.substr(valStart, valEnd - valStart);
-                if (oldVal != value)
-                {
-                    configData.replace(valStart, valEnd - valStart, value);
-                    configModified = true;
-                }
-            }
-        }
-        else
-        {
-            if (!configData.empty() && configData.back() != '\n')
-                configData += '\n';
-            configData += "SET ";
-            configData += cvarName;
-            configData += " \"";
-            configData += value;
-            configData += "\"\n";
-            configModified = true;
-        }
-    };
-
-    ensureCVar("closedInfoFramesAccountWide", HOUSING_MODES_UNLOCKED_CVAR);
-    ensureCVar("housingTutorialsEnabled", tutorialEnabled ? "1" : "0");
-
-    if (configModified)
-    {
-        GetSession()->SetAccountData(GLOBAL_CONFIG_CACHE, GameTime::GetGameTime(), configData);
-        // Re-send the timestamps so the client re-fetches GLOBAL_CONFIG_CACHE instead of
-        // keeping the copy it fetched during auth.
-        GetSession()->SendAccountDataTimes(GetGUID(), GLOBAL_CACHE_MASK);
-        TC_LOG_DEBUG("housing", "Player::UpdateHousingTutorialCVars: Account {} housingTutorialsEnabled={}",
-            GetSession()->GetAccountId(), tutorialEnabled ? "1" : "0");
-    }
-}
-
-void Player::UpdateHousingMapId(ObjectGuid houseGuid, int32 mapId)
-{
-    if (!m_playerHouseInfoComponentData.has_value())
-        return;
-
-    // DynamicUpdateField nested fields are PublicSet=false, so we snapshot, clear,
-    // and re-add entries with the updated MapID.
-    struct HouseSnapshot
-    {
-        ObjectGuid HouseGUID;
-        ObjectGuid NeighborhoodGUID;
-        uint32 Level;
-        uint32 Favor;
-        uint32 InitiativeFavor;
-        int32 MapID;
-        int32 PlotID;
-    };
-
-    UF::PlayerHouseInfoComponentData const& data = *m_playerHouseInfoComponentData;
-    bool found = false;
-    std::vector<HouseSnapshot> snapshots;
-    snapshots.reserve(data.Houses.size());
-
-    for (uint32 i = 0; i < data.Houses.size(); ++i)
-    {
-        HouseSnapshot s;
-        s.HouseGUID = data.Houses[i].HouseGUID;
-        s.NeighborhoodGUID = data.Houses[i].NeighborhoodGUID;
-        s.Level = data.Houses[i].Level;
-        s.Favor = data.Houses[i].Favor;
-        s.InitiativeFavor = data.Houses[i].InitiativeFavor;
-        s.PlotID = data.Houses[i].PlotID;
-
-        if (data.Houses[i].HouseGUID == houseGuid)
-        {
-            s.MapID = mapId;
-            found = true;
-        }
-        else
-        {
-            s.MapID = data.Houses[i].MapID;
-        }
-        snapshots.push_back(s);
-    }
-
-    if (!found)
-    {
-        TC_LOG_ERROR("housing", "Player::UpdateHousingMapId: House {} not found in PlayerHouseInfoComponentData for player {}",
-            houseGuid.ToString(), GetGUID().ToString());
-        return;
-    }
-
-    ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
-
-    for (auto const& s : snapshots)
-    {
-        UF::PlayerMirrorHouse& h = AddDynamicUpdateFieldValue(
-            m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-                .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
-        h.HouseGUID = s.HouseGUID;
-        h.NeighborhoodGUID = s.NeighborhoodGUID;
-        h.Level = s.Level;
-        h.Favor = s.Favor;
-        h.InitiativeFavor = s.InitiativeFavor;
-        h.MapID = s.MapID;
-        h.PlotID = s.PlotID;
-    }
-
-    TC_LOG_DEBUG("housing", "Player::UpdateHousingMapId: Updated house {} MapID to {} for player {}",
-        houseGuid.ToString(), mapId, GetGUID().ToString());
-}
-
-void Player::UpdateHousingLevelFavor(ObjectGuid houseGuid, uint32 level, uint32 favor)
-{
-    if (!m_playerHouseInfoComponentData.has_value())
-        return;
-
-    // Houses[] is a dynamic field of plain structs: rebuild it with the new level/favor for this house.
-    UF::PlayerHouseInfoComponentData const& data = *m_playerHouseInfoComponentData;
-    std::vector<UF::PlayerMirrorHouse> houses;
-    houses.reserve(data.Houses.size());
-    for (uint32 i = 0; i < data.Houses.size(); ++i)
-        houses.push_back(data.Houses[i]);
-    bool found = false;
-    for (UF::PlayerMirrorHouse& house : houses)
-    {
-        if (house.HouseGUID != houseGuid)
-            continue;
-
-        if (house.Level == level && house.Favor == favor)
-            return;
-
-        house.Level = level;
-        house.Favor = favor;
-        found = true;
-    }
-
-    if (!found)
-        return;
-
-    ClearDynamicUpdateFieldValues(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-        .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses));
-    for (UF::PlayerMirrorHouse const& house : houses)
-        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_playerHouseInfoComponentData, 0)
-            .ModifyValue(&UF::PlayerHouseInfoComponentData::Houses)) = house;
-}
-
-
-void Player::_LoadHouseTypes()
-{
-    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_HOUSE_TYPES);
-    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
-    uint32 loadedTypes = 0;
-    if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
-    {
-        do
-        {
-            SetHouseTypeBit((*result)[0].GetUInt32());
-            ++loadedTypes;
-        } while (result->NextRow());
-    }
-
-    TC_LOG_ERROR("housing", "Player::_LoadHouseTypes: bnet account {} loaded {} house type(s), HouseTypes field size {}",
-        GetSession()->GetBattlenetAccountId(), loadedTypes, m_activePlayerData->HouseTypes.size());
-}
-
-void Player::SetHouseTypeBit(uint32 houseExteriorWmoDataId)
-{
-    uint32 const block = houseExteriorWmoDataId / 32;
-    while (m_activePlayerData->HouseTypes.size() <= block)
-        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes)) = 0;
-
-    SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseTypes, block), 1u << (houseExteriorWmoDataId % 32));
-}
-
-void Player::SetActiveEndeavorNeighborhood(uint64 neighborhoodGuid)
-{
-    _activeEndeavorNeighborhood = neighborhoodGuid;
-
-    std::string const sql = "REPLACE INTO character_housing_active_endeavor (guid, neighborhoodGuid) VALUES ("
-        + std::to_string(GetGUID().GetCounter()) + ", " + std::to_string(neighborhoodGuid) + ")";
-    CharacterDatabase.Execute(sql.c_str());
-}
-
-void Player::_LoadActiveEndeavor()
-{
-    std::string const sql = "SELECT neighborhoodGuid FROM character_housing_active_endeavor WHERE guid = "
-        + std::to_string(GetGUID().GetCounter());
-    if (QueryResult result = CharacterDatabase.Query(sql.c_str()))
-        _activeEndeavorNeighborhood = (*result)[0].GetUInt64();
-}
-
-void Player::_LoadAccountHousings()
-{
-    // Houses belong to the account; every character loads all houses bought by the account,
-    // including the one owned by this character - GetHousing() has no other source for it.
-    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_OWNERS);
-    stmt->setUInt32(0, GetSession()->GetAccountId());
-    PreparedQueryResult owners = CharacterDatabase.Query(stmt);
-    if (!owners)
-        return;
-
-        do
-        {
-            ObjectGuid::LowType const ownerLow = (*owners)[0].GetUInt64();
-            auto query = [ownerLow](CharacterDatabaseStatements index)
-                {
-                    CharacterDatabasePreparedStatement* ownerStmt = CharacterDatabase.GetPreparedStatement(index);
-                    ownerStmt->setUInt64(0, ownerLow);
-                    return CharacterDatabase.Query(ownerStmt);
-                };
-
-            std::unique_ptr<Housing> housing = std::make_unique<Housing>(this, ObjectGuid::Create<HighGuid::Player>(ownerLow));
-            bool const loaded = housing->LoadFromDB(query(CHAR_SEL_CHARACTER_HOUSING), query(CHAR_SEL_CHARACTER_HOUSING_DECOR),
-                query(CHAR_SEL_CHARACTER_HOUSING_ROOMS), query(CHAR_SEL_CHARACTER_HOUSING_FIXTURES), query(CHAR_SEL_CHARACTER_HOUSING_CATALOG));
-            // A dropped row here makes IsHouseOwnerAccount fail inside that house's interior for every
-            // sibling - the loader of record must say so.
-            TC_LOG_INFO("housing", "Player::_LoadAccountHousings: {} (account {}) account housing owner {} -> {}",
-                GetGUID().ToString(), GetSession()->GetAccountId(), ownerLow, loaded ? "loaded" : "LoadFromDB FAILED (no character_housing row?)");
-            if (loaded)
-                _housings.push_back(std::move(housing));
-        } while (owners->NextRow());
-}
-
-void Player::_LoadHouseRooms()
-{
-    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_HOUSING_ROOMS);
-    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
-    if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
-    {
-        do
-        {
-            uint32 const houseRoomId = (*result)[0].GetUInt32();
-            SetHouseRoomBit(houseRoomId);
-            m_houseRoomCollection.push_back(houseRoomId);
-        } while (result->NextRow());
-    }
-}
-
-void Player::SetHouseRoomBit(uint32 houseRoomId)
-{
-    uint32 const block = houseRoomId / 32;
-    while (m_activePlayerData->HouseRooms.size() <= block)
-        AddDynamicUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseRooms)) = 0;
-
-    SetUpdateFieldFlagValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::HouseRooms, block), 1u << (houseRoomId % 32));
-}
-
-bool Player::HasHouseRoom(uint32 houseRoomId) const
-{
-    uint32 const block = houseRoomId / 32;
-    return block < m_activePlayerData->HouseRooms.size() && (m_activePlayerData->HouseRooms[block] & (1u << (houseRoomId % 32))) != 0;
-}
-
-void Player::LearnHouseRoom(uint32 houseRoomId)
-{
-    if (HasHouseRoom(houseRoomId))
-        return;
-
-    // A learned room only sets its HouseRooms bit (no collection packet).
-    SetHouseRoomBit(houseRoomId);
-
-    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_ACCOUNT_HOUSING_ROOM);
-    stmt->setUInt32(0, GetSession()->GetBattlenetAccountId());
-    stmt->setUInt32(1, houseRoomId);
-    CharacterDatabase.Execute(stmt);
 }

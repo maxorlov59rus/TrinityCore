@@ -16,6 +16,7 @@
  */
 
 #include "WorldSession.h"
+#include "ClubFinderPackets.h"
 #include "Common.h"
 #include "Corpse.h"
 #include "DatabaseEnv.h"
@@ -24,6 +25,8 @@
 #include "Item.h"
 #include "Log.h"
 #include "Map.h"
+#include "Neighborhood.h"
+#include "NeighborhoodMgr.h"
 #include "NPCHandler.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
@@ -36,9 +39,28 @@
 
 void WorldSession::BuildNameQueryData(ObjectGuid guid, WorldPackets::Query::NameCacheLookupResult& lookupData)
 {
-    Player* player = ObjectAccessor::FindConnectedPlayer(guid);
-
     lookupData.Player = guid;
+
+    // Housing GUIDs (HighGuid::Housing, type 55) are resolved via HouseData
+    // instead of the player name cache. The client's NameCacheLookupResult
+    // structure includes an Optional<HouseLookupData> field for this purpose.
+    if (guid.GetHigh() == HighGuid::Housing)
+    {
+        Neighborhood const* neighborhood = sNeighborhoodMgr.GetNeighborhood(guid);
+        if (neighborhood && !neighborhood->GetName().empty())
+        {
+            lookupData.Result = RESPONSE_SUCCESS;
+            lookupData.HouseData.emplace();
+            lookupData.HouseData->Guid = guid;
+            // GetName() returns const std::string& with stable lifetime
+            lookupData.HouseData->Name = neighborhood->GetName();
+        }
+        else
+            lookupData.Result = RESPONSE_FAILURE;
+        return;
+    }
+
+    Player* player = ObjectAccessor::FindConnectedPlayer(guid);
 
     lookupData.Data.emplace();
     if (lookupData.Data->Initialize(guid, player))
@@ -53,6 +75,26 @@ void WorldSession::HandleQueryPlayerNames(WorldPackets::Query::QueryPlayerNames&
     for (ObjectGuid guid : queryPlayerNames.Players)
         BuildNameQueryData(guid, response.Players.emplace_back());
 
+    SendPacket(response.Write());
+}
+
+// Retail resolves club finder applicant names through the plain name query pipeline (verified
+// against a 12.1 capture: an active club finder session exchanges only CMSG_QUERY_PLAYER_NAMES /
+// SMSG_QUERY_PLAYER_NAMES_RESPONSE). Answer this variant the same way: the bulk response plus a
+// name cache prepopulate.
+void WorldSession::HandleQueryPlayerNamesForCommunity(WorldPackets::Query::QueryPlayerNamesForCommunity& queryPlayerNames)
+{
+    WorldPackets::Query::PrepopulateNameCache prepopulate;
+    WorldPackets::Query::QueryPlayerNamesResponse response;
+    for (ObjectGuid guid : queryPlayerNames.Players)
+    {
+        WorldPackets::Query::NameCacheLookupResult& lookupResult = response.Players.emplace_back();
+        BuildNameQueryData(guid, lookupResult);
+        if (lookupResult.Data)
+            prepopulate.Entries.push_back({ *lookupResult.Data });
+    }
+
+    SendPacket(prepopulate.Write());
     SendPacket(response.Write());
 }
 

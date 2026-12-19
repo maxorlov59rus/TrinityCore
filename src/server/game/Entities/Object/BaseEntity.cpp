@@ -187,7 +187,7 @@ void BaseEntity::BuildValuesUpdateBlockForPlayer(UpdateData* data, Player const*
     data->AddUpdateBlock();
 }
 
-inline void BaseEntity::BuildEntityFragments(ByteBuffer& data, std::span<WowCS::EntityFragment const> fragments)
+void BaseEntity::BuildEntityFragments(ByteBuffer& data, std::span<WowCS::EntityFragment const> fragments)
 {
     data.append(fragments.data(), fragments.size());
     data << uint8(WowCS::EntityFragment::End);
@@ -423,8 +423,7 @@ void BaseEntity::BuildMovementUpdate(ByteBuffer& data, CreateObjectBits flags, P
     {
         Unit const* unit = static_cast<Unit const*>(this);
         data << uint32(unit->GetVehicleKit()->GetVehicleInfo()->ID);   // RecID
-        // raw facing is relative to the transport the vehicle is on (the client clamps vehicle facing limits around it)
-        data << float(!unit->GetTransGUID().IsEmpty() ? unit->GetTransOffsetO() : unit->GetOrientation()); // InitialRawFacing
+        data << float(unit->GetOrientation());                         // InitialRawFacing
     }
 
     if (flags.AnimKit)
@@ -634,30 +633,29 @@ void BaseEntity::BuildMovementUpdate(ByteBuffer& data, CreateObjectBits flags, P
         data.FlushBits();
     }
 
-    //if (flags.Room)
-    //    data << ObjectGuid(HouseGUID);
+    if (flags.Room)
+    {
+        MeshObject const* meshObj = static_cast<MeshObject const*>(this);
+        data << meshObj->GetRoomHouseGUID();
+    }
 
-    //if (flags.Decor)
-    //    data << ObjectGuid(RoomGUID);
+    if (flags.Decor)
+    {
+        MeshObject const* meshObj = static_cast<MeshObject const*>(this);
+        data << meshObj->GetDecorRoomEntityGUID();
+    }
 
-    //if (flags.MeshObject)
-    //{
-    //    data << ObjectGuid(AttachParentGUID);
-    //    data << TaggedPosition<Position::XYZ>(PositionLocalSpace);
-    //    data << QuaternionData(RotationLocalSpace);
-    //    data << float(ScaleLocalSpace);
-    //    data << uint8(AttachmentFlags);
-    //}
     if (flags.MeshObject)
     {
-        MeshObject const* meshObject = static_cast<MeshObject const*>(this);
-        Position const& localPos = meshObject->GetLocalPosition();
-        QuaternionData const& localRot = meshObject->GetLocalRotation();
-        data << meshObject->GetAttachParentGUID();
+        MeshObject const* meshObj = static_cast<MeshObject const*>(this);
+        data << meshObj->GetAttachParentGUID();
+        // the stored local-space position, not GetPositionX/Y/Z() (world position set by Relocate for grid placement)
+        Position const& localPos = meshObj->GetLocalPosition();
         data << TaggedPosition<Position::XYZ>(localPos.GetPositionX(), localPos.GetPositionY(), localPos.GetPositionZ());
-        data << float(localRot.x) << float(localRot.y) << float(localRot.z) << float(localRot.w);
-        data << float(meshObject->GetLocalScale());
-        data << uint8(meshObject->GetAttachmentFlags());
+        QuaternionData const& rot = meshObj->GetLocalRotation();
+        data << rot.x << rot.y << rot.z << rot.w;
+        data << meshObj->GetLocalScale();
+        data << meshObj->GetAttachmentFlags();
     }
 
     if (!PauseTimes.empty())

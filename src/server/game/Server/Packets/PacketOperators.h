@@ -20,6 +20,8 @@
 
 #include "ByteBuffer.h"
 #include "Optional.h"
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 
 namespace WorldPackets

@@ -41,7 +41,7 @@
 #    METRIC SETTINGS
 #    PVP SETTINGS
 #    LOAD SETTINGS
-#    MYTHIC PLUS SETTINGS
+#    ELUNA SETTINGS
 #
 ###################################################################################################
 
@@ -70,6 +70,8 @@
 
 RealmID = 1
 
+CharacterSelect.ExtraRealms = "auto"
+
 #
 #    DataDir
 #        Description: Data directory setting.
@@ -93,6 +95,7 @@ LogsDir = ""
 #    WorldDatabaseInfo
 #    CharacterDatabaseInfo
 #    HotfixDatabaseInfo
+#    RoleplayDatabaseInfo
 #        Description: Database connection settings for the world server.
 #        Example:     "hostname;port;username;password;database;ssl"
 #                     ".;some_number;username;password;database" - (Use named pipes on Windows
@@ -104,6 +107,7 @@ LogsDir = ""
 #                     "127.0.0.1;3306;trinity;trinity;world"      - (WorldDatabaseInfo)
 #                     "127.0.0.1;3306;trinity;trinity;characters" - (CharacterDatabaseInfo)
 #                     "127.0.0.1;3306;trinity;trinity;hotfixes"   - (HotfixDatabaseInfo)
+#                     "127.0.0.1;3306;trinity;trinity;roleplay"   - (RoleplayDatabaseInfo)
 #
 #    Don't change hostname unless you are hosting MySQL on a different machine, if you need help
 #    with configuration allowing to connect from different machine than the one running server
@@ -117,12 +121,14 @@ LoginDatabaseInfo     = "127.0.0.1;3306;trinity;trinity;auth"
 WorldDatabaseInfo     = "127.0.0.1;3306;trinity;trinity;world"
 CharacterDatabaseInfo = "127.0.0.1;3306;trinity;trinity;characters"
 HotfixDatabaseInfo    = "127.0.0.1;3306;trinity;trinity;hotfixes"
+RoleplayDatabaseInfo  = "127.0.0.1;3306;trinity;trinity;roleplay"
 
 #
 #    LoginDatabase.WorkerThreads
 #    WorldDatabase.WorkerThreads
 #    CharacterDatabase.WorkerThreads
 #    HotfixDatabase.WorkerThreads
+#    RoleplayDatabase.WorkerThreads
 #        Description: The number of worker threads spawned to handle asynchronous (delayed) MySQL
 #                     statements. Each worker thread is mirrored with its own connection to the
 #                     MySQL server and their own thread on the MySQL server.
@@ -135,22 +141,26 @@ LoginDatabase.WorkerThreads     = 1
 WorldDatabase.WorkerThreads     = 1
 CharacterDatabase.WorkerThreads = 1
 HotfixDatabase.WorkerThreads    = 1
+RoleplayDatabase.WorkerThreads  = 1
 
 #
 #    LoginDatabase.SynchThreads
 #    WorldDatabase.SynchThreads
 #    CharacterDatabase.SynchThreads
 #    HotfixDatabase.SynchThreads
+#    RoleplayDatabase.SynchThreads
 #        Description: The number of MySQL connections spawned to handle.
 #        Default:     1 - (LoginDatabase.SynchThreads)
 #                     1 - (WorldDatabase.SynchThreads)
 #                     2 - (CharacterDatabase.SynchThreads)
 #                     1 - (HotfixDatabase.SynchThreads)
+#                     1 - (RoleplayDatabase.SynchThreads)
 
 LoginDatabase.SynchThreads     = 1
 WorldDatabase.SynchThreads     = 1
 CharacterDatabase.SynchThreads = 2
 HotfixDatabase.SynchThreads    = 1
+RoleplayDatabase.SynchThreads  = 1
 
 #
 #    MaxPingTime
@@ -1025,6 +1035,19 @@ RecruitAFriend.MaxDifference = 4
 
 DisableWaterBreath = 4
 
+#    Enable or Disable "Fatigue" timer
+#           default = 1 (enabled)
+#                   = 0 (disabled)
+
+fatigue.enabled = 0
+
+#    Enables or Disables the "ability to level up Classic Fishing in zones with ExpansionID -3" (e.g. Stormwind, Orgrimmar, Darkmoon Island)
+#                   = 1 (enabled)
+#           default = 0 (disabled)
+
+fishing_fix.enabled = 0
+
+#
 #
 #    AllFlightPaths
 #        Description: Character knows all flight paths (of both factions) after creation.
@@ -1230,6 +1253,38 @@ Guild.NewsLogRecordsCount = 250
 #        Default:     15
 
 Guild.SaveInterval = 15
+
+#
+#    Guild.Rename.Enabled
+#        Description: Enable the in-game guild rename flow (CMSG_GUILD_REQUEST_RENAME* cluster).
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+
+Guild.Rename.Enabled = 1
+
+#
+#    Guild.Rename.Cost
+#        Description: Price (in copper) charged from the GUILD BANK for a guild rename.
+#        Default:     1000000 (100 gold)
+
+Guild.Rename.Cost = 1000000
+
+#
+#    Guild.Rename.Cooldown
+#        Description: Time (in seconds) that must pass after a paid rename before the guild can
+#                     rename again. 0 disables the cooldown.
+#        Default:     0
+
+Guild.Rename.Cooldown = 0
+
+#
+#    Guild.Rename.RefundWindow
+#        Description: Time (in seconds) during which the last paid rename can be refunded (the old
+#                     name is restored and the fee returned to the guild bank). 0 keeps it open
+#                     indefinitely.
+#        Default:     604800 (7 days)
+
+Guild.Rename.RefundWindow = 604800
 
 #
 #    MaxPrimaryTradeSkill
@@ -1497,6 +1552,7 @@ TOTPMasterSecret =
 #           DATABASE_CHARACTER = 2, // Character database
 #           DATABASE_WORLD     = 4, // World database
 #           DATABASE_HOTFIX    = 8, // Hotfixes database
+#           DATABASE_ROLEPLAY  = 16, // Roleplay database (don't use)
 #
 #        Default:     15 - (All enabled)
 #                     4  - (Enable world only)
@@ -2170,6 +2226,25 @@ PreserveCustomChannelInterval = 5
 #                     0  - (Disabled, Infinite channel storage)
 
 PreserveCustomChannelDuration = 14
+
+#
+#    Club.StreamHistory.MaxMessages
+#        Description: Number of messages kept per guild chat stream (General / Officer) for the
+#                     Communities (club) scrollback. When a player opens guild chat the client asks
+#                     the server for this history via GetStreamHistory.
+#        Default:     100 - (Enabled, Keep the newest 100 messages per stream)
+#                     0   - (Disabled, No history is stored or returned)
+
+Club.StreamHistory.MaxMessages = 100
+
+#
+#    Club.StreamHistory.MaxDays
+#        Description: Age based retention for club stream messages: anything older than this many
+#                     days is deleted on server startup.
+#        Default:     30 - (Enabled, Delete messages older than 30 days)
+#                     0  - (Disabled, Keep messages indefinitely, subject to MaxMessages)
+
+Club.StreamHistory.MaxDays = 30
 
 #
 #    PartyRaidWarnings
@@ -3045,6 +3120,21 @@ Arena.AutoDistributeInterval = 7
 #                     1 - (Enabled)
 
 Arena.QueueAnnouncer.Enable = 0
+
+#
+#    Arena.ArenaSeason.ID
+#        Description: Current arena season id shown in clients.
+#        Default:     32
+
+Arena.ArenaSeason.ID = 32
+
+#
+#    Arena.ArenaSeason.InProgress
+#        Description: State of current arena season.
+#        Default:     1 - (Active)
+#                     0 - (Finished)
+
+Arena.ArenaSeason.InProgress = 1
 
 #
 #    Arena.ArenaStartRating
@@ -4391,86 +4481,277 @@ Load.Locales = 1
 ###################################################################################################
 
 ###################################################################################################
-#  HOUSING
+#  ELUNA SETTINGS
 #
-#    Housing.EnableBuyHouse
-#    Housing.EnableDeleteHouse
-#    Housing.EnableMoveHouse
-#        Description: Toggles the matching housing actions for players.
-#        Default:     1 - (Enabled)
-#                     0 - (Disabled)
+#   Eluna.Enabled
+#       Description: Enable or disable Eluna LuaEngine.
+#       Default:     true  - (enabled)
+#                    false - (disabled)
 #
-#    Housing.EnableCreateCharterNeighborhood
-#        Description: Allows founding a charter neighborhood.
-#        Default:     1 - (Enabled)
-#                     0 - (Disabled)
+#   Eluna.TraceBack
+#       Description: Sets whether to use debug.traceback function on a lua error or not.
+#                    Notice that you can redefine the function.
+#       Default:     false - (use default error output)
+#                    true  - (use debug.traceback function)
 #
-#    Housing.EnableCreateGuildNeighborhood
-#        Description: Allows founding a guild neighborhood.
-#        Default:     1 - (Enabled)
-#                     0 - (Disabled)
+#   Eluna.ScriptReloader (IT WILL NEVER WORK, AND YOU WILL NOT BE ABLE TO COMPILE THE PROJECT IN DYNAMIC SCRIPT MODE.)
+#       Description: Enable or disable the automated script reloader.
+#                    This will automatically reload Eluna when it detects changes to scripts.
+#       Default:     false - (disabled)
+#                    true  - (enabled)
 #
-#    Housing.TutorialsEnabled
-#        Description: Toggles the housing tutorial steps.
-#        Default:     1 - (Enabled)
-#                     0 - (Disabled)
+#   Eluna.ReloadCommand
+#       Description: Enable or disable the .reload eluna command.
+#       Default:     true  - (enabled)
+#                    false - (disabled)
 #
-#    Housing.MaxHousesPerAccount
-#        Description: Maximum number of houses a single account may own.
-#        Default:     2
+#   Eluna.UseUnsafeMethods
+#       Description: Enable or disable the usage of unsafe methods.
+#                    Unsafe methods are disabled by default to prevent accidental, harmful, or performance-degrading usage.
+#                    Only enable this setting if strictly necessary, and check documentation for alternative methods.
+#       Default:     true  - (enabled)
+#                    false - (disabled)
 #
-#    Housing.CharterFoundingCost
-#        Description: Cost in copper of founding a charter neighborhood.
-#        Default:     0
+#   Eluna.UseDeprecatedMethods
+#       Description: Enable or disable the usage of deprecated methods.
+#                    Deprecated methods may be removed in future versions and are disabled by default.
+#                    Check documentation for alternative methods.
+#       Default:     true  - (enabled)
+#                    false - (disabled)
 #
-#    Housing.CharterRequiredSignatures
-#        Description: Signatures required to finalize a charter.
-#        Default:     10
+#   Eluna.OnlyOnMaps
+#       Description: When Eluna is enabled, a state will only be created for a list of specified maps.
+#                    This only works for multistate mode.
+#       Default:     ""  - (enabled on all maps)
+#                    "0,1,2,..." - (enabled on specific maps only)
 #
-#    Housing.GuildNeighborhoodMinAccounts
-#        Description: Minimum guild accounts required to found a guild neighborhood.
-#        Default:     3
+#   Eluna.ScriptPath
+#       Description: Sets the location of the script folder to load scripts from.
+#                    The path can be relative or absolute.
+#       Default:     "lua_scripts"
+#
+#   Eluna.RequirePaths
+#       Description: Sets the location of additional require paths.
+#                    These paths are absolute and follows the standard Lua require path patterns.
+#                    Below are a set of "standard" paths used by most package managers.
+#                    "/usr/share/%s/?.lua;/usr/local/share/lua/%s/?.lua;/usr/local/share/lua/%s/?/init.lua;/usr/share/lua/%s/?.lua;/usr/share/lua/%s/?/init.lua;"
+#       Default:     ""
+#
+#   Eluna.RequireCPaths
+#       Description: Sets the location of additional require C paths.
+#                    These paths are absolute and follows the standard Lua require path patterns.
+#                    Below are a set of "standard" paths used by most package managers.
+#                    "/usr/local/lib/lua/%s/?.so;/usr/lib/x86_64-linux-gnu/lua/%s/?.so;/usr/local/lib/lua/%s/loadall.so;"
+#       Default:     ""
+#
+#   Eluna.ReloadSecurityLevel
+#        Description: Sets the security level required to use the .reload eluna command.
+#                     0 - (Player)
+#                     1 - (Moderator)
+#                     2 - (Game Master)
+#        Default:     3 - (Administrator)
+#                     4 - (Console)
+#
 
-Housing.EnableBuyHouse = 1
-Housing.EnableDeleteHouse = 1
-Housing.EnableMoveHouse = 1
-Housing.EnableCreateCharterNeighborhood = 1
-Housing.EnableCreateGuildNeighborhood = 1
-Housing.TutorialsEnabled = 1
-Housing.MaxHousesPerAccount = 2
-Housing.CharterFoundingCost = 0
-Housing.CharterRequiredSignatures = 10
-Housing.GuildNeighborhoodMinAccounts = 3
+Eluna.Enabled = true
+Eluna.TraceBack = false
+Eluna.ScriptReloader = false
+Eluna.ReloadCommand = true
+Eluna.UseUnsafeMethods = true
+Eluna.UseDeprecatedMethods = true
+Eluna.OnlyOnMaps = ""
+Eluna.ScriptPath = "lua_scripts"
+Eluna.RequirePaths = ""
+Eluna.RequireCPaths = ""
+Eluna.ReloadSecurityLevel = 3
 
+#
+###################################################################################################
 
 ###################################################################################################
-# MYTHIC PLUS SETTINGS
 #
-# These settings control mythic plus system
-#
-#    MythicPlus.Enabled
-#        Description: Toggles the availability of Mythic Plus.
-#        Default:     0 - (Disabled)
-#                     1 - (Enabled)
+#    Roleplay.CustomNpc.OutfitIdStart
+#    Roleplay.CustomNpc.CreatureTemplateIdStart
+#        Description: Controls the id from which dressnpc outfits & custom npc creature_template entries will be added.
+#        Default:     OutfitIdStart = 200001
+#                     CreatureTemplateIdStart = 400000
 
-MythicPlus.Enabled = 0
+Roleplay.CustomNpc.OutfitIdStart = 200001
+Roleplay.CustomNpc.CreatureTemplateIdStart = 400000
+
+#
+#####################################################################################################
+
+###################################################################################################
+# SOLO LFG
+#
+#    SoloLFG.Enable
+#        Description: Enable the module.
+#        Default:     1  - (Enabled)
+#                     0  - (Disabled)
+
+SoloLFG.Enable = 0
 
 #
 ###################################################################################################
 
 ###################################################################################################
-# PROFANITY FILTER SETTINGS
-#
-# These settings control the local profanity filter dictionary server
+#    PROFANITY FILTER BLOB SERVING
 #
 #    ProfanityFilter.ServeURL
-#        Description: URL template the worldserver serves the client profanity filter dictionary from.
-#                     The client replaces "${hash}" and "${usage}" with the content hash and usage id.
-#                     Leave empty to disable the local HTTP listener (clients use the retail depot).
-#        Default:     "" (disabled)
-#        Example:     "http://192.168.0.10:8085/${hash}.${usage}"
+#        Description: Serve the client's profanity filter dictionary (the recruitment
+#                      description sanitizer's word list) from THIS worldserver over plain
+#                      HTTP instead of Blizzard's depot, so client descriptions keep working
+#                      when Blizzard is unreachable, and the filter list becomes freely
+#                      editable. The dictionary is built from "<DataDir>/profanity_filters.conf"
+#                      (one regular expression per line under [bad]/[reserved]/[hatespeech]
+#                      sections; the file is created with the retail ruRU list on first run and
+#                      re-read at startup - every edit changes the published hash, so clients
+#                      re-download). The template is handed to the client verbatim; ${hash} and
+#                      ${usage} are substituted by it. The worldserver listens on the port from
+#                      this URL on all interfaces - use the address players' clients can reach.
+#                      Leave empty to keep serving the retail depot URL (requires internet).
+#        Examples:     "http://192.168.0.10:8085/${hash}.${usage}"
+#                      "http://my.server.host:8085/${hash}.${usage}"
+#        Default:      ""  - (disabled, Blizzard depot is used)
 
 ProfanityFilter.ServeURL = ""
+
+#
+###################################################################################################
+
+###################################################################################################
+#    PLAYER HOUSING
+#
+#    Housing.EnableBuyHouse
+#        Description: Allow players to purchase house plots (cornerstone purchases and
+#                      plot reservations).
+#        Default:     true
+
+Housing.EnableBuyHouse = 1
+
+#    Housing.EnableDeleteHouse
+#        Description: Allow players to relinquish (delete) their house and release its plot.
+#        Default:     true
+
+Housing.EnableDeleteHouse = 1
+
+#    Housing.EnableMoveHouse
+#        Description: Allow players to move their house to another plot (cornerstone move).
+#        Default:     true
+
+Housing.EnableMoveHouse = 1
+
+#    Housing.EnableCreateCharterNeighborhood
+#        Description: Allow players to found their own (charter) neighborhood via the
+#                      Neighborhood Charter: the housing stewards hand out the charter,
+#                      signatures are collected through the charter UI and the completed
+#                      charter is finalized into a new neighborhood.
+#        Default:     true
+
+Housing.EnableCreateCharterNeighborhood = 1
+
+#    Housing.EnableCreateGuildNeighborhood
+#        Description: Allow guild-based neighborhood creation.
+#        Default:     true
+
+Housing.EnableCreateGuildNeighborhood = 1
+
+#    Housing.TutorialsEnabled
+#        Description: Enable the housing tutorial quests and intro flow.
+#        Default:     true
+
+Housing.TutorialsEnabled = 1
+
+#    Housing.MaxHousesPerAccount
+#        Description: Maximum number of houses one battle.net account may own.
+#        Default:     2
+
+Housing.MaxHousesPerAccount = 2
+
+#    Housing.CharterFoundingCost
+#        Description: Founding fee for a charter neighborhood, in copper, charged when the
+#                      charter is finalized. Retail charges nothing beyond the plot price,
+#                      so 0 keeps charter founding free.
+#        Default:     0 - (free)
+
+Housing.CharterFoundingCost = 0
+
+#
+###################################################################################################
+
+###################################################################################################
+#    PLAYER HOUSING
+#
+#    Housing.EnableBuyHouse
+#        Description: Allow players to purchase house plots (cornerstone purchases and
+#                      plot reservations).
+#        Default:     true
+
+Housing.EnableBuyHouse = 1
+
+#    Housing.EnableDeleteHouse
+#        Description: Allow players to relinquish (delete) their house and release its plot.
+#        Default:     true
+
+Housing.EnableDeleteHouse = 1
+
+#    Housing.EnableMoveHouse
+#        Description: Allow players to move their house to another plot (cornerstone move).
+#        Default:     true
+
+Housing.EnableMoveHouse = 1
+
+#    Housing.EnableCreateCharterNeighborhood
+#        Description: Allow players to found their own (charter) neighborhood via the
+#                      Neighborhood Charter: the housing stewards hand out the charter,
+#                      signatures are collected through the charter UI and the completed
+#                      charter is finalized into a new neighborhood.
+#        Default:     true
+
+Housing.EnableCreateCharterNeighborhood = 1
+
+#    Housing.EnableCreateGuildNeighborhood
+#        Description: Allow guild-based neighborhood creation.
+#        Default:     true
+
+Housing.EnableCreateGuildNeighborhood = 1
+
+#    Housing.TutorialsEnabled
+#        Description: Enable the housing tutorial quests and intro flow.
+#        Default:     true
+
+Housing.TutorialsEnabled = 1
+
+#    Housing.MaxHousesPerAccount
+#        Description: Maximum number of houses one battle.net account may own.
+#        Default:     2
+
+Housing.MaxHousesPerAccount = 2
+
+#    Housing.CharterFoundingCost
+#        Description: Founding fee for a charter neighborhood, in copper, charged when the
+#                      charter is finalized. Retail charges nothing beyond the plot price,
+#                      so 0 keeps charter founding free.
+#        Default:     0 - (free)
+
+Housing.CharterFoundingCost = 0
+
+#    Housing.CharterRequiredSignatures
+#        Description: Signatures a neighborhood charter needs before it can be finalized, the
+#                      creator's own included. Sent to the client, which only enables founding
+#                      once they are collected. 1 = the creator alone can found.
+#        Default:     10 - (retail)
+
+Housing.CharterRequiredSignatures = 10
+
+#    Housing.GuildNeighborhoodMinAccounts
+#        Description: Distinct accounts a guild needs before it can found a guild neighborhood
+#                      (answered with HousingResult GuildMoreAccountsNeeded below it). The retail
+#                      minimum is not known. 1 = a single-account guild can found one.
+#        Default:     3
+
+Housing.GuildNeighborhoodMinAccounts = 3
 
 #
 ###################################################################################################

@@ -20,11 +20,9 @@
 */
 
 #include "World.h"
-#include "NeighborhoodMgr.h"
-#include "HousingMgr.h"
-#include "InitiativeManager.h"
 #include "AccountMgr.h"
 #include "AchievementMgr.h"
+#include "ArchaeologyMgr.h"
 #include "AreaTriggerDataStore.h"
 #include "ArenaTeamMgr.h"
 #include "AuctionHouseBot.h"
@@ -43,6 +41,8 @@
 #include "Chat.h"
 #include "ChatCommand.h"
 #include "ChatPackets.h"
+#include "ClubFinderMgr.h"
+#include "ClubStreamHistoryMgr.h"
 #include "Config.h"
 #include "Containers.h"
 #include "ConversationDataStore.h"
@@ -62,6 +62,10 @@
 #include "GridNotifiersImpl.h"
 #include "GroupMgr.h"
 #include "GuildMgr.h"
+#include "GuildRenameMgr.h"
+#include "HousingBlueprintMgr.h"
+#include "HousingMgr.h"
+#include "InitiativeManager.h"
 #include "IPLocation.h"
 #include "InstanceLockMgr.h"
 #include "ItemBonusMgr.h"
@@ -78,9 +82,11 @@
 #include "MapUtils.h"
 #include "Metric.h"
 #include "MiscPackets.h"
+#include "NeighborhoodMgr.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "OutdoorPvPMgr.h"
+#include "PerksProgramMgr.h"
 #include "PetitionMgr.h"
 #include "Player.h"
 #include "PlayerDump.h"
@@ -108,9 +114,17 @@
 #include "WaypointManager.h"
 #include "WeatherMgr.h"
 #include "WhoListStorage.h"
-#include "WarbandGroupMgr.h"
 #include "WorldSession.h"
 #include "WorldStateMgr.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#include "ElunaLoader.h"
+#include "ElunaConfig.h"
+#endif
+
+#include "RolePlay.h"
+
+#include <boost/algorithm/string.hpp>
 #include <zlib.h>
 
 TC_GAME_API std::atomic<bool> World::m_stopEvent(false);
@@ -653,6 +667,7 @@ void World::LoadConfigSettings(bool reload)
         { .Name = "Battleground.StoreStatistics.Enable"sv, .DefaultValue = false, .Index = CONFIG_BATTLEGROUND_STORE_STATISTICS_ENABLE },
         { .Name = "Battleground.GiveXPForKills"sv, .DefaultValue = false, .Index = CONFIG_BG_XP_FOR_KILL },
         { .Name = "Arena.QueueAnnouncer.Enable"sv, .DefaultValue = false, .Index = CONFIG_ARENA_QUEUE_ANNOUNCER_ENABLE },
+        { .Name = "Arena.ArenaSeason.InProgress"sv, .DefaultValue = false, .Index = CONFIG_ARENA_SEASON_IN_PROGRESS },
         { .Name = "ArenaLog.ExtendedInfo"sv, .DefaultValue = false, .Index = CONFIG_ARENA_LOG_EXTENDED_INFO },
         { .Name = "OffhandCheckAtSpellUnlearn"sv, .DefaultValue = true, .Index = CONFIG_OFFHAND_CHECK_AT_SPELL_UNLEARN },
         { .Name = "Respawn.DynamicEscortNPC"sv, .DefaultValue = false, .Index = CONFIG_RESPAWN_DYNAMIC_ESCORTNPC },
@@ -702,16 +717,11 @@ void World::LoadConfigSettings(bool reload)
         { .Name = "Housing.EnableCreateCharterNeighborhood"sv, .DefaultValue = true, .Index = CONFIG_HOUSING_ENABLE_CREATE_CHARTER_NEIGHBORHOOD },
         { .Name = "Housing.EnableCreateGuildNeighborhood"sv, .DefaultValue = true, .Index = CONFIG_HOUSING_ENABLE_CREATE_GUILD_NEIGHBORHOOD },
         { .Name = "Housing.TutorialsEnabled"sv, .DefaultValue = true, .Index = CONFIG_HOUSING_TUTORIALS_ENABLED },
-        { .Name = "MythicPlus.Enabled"sv, .DefaultValue = false, .Index = CONFIG_MYTHIC_PLUS_ENABLED },
     } };
 
     static constexpr ConfigOptionLoadDefinitionArray<uint32, INT_CONFIG_VALUE_COUNT> ints =
     { {
         { .Name = "Server.LoginInfo"sv, .DefaultValue = 0, .Index = CONFIG_ENABLE_SINFO_LOGIN },
-        { .Name = "Housing.MaxHousesPerAccount"sv, .DefaultValue = 2, .Index = CONFIG_HOUSING_MAX_HOUSES_PER_ACCOUNT },
-        { .Name = "Housing.CharterFoundingCost"sv, .DefaultValue = 0, .Index = CONFIG_HOUSING_CHARTER_FOUNDING_COST },
-        { .Name = "Housing.CharterRequiredSignatures"sv, .DefaultValue = 10, .Index = CONFIG_HOUSING_CHARTER_REQUIRED_SIGNATURES },
-        { .Name = "Housing.GuildNeighborhoodMinAccounts"sv, .DefaultValue = 3, .Index = CONFIG_HOUSING_GUILD_NEIGHBORHOOD_MIN_ACCOUNTS },
         { .Name = "XP.Boost.Daymask"sv, .DefaultValue = 0, .Index = CONFIG_XP_BOOST_DAYMASK },
         { .Name = "Compression"sv, .DefaultValue = 1, .Index = CONFIG_COMPRESSION, .Min = Z_BEST_SPEED, .Max = Z_BEST_COMPRESSION },
         { .Name = "PersistentCharacterCleanFlags"sv, .DefaultValue = 0, .Index = CONFIG_PERSISTENT_CHARACTER_CLEAN_FLAGS },
@@ -729,6 +739,8 @@ void World::LoadConfigSettings(bool reload)
         { .Name = "LevelReq.Mail"sv, .DefaultValue = 1, .Index = CONFIG_MAIL_LEVEL_REQ },
         { .Name = "PreserveCustomChannelDuration"sv, .DefaultValue = 14, .Index = CONFIG_PRESERVE_CUSTOM_CHANNEL_DURATION },
         { .Name = "PreserveCustomChannelInterval"sv, .DefaultValue = 5, .Index = CONFIG_PRESERVE_CUSTOM_CHANNEL_INTERVAL },
+        { .Name = "Club.StreamHistory.MaxMessages"sv, .DefaultValue = 100, .Index = CONFIG_CLUB_STREAM_HISTORY_MAX_MESSAGES },
+        { .Name = "Club.StreamHistory.MaxDays"sv, .DefaultValue = 30, .Index = CONFIG_CLUB_STREAM_HISTORY_MAX_DAYS },
         { .Name = "PlayerSaveInterval"sv, .DefaultValue = 15 * MINUTE * IN_MILLISECONDS, .Index = CONFIG_INTERVAL_SAVE },
         { .Name = "DisconnectToleranceInterval"sv, .DefaultValue = 0, .Index = CONFIG_INTERVAL_DISCONNECT_TOLERANCE },
         { .Name = "PlayerSave.Stats.MinLevel"sv, .DefaultValue = 0, .Index = CONFIG_MIN_LEVEL_STAT_SAVE, .Max = STRONG_MAX_LEVEL },
@@ -838,6 +850,7 @@ void World::LoadConfigSettings(bool reload)
         { .Name = "Arena.MaxRatingDifference"sv, .DefaultValue = 150, .Index = CONFIG_ARENA_MAX_RATING_DIFFERENCE },
         { .Name = "Arena.RatingDiscardTimer"sv, .DefaultValue = 10 * MINUTE * IN_MILLISECONDS, .Index = CONFIG_ARENA_RATING_DISCARD_TIMER },
         { .Name = "Arena.RatedUpdateTimer"sv, .DefaultValue = 5 * IN_MILLISECONDS, .Index = CONFIG_ARENA_RATED_UPDATE_TIMER },
+        { .Name = "Arena.ArenaSeason.ID"sv, .DefaultValue = 32, .Index = CONFIG_ARENA_SEASON_ID },
         { .Name = "Arena.ArenaStartRating"sv, .DefaultValue = 0, .Index = CONFIG_ARENA_START_RATING },
         { .Name = "Arena.ArenaStartPersonalRating"sv, .DefaultValue = 0, .Index = CONFIG_ARENA_START_PERSONAL_RATING },
         { .Name = "Arena.ArenaStartMatchmakerRating"sv, .DefaultValue = 1500, .Index = CONFIG_ARENA_START_MATCHMAKER_RATING },
@@ -850,6 +863,10 @@ void World::LoadConfigSettings(bool reload)
         { .Name = "Visibility.Notify.Period.InInstances"sv, .DefaultValue = DEFAULT_VISIBILITY_NOTIFY_PERIOD, .Index = CONFIG_VISIBILITY_NOTIFY_PERIOD_INSTANCE },
         { .Name = "Visibility.Notify.Period.InBG"sv, .DefaultValue = DEFAULT_VISIBILITY_NOTIFY_PERIOD, .Index = CONFIG_VISIBILITY_NOTIFY_PERIOD_BATTLEGROUND },
         { .Name = "Visibility.Notify.Period.InArenas"sv, .DefaultValue = DEFAULT_VISIBILITY_NOTIFY_PERIOD, .Index = CONFIG_VISIBILITY_NOTIFY_PERIOD_ARENA },
+        { .Name = "Housing.MaxHousesPerAccount"sv, .DefaultValue = 2, .Index = CONFIG_HOUSING_MAX_HOUSES_PER_ACCOUNT },
+        { .Name = "Housing.CharterFoundingCost"sv, .DefaultValue = 0, .Index = CONFIG_HOUSING_CHARTER_FOUNDING_COST },
+        { .Name = "Housing.CharterRequiredSignatures"sv, .DefaultValue = 10, .Index = CONFIG_HOUSING_CHARTER_REQUIRED_SIGNATURES },
+        { .Name = "Housing.GuildNeighborhoodMinAccounts"sv, .DefaultValue = 3, .Index = CONFIG_HOUSING_GUILD_NEIGHBORHOOD_MIN_ACCOUNTS },
         { .Name = "CharDelete.Method"sv, .DefaultValue = 0, .Index = CONFIG_CHARDELETE_METHOD },
         { .Name = "CharDelete.MinLevel"sv, .DefaultValue = 0, .Index = CONFIG_CHARDELETE_MIN_LEVEL },
         { .Name = "CharDelete.DeathKnight.MinLevel"sv, .DefaultValue = 0, .Index = CONFIG_CHARDELETE_DEATH_KNIGHT_MIN_LEVEL },
@@ -1219,7 +1236,7 @@ void World::LoadConfigSettings(bool reload)
         { .Rule = ::GameRule::PremadeGroupFinderStyle, .Value = 1 },
         { .Rule = ::GameRule::GroupFinderCapabilities, .Value = -1 },
         { .Rule = ::GameRule::TransmogEnabled, .Value = true },
-        { .Rule = ::GameRule::HousingEnabled, .Value = true },
+        { .Rule = ::GameRule::HousingEnabled, .Value = int32(EXPANSION_MIDNIGHT) },
         { .Rule = ::GameRule::AutoLearnPetSpells, .Value = true }
     };
 
@@ -1240,6 +1257,8 @@ void World::LoadConfigSettings(bool reload)
         m_timers[WUPDATE_AUTOBROADCAST].Reset();
         m_timers[WUPDATE_WHO_LIST].SetInterval(m_int_configs[CONFIG_WHO_LIST_UPDATE_INTERVAL] * IN_MILLISECONDS);
         m_timers[WUPDATE_WHO_LIST].Reset();
+        WorldStateMgr::SetValue(WS_CURRENT_PVP_SEASON_ID, getBoolConfig(CONFIG_ARENA_SEASON_IN_PROGRESS) ? getIntConfig(CONFIG_ARENA_SEASON_ID) : 0, false, nullptr);
+        WorldStateMgr::SetValue(WS_PREVIOUS_PVP_SEASON_ID, getIntConfig(CONFIG_ARENA_SEASON_ID) - getBoolConfig(CONFIG_ARENA_SEASON_IN_PROGRESS), false, nullptr);
 
         // call ScriptMgr if we're reloading the configuration
         sScriptMgr->OnConfigLoad(reload);
@@ -1290,6 +1309,27 @@ bool World::SetInitialWorldSettings()
         return false;
     }
 
+#ifdef ELUNA
+    ///- Initialize Lua Engine
+    TC_LOG_INFO("server.loading", "Loading Eluna config...");
+    sElunaConfig->Initialize();
+
+    ///- Initialize Lua Engine
+    if (sElunaConfig->IsElunaEnabled())
+    {
+        TC_LOG_INFO("server.loading", "Loading Lua scripts...");
+        sElunaLoader->LoadScripts();
+
+#if defined ELUNA_TRINITY
+        if (sElunaConfig->GetConfig(CONFIG_ELUNA_SCRIPT_RELOADER))
+        {
+            TC_LOG_INFO("server.loading", "Loading Eluna script reloader...");
+            sElunaLoader->InitializeFileWatcher();
+        }
+#endif
+    }
+#endif
+
     ///- Initialize pool manager
     sPoolMgr->Initialize();
 
@@ -1310,6 +1350,12 @@ bool World::SetInitialWorldSettings()
     uint32 realm_zone = getIntConfig(CONFIG_REALM_ZONE);
 
     LoginDatabase.PExecute("UPDATE realmlist SET icon = {}, timezone = {} WHERE id = '{}'", server_type, realm_zone, sRealmList->GetCurrentRealmId().Realm);      // One-time query
+
+    // realm -> characters schema registry for CharacterSelect.ExtraRealms = "auto": every worldserver
+    // registers itself so sibling realms pick the mapping up without listing each realm manually
+    if (sConfigMgr->GetStringDefault("CharacterSelect.ExtraRealms", "") == "auto")
+        LoginDatabase.PExecute("REPLACE INTO realm_character_schemas (realmId, schemaName) VALUES ({}, '{}')",
+            sRealmList->GetCurrentRealmId().Realm, CharacterDatabase.GetConnectionInfo()->database);
 
     TC_LOG_INFO("server.loading", "Loading GameObject models...");
     if (!LoadGameObjectModelList(m_dataPath))
@@ -1378,6 +1424,9 @@ bool World::SetInitialWorldSettings()
 
     TC_LOG_INFO("server.loading", "Initializing PlayerDump tables...");
     PlayerDump::InitializeTables();
+
+    TC_LOG_INFO("server.loading", "Loading Roleplay tables...");
+    sRoleplay->LoadAllTables();
 
     TC_LOG_INFO("server.loading", "Loading SpellInfo store...");
     sSpellMgr->LoadSpellInfoStore();
@@ -1517,8 +1566,14 @@ bool World::SetInitialWorldSettings()
     TC_LOG_INFO("misc", "Loading Item Scripts...");                 // must be after LoadItemPrototypes
     sObjectMgr->LoadItemScriptNames();
 
+    TC_LOG_INFO("server.loading", "Loading transmog data...");      // must be before LoadCreatureOutfits - outfit item entries resolve through TransmogMgr
+    TransmogMgr::Load();
+
     TC_LOG_INFO("server.loading", "Loading Creature Model Based Info Data...");
     sObjectMgr->LoadCreatureModelInfo();
+
+    TC_LOG_INFO("server.loading", "Loading Creature template outfits...");     // must be before LoadCreatureTemplates
+    sObjectMgr->LoadCreatureOutfits();
 
     TC_LOG_INFO("server.loading", "Loading Creature templates...");
     sObjectMgr->LoadCreatureTemplates();
@@ -1611,6 +1666,12 @@ bool World::SetInitialWorldSettings()
     TC_LOG_INFO("server.loading", "Loading Quest POI");
     sObjectMgr->LoadQuestPOI();
 
+    TC_LOG_INFO("server.loading", "Loading Archaeology research data...");
+    sArchaeologyMgr->LoadResearchSites();                        // must be after DB2 stores load
+    sArchaeologyMgr->LoadDigSiteData();                          // must be after LoadResearchSites
+    sArchaeologyMgr->LoadResearchBranchData();                   // must be after gameobject templates load
+    sArchaeologyMgr->LoadDigSitePoints();                        // must be after LoadDigSiteData
+
     TC_LOG_INFO("server.loading", "Loading Quests Starters and Enders...");
     sObjectMgr->LoadQuestStartersAndEnders();                    // must be after quest load
 
@@ -1639,9 +1700,6 @@ bool World::SetInitialWorldSettings()
 
     TC_LOG_INFO("server.loading", "Loading Vehicle Templates...");
     sObjectMgr->LoadVehicleTemplate();                          // must be after LoadCreatureTemplates()
-
-    TC_LOG_INFO("server.loading", "Loading Mount Vehicles...");
-    sObjectMgr->LoadMountVehicles();                            // must be after LoadCreatureTemplates()
 
     TC_LOG_INFO("server.loading", "Loading Vehicle Template Accessories...");
     sObjectMgr->LoadVehicleTemplateAccessories();                // must be after LoadCreatureTemplates() and LoadNPCSpellClickSpells()
@@ -1815,11 +1873,33 @@ bool World::SetInitialWorldSettings()
         sBlackMarketMgr->LoadAuctions();
     }
 
+    TC_LOG_INFO("server.loading", "Loading Perks Program vendor items...");
+    sPerksProgramMgr->LoadVendorItems();
+
+    TC_LOG_INFO("server.loading", "Loading Perks Program monthly rotation...");
+    sPerksProgramMgr->LoadMonthlyRotation();
+
+    TC_LOG_INFO("server.loading", "Loading Perks Program activity intervals...");
+    sPerksProgramMgr->LoadActivityIntervals();
+    sPerksProgramMgr->BuildCriteriaTreeMap();
+
+    TC_LOG_INFO("server.loading", "Loading Perks Program current activities...");
+    sPerksProgramMgr->LoadCurrentActivities();
+
     TC_LOG_INFO("server.loading", "Loading Guild rewards...");
     sGuildMgr->LoadGuildRewards();
 
     TC_LOG_INFO("server.loading", "Loading Guilds...");
     sGuildMgr->LoadGuilds();
+
+    TC_LOG_INFO("server.loading", "Loading Guild rename records...");
+    sGuildRenameMgr->Load();
+
+    TC_LOG_INFO("server.loading", "Loading Club Finder data...");
+    sClubFinderMgr->Load();
+
+    TC_LOG_INFO("server.loading", "Loading Club stream history...");
+    sClubStreamHistoryMgr->Load();
 
     TC_LOG_INFO("server.loading", "Loading ArenaTeams...");
     sArenaTeamMgr->LoadArenaTeams();
@@ -1872,6 +1952,9 @@ bool World::SetInitialWorldSettings()
     TC_LOG_INFO("server.loading", "Loading Persistend World Variables...");
     LoadPersistentWorldVariables();
 
+    WorldStateMgr::SetValue(WS_CURRENT_PVP_SEASON_ID, getBoolConfig(CONFIG_ARENA_SEASON_IN_PROGRESS) ? getIntConfig(CONFIG_ARENA_SEASON_ID) : 0, false, nullptr);
+    WorldStateMgr::SetValue(WS_PREVIOUS_PVP_SEASON_ID, getIntConfig(CONFIG_ARENA_SEASON_ID) - getBoolConfig(CONFIG_ARENA_SEASON_IN_PROGRESS), false, nullptr);
+
     sObjectMgr->LoadPhases();
 
     TC_LOG_INFO("server.loading", "Loading Conditions...");
@@ -1916,6 +1999,18 @@ bool World::SetInitialWorldSettings()
     TC_LOG_INFO("server.loading", "Loading garrison info...");
     sGarrisonMgr.Initialize();
 
+    TC_LOG_INFO("server.loading", "Loading housing info...");
+    sHousingMgr.Initialize();
+
+    TC_LOG_INFO("server.loading", "Loading neighborhood info...");
+    sNeighborhoodMgr.Initialize();
+
+    TC_LOG_INFO("server.loading", "Loading housing blueprints...");
+    sHousingBlueprintMgr.LoadFromDB();
+
+    TC_LOG_INFO("server.loading", "Loading initiative info...");
+    sInitiativeManager.Initialize();
+
     ///- Handle outdated emails (delete/return)
     TC_LOG_INFO("server.loading", "Returning old mails...");
     sObjectMgr->ReturnOrDeleteOldMails(false);
@@ -1938,12 +2033,25 @@ bool World::SetInitialWorldSettings()
         sCreatureTextMgr->LoadCreatureTextLocales();
     }
 
+#ifdef ELUNA
+    if (sElunaConfig->IsElunaEnabled())
+    {
+        TC_LOG_INFO("server.loading", "Starting Eluna world state...");
+        _elunaInfo = { ElunaInfoKey::MakeGlobalKey(0) };
+        sElunaMgr->Create(nullptr, _elunaInfo);
+    }
+#endif
+
     TC_LOG_INFO("server.loading", "Loading creature StaticFlags overrides...");
     sObjectMgr->LoadCreatureStaticFlagsOverride(); // must be after LoadCreatures
 
     TC_LOG_INFO("server.loading", "Initializing Scripts...");
     sScriptMgr->Initialize();
     sScriptMgr->OnConfigLoad(false);                                // must be done after the ScriptMgr has been properly initialized
+
+    ///- Must run after sScriptMgr->Initialize(): preloaded plot GOs/ATs resolve their AI once at construction.
+    TC_LOG_INFO("server.loading", "Pre-loading housing neighborhood maps...");
+    sMapMgr->PreloadHousingMaps();
 
     TC_LOG_INFO("server.loading", "Validating spell scripts...");
     sObjectMgr->ValidateSpellScripts();
@@ -2037,6 +2145,9 @@ bool World::SetInitialWorldSettings()
     WorldPackets::Auth::ConnectTo::InitializeEncryption();
     WorldPackets::Auth::EnterEncryptedMode::InitializeEncryption();
 
+    TC_LOG_INFO("server.loading", "Starting Arena Season...");
+    sGameEventMgr->StartArenaSeason();
+
     sSupportMgr->Initialize();
 
     ///- Initialize Battlegrounds
@@ -2068,6 +2179,11 @@ bool World::SetInitialWorldSettings()
     TC_LOG_INFO("server.loading", "Calculate guild limitation(s) reset time...");
     InitGuildResetTime();
 
+#ifdef ELUNA
+    if (GetEluna())
+        GetEluna()->OnConfigLoad(false); // Must be done after Eluna is initialized and scripts have run.
+#endif
+
     TC_LOG_INFO("server.loading", "Calculate next currency reset time...");
     InitCurrencyResetTime();
 
@@ -2090,14 +2206,7 @@ bool World::SetInitialWorldSettings()
     TC_LOG_INFO("server.loading", "Loading phase names...");
     sObjectMgr->LoadPhaseNames();
 
-    TC_LOG_INFO("server.loading", "Loading transmog data...");
-    TransmogMgr::Load();
-
     uint32 startupDuration = GetMSTimeDiffToNow(startupBegin);
-
-    sHousingMgr.Initialize();
-    sNeighborhoodMgr.Initialize();
-    sInitiativeManager.Initialize();
 
     TC_LOG_INFO("server.worldserver", "World initialized in {} minutes {} seconds", startupDuration / 60000, startupDuration % 60000 / 1000);
 
@@ -2153,7 +2262,6 @@ void World::Update(uint32 diff)
     time_t currentGameTime = GameTime::GetGameTime();
 
     sWorldUpdateTime.UpdateWithDiff(diff);
-    WarbandGroupMgr::Update(diff);
 
     ///- Update the different timers
     for (int i = 0; i < WUPDATE_COUNT; ++i)
@@ -2364,6 +2472,9 @@ void World::Update(uint32 diff)
         sBattlefieldMgr->Update(diff);
     }
 
+    sInitiativeManager.Update(diff);
+    sNeighborhoodMgr.Update(diff);
+
     ///- Delete all characters which have been deleted X days before
     if (m_timers[WUPDATE_DELETECHARS].Passed())
     {
@@ -2465,6 +2576,23 @@ void World::ForceGameEventUpdate()
     uint32 nextGameEvent = sGameEventMgr->Update();
     m_timers[WUPDATE_EVENTS].SetInterval(nextGameEvent);
     m_timers[WUPDATE_EVENTS].Reset();
+}
+
+void World::SendMapMessage(uint32 mapid, WorldPacket const* packet, WorldSession* self, Optional<Team> team)
+{
+    SessionMap::const_iterator itr;
+    for (itr = m_sessions.begin(); itr != m_sessions.end(); ++itr)
+    {
+        if (itr->second &&
+            itr->second->GetPlayer() &&
+            itr->second->GetPlayer()->IsInWorld() &&
+            itr->second->GetPlayer()->GetMapId() == mapid &&
+            itr->second != self &&
+            (!team || itr->second->GetPlayer()->GetTeam() == team))
+        {
+            itr->second->SendPacket(packet);
+        }
+    }
 }
 
 /// Send a packet to all players (except self if mentioned)
@@ -2627,6 +2755,28 @@ void World::SendGlobalText(char const* text, WorldSession* self)
     }
 
     free(buf);
+}
+
+bool World::SendAreaIDMessage(uint32 areaID, WorldPacket const* packet, WorldSession* self, Optional<Team> team)
+{
+    bool foundPlayerToSend = false;
+    SessionMap::const_iterator itr;
+
+    for (itr = m_sessions.begin(); itr != m_sessions.end(); ++itr)
+    {
+        if (itr->second &&
+            itr->second->GetPlayer() &&
+            itr->second->GetPlayer()->IsInWorld() &&
+            itr->second->GetPlayer()->GetAreaId() == areaID &&
+            itr->second != self &&
+            (!team || itr->second->GetPlayer()->GetTeam() == team))
+        {
+            itr->second->SendPacket(packet);
+            foundPlayerToSend = true;
+        }
+    }
+
+    return foundPlayerToSend;
 }
 
 /// Kick (and save) all players
@@ -3402,6 +3552,22 @@ bool World::IsBattlePetJournalLockAcquired(ObjectGuid battlenetAccountGuid)
     return false;
 }
 
+bool World::IsAccountInventoryLockAcquired(ObjectGuid battlenetAccountGuid, WorldSession const* exclude)
+{
+    for (auto&& sessionForBnet : Trinity::Containers::MapEqualRange(m_sessionsByBnetGuid, battlenetAccountGuid))
+    {
+        WorldSession const* session = sessionForBnet.second;
+        if (session == exclude)
+            continue;
+
+        Player const* other = session->GetPlayer();
+        if (other && other->HasPlayerLocalFlag(PLAYER_LOCAL_FLAG_HAS_ACCOUNT_BANK_LOCK))
+            return true;
+    }
+
+    return false;
+}
+
 bool World::IsPvPRealm() const
 {
     return (getIntConfig(CONFIG_GAME_TYPE) == REALM_TYPE_PVP || getIntConfig(CONFIG_GAME_TYPE) == REALM_TYPE_RPPVP || getIntConfig(CONFIG_GAME_TYPE) == REALM_TYPE_FFA_PVP);
@@ -3524,6 +3690,90 @@ void World::UpdateWarModeRewardValues()
 uint32 GetVirtualRealmAddress()
 {
     return sRealmList->GetCurrentRealmId().GetAddress();
+}
+
+std::vector<RealmRegistryEntry> const& GetRealmRegistry()
+{
+    static std::vector<RealmRegistryEntry> const registry = []
+    {
+        std::vector<RealmRegistryEntry> realms;
+        if (PreparedQueryResult result = LoginDatabase.Query(LoginDatabase.GetPreparedStatement(LOGIN_SEL_REALMLIST)))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                uint32 const realmId = fields[0].GetUInt32();
+                uint8 const region = fields[13].GetUInt8();
+                uint8 const battlegroup = fields[14].GetUInt8();
+
+                realms.push_back({ realmId, Battlenet::RealmHandle(region, battlegroup, realmId).GetAddress(), fields[1].GetString() });
+            } while (result->NextRow());
+        }
+        return realms;
+    }();
+    return registry;
+}
+
+std::vector<CrossRealmSchema> const& GetCrossRealmSchemas()
+{
+    static std::vector<CrossRealmSchema> const schemas = []
+    {
+        std::vector<CrossRealmSchema> result;
+        uint32 const currentRealmId = sRealmList->GetCurrentRealmId().Realm;
+        std::string const extraRealmsConfig = sConfigMgr->GetStringDefault("CharacterSelect.ExtraRealms", "");
+
+        auto addRealm = [&result, currentRealmId](uint32 realmId, std::string schema)
+        {
+            if (realmId == currentRealmId)
+                return;
+
+            auto realmItr = std::find_if(GetRealmRegistry().begin(), GetRealmRegistry().end(), [realmId](RealmRegistryEntry const& realm)
+            {
+                return realm.Id == realmId;
+            });
+            if (realmItr == GetRealmRegistry().end())
+            {
+                TC_LOG_ERROR("misc", "CharacterSelect.ExtraRealms: realm {} is not present in the realmlist table, skipping", realmId);
+                return;
+            }
+
+            result.push_back({ realmItr->Address, realmItr->Id, std::move(schema) });
+        };
+
+        if (extraRealmsConfig == "auto")
+        {
+            if (QueryResult rows = LoginDatabase.Query("SELECT realmId, schemaName FROM realm_character_schemas"))
+                do
+                {
+                    Field* fields = rows->Fetch();
+                    addRealm(fields[0].GetUInt32(), fields[1].GetString());
+                } while (rows->NextRow());
+        }
+        else
+        {
+            for (std::string_view entry : Trinity::Tokenize(extraRealmsConfig, ';', true))
+            {
+                std::vector<std::string_view> parts = Trinity::Tokenize(entry, ':', true);
+                if (parts.size() != 2)
+                {
+                    TC_LOG_ERROR("misc", "CharacterSelect.ExtraRealms: malformed entry '{}', expected '<realmId>:<schema>'", entry);
+                    continue;
+                }
+
+                Optional<uint32> const realmId = Trinity::StringTo<uint32>(parts[0]);
+                if (!realmId)
+                {
+                    TC_LOG_ERROR("misc", "CharacterSelect.ExtraRealms: malformed realm id '{}'", parts[0]);
+                    continue;
+                }
+
+                addRealm(*realmId, std::string(parts[1]));
+            }
+        }
+
+        return result;
+    }();
+    return schemas;
 }
 
 CliCommandHolder::CliCommandHolder(void* callbackArg, char const* command, Print zprint, CommandFinished commandFinished)

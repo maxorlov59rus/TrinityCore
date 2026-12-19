@@ -26,13 +26,11 @@
 #include "HousingDecorEntity.h"
 #include "HousingDefines.h"
 #include "HousingMgr.h"
-#include "HousingNeighborhoodMirrorEntity.h"
 #include "HousingPackets.h"
 #include "HousingPlayerHouseEntity.h"
 #include "HousingRoomEntity.h"
 #include "Log.h"
 #include "MeshObject.h"
-#include "MovementPackets.h"
 #include "Neighborhood.h"
 #include "NeighborhoodMgr.h"
 #include "ObjectAccessor.h"
@@ -111,7 +109,7 @@ Housing* HouseInteriorMap::FormOwnerLayout(Player* ownerPlayer)
         housing = ownerPlayer->GetHousing();
     if (!housing)
     {
-        TC_LOG_DEBUG("housing", "HouseInteriorMap::FormOwnerLayout: no housing of owner {} on session {} - layout not formed",
+        TC_LOG_ERROR("housing", "HouseInteriorMap::FormOwnerLayout: no housing of owner {} on session {} - layout not formed",
             _owner.ToString(), ownerPlayer->GetGUID().ToString());
         return nullptr;
     }
@@ -398,7 +396,7 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
 {
     if (rooms.empty())
     {
-        TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: No rooms to spawn for owner {} "
+        TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: No rooms to spawn for owner {} "
             "(new house - rooms will appear when placed via editor)",
             _owner.ToString());
         return;
@@ -407,7 +405,7 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
     int32 factionThemeID = sHousingMgr.GetFactionDefaultThemeID(factionRestriction);
     uint32 totalMeshes = 0;
 
-    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Starting spawn for {} rooms "
+    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Starting spawn for {} rooms "
         "(owner={}, factionThemeID={}, houseGuid={})",
         uint32(rooms.size()), _owner.ToString(), factionThemeID, houseGuid.ToString());
 
@@ -448,14 +446,9 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
 
         LoadGrid(roomPos.GetPositionX(), roomPos.GetPositionY());
 
-        // Lock the grid so it never unloads while the interior is active; remembered so the
-        // locks can be dropped when the rooms are despawned.
+        // Lock the grid so it never unloads while the interior is active
         GridCoord roomGrid = Trinity::ComputeGridCoord(roomPos.GetPositionX(), roomPos.GetPositionY());
-        if (std::find(_lockedGrids.begin(), _lockedGrids.end(), std::make_pair(roomGrid.x_coord, roomGrid.y_coord)) == _lockedGrids.end())
-        {
-            _lockedGrids.emplace_back(roomGrid.x_coord, roomGrid.y_coord);
-            GridMarkNoUnload(roomGrid.x_coord, roomGrid.y_coord);
-        }
+        GridMarkNoUnload(roomGrid.x_coord, roomGrid.y_coord);
 
         // --- Phase 1: HousingRoomEntity ---
         // Must reach the client BEFORE its component MeshObjects (they AttachParentGUID to it); the CREATE carries both.
@@ -530,19 +523,17 @@ void HouseInteriorMap::SpawnRoomMeshObjectsFromList(std::vector<Housing::Room co
         if (meshFailed)
             housingRoom->ReplaceMeshObjects(roomMeshes);
 
-        TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Room '{}' (entry={}, slot={}) guid={} "
+        TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Room '{}' (entry={}, slot={}) guid={} "
             "spawned {} component MeshObjects, {} doors ({} connected) at ({:.1f},{:.1f},{:.1f}) orientation={}",
             roomData->Name, room->RoomEntryId, room->SlotIndex, room->Guid.ToString(),
             uint32(componentMeshes.size()), uint32(doors.size()), uint32(doorways.size()),
             roomPos.GetPositionX(), roomPos.GetPositionY(), roomPos.GetPositionZ(), room->Orientation);
     }
 
-    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Spawned {} total MeshObjects for {} rooms "
+    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnRoomMeshObjects: Spawned {} total MeshObjects for {} rooms "
         "(owner={}, map={}, instanceId={}, faction={})",
         totalMeshes, uint32(rooms.size()), _owner.ToString(), GetId(), GetInstanceId(),
         factionRestriction == NEIGHBORHOOD_FACTION_ALLIANCE ? "Alliance" : "Horde");
-
-    RebuildRoomFloorCache();
 }
 
 HousingRoomEntity* HouseInteriorMap::FindRoomEntity(ObjectGuid roomGuid) const
@@ -731,8 +722,6 @@ void HouseInteriorMap::UpdateRoomPlacement(Housing::Room const& room)
         re->SetMirroredPosition(roomPos, QuaternionData::fromEulerAnglesZYX(roomPos.GetOrientation(), 0.0f, 0.0f), 1.0f);
         break;
     }
-
-    RebuildRoomFloorCache();
 }
 
 void HouseInteriorMap::RespawnRoomVisuals(Housing::Room const& room, int32 factionRestriction, ObjectGuid houseGuid,
@@ -781,8 +770,6 @@ void HouseInteriorMap::RespawnRoomVisuals(Housing::Room const& room, int32 facti
 
         SpawnInteriorDecorFromList(roomDecor, houseGuid);
     }
-
-    RebuildRoomFloorCache();
 }
 
 bool HouseInteriorMap::IsInsideAnyRoom(Position const& pos, std::vector<Housing::Room const*> const& rooms) const
@@ -846,13 +833,6 @@ void HouseInteriorMap::DespawnAllRoomMeshObjects()
 
     _roomMeshObjects.clear();
     _roomsSpawned = false;
-    _roomFloors.clear();
-    _lastSafePositions.clear();
-
-    // Drop the per-room grid unload locks taken in SpawnRoomMeshObjectsFromList.
-    for (auto const& [gx, gy] : _lockedGrids)
-        GridUnmarkNoUnload(gx, gy);
-    _lockedGrids.clear();
 }
 
 void HouseInteriorMap::DespawnRoomEntities(ObjectGuid roomGuid)
@@ -930,14 +910,14 @@ void HouseInteriorMap::SpawnInteriorDecorFromList(std::vector<Housing::PlacedDec
     uint32 exteriorSkipped = 0;
     uint32 totalDecor = uint32(placedDecor.size());
 
-    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnInteriorDecor: Starting - totalDecor={} "
+    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnInteriorDecor: Starting - totalDecor={} "
         "_roomMeshObjects entries={} owner={}",
         totalDecor, uint32(_roomMeshObjects.size()), _owner.ToString());
 
     // Log all room mesh object entries for cross-reference
     for (auto const& [roomGuid, meshGuids] : _roomMeshObjects)
     {
-        TC_LOG_DEBUG("housing", "  _roomMeshObjects[{}] = {} entries (first={})",
+        TC_LOG_ERROR("housing", "  _roomMeshObjects[{}] = {} entries (first={})",
             roomGuid.ToString(), uint32(meshGuids.size()),
             meshGuids.empty() ? "EMPTY" : meshGuids[0].ToString());
     }
@@ -1006,7 +986,7 @@ void HouseInteriorMap::SpawnInteriorDecorFromList(std::vector<Housing::PlacedDec
         if (_decorGuidToObjGuid.contains(decor.Guid))
             continue;
 
-        TC_LOG_DEBUG("housing", "  SpawnInteriorDecor: decor entry={} roomGuid={} pos=({:.1f},{:.1f},{:.1f})",
+        TC_LOG_ERROR("housing", "  SpawnInteriorDecor: decor entry={} roomGuid={} pos=({:.1f},{:.1f},{:.1f})",
             decor.DecorEntryId, decor.RoomGuid.ToString(), decor.PosX, decor.PosY, decor.PosZ);
 
         ObjectGuid roomEntityGuid = decor.RoomGuid;
@@ -1178,7 +1158,7 @@ void HouseInteriorMap::SpawnInteriorDecorFromList(std::vector<Housing::PlacedDec
         }
     }
 
-    TC_LOG_DEBUG("housing", "HouseInteriorMap::SpawnInteriorDecor: Spawned {} decor entities for owner {} "
+    TC_LOG_ERROR("housing", "HouseInteriorMap::SpawnInteriorDecor: Spawned {} decor entities for owner {} "
         "(total={}, exteriorSkipped={})",
         spawnCount, _owner.ToString(), totalDecor, exteriorSkipped);
 }
@@ -1464,137 +1444,6 @@ Position HouseInteriorMap::GetEntryPosition() const
     return Position(_originX, _originY, _originZ, 0.0f);
 }
 
-namespace
-{
-    constexpr float INTERIOR_ROOM_TOLERANCE = 0.5f;
-
-    // Map 2783 carries no static collision for the room WMO meshes (the .map/.vmap files are
-    // empty), so a walking player drops through the floor to the void plane. Keeping the
-    // movement flag DISABLE_GRAVITY set while inside makes the client hold the floor height.
-    void SetInteriorGravityDisabled(Player* player, bool disabled)
-    {
-        if (!player)
-            return;
-
-        if (disabled == player->HasUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY))
-            return;
-
-        if (disabled)
-            player->RemoveUnitMovementFlag(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR);
-
-        // Unit::SetDisableGravity sends SMSG_MOVE_DISABLE_GRAVITY / SMSG_MOVE_ENABLE_GRAVITY itself.
-        player->SetDisableGravity(disabled, /*updateAnimTier*/ false, /*updatePlayHoverAnim*/ false);
-        player->SetPlayHoverAnim(false);
-    }
-}
-
-void HouseInteriorMap::RebuildRoomFloorCache()
-{
-    _roomFloors.clear();
-    _maxFloorZ = _originZ;
-
-    Housing* housing = GetOwnerHousing();
-    if (!housing)
-        return;
-
-    for (Housing::Room const* room : housing->GetRooms())
-    {
-        HouseRoomData const* roomData = sHousingMgr.GetHouseRoomData(room->RoomEntryId);
-        RoomWmoDataEntry const* bounds = roomData && roomData->RoomWmoDataID
-            ? sRoomWmoDataStore.LookupEntry(roomData->RoomWmoDataID) : nullptr;
-        if (!bounds)
-            continue;
-
-        Position const roomPos = GetRoomWorldPosition(*room);
-        // Room-local AABB corners -> world AABB; inverse of HousingWorldToRoomLocal:
-        // world = room + rot(yaw) * local.
-        float const cx = roomPos.GetPositionX();
-        float const cy = roomPos.GetPositionY();
-        float const cosF = std::cos(roomPos.GetOrientation());
-        float const sinF = std::sin(roomPos.GetOrientation());
-        float const lx[2] = { bounds->BoundingBoxMinX, bounds->BoundingBoxMaxX };
-        float const ly[2] = { bounds->BoundingBoxMinY, bounds->BoundingBoxMaxY };
-
-        RoomFloorBox box;
-        box.FloorZ = roomPos.GetPositionZ();
-        bool first = true;
-        for (uint32 ix = 0; ix < 2; ++ix)
-        {
-            for (uint32 iy = 0; iy < 2; ++iy)
-            {
-                float const wx = cx + cosF * lx[ix] - sinF * ly[iy];
-                float const wy = cy + sinF * lx[ix] + cosF * ly[iy];
-                if (first)
-                {
-                    box.MinX = box.MaxX = wx;
-                    box.MinY = box.MaxY = wy;
-                    first = false;
-                }
-                else
-                {
-                    box.MinX = std::min(box.MinX, wx);
-                    box.MaxX = std::max(box.MaxX, wx);
-                    box.MinY = std::min(box.MinY, wy);
-                    box.MaxY = std::max(box.MaxY, wy);
-                }
-            }
-        }
-        box.MinX -= INTERIOR_ROOM_TOLERANCE;
-        box.MaxX += INTERIOR_ROOM_TOLERANCE;
-        box.MinY -= INTERIOR_ROOM_TOLERANCE;
-        box.MaxY += INTERIOR_ROOM_TOLERANCE;
-
-        _roomFloors.push_back(box);
-        _maxFloorZ = std::max(_maxFloorZ, box.FloorZ);
-    }
-}
-
-float HouseInteriorMap::GetFloorZ(Position const& pos) const
-{
-    float best = _originZ;
-    for (RoomFloorBox const& box : _roomFloors)
-    {
-        if (pos.GetPositionX() < box.MinX || pos.GetPositionX() > box.MaxX
-            || pos.GetPositionY() < box.MinY || pos.GetPositionY() > box.MaxY)
-            continue;
-        if (box.FloorZ <= pos.GetPositionZ() + 0.5f && box.FloorZ > best)
-            best = box.FloorZ;
-    }
-    return best;
-}
-
-bool HouseInteriorMap::IsInsideInteriorFloor(Position const& pos) const
-{
-    if (_roomFloors.empty())
-        return false;
-
-    for (RoomFloorBox const& box : _roomFloors)
-        if (pos.GetPositionX() >= box.MinX && pos.GetPositionX() <= box.MaxX
-            && pos.GetPositionY() >= box.MinY && pos.GetPositionY() <= box.MaxY
-            && pos.GetPositionZ() >= box.FloorZ - 0.5f && pos.GetPositionZ() <= box.FloorZ + 8.0f)
-            return true;
-    return false;
-}
-
-float HouseInteriorMap::GetMinHeight(PhaseShift const& /*phaseShift*/, float /*x*/, float /*y*/)
-{
-    // Lethal under-map boundary: keep it at the lowest floor (ground) - a higher value would
-    // kill players standing on the ground floor in MovementHandler's below-map check.
-    return _originZ;
-}
-
-float HouseInteriorMap::GetGridHeight(PhaseShift const& /*phaseShift*/, float /*x*/, float /*y*/)
-{
-    return _maxFloorZ;
-}
-
-float HouseInteriorMap::GetStaticHeight(PhaseShift const& /*phaseShift*/, float x, float y, float z, bool /*checkVMap*/, float /*maxSearchDist*/)
-{
-    // The interior map ships no terrain/vmap collision: the floor is the room plane.
-    return GetFloorZ(Position(x, y, z));
-}
-
-
 Housing* HouseInteriorMap::GetOwnerHousing() const
 {
     return const_cast<HouseInteriorMap*>(this)->GetOwnerHousing();
@@ -1763,52 +1612,9 @@ void HouseInteriorMap::DespawnDecorItem(ObjectGuid decorGuid)
     _decorAttachParentObj.erase(decorGuid);
 }
 
-void HouseInteriorMap::Update(uint32 diff)
-{
-    Map::Update(diff);
-
-    if (!HavePlayers())
-        return;
-
-    for (MapReference const& ref : GetPlayers())
-    {
-        Player* player = ref.GetSource();
-        if (!player || !player->IsInWorld() || player->IsBeingTeleported())
-            continue;
-
-        Position const& pos = player->GetPosition();
-
-        // On a room floor: remember the spot for the out-of-bounds fallback.
-        if (IsInsideInteriorFloor(pos))
-        {
-            _lastSafePositions[player->GetGUID()] = pos;
-            continue;
-        }
-
-        if (_roomFloors.empty())
-            continue;
-
-        // Below the floor of the room the player is (or the entry floor): put them on the floor.
-        float const floorZ = GetFloorZ(pos);
-        if (pos.GetPositionZ() < floorZ - 0.5f)
-        {
-            Position fixed(pos.GetPositionX(), pos.GetPositionY(), floorZ + 0.1f, pos.GetOrientation());
-            player->NearTeleportTo(fixed);
-            _lastSafePositions[player->GetGUID()] = fixed;
-            continue;
-        }
-
-        // Past the room boxes (the client's mesh collision did not stop them): back to the last
-        // position that was on a room floor.
-        auto itr = _lastSafePositions.find(player->GetGUID());
-        if (itr != _lastSafePositions.end())
-            player->NearTeleportTo(itr->second);
-    }
-}
-
 bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
 {
-    TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: ENTER player={} owner={} isOwner={} "
+    TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: ENTER player={} owner={} isOwner={} "
         "_roomsSpawned={} map={} instanceId={} this={}",
         player->GetGUID().ToString(), _owner.ToString(),
         IsHouseOwnerAccount(player), _roomsSpawned,
@@ -1869,9 +1675,6 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
         preloadHousing->SetInInterior(true);
 
-        // CurrentHouse must be set before the self CREATE bundle so the client links the interior to its house.
-        player->SetCurrentHouse(preloadHousing->GetHouseGuid());
-
         // Populate the Account entity so the initial UPDATE_OBJECT includes full housing context.
         preloadHousing->PopulateCatalogStorageEntries();
         preloadHousing->SyncUpdateFields();
@@ -1881,41 +1684,6 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
         TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: PRE-SPAWNED rooms+decor+storage "
             "({} rooms, {} decor) before Map::AddPlayerToMap",
             uint32(_roomMeshObjects.size()), uint32(_decorGuidToObjGuid.size()));
-    }
-
-    // The client resolves house ownership and neighborhood data from the Housing/4 mirror
-    // record; without it it logs "Cannot find neighborhood's map record!" and IsInsideOwnedHouse stays false.
-    {
-        ObjectGuid neighborhoodGuid = preloadHousing ? preloadHousing->GetNeighborhoodGuid() : ObjectGuid::Empty;
-        Neighborhood* neighborhood = neighborhoodGuid.IsEmpty() ? nullptr : sNeighborhoodMgr.GetNeighborhood(neighborhoodGuid);
-        if (!neighborhood)
-        {
-            for (Neighborhood const* nbh : sNeighborhoodMgr.GetNeighborhoodsForPlayer(_owner))
-            {
-                for (Neighborhood::PlotInfo const& plot : nbh->GetPlots())
-                {
-                    if (plot.OwnerGuid == _owner && plot.IsOccupied())
-                    {
-                        neighborhood = const_cast<Neighborhood*>(nbh);
-                        break;
-                    }
-                }
-                if (neighborhood)
-                    break;
-            }
-        }
-        if (neighborhood && player->GetSession())
-        {
-            HousingNeighborhoodMirrorEntity& mirrorEntity = player->GetSession()->GetHousingNeighborhoodMirrorEntity();
-            if (mirrorEntity.GetGUID() != neighborhood->GetGuid())
-                mirrorEntity.ResetGuid(neighborhood->GetGuid());
-            neighborhood->RebuildMirrorDataFor(player);
-            TC_LOG_ERROR("housing", "HouseInteriorMap: mirror prepared guid={} plots={} for {}",
-                neighborhood->GetGuid().ToString(), uint32(neighborhood->GetPlots().size()), player->GetGUID().ToString());
-        }
-        else
-            TC_LOG_ERROR("housing", "HouseInteriorMap: mirror NOT prepared for {} (preloadHousing={}, neighborhoodGuid={})",
-                player->GetGUID().ToString(), preloadHousing ? "yes" : "no", neighborhoodGuid.ToString());
     }
 
     bool result = Map::AddPlayerToMap(player, initPlayer);
@@ -1928,19 +1696,13 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
     if (result)
     {
-        // The interior has no terrain collision: hold the entered floor height (see helper above).
-        SetInteriorGravityDisabled(player, true);
-
-        if (WorldSession* session = player->GetSession())
-            session->SendNeighborhoodMapRefresh();
-
         Housing* housing = player->GetHousing();
-        TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: housing={} for player={}",
+        TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: housing={} for player={}",
             housing ? "VALID" : "NULL", player->GetGUID().ToString());
 
         if (housing)
         {
-            TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: houseGuid={} rooms={} decor={} "
+            TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: houseGuid={} rooms={} decor={} "
                 "houseGuid.IsEmpty={}",
                 housing->GetHouseGuid().ToString(),
                 uint32(housing->GetRooms().size()),
@@ -1969,11 +1731,11 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
                 if (spawnRooms)
                 {
-                    TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWNING ROOMS ===");
+                    TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWNING ROOMS ===");
 
                     for (Housing::Room const* room : housing->GetRooms())
                     {
-                        TC_LOG_DEBUG("housing", "  Room: guid={} entryId={} slot={} grid=({},{}) orientation={} mirrored={}",
+                        TC_LOG_ERROR("housing", "  Room: guid={} entryId={} slot={} grid=({},{}) orientation={} mirrored={}",
                             room->Guid.ToString(), room->RoomEntryId, room->SlotIndex,
                             room->GridX, room->GridY, room->Orientation, room->Mirrored);
                     }
@@ -1988,7 +1750,7 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
             // SpawnInteriorDecor skips already-spawned decor via _decorGuidToObjGuid check.
             SpawnInteriorDecor(housing);
 
-            TC_LOG_DEBUG("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWN COMPLETE === "
+            TC_LOG_ERROR("housing", "HouseInteriorMap::AddPlayerToMap: === SPAWN COMPLETE === "
                 "roomMeshObjects entries={} decorGuidToObj entries={}",
                 uint32(_roomMeshObjects.size()), uint32(_decorGuidToObjGuid.size()));
 
@@ -2022,9 +1784,7 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
                         SendHousingPostTutorialAuras(p);
 
                         {
-                            // Storage already populated in SendInitialPacketsAfterAddToMap before the
-                            // Account CREATE shipped; just sync budgets and re-send as CREATE so the
-                            // client ingests the Decor map (it only reads it from a full CREATE).
+                            housing->PopulateCatalogStorageEntries();
                             housing->SyncUpdateFields();
 
                             WorldSession* session = p->GetSession();
@@ -2041,12 +1801,6 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
 
                             session->GetBattlenetAccount().ClearUpdateMask(true);
                             session->GetHousingPlayerHouseEntity().ClearUpdateMask(true);
-
-                            TC_LOG_ERROR("housing", "Interior deferred: budgets interior={} exterior={} room={} fixture={} usedInterior={} storageEntries={}",
-                                housing->GetMaxInteriorDecorBudget(), housing->GetMaxExteriorDecorBudget(),
-                                housing->GetMaxRoomBudget(), housing->GetMaxFixtureBudget(),
-                                housing->GetInteriorDecorWeightUsed(),
-                                uint32(session->GetBattlenetAccount().GetHousingDecorStorageEntries().size()));
                         }
                     }
 
@@ -2080,7 +1834,7 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
                         }
                     }
 
-                    TC_LOG_DEBUG("housing", "HouseInteriorMap deferred: Complete - "
+                    TC_LOG_ERROR("housing", "HouseInteriorMap deferred: Complete - "
                         "HouseInfo+Status+Perms+Auras+Account+Initiative+PlotAT+ENTER_PLOT+Door for {}",
                         playerGuid.ToString());
                 }, Milliseconds(500));
@@ -2121,7 +1875,7 @@ bool HouseInteriorMap::AddPlayerToMap(Player* player, bool initPlayer /*= true*/
         // Toggle WS[30906]=1 for EVERYONE entering (a houseless visitor needs it too), synchronously.
         player->SendUpdateWorldState(WORLDSTATE_HOUSING_INTERIOR, 1);
 
-        TC_LOG_INFO("housing", "HouseInteriorMap: Player {} entered house interior (owner={}, map={}, instanceId={})",
+        TC_LOG_ERROR("housing", "HouseInteriorMap: Player {} entered house interior (owner={}, map={}, instanceId={})",
             player->GetGUID().ToString(), _owner.ToString(), GetId(), GetInstanceId());
     }
     else
@@ -2150,14 +1904,10 @@ void HouseInteriorMap::RemovePlayerFromMap(Player* player, bool remove)
         }
     }
 
-    // Gravity comes back on the way out (the helper skips the packet when the flag is not set).
-    SetInteriorGravityDisabled(player, false);
-    _lastSafePositions.erase(player->GetGUID());
-
     // Toggle WS[30906]=0 to signal the client that the player left the house interior.
     player->SendUpdateWorldState(WORLDSTATE_HOUSING_INTERIOR, 0);
 
-    TC_LOG_DEBUG("housing", "HouseInteriorMap::RemovePlayerFromMap: Player {} leaving interior "
+    TC_LOG_ERROR("housing", "HouseInteriorMap::RemovePlayerFromMap: Player {} leaving interior "
         "(owner={}, map={}, instanceId={}, _roomsSpawned={}, roomMeshEntries={}, decorEntries={}, this={})",
         player->GetGUID().ToString(), _owner.ToString(), GetId(), GetInstanceId(),
         _roomsSpawned, uint32(_roomMeshObjects.size()), uint32(_decorGuidToObjGuid.size()), (void*)this);

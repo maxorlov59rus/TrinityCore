@@ -39,6 +39,43 @@
 #include <cmath>
 
 DB2Storage<AchievementEntry>                    sAchievementStore("Achievement.db2", &AchievementLoadInfo::Instance);
+DB2Storage<RoomWmoDataEntry>                    sRoomWmoDataStore("RoomWmoData.db2", &RoomWmoDataLoadInfo::Instance);
+DB2Storage<RoomGridLineEntry>                   sRoomGridLineStore("RoomGridLine.db2", &RoomGridLineLoadInfo::Instance);
+DB2Storage<RoomComponentTextureEntry>           sRoomComponentTextureStore("RoomComponentTexture.db2", &RoomComponentTextureLoadInfo::Instance);
+DB2Storage<RoomComponentEntry>                  sRoomComponentStore("RoomComponent.db2", &RoomComponentLoadInfo::Instance);
+DB2Storage<RoomComponentOptionTextureEntry>     sRoomComponentOptionTextureStore("RoomComponentOptionTexture.db2", &RoomComponentOptionTextureLoadInfo::Instance);
+DB2Storage<RoomComponentOptionEntry>            sRoomComponentOptionStore("RoomComponentOption.db2", &RoomComponentOptionLoadInfo::Instance);
+DB2Storage<NeighborhoodPlotEntry>               sNeighborhoodPlotStore("NeighborhoodPlot.db2", &NeighborhoodPlotLoadInfo::Instance);
+DB2Storage<NeighborhoodNameGenEntry>            sNeighborhoodNameGenStore("NeighborhoodNameGen.db2", &NeighborhoodNameGenLoadInfo::Instance);
+DB2Storage<NeighborhoodMapEntry>                sNeighborhoodMapStore("NeighborhoodMap.db2", &NeighborhoodMapLoadInfo::Instance);
+DB2Storage<NeighborhoodInitiativeEntry>         sNeighborhoodInitiativeStore("NeighborhoodInitiative.db2", &NeighborhoodInitiativeLoadInfo::Instance);
+DB2Storage<InitiativeXTaskEntry>                sInitiativeXTaskStore("InitiativeXTask.db2", &InitiativeXTaskLoadInfo::Instance);
+DB2Storage<InitiativeTaskEntry>                 sInitiativeTaskStore("InitiativeTask.db2", &InitiativeTaskLoadInfo::Instance);
+DB2Storage<InitiativeRewardXMilestoneEntry>     sInitiativeRewardXMilestoneStore("InitiativeRewardXMilestone.db2", &InitiativeRewardXMilestoneLoadInfo::Instance);
+DB2Storage<InitiativeRewardEntry>               sInitiativeRewardStore("InitiativeReward.db2", &InitiativeRewardLoadInfo::Instance);
+DB2Storage<InitiativeMilestoneEntry>            sInitiativeMilestoneStore("InitiativeMilestone.db2", &InitiativeMilestoneLoadInfo::Instance);
+DB2Storage<InitiativeCycleEntry>                sInitiativeCycleStore("InitiativeCycle.db2", &InitiativeCycleLoadInfo::Instance);
+DB2Storage<InitiativeCyclePriorityEntry>        sInitiativeCyclePriorityStore("InitiativeCyclePriority.db2", &InitiativeCyclePriorityLoadInfo::Instance);
+DB2Storage<HouseThemeEntry>                     sHouseThemeStore("HouseTheme.db2", &HouseThemeLoadInfo::Instance);
+DB2Storage<HouseRoomEntry>                      sHouseRoomStore("HouseRoom.db2", &HouseRoomLoadInfo::Instance);
+DB2Storage<HouseLevelRewardInfoEntry>           sHouseLevelRewardInfoStore("HouseLevelRewardInfo.db2", &HouseLevelRewardInfoLoadInfo::Instance);
+DB2Storage<HouseLevelDataEntry>                 sHouseLevelDataStore("HouseLevelData.db2", &HouseLevelDataLoadInfo::Instance);
+DB2Storage<HouseExteriorWmoDataEntry>           sHouseExteriorWmoDataStore("HouseExteriorWmoData.db2", &HouseExteriorWmoDataLoadInfo::Instance);
+DB2Storage<HouseDecorThemeSetEntry>             sHouseDecorThemeSetStore("HouseDecorThemeSet.db2", &HouseDecorThemeSetLoadInfo::Instance);
+DB2Storage<HouseDecorEntry>                     sHouseDecorStore("HouseDecor.db2", &HouseDecorLoadInfo::Instance);
+DB2Storage<HouseDecorMaterialEntry>             sHouseDecorMaterialStore("HouseDecorMaterial.db2", &HouseDecorMaterialLoadInfo::Instance);
+DB2Storage<ExteriorComponentXGroupEntry>        sExteriorComponentXGroupStore("ExteriorComponentXGroup.db2", &ExteriorComponentXGroupLoadInfo::Instance);
+DB2Storage<ExteriorComponentTypeEntry>          sExteriorComponentTypeStore("ExteriorComponentType.db2", &ExteriorComponentTypeLoadInfo::Instance);
+DB2Storage<ExteriorComponentEntry>              sExteriorComponentStore("ExteriorComponent.db2", &ExteriorComponentLoadInfo::Instance);
+DB2Storage<ExteriorComponentHookEntry>          sExteriorComponentHookStore("ExteriorComponentHook.db2", &ExteriorComponentHookLoadInfo::Instance);
+DB2Storage<ExteriorComponentGroupXHookEntry>    sExteriorComponentGroupXHookStore("ExteriorComponentGroupXHook.db2", &ExteriorComponentGroupXHookLoadInfo::Instance);
+DB2Storage<ExteriorComponentGroupEntry>         sExteriorComponentGroupStore("ExteriorComponentGroup.db2", &ExteriorComponentGroupLoadInfo::Instance);
+DB2Storage<ExteriorComponentExitPointEntry>     sExteriorComponentExitPointStore("ExteriorComponentExitPoint.db2", &ExteriorComponentExitPointLoadInfo::Instance);
+DB2Storage<DyeColorEntry>                       sDyeColorStore("DyeColor.db2", &DyeColorLoadInfo::Instance);
+DB2Storage<DecorXDecorSubcategoryEntry>         sDecorXDecorSubcategoryStore("DecorXDecorSubcategory.db2", &DecorXDecorSubcategoryLoadInfo::Instance);
+DB2Storage<DecorSubcategoryEntry>               sDecorSubcategoryStore("DecorSubcategory.db2", &DecorSubcategoryLoadInfo::Instance);
+DB2Storage<DecorDyeSlotEntry>                   sDecorDyeSlotStore("DecorDyeSlot.db2", &DecorDyeSlotLoadInfo::Instance);
+DB2Storage<DecorCategoryEntry>                  sDecorCategoryStore("DecorCategory.db2", &DecorCategoryLoadInfo::Instance);
 DB2Storage<Achievement_CategoryEntry>           sAchievementCategoryStore("Achievement_Category.db2", &AchievementCategoryLoadInfo::Instance);
 DB2Storage<AdventureJournalEntry>               sAdventureJournalStore("AdventureJournal.db2", &AdventureJournalLoadInfo::Instance);
 DB2Storage<AdventureMapPOIEntry>                sAdventureMapPOIStore("AdventureMapPOI.db2", &AdventureMapPoiLoadInfo::Instance);
@@ -95,16 +132,19 @@ DB2Storage<CharTitlesEntry>                     sCharTitlesStore("CharTitles.db2
 DB2Storage<CharacterLoadoutEntry>               sCharacterLoadoutStore("CharacterLoadout.db2", &CharacterLoadoutLoadInfo::Instance);
 DB2Storage<CharacterLoadoutItemEntry>           sCharacterLoadoutItemStore("CharacterLoadoutItem.db2", &CharacterLoadoutItemLoadInfo::Instance);
 DB2Storage<ChatChannelsEntry>                   sChatChannelsStore("ChatChannels.db2", &ChatChannelsLoadInfo::Instance);
+DB2Storage<ChatProfanityEntry>                  sChatProfanityStore("ChatProfanity.db2", &ChatProfanityLoadInfo::Instance);
 DB2Storage<ChrClassUIDisplayEntry>              sChrClassUIDisplayStore("ChrClassUIDisplay.db2", &ChrClassUiDisplayLoadInfo::Instance);
 DB2Storage<ChrClassesEntry>                     sChrClassesStore("ChrClasses.db2", &ChrClassesLoadInfo::Instance);
 DB2Storage<ChrClassesXPowerTypesEntry>          sChrClassesXPowerTypesStore("ChrClassesXPowerTypes.db2", &ChrClassesXPowerTypesLoadInfo::Instance);
 DB2Storage<ChrCustomizationChoiceEntry>         sChrCustomizationChoiceStore("ChrCustomizationChoice.db2", &ChrCustomizationChoiceLoadInfo::Instance);
 DB2Storage<ChrCustomizationDisplayInfoEntry>    sChrCustomizationDisplayInfoStore("ChrCustomizationDisplayInfo.db2", &ChrCustomizationDisplayInfoLoadInfo::Instance);
 DB2Storage<ChrCustomizationElementEntry>        sChrCustomizationElementStore("ChrCustomizationElement.db2", &ChrCustomizationElementLoadInfo::Instance);
+DB2Storage<ChrCustomizationMaterialEntry>       sChrCustomizationMaterialStore("ChrCustomizationMaterial.db2", &ChrCustomizationMaterialLoadInfo::Instance);
 DB2Storage<ChrCustomizationOptionEntry>         sChrCustomizationOptionStore("ChrCustomizationOption.db2", &ChrCustomizationOptionLoadInfo::Instance);
 DB2Storage<ChrCustomizationReqEntry>            sChrCustomizationReqStore("ChrCustomizationReq.db2", &ChrCustomizationReqLoadInfo::Instance);
 DB2Storage<ChrCustomizationReqChoiceEntry>      sChrCustomizationReqChoiceStore("ChrCustomizationReqChoice.db2", &ChrCustomizationReqChoiceLoadInfo::Instance);
 DB2Storage<ChrModelEntry>                       sChrModelStore("ChrModel.db2", &ChrModelLoadInfo::Instance);
+DB2Storage<ChrRaceRacialAbilityEntry>           sChrRaceRacialAbilityStore("ChrRaceRacialAbility.db2", &ChrRaceRacialAbilityLoadInfo::Instance);
 DB2Storage<ChrRaceXChrModelEntry>               sChrRaceXChrModelStore("ChrRaceXChrModel.db2", &ChrRaceXChrModelLoadInfo::Instance);
 DB2Storage<ChrRacesEntry>                       sChrRacesStore("ChrRaces.db2", &ChrRacesLoadInfo::Instance);
 DB2Storage<ChrSpecializationEntry>              sChrSpecializationStore("ChrSpecialization.db2", &ChrSpecializationLoadInfo::Instance);
@@ -117,8 +157,18 @@ DB2Storage<ContentTuningXExpectedEntry>         sContentTuningXExpectedStore("Co
 DB2Storage<ContentTuningXLabelEntry>            sContentTuningXLabelStore("ContentTuningXLabel.db2", &ContentTuningXLabelLoadInfo::Instance);
 DB2Storage<ConversationLineEntry>               sConversationLineStore("ConversationLine.db2", &ConversationLineLoadInfo::Instance);
 DB2Storage<CorruptionEffectsEntry>              sCorruptionEffectsStore("CorruptionEffects.db2", &CorruptionEffectsLoadInfo::Instance);
+DB2Storage<CraftingDataEntry>                   sCraftingDataStore("CraftingData.db2", &CraftingDataLoadInfo::Instance);
+DB2Storage<CraftingDataItemQualityEntry>        sCraftingDataItemQualityStore("CraftingDataItemQuality.db2", &CraftingDataItemQualityLoadInfo::Instance);
+DB2Storage<CraftingDifficultyEntry>             sCraftingDifficultyStore("CraftingDifficulty.db2", &CraftingDifficultyLoadInfo::Instance);
+DB2Storage<CraftingDifficultyQualityEntry>      sCraftingDifficultyQualityStore("CraftingDifficultyQuality.db2", &CraftingDifficultyQualityLoadInfo::Instance);
 DB2Storage<CraftingQualityEntry>                sCraftingQualityStore("CraftingQuality.db2", &CraftingQualityLoadInfo::Instance);
-DB2Storage<CreatureDisplayInfoEntry>            sCreatureDisplayInfoStore("CreatureDisplayInfo.db2", &CreatureDisplayInfoLoadInfo::Instance);
+DB2Storage<CraftingReagentQualityEntry>         sCraftingReagentQualityStore("CraftingReagentQuality.db2", &CraftingReagentQualityLoadInfo::Instance);
+DB2Storage<CreatureDisplayInfoEntry>            sCreatureDisplayInfoStoreRaw("CreatureDisplayInfo.db2", &CreatureDisplayInfoLoadInfo::Instance);
+CreatureDisplayInfoStore                        sCreatureDisplayInfoStore;
+bool CreatureDisplayInfoStore::HasRecord(uint32 id) const { return sCreatureDisplayInfoStoreRaw.HasRecord(sObjectMgr->GetRealDisplayId(id)); }
+const CreatureDisplayInfoEntry* CreatureDisplayInfoStore::LookupEntry(uint32 id) const { return sCreatureDisplayInfoStoreRaw.LookupEntry(sObjectMgr->GetRealDisplayId(id)); }
+const CreatureDisplayInfoEntry* CreatureDisplayInfoStore::AssertEntry(uint32 id) const { return sCreatureDisplayInfoStoreRaw.AssertEntry(sObjectMgr->GetRealDisplayId(id)); }
+//DB2Storage<CreatureDisplayInfoEntry>            sCreatureDisplayInfoStore("CreatureDisplayInfo.db2", &CreatureDisplayInfoLoadInfo::Instance);
 DB2Storage<CreatureDisplayInfoExtraEntry>       sCreatureDisplayInfoExtraStore("CreatureDisplayInfoExtra.db2", &CreatureDisplayInfoExtraLoadInfo::Instance);
 DB2Storage<CreatureFamilyEntry>                 sCreatureFamilyStore("CreatureFamily.db2", &CreatureFamilyLoadInfo::Instance);
 DB2Storage<CreatureLabelEntry>                  sCreatureLabelStore("CreatureLabel.db2", &CreatureLabelLoadInfo::Instance);
@@ -128,10 +178,15 @@ DB2Storage<CriteriaEntry>                       sCriteriaStore("Criteria.db2", &
 DB2Storage<CriteriaTreeEntry>                   sCriteriaTreeStore("CriteriaTree.db2", &CriteriaTreeLoadInfo::Instance);
 DB2Storage<CurrencyContainerEntry>              sCurrencyContainerStore("CurrencyContainer.db2", &CurrencyContainerLoadInfo::Instance);
 DB2Storage<CurrencyTypesEntry>                  sCurrencyTypesStore("CurrencyTypes.db2", &CurrencyTypesLoadInfo::Instance);
+DB2Storage<CreatureDisplayInfoOptionEntry>      sCreatureDisplayInfoOptionStore("CreatureDisplayInfoOption.db2", &CreatureDisplayInfoOptionLoadInfo::Instance);
 DB2Storage<CurveEntry>                          sCurveStore("Curve.db2", &CurveLoadInfo::Instance);
 DB2Storage<CurvePointEntry>                     sCurvePointStore("CurvePoint.db2", &CurvePointLoadInfo::Instance);
+DB2Storage<DataTagXHouseDecorRecordEntry>       sDataTagXHouseDecorRecordStore("DataTagXHouseDecorRecord.db2", &DataTagXHouseDecorRecordLoadInfo::Instance);
+DB2Storage<DyeColorCategoryEntry>               sDyeColorCategoryStore("DyeColorCategory.db2", &DyeColorCategoryLoadInfo::Instance);
 DB2Storage<DestructibleModelDataEntry>          sDestructibleModelDataStore("DestructibleModelData.db2", &DestructibleModelDataLoadInfo::Instance);
 DB2Storage<DifficultyEntry>                     sDifficultyStore("Difficulty.db2", &DifficultyLoadInfo::Instance);
+DB2Storage<DriveCapabilityEntry>                sDriveCapabilityStore("DriveCapability.db2", &DriveCapabilityLoadInfo::Instance);
+DB2Storage<DriveCapabilityTierEntry>            sDriveCapabilityTierStore("DriveCapabilityTier.db2", &DriveCapabilityTierLoadInfo::Instance);
 DB2Storage<DungeonEncounterEntry>               sDungeonEncounterStore("DungeonEncounter.db2", &DungeonEncounterLoadInfo::Instance);
 DB2Storage<DurabilityCostsEntry>                sDurabilityCostsStore("DurabilityCosts.db2", &DurabilityCostsLoadInfo::Instance);
 DB2Storage<DurabilityQualityEntry>              sDurabilityQualityStore("DurabilityQuality.db2", &DurabilityQualityLoadInfo::Instance);
@@ -149,6 +204,7 @@ DB2Storage<GameObjectArtKitEntry>               sGameObjectArtKitStore("GameObje
 DB2Storage<GameObjectDisplayInfoEntry>          sGameObjectDisplayInfoStore("GameObjectDisplayInfo.db2", &GameobjectDisplayInfoLoadInfo::Instance);
 DB2Storage<GameObjectLabelEntry>                sGameObjectLabelStore("GameObjectLabel.db2", &GameobjectLabelLoadInfo::Instance);
 DB2Storage<GameObjectsEntry>                    sGameObjectsStore("GameObjects.db2", &GameobjectsLoadInfo::Instance);
+DB2Storage<GameTipsEntry>                       sGameTipsStore("GameTips.db2", &GameTipsLoadInfo::Instance);
 DB2Storage<GarrAbilityEntry>                    sGarrAbilityStore("GarrAbility.db2", &GarrAbilityLoadInfo::Instance);
 DB2Storage<GarrBuildingEntry>                   sGarrBuildingStore("GarrBuilding.db2", &GarrBuildingLoadInfo::Instance);
 DB2Storage<GarrBuildingPlotInstEntry>           sGarrBuildingPlotInstStore("GarrBuildingPlotInst.db2", &GarrBuildingPlotInstLoadInfo::Instance);
@@ -164,16 +220,21 @@ DB2Storage<GarrSiteLevelPlotInstEntry>          sGarrSiteLevelPlotInstStore("Gar
 DB2Storage<GarrTalentTreeEntry>                 sGarrTalentTreeStore("GarrTalentTree.db2", &GarrTalentTreeLoadInfo::Instance);
 DB2Storage<GemPropertiesEntry>                  sGemPropertiesStore("GemProperties.db2", &GemPropertiesLoadInfo::Instance);
 DB2Storage<GlobalCurveEntry>                    sGlobalCurveStore("GlobalCurve.db2", &GlobalCurveLoadInfo::Instance);
+DB2Storage<GlobalStringsEntry>                  sGlobalStringsStore("GlobalStrings.db2", &GlobalStringsLoadInfo::Instance);
 DB2Storage<GlyphBindableSpellEntry>             sGlyphBindableSpellStore("GlyphBindableSpell.db2", &GlyphBindableSpellLoadInfo::Instance);
 DB2Storage<GlyphPropertiesEntry>                sGlyphPropertiesStore("GlyphProperties.db2", &GlyphPropertiesLoadInfo::Instance);
 DB2Storage<GlyphRequiredSpecEntry>              sGlyphRequiredSpecStore("GlyphRequiredSpec.db2", &GlyphRequiredSpecLoadInfo::Instance);
 DB2Storage<GossipNPCOptionEntry>                sGossipNPCOptionStore("GossipNPCOption.db2", &GossipNpcOptionLoadInfo::Instance);
+DB2Storage<GuildTabardEmblemEntry>              sGuildTabardEmblemStore("GuildTabardEmblem.db2", &GuildTabardEmblemLoadInfo::Instance);
+DB2Storage<GuildTabardBackgroundEntry>          sGuildTabardBackgroundStore("GuildTabardBackground.db2", &GuildTabardBackgroundLoadInfo::Instance);
+DB2Storage<GuildTabardBorderEntry>              sGuildTabardBorderStore("GuildTabardBorder.db2", &GuildTabardBorderLoadInfo::Instance);
 DB2Storage<GuildColorBackgroundEntry>           sGuildColorBackgroundStore("GuildColorBackground.db2", &GuildColorBackgroundLoadInfo::Instance);
 DB2Storage<GuildColorBorderEntry>               sGuildColorBorderStore("GuildColorBorder.db2", &GuildColorBorderLoadInfo::Instance);
 DB2Storage<GuildColorEmblemEntry>               sGuildColorEmblemStore("GuildColorEmblem.db2", &GuildColorEmblemLoadInfo::Instance);
 DB2Storage<GuildPerkSpellsEntry>                sGuildPerkSpellsStore("GuildPerkSpells.db2", &GuildPerkSpellsLoadInfo::Instance);
 DB2Storage<HeirloomEntry>                       sHeirloomStore("Heirloom.db2", &HeirloomLoadInfo::Instance);
 DB2Storage<HolidaysEntry>                       sHolidaysStore("Holidays.db2", &HolidaysLoadInfo::Instance);
+DB2Storage<HouseEntry>                          sHouseStore("House.db2", &HouseLoadInfo::Instance);
 DB2Storage<ImportPriceArmorEntry>               sImportPriceArmorStore("ImportPriceArmor.db2", &ImportPriceArmorLoadInfo::Instance);
 DB2Storage<ImportPriceQualityEntry>             sImportPriceQualityStore("ImportPriceQuality.db2", &ImportPriceQualityLoadInfo::Instance);
 DB2Storage<ImportPriceShieldEntry>              sImportPriceShieldStore("ImportPriceShield.db2", &ImportPriceShieldLoadInfo::Instance);
@@ -199,6 +260,7 @@ DB2Storage<ItemDamageOneHandCasterEntry>        sItemDamageOneHandCasterStore("I
 DB2Storage<ItemDamageTwoHandEntry>              sItemDamageTwoHandStore("ItemDamageTwoHand.db2", &ItemDamageTwoHandLoadInfo::Instance);
 DB2Storage<ItemDamageTwoHandCasterEntry>        sItemDamageTwoHandCasterStore("ItemDamageTwoHandCaster.db2", &ItemDamageTwoHandCasterLoadInfo::Instance);
 DB2Storage<ItemDisenchantLootEntry>             sItemDisenchantLootStore("ItemDisenchantLoot.db2", &ItemDisenchantLootLoadInfo::Instance);
+DB2Storage<ItemDisplayInfoEntry>                sItemDisplayInfoStore("ItemDisplayInfo.db2", &ItemDisplayInfoLoadInfo::Instance);
 DB2Storage<ItemEffectEntry>                     sItemEffectStore("ItemEffect.db2", &ItemEffectLoadInfo::Instance);
 DB2Storage<ItemEntry>                           sItemStore("Item.db2", &ItemLoadInfo::Instance);
 DB2Storage<ItemExtendedCostEntry>               sItemExtendedCostStore("ItemExtendedCost.db2", &ItemExtendedCostLoadInfo::Instance);
@@ -232,6 +294,8 @@ DB2Storage<LanguageWordsEntry>                  sLanguageWordsStore("LanguageWor
 DB2Storage<LanguagesEntry>                      sLanguagesStore("Languages.db2", &LanguagesLoadInfo::Instance);
 DB2Storage<LFGDungeonsEntry>                    sLFGDungeonsStore("LFGDungeons.db2", &LfgDungeonsLoadInfo::Instance);
 DB2Storage<LightEntry>                          sLightStore("Light.db2", &LightLoadInfo::Instance);
+DB2Storage<LightSkyboxEntry>                    sLightSkyboxStore("LightSkybox.db2", &LightSkyboxLoadInfo::Instance);
+DB2Storage<LightParamsEntry>                    sLightParamsStore("LightParams.db2", &LightParamsLoadInfo::Instance);
 DB2Storage<LiquidTypeEntry>                     sLiquidTypeStore("LiquidType.db2", &LiquidTypeLoadInfo::Instance);
 DB2Storage<LocationEntry>                       sLocationStore("Location.db2", &LocationLoadInfo::Instance);
 DB2Storage<LockEntry>                           sLockStore("Lock.db2", &LockLoadInfo::Instance);
@@ -239,8 +303,14 @@ DB2Storage<MailTemplateEntry>                   sMailTemplateStore("MailTemplate
 DB2Storage<MapEntry>                            sMapStore("Map.db2", &MapLoadInfo::Instance);
 DB2Storage<MapChallengeModeEntry>               sMapChallengeModeStore("MapChallengeMode.db2", &MapChallengeModeLoadInfo::Instance);
 DB2Storage<MapDifficultyEntry>                  sMapDifficultyStore("MapDifficulty.db2", &MapDifficultyLoadInfo::Instance);
+DB2Storage<ModelFileDataEntry>                  sModelFileDataStore("ModelFileData.db2", &ModelFileDataLoadInfo::Instance);
 DB2Storage<MapDifficultyXConditionEntry>        sMapDifficultyXConditionStore("MapDifficultyXCondition.db2", &MapDifficultyXConditionLoadInfo::Instance);
 DB2Storage<MawPowerEntry>                       sMawPowerStore("MawPower.db2", &MawPowerLoadInfo::Instance);
+DB2Storage<MCRSlotXMCRCategoryEntry>            sMCRSlotXMCRCategoryStore("MCRSlotXMCRCategory.db2", &MCRSlotXMCRCategoryLoadInfo::Instance);
+DB2Storage<ModifiedCraftingCategoryEntry>       sModifiedCraftingCategoryStore("ModifiedCraftingCategory.db2", &ModifiedCraftingCategoryLoadInfo::Instance);
+DB2Storage<ModifiedCraftingReagentItemEntry>    sModifiedCraftingReagentItemStore("ModifiedCraftingReagentItem.db2", &ModifiedCraftingReagentItemLoadInfo::Instance);
+DB2Storage<ModifiedCraftingReagentSlotEntry>    sModifiedCraftingReagentSlotStore("ModifiedCraftingReagentSlot.db2", &ModifiedCraftingReagentSlotLoadInfo::Instance);
+DB2Storage<ModifiedCraftingSpellSlotEntry>      sModifiedCraftingSpellSlotStore("ModifiedCraftingSpellSlot.db2", &ModifiedCraftingSpellSlotLoadInfo::Instance);
 DB2Storage<ModifiedCraftingItemEntry>           sModifiedCraftingItemStore("ModifiedCraftingItem.db2", &ModifiedCraftingItemLoadInfo::Instance);
 DB2Storage<ModifierTreeEntry>                   sModifierTreeStore("ModifierTree.db2", &ModifierTreeLoadInfo::Instance);
 DB2Storage<MountCapabilityEntry>                sMountCapabilityStore("MountCapability.db2", &MountCapabilityLoadInfo::Instance);
@@ -254,6 +324,8 @@ DB2Storage<NameGenEntry>                        sNameGenStore("NameGen.db2", &Na
 DB2Storage<NamesProfanityEntry>                 sNamesProfanityStore("NamesProfanity.db2", &NamesProfanityLoadInfo::Instance);
 DB2Storage<NamesReservedEntry>                  sNamesReservedStore("NamesReserved.db2", &NamesReservedLoadInfo::Instance);
 DB2Storage<NamesReservedLocaleEntry>            sNamesReservedLocaleStore("NamesReservedLocale.db2", &NamesReservedLocaleLoadInfo::Instance);
+DB2Storage<NPCSoundsEntry>                      sNPCSoundsStore("NPCSounds.db2", &NPCSoundsLoadInfo::Instance);
+DB2Storage<NPCModelItemSlotDisplayInfoEntry>    sNPCModelItemSlotDisplayInfoStore("NPCModelItemSlotDisplayInfo.db2", &NPCModelItemSlotDisplayInfoLoadInfo::Instance);
 DB2Storage<NumTalentsAtLevelEntry>              sNumTalentsAtLevelStore("NumTalentsAtLevel.db2", &NumTalentsAtLevelLoadInfo::Instance);
 DB2Storage<OverrideSpellDataEntry>              sOverrideSpellDataStore("OverrideSpellData.db2", &OverrideSpellDataLoadInfo::Instance);
 DB2Storage<ParagonReputationEntry>              sParagonReputationStore("ParagonReputation.db2", &ParagonReputationLoadInfo::Instance);
@@ -261,6 +333,19 @@ DB2Storage<PathEntry>                           sPathStore("Path.db2", &PathLoad
 DB2Storage<PathNodeEntry>                       sPathNodeStore("PathNode.db2", &PathNodeLoadInfo::Instance);
 DB2Storage<PathPropertyEntry>                   sPathPropertyStore("PathProperty.db2", &PathPropertyLoadInfo::Instance);
 DB2Storage<PerksActivityEntry>                  sPerksActivityStore("PerksActivity.db2", &PerksActivityLoadInfo::Instance);
+DB2Storage<PerksActivityThresholdEntry>         sPerksActivityThresholdStore("PerksActivityThreshold.db2", &PerksActivityThresholdLoadInfo::Instance);
+DB2Storage<PerksActivityThresholdGroupEntry>    sPerksActivityThresholdGroupStore("PerksActivityThresholdGroup.db2", &PerksActivityThresholdGroupLoadInfo::Instance);
+DB2Storage<PerksActivityXIntervalEntry>         sPerksActivityXIntervalStore("PerksActivityXInterval.db2", &PerksActivityXIntervalLoadInfo::Instance);
+DB2Storage<PerksActivityConditionEntry>         sPerksActivityConditionStore("PerksActivityCondition.db2", &PerksActivityConditionLoadInfo::Instance);
+DB2Storage<PerksActivityTagEntry>               sPerksActivityTagStore("PerksActivityTag.db2", &PerksActivityTagLoadInfo::Instance);
+DB2Storage<PerksActivityXHolidaysEntry>         sPerksActivityXHolidaysStore("PerksActivityXHolidays.db2", &PerksActivityXHolidaysLoadInfo::Instance);
+DB2Storage<PerksActivityXTagEntry>              sPerksActivityXTagStore("PerksActivityXTag.db2", &PerksActivityXTagLoadInfo::Instance);
+DB2Storage<PerksUIThemeEntry>                   sPerksUIThemeStore("PerksUITheme.db2", &PerksUIThemeLoadInfo::Instance);
+DB2Storage<PerksVendorCategoryEntry>            sPerksVendorCategoryStore("PerksVendorCategory.db2", &PerksVendorCategoryLoadInfo::Instance);
+DB2Storage<PerksVendorItemEntry>                sPerksVendorItemStore("PerksVendorItem.db2", &PerksVendorItemLoadInfo::Instance);
+DB2Storage<PerksVendorItemUIGroupEntry>         sPerksVendorItemUIGroupStore("PerksVendorItemUIGroup.db2", &PerksVendorItemUIGroupLoadInfo::Instance);
+DB2Storage<PerksVendorItemUIInfoEntry>          sPerksVendorItemUIInfoStore("PerksVendorItemUIInfo.db2", &PerksVendorItemUIInfoLoadInfo::Instance);
+DB2Storage<PerksVendorItemXIntervalEntry>       sPerksVendorItemXIntervalStore("PerksVendorItemXInterval.db2", &PerksVendorItemXIntervalLoadInfo::Instance);
 DB2Storage<PhaseEntry>                          sPhaseStore("Phase.db2", &PhaseLoadInfo::Instance);
 DB2Storage<PhaseXPhaseGroupEntry>               sPhaseXPhaseGroupStore("PhaseXPhaseGroup.db2", &PhaseXPhaseGroupLoadInfo::Instance);
 DB2Storage<PlayerConditionEntry>                sPlayerConditionStore("PlayerCondition.db2", &PlayerConditionLoadInfo::Instance);
@@ -272,6 +357,7 @@ DB2Storage<PlayerExpectedStatEntry>             sPlayerExpectedStatStore("Player
 DB2Storage<PowerDisplayEntry>                   sPowerDisplayStore("PowerDisplay.db2", &PowerDisplayLoadInfo::Instance);
 DB2Storage<PowerTypeEntry>                      sPowerTypeStore("PowerType.db2", &PowerTypeLoadInfo::Instance);
 DB2Storage<PrestigeLevelInfoEntry>              sPrestigeLevelInfoStore("PrestigeLevelInfo.db2", &PrestigeLevelInfoLoadInfo::Instance);
+DB2Storage<PVPBracketTypesEntry>                sPVPBracketTypesStore("PVPBracketTypes.db2", &PvpBracketTypesLoadInfo::Instance);
 DB2Storage<PVPDifficultyEntry>                  sPVPDifficultyStore("PVPDifficulty.db2", &PvpDifficultyLoadInfo::Instance);
 DB2Storage<PVPStatEntry>                        sPVPStatStore("PVPStat.db2", &PvpStatLoadInfo::Instance);
 DB2Storage<PvpSeasonEntry>                      sPvpSeasonStore("PvpSeason.db2", &PvpSeasonLoadInfo::Instance);
@@ -284,10 +370,15 @@ DB2Storage<QuestInfoEntry>                      sQuestInfoStore("QuestInfo.db2",
 DB2Storage<QuestLineXQuestEntry>                sQuestLineXQuestStore("QuestLineXQuest.db2", &QuestLineXQuestLoadInfo::Instance);
 DB2Storage<QuestMoneyRewardEntry>               sQuestMoneyRewardStore("QuestMoneyReward.db2", &QuestMoneyRewardLoadInfo::Instance);
 DB2Storage<QuestPackageItemEntry>               sQuestPackageItemStore("QuestPackageItem.db2", &QuestPackageItemLoadInfo::Instance);
+DB2Storage<QuestPOIPointEntry>                  sQuestPOIPointStore("QuestPOIPoint.db2", &QuestPOIPointLoadInfo::Instance);
 DB2Storage<QuestSortEntry>                      sQuestSortStore("QuestSort.db2", &QuestSortLoadInfo::Instance);
 DB2Storage<QuestV2Entry>                        sQuestV2Store("QuestV2.db2", &QuestV2LoadInfo::Instance);
 DB2Storage<QuestXPEntry>                        sQuestXPStore("QuestXP.db2", &QuestXpLoadInfo::Instance);
 DB2Storage<RandPropPointsEntry>                 sRandPropPointsStore("RandPropPoints.db2", &RandPropPointsLoadInfo::Instance);
+DB2Storage<ResearchBranchEntry>                 sResearchBranchStore("ResearchBranch.db2", &ResearchBranchLoadInfo::Instance);
+DB2Storage<ResearchFieldEntry>                  sResearchFieldStore("ResearchField.db2", &ResearchFieldLoadInfo::Instance);
+DB2Storage<ResearchProjectEntry>                sResearchProjectStore("ResearchProject.db2", &ResearchProjectLoadInfo::Instance);
+DB2Storage<ResearchSiteEntry>                   sResearchSiteStore("ResearchSite.db2", &ResearchSiteLoadInfo::Instance);
 DB2Storage<RewardPackEntry>                     sRewardPackStore("RewardPack.db2", &RewardPackLoadInfo::Instance);
 DB2Storage<RewardPackXCurrencyTypeEntry>        sRewardPackXCurrencyTypeStore("RewardPackXCurrencyType.db2", &RewardPackXCurrencyTypeLoadInfo::Instance);
 DB2Storage<RewardPackXItemEntry>                sRewardPackXItemStore("RewardPackXItem.db2", &RewardPackXItemLoadInfo::Instance);
@@ -297,6 +388,7 @@ DB2Storage<SceneScriptEntry>                    sSceneScriptStore("SceneScript.d
 DB2Storage<SceneScriptGlobalTextEntry>          sSceneScriptGlobalTextStore("SceneScriptGlobalText.db2", &SceneScriptGlobalTextLoadInfo::Instance);
 DB2Storage<SceneScriptPackageEntry>             sSceneScriptPackageStore("SceneScriptPackage.db2", &SceneScriptPackageLoadInfo::Instance);
 DB2Storage<SceneScriptTextEntry>                sSceneScriptTextStore("SceneScriptText.db2", &SceneScriptTextLoadInfo::Instance);
+DB2Storage<ScreenEffectEntry>                   sScreenEffectStore("ScreenEffect.db2", &ScreenEffectLoadInfo::Instance);
 DB2Storage<ServerMessagesEntry>                 sServerMessagesStore("ServerMessages.db2", &ServerMessagesLoadInfo::Instance);
 DB2Storage<SkillLineEntry>                      sSkillLineStore("SkillLine.db2", &SkillLineLoadInfo::Instance);
 DB2Storage<SkillLineAbilityEntry>               sSkillLineAbilityStore("SkillLineAbility.db2", &SkillLineAbilityLoadInfo::Instance);
@@ -304,7 +396,11 @@ DB2Storage<SkillLineXTraitTreeEntry>            sSkillLineXTraitTreeStore("Skill
 DB2Storage<SkillRaceClassInfoEntry>             sSkillRaceClassInfoStore("SkillRaceClassInfo.db2", &SkillRaceClassInfoLoadInfo::Instance);
 DB2Storage<SoulbindConduitRankEntry>            sSoulbindConduitRankStore("SoulbindConduitRank.db2", &SoulbindConduitRankLoadInfo::Instance);
 DB2Storage<SoundKitEntry>                       sSoundKitStore("SoundKit.db2", &SoundKitLoadInfo::Instance);
+DB2Storage<SoundKitEntryEntry>                  sSoundKitEntryStore("SoundKitEntry.db2", &SoundKitEntryLoadInfo::Instance);
+DB2Storage<SoundKitAdvancedEntry>               sSoundKitAdvancedStore("SoundKitAdvanced.db2", &SoundKitAdvancedLoadInfo::Instance);
 DB2Storage<SpecializationSpellsEntry>           sSpecializationSpellsStore("SpecializationSpells.db2", &SpecializationSpellsLoadInfo::Instance);
+DB2Storage<SpecializationSpellsDisplayEntry>    sSpecializationSpellsDisplayStore("SpecializationSpellsDisplay.db2", &SpecializationSpellsDisplayLoadInfo::Instance);
+DB2Storage<SpellEntry>                          sSpellStore("Spell.db2", &SpellLoadInfo::Instance);
 DB2Storage<SpecSetMemberEntry>                  sSpecSetMemberStore("SpecSetMember.db2", &SpecSetMemberLoadInfo::Instance);
 DB2Storage<SpellAuraOptionsEntry>               sSpellAuraOptionsStore("SpellAuraOptions.db2", &SpellAuraOptionsLoadInfo::Instance);
 DB2Storage<SpellAuraRestrictionsEntry>          sSpellAuraRestrictionsStore("SpellAuraRestrictions.db2", &SpellAuraRestrictionsLoadInfo::Instance);
@@ -314,7 +410,6 @@ DB2Storage<SpellCategoriesEntry>                sSpellCategoriesStore("SpellCate
 DB2Storage<SpellCategoryEntry>                  sSpellCategoryStore("SpellCategory.db2", &SpellCategoryLoadInfo::Instance);
 DB2Storage<SpellClassOptionsEntry>              sSpellClassOptionsStore("SpellClassOptions.db2", &SpellClassOptionsLoadInfo::Instance);
 DB2Storage<SpellCooldownsEntry>                 sSpellCooldownsStore("SpellCooldowns.db2", &SpellCooldownsLoadInfo::Instance);
-DB2Storage<SpellDiminishEntry>                  sSpellDiminishStore("SpellDiminish.db2", &SpellDiminishLoadInfo::Instance);
 DB2Storage<SpellDurationEntry>                  sSpellDurationStore("SpellDuration.db2", &SpellDurationLoadInfo::Instance);
 DB2Storage<SpellEffectEntry>                    sSpellEffectStore("SpellEffect.db2", &SpellEffectLoadInfo::Instance);
 DB2Storage<SpellEquippedItemsEntry>             sSpellEquippedItemsStore("SpellEquippedItems.db2", &SpellEquippedItemsLoadInfo::Instance);
@@ -354,6 +449,7 @@ DB2Storage<TalentEntry>                         sTalentStore("Talent.db2", &Tale
 DB2Storage<TaxiNodesEntry>                      sTaxiNodesStore("TaxiNodes.db2", &TaxiNodesLoadInfo::Instance);
 DB2Storage<TaxiPathEntry>                       sTaxiPathStore("TaxiPath.db2", &TaxiPathLoadInfo::Instance);
 DB2Storage<TaxiPathNodeEntry>                   sTaxiPathNodeStore("TaxiPathNode.db2", &TaxiPathNodeLoadInfo::Instance);
+DB2Storage<TextureFileDataEntry>                sTextureFileDataStore("TextureFileData.db2", &TextureFileDataLoadInfo::Instance);
 DB2Storage<TotemCategoryEntry>                  sTotemCategoryStore("TotemCategory.db2", &TotemCategoryLoadInfo::Instance);
 DB2Storage<ToyEntry>                            sToyStore("Toy.db2", &ToyLoadInfo::Instance);
 DB2Storage<TraitCondEntry>                      sTraitCondStore("TraitCond.db2", &TraitCondLoadInfo::Instance);
@@ -399,58 +495,20 @@ DB2Storage<UiMapEntry>                          sUiMapStore("UiMap.db2", &UiMapL
 DB2Storage<UiMapAssignmentEntry>                sUiMapAssignmentStore("UiMapAssignment.db2", &UiMapAssignmentLoadInfo::Instance);
 DB2Storage<UiMapLinkEntry>                      sUiMapLinkStore("UiMapLink.db2", &UiMapLinkLoadInfo::Instance);
 DB2Storage<UiMapXMapArtEntry>                   sUiMapXMapArtStore("UiMapXMapArt.db2", &UiMapXMapArtLoadInfo::Instance);
+DB2Storage<UIChromieTimeExpansionInfoEntry>     sUIChromieTimeExpansionInfoStore("UIChromieTimeExpansionInfo.db2", &UIChromieTimeExpansionInfoLoadInfo::Instance);
 DB2Storage<UISplashScreenEntry>                 sUISplashScreenStore("UISplashScreen.db2", &UiSplashScreenLoadInfo::Instance);
 DB2Storage<UnitConditionEntry>                  sUnitConditionStore("UnitCondition.db2", &UnitConditionLoadInfo::Instance);
 DB2Storage<UnitPowerBarEntry>                   sUnitPowerBarStore("UnitPowerBar.db2", &UnitPowerBarLoadInfo::Instance);
 DB2Storage<VehicleEntry>                        sVehicleStore("Vehicle.db2", &VehicleLoadInfo::Instance);
 DB2Storage<VehicleSeatEntry>                    sVehicleSeatStore("VehicleSeat.db2", &VehicleSeatLoadInfo::Instance);
+DB2Storage<VehiclePOITypeEntry>                 sVehiclePOITypeStore("VehiclePOIType.db2", &VehiclePoiTypeLoadInfo::Instance);
 DB2Storage<VignetteEntry>                       sVignetteStore("Vignette.db2", &VignetteLoadInfo::Instance);
 DB2Storage<WarbandSceneEntry>                   sWarbandSceneStore("WarbandScene.db2", &WarbandSceneLoadInfo::Instance);
-DB2Storage<WarbandScenePlacementEntry>          sWarbandScenePlacementStore("WarbandScenePlacement.db2", &WarbandScenePlacementLoadInfo::Instance);
 DB2Storage<WMOAreaTableEntry>                   sWMOAreaTableStore("WMOAreaTable.db2", &WmoAreaTableLoadInfo::Instance);
 DB2Storage<WorldEffectEntry>                    sWorldEffectStore("WorldEffect.db2", &WorldEffectLoadInfo::Instance);
 DB2Storage<WorldMapOverlayEntry>                sWorldMapOverlayStore("WorldMapOverlay.db2", &WorldMapOverlayLoadInfo::Instance);
 DB2Storage<WorldStateExpressionEntry>           sWorldStateExpressionStore("WorldStateExpression.db2", &WorldStateExpressionLoadInfo::Instance);
-DB2Storage<DataTagXHouseDecorRecordEntry>                                 sDataTagXHouseDecorRecordStore("DataTagXHouseDecorRecord.db2", &DataTagXHouseDecorRecordLoadInfo::Instance);
-DB2Storage<DecorCategoryEntry>                                            sDecorCategoryStore("DecorCategory.db2", &DecorCategoryLoadInfo::Instance);
-DB2Storage<DecorDyeSlotEntry>                                             sDecorDyeSlotStore("DecorDyeSlot.db2", &DecorDyeSlotLoadInfo::Instance);
-DB2Storage<DecorSubcategoryEntry>                                         sDecorSubcategoryStore("DecorSubcategory.db2", &DecorSubcategoryLoadInfo::Instance);
-DB2Storage<DecorXDecorSubcategoryEntry>                                   sDecorXDecorSubcategoryStore("DecorXDecorSubcategory.db2", &DecorXDecorSubcategoryLoadInfo::Instance);
-DB2Storage<HouseDecorEntry>                                               sHouseDecorStore("HouseDecor.db2", &HouseDecorLoadInfo::Instance);
-DB2Storage<HouseDecorMaterialEntry>                                       sHouseDecorMaterialStore("HouseDecorMaterial.db2", &HouseDecorMaterialLoadInfo::Instance);
-DB2Storage<HouseExteriorWmoDataEntry>            sHouseExteriorWmoDataStore("HouseExteriorWmoData.db2", &HouseExteriorWmoDataLoadInfo::Instance);
-DB2Storage<HouseDecorThemeSetEntry>                                       sHouseDecorThemeSetStore("HouseDecorThemeSet.db2", &HouseDecorThemeSetLoadInfo::Instance);
-DB2Storage<HouseLevelDataEntry>                                           sHouseLevelDataStore("HouseLevelData.db2", &HouseLevelDataLoadInfo::Instance);
-DB2Storage<HouseLevelRewardInfoEntry>                                     sHouseLevelRewardInfoStore("HouseLevelRewardInfo.db2", &HouseLevelRewardInfoLoadInfo::Instance);
-DB2Storage<HouseRoomEntry>                                                sHouseRoomStore("HouseRoom.db2", &HouseRoomLoadInfo::Instance);
-DB2Storage<HouseThemeEntry>                                               sHouseThemeStore("HouseTheme.db2", &HouseThemeLoadInfo::Instance);
-DB2Storage<InitiativeCycleEntry>                                          sInitiativeCycleStore("InitiativeCycle.db2", &InitiativeCycleLoadInfo::Instance);
-DB2Storage<InitiativeCyclePriorityEntry>                                  sInitiativeCyclePriorityStore("InitiativeCyclePriority.db2", &InitiativeCyclePriorityLoadInfo::Instance);
-DB2Storage<InitiativeMilestoneEntry>                                      sInitiativeMilestoneStore("InitiativeMilestone.db2", &InitiativeMilestoneLoadInfo::Instance);
-DB2Storage<InitiativeRewardEntry>                                         sInitiativeRewardStore("InitiativeReward.db2", &InitiativeRewardLoadInfo::Instance);
-DB2Storage<InitiativeRewardXMilestoneEntry>                               sInitiativeRewardXMilestoneStore("InitiativeRewardXMilestone.db2", &InitiativeRewardXMilestoneLoadInfo::Instance);
-DB2Storage<InitiativeTaskEntry>                                           sInitiativeTaskStore("InitiativeTask.db2", &InitiativeTaskLoadInfo::Instance);
-DB2Storage<InitiativeXTaskEntry>                                          sInitiativeXTaskStore("InitiativeXTask.db2", &InitiativeXTaskLoadInfo::Instance);
-DB2Storage<NeighborhoodInitiativeEntry>                                   sNeighborhoodInitiativeStore("NeighborhoodInitiative.db2", &NeighborhoodInitiativeLoadInfo::Instance);
-DB2Storage<NeighborhoodMapEntry>                                          sNeighborhoodMapStore("NeighborhoodMap.db2", &NeighborhoodMapLoadInfo::Instance);
-DB2Storage<NeighborhoodNameGenEntry>                                      sNeighborhoodNameGenStore("NeighborhoodNameGen.db2", &NeighborhoodNameGenLoadInfo::Instance);
-DB2Storage<NeighborhoodPlotEntry>                                         sNeighborhoodPlotStore("NeighborhoodPlot.db2", &NeighborhoodPlotLoadInfo::Instance);
-DB2Storage<DyeColorEntry>                                                 sDyeColorStore("DyeColor.db2", &DyeColorLoadInfo::Instance);
-DB2Storage<DyeColorCategoryEntry>                                         sDyeColorCategoryStore("DyeColorCategory.db2", &DyeColorCategoryLoadInfo::Instance);
-DB2Storage<ExteriorComponentEntry>                                        sExteriorComponentStore("ExteriorComponent.db2", &ExteriorComponentLoadInfo::Instance);
-DB2Storage<ExteriorComponentExitPointEntry>                               sExteriorComponentExitPointStore("ExteriorComponentExitPoint.db2", &ExteriorComponentExitPointLoadInfo::Instance);
-DB2Storage<ExteriorComponentGroupEntry>                                   sExteriorComponentGroupStore("ExteriorComponentGroup.db2", &ExteriorComponentGroupLoadInfo::Instance);
-DB2Storage<ExteriorComponentGroupXHookEntry>                              sExteriorComponentGroupXHookStore("ExteriorComponentGroupXHook.db2", &ExteriorComponentGroupXHookLoadInfo::Instance);
-DB2Storage<ExteriorComponentHookEntry>                                    sExteriorComponentHookStore("ExteriorComponentHook.db2", &ExteriorComponentHookLoadInfo::Instance);
-DB2Storage<ExteriorComponentTypeEntry>                                    sExteriorComponentTypeStore("ExteriorComponentType.db2", &ExteriorComponentTypeLoadInfo::Instance);
-DB2Storage<ExteriorComponentXGroupEntry>                                  sExteriorComponentXGroupStore("ExteriorComponentXGroup.db2", &ExteriorComponentXGroupLoadInfo::Instance);
-DB2Storage<HouseEntry>                                                    sHouseStore("House.db2", &HouseLoadInfo::Instance);
-DB2Storage<RoomComponentEntry>                                            sRoomComponentStore("RoomComponent.db2", &RoomComponentLoadInfo::Instance);
-DB2Storage<RoomComponentOptionEntry>                                      sRoomComponentOptionStore("RoomComponentOption.db2", &RoomComponentOptionLoadInfo::Instance);
-DB2Storage<RoomComponentOptionTextureEntry>                               sRoomComponentOptionTextureStore("RoomComponentOptionTexture.db2", &RoomComponentOptionTextureLoadInfo::Instance);
-DB2Storage<RoomComponentTextureEntry>                                     sRoomComponentTextureStore("RoomComponentTexture.db2", &RoomComponentTextureLoadInfo::Instance);
-DB2Storage<RoomGridLineEntry>                                             sRoomGridLineStore("RoomGridLine.db2", &RoomGridLineLoadInfo::Instance);
-DB2Storage<RoomWmoDataEntry>                                              sRoomWmoDataStore("RoomWmoData.db2", &RoomWmoDataLoadInfo::Instance);
+DB2Storage<ZoneMusicEntry>                      sZoneMusicStore("ZoneMusic.db2", &ZoneMusicLoadInfo::Instance);
 
 TaxiMask                                        sTaxiNodesMask;
 TaxiMask                                        sOldContinentsNodesMask;
@@ -541,7 +599,10 @@ namespace
     std::array<ClassPowerData, MAX_CLASSES> _powersByClass;
     std::unordered_map<uint32 /*chrCustomizationOptionId*/, std::vector<ChrCustomizationChoiceEntry const*>> _chrCustomizationChoicesByOption;
     std::unordered_map<std::pair<uint8, uint8>, ChrModelEntry const*> _chrModelsByRaceAndGender;
-    std::map<std::tuple<uint8 /*race*/, uint8/*gender*/, uint8/*shapeshift*/>, ShapeshiftFormModelData> _chrCustomizationChoicesForShapeshifts;
+    std::set<uint8 /*chrModel*/> _chrPlayerModels;
+    std::map<std::pair<uint8 /*race*/, uint8 /*form*/>, ChrCustomizationChoiceEntry const*> _shapeshiftRaceFormDefaultOptions;
+    std::map<std::tuple<uint8 /*race*/, uint8/*shapeshift*/>, ShapeshiftFormModelData> _chrCustomizationChoicesForShapeshifts;
+    std::unordered_map<uint32 /*chrModel*/, std::vector<ChrCustomizationOptionEntry const*>> _chrCustomizationOptionsByModel;
     std::unordered_map<std::pair<uint8 /*race*/, uint8/*gender*/>, std::vector<ChrCustomizationOptionEntry const*>> _chrCustomizationOptionsByRaceAndGender;
     std::unordered_map<uint32 /*chrCustomizationReqId*/, std::vector<std::pair<uint32 /*chrCustomizationOptionId*/, std::vector<uint32>>>> _chrCustomizationRequiredChoices;
     ChrSpecializationByIndexContainer _chrSpecializationsByIndex;
@@ -603,6 +664,14 @@ namespace
     std::unordered_set<int32> _uiMapPhases;
     WMOAreaTableLookupContainer _wmoAreaTableLookup;
     std::unordered_map<uint32, std::unordered_set<uint32>> _pvpStatIdsByMap;
+
+    // Crafting
+    std::unordered_map<uint32, std::vector<ModifiedCraftingSpellSlotEntry const*>> _MCRSpellSlotBySpell;
+    std::unordered_map<uint32, std::vector<ModifiedCraftingCategoryEntry const*>> _MCRCategoryByReagentSlot;
+    std::unordered_map<uint32, std::vector<ModifiedCraftingReagentItemEntry const*>> _MCRReagentItemByCategory;
+    std::unordered_map<uint32, std::set<ItemSparseEntry const*>> _ItemSparseByMCRReagentItem;
+    std::unordered_map<uint32, std::vector<uint32>> _CraftingDataItemIDByCraftingData;
+    std::unordered_map<uint32, CraftingReagentQualityEntry const*> _CraftingReagentQualityByItem;
 }
 
 static void LoadDB2(std::bitset<TOTAL_LOCALES>& availableDb2Locales, std::vector<std::string>& errlist, StorageMap& stores, DB2StorageBase* storage, std::string const& db2Path,
@@ -782,16 +851,19 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sCharacterLoadoutStore);
     LOAD_DB2(sCharacterLoadoutItemStore);
     LOAD_DB2(sChatChannelsStore);
+    LOAD_DB2(sChatProfanityStore);
     LOAD_DB2(sChrClassUIDisplayStore);
     LOAD_DB2(sChrClassesStore);
     LOAD_DB2(sChrClassesXPowerTypesStore);
     LOAD_DB2(sChrCustomizationChoiceStore);
     LOAD_DB2(sChrCustomizationDisplayInfoStore);
     LOAD_DB2(sChrCustomizationElementStore);
+    LOAD_DB2(sChrCustomizationMaterialStore);
     LOAD_DB2(sChrCustomizationOptionStore);
     LOAD_DB2(sChrCustomizationReqStore);
     LOAD_DB2(sChrCustomizationReqChoiceStore);
     LOAD_DB2(sChrModelStore);
+    LOAD_DB2(sChrRaceRacialAbilityStore);
     LOAD_DB2(sChrRaceXChrModelStore);
     LOAD_DB2(sChrRacesStore);
     LOAD_DB2(sChrSpecializationStore);
@@ -804,21 +876,37 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sContentTuningXLabelStore);
     LOAD_DB2(sConversationLineStore);
     LOAD_DB2(sCorruptionEffectsStore);
+    LOAD_DB2(sCraftingDataStore);
+    LOAD_DB2(sCraftingDataItemQualityStore);
+    LOAD_DB2(sCraftingDifficultyStore);
+    LOAD_DB2(sCraftingDifficultyQualityStore);
     LOAD_DB2(sCraftingQualityStore);
-    LOAD_DB2(sCreatureDisplayInfoStore);
+    LOAD_DB2(sCraftingReagentQualityStore);
+    LOAD_DB2(sCreatureDisplayInfoStoreRaw);
+    //LOAD_DB2(sCreatureDisplayInfoStore);
     LOAD_DB2(sCreatureDisplayInfoExtraStore);
     LOAD_DB2(sCreatureFamilyStore);
     LOAD_DB2(sCreatureLabelStore);
     LOAD_DB2(sCreatureModelDataStore);
     LOAD_DB2(sCreatureTypeStore);
+    LOAD_DB2(sCreatureDisplayInfoOptionStore);
     LOAD_DB2(sCriteriaStore);
     LOAD_DB2(sCriteriaTreeStore);
     LOAD_DB2(sCurrencyContainerStore);
     LOAD_DB2(sCurrencyTypesStore);
     LOAD_DB2(sCurveStore);
     LOAD_DB2(sCurvePointStore);
+    LOAD_DB2(sDataTagXHouseDecorRecordStore);
+    LOAD_DB2(sDecorCategoryStore);
+    LOAD_DB2(sDecorDyeSlotStore);
+    LOAD_DB2(sDyeColorStore);
+    LOAD_DB2(sDyeColorCategoryStore);
+    LOAD_DB2(sDecorSubcategoryStore);
+    LOAD_DB2(sDecorXDecorSubcategoryStore);
     LOAD_DB2(sDestructibleModelDataStore);
     LOAD_DB2(sDifficultyStore);
+    LOAD_DB2(sDriveCapabilityStore);
+    LOAD_DB2(sDriveCapabilityTierStore);
     LOAD_DB2(sDungeonEncounterStore);
     LOAD_DB2(sDurabilityCostsStore);
     LOAD_DB2(sDurabilityQualityStore);
@@ -827,6 +915,13 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sEmotesTextSoundStore);
     LOAD_DB2(sExpectedStatStore);
     LOAD_DB2(sExpectedStatModStore);
+    LOAD_DB2(sExteriorComponentStore);
+    LOAD_DB2(sExteriorComponentExitPointStore);
+    LOAD_DB2(sExteriorComponentGroupStore);
+    LOAD_DB2(sExteriorComponentGroupXHookStore);
+    LOAD_DB2(sExteriorComponentHookStore);
+    LOAD_DB2(sExteriorComponentTypeStore);
+    LOAD_DB2(sExteriorComponentXGroupStore);
     LOAD_DB2(sFactionStore);
     LOAD_DB2(sFactionTemplateStore);
     LOAD_DB2(sFlightCapabilityStore);
@@ -835,6 +930,7 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sGameObjectsStore);
     LOAD_DB2(sGameObjectArtKitStore);
     LOAD_DB2(sGameObjectDisplayInfoStore);
+    LOAD_DB2(sGameTipsStore);
     LOAD_DB2(sGameObjectLabelStore);
     LOAD_DB2(sGarrAbilityStore);
     LOAD_DB2(sGarrBuildingStore);
@@ -851,20 +947,40 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sGarrTalentTreeStore);
     LOAD_DB2(sGemPropertiesStore);
     LOAD_DB2(sGlobalCurveStore);
+    LOAD_DB2(sGlobalStringsStore);
     LOAD_DB2(sGlyphBindableSpellStore);
     LOAD_DB2(sGlyphPropertiesStore);
     LOAD_DB2(sGlyphRequiredSpecStore);
     LOAD_DB2(sGossipNPCOptionStore);
+    LOAD_DB2(sGuildTabardEmblemStore);
+    LOAD_DB2(sGuildTabardBackgroundStore);
+    LOAD_DB2(sGuildTabardBorderStore);
     LOAD_DB2(sGuildColorBackgroundStore);
     LOAD_DB2(sGuildColorBorderStore);
     LOAD_DB2(sGuildColorEmblemStore);
     LOAD_DB2(sGuildPerkSpellsStore);
     LOAD_DB2(sHeirloomStore);
     LOAD_DB2(sHolidaysStore);
+    LOAD_DB2(sHouseStore);
+    LOAD_DB2(sHouseDecorStore);
+    LOAD_DB2(sHouseDecorMaterialStore);
+    LOAD_DB2(sHouseDecorThemeSetStore);
+    LOAD_DB2(sHouseExteriorWmoDataStore);
+    LOAD_DB2(sHouseLevelDataStore);
+    LOAD_DB2(sHouseLevelRewardInfoStore);
+    LOAD_DB2(sHouseRoomStore);
+    LOAD_DB2(sHouseThemeStore);
     LOAD_DB2(sImportPriceArmorStore);
     LOAD_DB2(sImportPriceQualityStore);
     LOAD_DB2(sImportPriceShieldStore);
     LOAD_DB2(sImportPriceWeaponStore);
+    LOAD_DB2(sInitiativeCycleStore);
+    LOAD_DB2(sInitiativeCyclePriorityStore);
+    LOAD_DB2(sInitiativeMilestoneStore);
+    LOAD_DB2(sInitiativeRewardStore);
+    LOAD_DB2(sInitiativeRewardXMilestoneStore);
+    LOAD_DB2(sInitiativeTaskStore);
+    LOAD_DB2(sInitiativeXTaskStore);
     LOAD_DB2(sItemAppearanceStore);
     LOAD_DB2(sItemArmorQualityStore);
     LOAD_DB2(sItemArmorShieldStore);
@@ -886,6 +1002,7 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sItemDamageTwoHandStore);
     LOAD_DB2(sItemDamageTwoHandCasterStore);
     LOAD_DB2(sItemDisenchantLootStore);
+    LOAD_DB2(sItemDisplayInfoStore);
     LOAD_DB2(sItemEffectStore);
     LOAD_DB2(sItemStore);
     LOAD_DB2(sItemExtendedCostStore);
@@ -919,6 +1036,8 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sLanguagesStore);
     LOAD_DB2(sLFGDungeonsStore);
     LOAD_DB2(sLightStore);
+    LOAD_DB2(sLightParamsStore);
+    LOAD_DB2(sLightSkyboxStore);
     LOAD_DB2(sLiquidTypeStore);
     LOAD_DB2(sLocationStore);
     LOAD_DB2(sLockStore);
@@ -926,8 +1045,14 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sMapStore);
     LOAD_DB2(sMapChallengeModeStore);
     LOAD_DB2(sMapDifficultyStore);
+    LOAD_DB2(sModelFileDataStore);
     LOAD_DB2(sMapDifficultyXConditionStore);
     LOAD_DB2(sMawPowerStore);
+    LOAD_DB2(sMCRSlotXMCRCategoryStore);
+    LOAD_DB2(sModifiedCraftingCategoryStore);
+    LOAD_DB2(sModifiedCraftingReagentSlotStore);
+    LOAD_DB2(sModifiedCraftingReagentItemStore);
+    LOAD_DB2(sModifiedCraftingSpellSlotStore);
     LOAD_DB2(sModifiedCraftingItemStore);
     LOAD_DB2(sModifierTreeStore);
     LOAD_DB2(sMountCapabilityStore);
@@ -941,6 +1066,12 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sNamesProfanityStore);
     LOAD_DB2(sNamesReservedStore);
     LOAD_DB2(sNamesReservedLocaleStore);
+    LOAD_DB2(sNPCSoundsStore);
+    LOAD_DB2(sNPCModelItemSlotDisplayInfoStore);
+    LOAD_DB2(sNeighborhoodInitiativeStore);
+    LOAD_DB2(sNeighborhoodMapStore);
+    LOAD_DB2(sNeighborhoodNameGenStore);
+    LOAD_DB2(sNeighborhoodPlotStore);
     LOAD_DB2(sNumTalentsAtLevelStore);
     LOAD_DB2(sOverrideSpellDataStore);
     LOAD_DB2(sParagonReputationStore);
@@ -948,6 +1079,19 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sPathNodeStore);
     LOAD_DB2(sPathPropertyStore);
     LOAD_DB2(sPerksActivityStore);
+    LOAD_DB2(sPerksActivityThresholdStore);
+    LOAD_DB2(sPerksActivityThresholdGroupStore);
+    LOAD_DB2(sPerksActivityXIntervalStore);
+    LOAD_DB2(sPerksActivityConditionStore);
+    LOAD_DB2(sPerksActivityTagStore);
+    LOAD_DB2(sPerksActivityXHolidaysStore);
+    LOAD_DB2(sPerksActivityXTagStore);
+    LOAD_DB2(sPerksUIThemeStore);
+    LOAD_DB2(sPerksVendorCategoryStore);
+    LOAD_DB2(sPerksVendorItemStore);
+    LOAD_DB2(sPerksVendorItemUIGroupStore);
+    LOAD_DB2(sPerksVendorItemUIInfoStore);
+    LOAD_DB2(sPerksVendorItemXIntervalStore);
     LOAD_DB2(sPhaseStore);
     LOAD_DB2(sPhaseXPhaseGroupStore);
     LOAD_DB2(sPlayerConditionStore);
@@ -959,6 +1103,7 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sPowerDisplayStore);
     LOAD_DB2(sPowerTypeStore);
     LOAD_DB2(sPrestigeLevelInfoStore);
+    LOAD_DB2(sPVPBracketTypesStore);
     LOAD_DB2(sPVPDifficultyStore);
     LOAD_DB2(sPVPStatStore);
     LOAD_DB2(sPvpSeasonStore);
@@ -971,19 +1116,31 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sQuestLineXQuestStore);
     LOAD_DB2(sQuestMoneyRewardStore);
     LOAD_DB2(sQuestPackageItemStore);
+    LOAD_DB2(sQuestPOIPointStore);
     LOAD_DB2(sQuestSortStore);
     LOAD_DB2(sQuestV2Store);
     LOAD_DB2(sQuestXPStore);
     LOAD_DB2(sRandPropPointsStore);
+    LOAD_DB2(sResearchBranchStore);
+    LOAD_DB2(sResearchFieldStore);
+    LOAD_DB2(sResearchProjectStore);
+    LOAD_DB2(sResearchSiteStore);
     LOAD_DB2(sRewardPackStore);
     LOAD_DB2(sRewardPackXCurrencyTypeStore);
     LOAD_DB2(sRewardPackXItemStore);
+    LOAD_DB2(sRoomComponentStore);
+    LOAD_DB2(sRoomComponentOptionStore);
+    LOAD_DB2(sRoomComponentOptionTextureStore);
+    LOAD_DB2(sRoomComponentTextureStore);
+    LOAD_DB2(sRoomGridLineStore);
+    LOAD_DB2(sRoomWmoDataStore);
     LOAD_DB2(sScenarioStore);
     LOAD_DB2(sScenarioStepStore);
     LOAD_DB2(sSceneScriptStore);
     LOAD_DB2(sSceneScriptGlobalTextStore);
     LOAD_DB2(sSceneScriptPackageStore);
     LOAD_DB2(sSceneScriptTextStore);
+    LOAD_DB2(sScreenEffectStore);
     LOAD_DB2(sServerMessagesStore);
     LOAD_DB2(sSkillLineStore);
     LOAD_DB2(sSkillLineAbilityStore);
@@ -991,8 +1148,12 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sSkillRaceClassInfoStore);
     LOAD_DB2(sSoulbindConduitRankStore);
     LOAD_DB2(sSoundKitStore);
+    LOAD_DB2(sSoundKitEntryStore);
+    LOAD_DB2(sSoundKitAdvancedStore);
     LOAD_DB2(sSpecializationSpellsStore);
+    LOAD_DB2(sSpecializationSpellsDisplayStore);
     LOAD_DB2(sSpecSetMemberStore);
+    LOAD_DB2(sSpellStore);
     LOAD_DB2(sSpellAuraOptionsStore);
     LOAD_DB2(sSpellAuraRestrictionsStore);
     LOAD_DB2(sSpellCastTimesStore);
@@ -1001,7 +1162,6 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sSpellCategoryStore);
     LOAD_DB2(sSpellClassOptionsStore);
     LOAD_DB2(sSpellCooldownsStore);
-    LOAD_DB2(sSpellDiminishStore);
     LOAD_DB2(sSpellDurationStore);
     LOAD_DB2(sSpellEffectStore);
     LOAD_DB2(sSpellEquippedItemsStore);
@@ -1041,6 +1201,7 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sTaxiNodesStore);
     LOAD_DB2(sTaxiPathStore);
     LOAD_DB2(sTaxiPathNodeStore);
+    LOAD_DB2(sTextureFileDataStore);
     LOAD_DB2(sTotemCategoryStore);
     LOAD_DB2(sToyStore);
     LOAD_DB2(sTraitCondStore);
@@ -1086,57 +1247,20 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, LocaleConstant defaul
     LOAD_DB2(sUiMapAssignmentStore);
     LOAD_DB2(sUiMapLinkStore);
     LOAD_DB2(sUiMapXMapArtStore);
+    LOAD_DB2(sUIChromieTimeExpansionInfoStore);
     LOAD_DB2(sUISplashScreenStore);
     LOAD_DB2(sUnitConditionStore);
     LOAD_DB2(sUnitPowerBarStore);
     LOAD_DB2(sVehicleStore);
     LOAD_DB2(sVehicleSeatStore);
+    LOAD_DB2(sVehiclePOITypeStore);
     LOAD_DB2(sVignetteStore);
     LOAD_DB2(sWarbandSceneStore);
-    LOAD_DB2(sWarbandScenePlacementStore);
     LOAD_DB2(sWMOAreaTableStore);
     LOAD_DB2(sWorldEffectStore);
     LOAD_DB2(sWorldMapOverlayStore);
     LOAD_DB2(sWorldStateExpressionStore);
-    LOAD_DB2(sDataTagXHouseDecorRecordStore);
-    LOAD_DB2(sDecorCategoryStore);
-    LOAD_DB2(sDecorDyeSlotStore);
-    LOAD_DB2(sDecorSubcategoryStore);
-    LOAD_DB2(sDecorXDecorSubcategoryStore);
-    LOAD_DB2(sHouseDecorStore);
-    LOAD_DB2(sHouseDecorMaterialStore);
-    LOAD_DB2(sHouseDecorThemeSetStore);
-    LOAD_DB2(sHouseLevelDataStore);
-    LOAD_DB2(sHouseLevelRewardInfoStore);
-    LOAD_DB2(sHouseRoomStore);
-    LOAD_DB2(sHouseThemeStore);
-    LOAD_DB2(sInitiativeCycleStore);
-    LOAD_DB2(sInitiativeCyclePriorityStore);
-    LOAD_DB2(sInitiativeMilestoneStore);
-    LOAD_DB2(sInitiativeRewardStore);
-    LOAD_DB2(sInitiativeRewardXMilestoneStore);
-    LOAD_DB2(sInitiativeTaskStore);
-    LOAD_DB2(sInitiativeXTaskStore);
-    LOAD_DB2(sNeighborhoodInitiativeStore);
-    LOAD_DB2(sNeighborhoodMapStore);
-    LOAD_DB2(sNeighborhoodNameGenStore);
-    LOAD_DB2(sNeighborhoodPlotStore);
-    LOAD_DB2(sDyeColorStore);
-    LOAD_DB2(sDyeColorCategoryStore);
-    LOAD_DB2(sExteriorComponentStore);
-    LOAD_DB2(sExteriorComponentExitPointStore);
-    LOAD_DB2(sExteriorComponentGroupStore);
-    LOAD_DB2(sExteriorComponentGroupXHookStore);
-    LOAD_DB2(sExteriorComponentHookStore);
-    LOAD_DB2(sExteriorComponentTypeStore);
-    LOAD_DB2(sExteriorComponentXGroupStore);
-    LOAD_DB2(sHouseStore);
-    LOAD_DB2(sRoomComponentStore);
-    LOAD_DB2(sRoomComponentOptionStore);
-    LOAD_DB2(sRoomComponentOptionTextureStore);
-    LOAD_DB2(sRoomComponentTextureStore);
-    LOAD_DB2(sRoomGridLineStore);
-    LOAD_DB2(sRoomWmoDataStore);
+    LOAD_DB2(sZoneMusicStore);
 
     // error checks
 
@@ -1265,10 +1389,11 @@ void DB2Manager::IndexLoadedStores()
     for (ChrCustomizationChoiceEntry const* customizationChoice : sChrCustomizationChoiceStore)
         _chrCustomizationChoicesByOption[customizationChoice->ChrCustomizationOptionID].push_back(customizationChoice);
 
-    std::unordered_multimap<uint32, std::pair<uint32, uint8>> shapeshiftFormByModel;
+    std::unordered_multimap<uint8, std::pair<uint32, uint8>> shapeshiftFormByRace;
     std::unordered_map<uint32, ChrCustomizationDisplayInfoEntry const*> displayInfoByCustomizationChoice;
 
     // build shapeshift form model lookup
+    std::array<uint8, 9> const druidRaces = { RACE_NIGHTELF, RACE_TAUREN, RACE_TROLL, RACE_WORGEN, RACE_HIGHMOUNTAIN_TAUREN, RACE_ZANDALARI_TROLL, RACE_KUL_TIRAN, RACE_HARANIR_HORDE, RACE_HARANIR_ALLIANCE };
     for (ChrCustomizationElementEntry const* customizationElement : sChrCustomizationElementStore)
     {
         if (ChrCustomizationDisplayInfoEntry const* customizationDisplayInfo = sChrCustomizationDisplayInfoStore.LookupEntry(customizationElement->ChrCustomizationDisplayInfoID))
@@ -1277,14 +1402,31 @@ void DB2Manager::IndexLoadedStores()
             {
                 displayInfoByCustomizationChoice[customizationElement->ChrCustomizationChoiceID] = customizationDisplayInfo;
                 if (ChrCustomizationOptionEntry const* customizationOption = sChrCustomizationOptionStore.LookupEntry(customizationChoice->ChrCustomizationOptionID))
-                    shapeshiftFormByModel.emplace(customizationOption->ChrModelID, std::make_pair(customizationOption->ID, uint8(customizationDisplayInfo->ShapeshiftFormID)));
+                {
+                    if (customizationDisplayInfo->ShapeshiftFormID)
+                    {
+                        if (ChrCustomizationReqEntry const* customizationReq = sChrCustomizationReqStore.LookupEntry(customizationChoice->ChrCustomizationReqID))
+                        {
+                            for (const auto race : druidRaces)
+                            {
+                                if (customizationReq->RaceMask.HasRace(race))
+                                {
+                                    shapeshiftFormByRace.emplace(race, std::make_pair(customizationOption->ID, uint8(customizationDisplayInfo->ShapeshiftFormID)));
+                                    if (customizationReq->AchievementID == 0 && customizationReq->QuestID == 0 && customizationReq->ItemModifiedAppearanceID == 0 && customizationReq->RaceMask != RACEMASK_ALL_v<int32, 2>)
+                                    {
+                                        _shapeshiftRaceFormDefaultOptions.emplace(std::make_pair(race, uint8(customizationDisplayInfo->ShapeshiftFormID)), customizationChoice);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
-    std::unordered_map<uint32, std::vector<ChrCustomizationOptionEntry const*>> customizationOptionsByModel;
     for (ChrCustomizationOptionEntry const* customizationOption : sChrCustomizationOptionStore)
-        customizationOptionsByModel[customizationOption->ChrModelID].push_back(customizationOption);
+        _chrCustomizationOptionsByModel[customizationOption->ChrModelID].push_back(customizationOption);
 
     for (ChrCustomizationReqChoiceEntry const* reqChoice : sChrCustomizationReqChoiceStore)
     {
@@ -1317,11 +1459,13 @@ void DB2Manager::IndexLoadedStores()
 
     for (ChrRaceXChrModelEntry const* raceModel : sChrRaceXChrModelStore)
     {
+        _chrPlayerModels.insert(raceModel->ChrModelID);
+
         if (ChrModelEntry const* model = sChrModelStore.LookupEntry(raceModel->ChrModelID))
         {
             _chrModelsByRaceAndGender[{ uint8(raceModel->ChrRacesID), uint8(raceModel->Sex) }] = model;
 
-            if (std::vector<ChrCustomizationOptionEntry const*> const* customizationOptionsForModel = Trinity::Containers::MapGetValuePtr(customizationOptionsByModel, model->ID))
+            if (std::vector<ChrCustomizationOptionEntry const*> const* customizationOptionsForModel = Trinity::Containers::MapGetValuePtr(_chrCustomizationOptionsByModel, model->ID))
             {
                 std::vector<ChrCustomizationOptionEntry const*>& raceOptions = _chrCustomizationOptionsByRaceAndGender[{ uint8(raceModel->ChrRacesID), uint8(raceModel->Sex) }];
                 raceOptions.insert(raceOptions.end(), customizationOptionsForModel->begin(), customizationOptionsForModel->end());
@@ -1334,9 +1478,9 @@ void DB2Manager::IndexLoadedStores()
             }
 
             // link shapeshift displays to race/gender/form
-            for (std::pair<uint32 const, std::pair<uint32, uint8>> const& shapeshiftOptionsForModel : Trinity::Containers::MapEqualRange(shapeshiftFormByModel, model->ID))
+            for (std::pair<uint8 const, std::pair<uint32, uint8>> const& shapeshiftOptionsForModel : Trinity::Containers::MapEqualRange(shapeshiftFormByRace, raceModel->ChrRacesID))
             {
-                ShapeshiftFormModelData& data = _chrCustomizationChoicesForShapeshifts[{ uint8(raceModel->ChrRacesID), uint8(raceModel->Sex), shapeshiftOptionsForModel.second.second }];
+                ShapeshiftFormModelData& data = _chrCustomizationChoicesForShapeshifts[{ uint8(raceModel->ChrRacesID), shapeshiftOptionsForModel.second.second }];
                 data.OptionID = shapeshiftOptionsForModel.second.first;
                 data.Choices = Trinity::Containers::MapGetValuePtr(_chrCustomizationChoicesByOption, shapeshiftOptionsForModel.second.first);
                 if (data.Choices)
@@ -1815,6 +1959,25 @@ void DB2Manager::IndexLoadedStores()
             sOldContinentsNodesMask[field] |= submask;
     }
 
+    for (ModifiedCraftingSpellSlotEntry const* entry : sModifiedCraftingSpellSlotStore)
+        _MCRSpellSlotBySpell[entry->SpellID].push_back(entry);
+
+    for (MCRSlotXMCRCategoryEntry const* entry : sMCRSlotXMCRCategoryStore)
+        if (ModifiedCraftingCategoryEntry const* category = sModifiedCraftingCategoryStore.LookupEntry(entry->ModifiedCraftingCategoryID))
+            _MCRCategoryByReagentSlot[entry->ModifiedCraftingReagentSlotID].push_back(category);
+
+    for (ModifiedCraftingReagentItemEntry const* entry : sModifiedCraftingReagentItemStore)
+        _MCRReagentItemByCategory[entry->ModifiedCraftingCategoryID].push_back(entry);
+
+    for (ItemSparseEntry const* entry : sItemSparseStore)
+        _ItemSparseByMCRReagentItem[entry->ModifiedCraftingReagentItemID].insert(entry);
+
+    for (CraftingDataItemQualityEntry const* entry : sCraftingDataItemQualityStore)
+        _CraftingDataItemIDByCraftingData[entry->CraftingDataID].push_back(entry->ItemID);
+
+    for (CraftingReagentQualityEntry const* entry : sCraftingReagentQualityStore)
+        _CraftingReagentQualityByItem[entry->ItemID] = entry;
+
     TC_LOG_INFO("server.loading", ">> Indexed DB2 data stores in {} ms", GetMSTimeDiffToNow(oldMSTime));
 }
 
@@ -1830,6 +1993,9 @@ DB2StorageBase const* DB2Manager::GetStorage(uint32 type) const
 void DB2Manager::LoadHotfixData(uint32 localeMask)
 {
     uint32 oldMSTime = getMSTime();
+
+    // Clear existing hotfix data before reloading
+    _hotfixData.clear();
 
     QueryResult result = HotfixDatabase.Query("SELECT Id, UniqueId, TableHash, RecordId, Status FROM hotfix_data ORDER BY Id");
 
@@ -2238,9 +2404,24 @@ std::vector<ChrCustomizationChoiceEntry const*> const* DB2Manager::GetCustomizti
     return Trinity::Containers::MapGetValuePtr(_chrCustomizationChoicesByOption, chrCustomizationOptionId);
 }
 
+std::vector<ChrCustomizationOptionEntry const*> const* DB2Manager::GetCustomiztionOptions(uint32 chrModel) const
+{
+    return Trinity::Containers::MapGetValuePtr(_chrCustomizationOptionsByModel, chrModel);
+}
+
 std::vector<ChrCustomizationOptionEntry const*> const* DB2Manager::GetCustomiztionOptions(uint8 race, uint8 gender) const
 {
     return Trinity::Containers::MapGetValuePtr(_chrCustomizationOptionsByRaceAndGender, { race,gender });
+}
+
+uint8 DB2Manager::GetZeroIfOptionUsedForPlayerModel(uint32 option) const
+{
+    if (ChrCustomizationOptionEntry const* customizationOption = sChrCustomizationOptionStore.LookupEntry(option))
+    {
+        // Return 0 if it's a player model to sync up with AlterAppearance packet behaviour
+        return _chrPlayerModels.find(customizationOption->ChrModelID) != _chrPlayerModels.end() ? 0 : customizationOption->ChrModelID;
+    }
+    return 0;
 }
 
 std::vector<std::pair<uint32, std::vector<uint32>>> const* DB2Manager::GetRequiredCustomizationChoices(uint32 chrCustomizationReqId) const
@@ -2291,7 +2472,7 @@ uint32 DB2Manager::GetRedirectedContentTuningId(uint32 contentTuningId, std::spa
             if (block >= redirectFlag.size())
                 continue;
 
-            if (flag & redirectFlag[block])
+            if (redirectFlag[block] & (1u << flag))
                 return conditionalContentTuning->RedirectContentTuningID;
         }
     }
@@ -2819,6 +3000,101 @@ uint32 DB2Manager::GetDefaultMapLight(uint32 mapId)
     return 0;
 }
 
+uint32 DB2Manager::GetMapLightId(uint32 mapId)
+{
+    for (int32 i = sLightStore.GetNumRows(); i >= 0; --i)
+    {
+        LightEntry const* light = sLightStore.LookupEntry(uint32(i));
+        if (!light)
+            continue;
+
+        if (light->ContinentID == int16(mapId))
+            return light->ID;
+    }
+
+    return 0;
+}
+
+std::vector<LightEntry const*> DB2Manager::GetMapLights(uint32 mapId)
+{
+    std::vector<LightEntry const*> mapLights;
+
+    for (int32 i = sLightStore.GetNumRows(); i >= 0; --i)
+    {
+        LightEntry const* light = sLightStore.LookupEntry(uint32(i));
+        if (!light)
+            continue;
+
+        if (light->ContinentID == int16(mapId))
+            mapLights.emplace_back(light);
+    }
+
+    return mapLights;
+}
+
+std::map<uint32, uint32> DB2Manager::GetMapParamsIds()
+{
+    std::map<uint32, uint32> lightIds;
+    for (int32 i = sLightStore.GetNumRows(); i >= 0; --i)
+    {
+        LightEntry const* light = sLightStore.LookupEntry(uint32(i));
+
+        if (!light)
+            continue;
+
+        for (uint32 j = 0; j < 8; j++) {
+            if (light->LightParamsID[j] != 0) {
+                lightIds.insert(std::make_pair(light->LightParamsID[j], light->ID));
+            }
+        }
+    }
+
+    return lightIds;
+}
+
+std::map<uint16, uint32> DB2Manager::GetMapLightSkyboxIds()
+{
+    std::map<uint16, uint32>  lightSkyboxsIds;
+    std::map<uint32, uint32> lightIds = GetMapParamsIds();
+
+    for (int32 i = sLightParamsStore.GetNumRows(); i >= 0; --i)
+    {
+        LightParamsEntry const* lightParams = sLightParamsStore.LookupEntry(uint32(i));
+        if (!lightParams)
+            continue;
+
+        if (lightParams->LightSkyboxID == 0)
+            continue;
+
+        auto paramsIterator = lightIds.find(lightParams->ID);
+        if (paramsIterator != lightIds.end()) {
+            lightSkyboxsIds.insert(std::make_pair(lightParams->LightSkyboxID, paramsIterator->second));
+        }
+    }
+
+    return lightSkyboxsIds;
+}
+
+std::map<uint32, std::string> DB2Manager::GetMapSkyboxs()
+{
+    std::map<uint32, std::string> mapSkyboxs;
+    std::map<uint16, uint32> lightSkyboxsIds = GetMapLightSkyboxIds();
+
+    for (int32 i = sLightSkyboxStore.GetNumRows(); i >= 0; --i)
+    {
+        LightSkyboxEntry const* lightSkybox = sLightSkyboxStore.LookupEntry(uint32(i));
+        if (!lightSkybox)
+            continue;
+
+        auto paramsIterator = lightSkyboxsIds.find(lightSkybox->ID);
+        if (paramsIterator != lightSkyboxsIds.end()) {
+            mapSkyboxs.insert(std::make_pair(paramsIterator->second, lightSkybox->Name));
+        }
+    }
+
+    return mapSkyboxs;
+}
+
 uint32 DB2Manager::GetLiquidFlags(uint32 liquidType)
 {
     if (LiquidTypeEntry const* liq = sLiquidTypeStore.LookupEntry(liquidType))
@@ -2978,6 +3254,15 @@ PathDb2 const* DB2Manager::GetPath(uint32 pathId) const
     return Trinity::Containers::MapGetValuePtr(_paths, pathId);
 }
 
+PVPBracketTypesEntry const* DB2Manager::GetBattlegroundBracketTypeById(BattlegroundBracketId id)
+{
+    for (PVPBracketTypesEntry const* entry : sPVPBracketTypesStore)
+        if (entry->BracketID == id)
+            return entry;
+
+    return nullptr;
+}
+
 PVPDifficultyEntry const* DB2Manager::GetBattlegroundBracketByLevel(uint32 mapid, uint32 level)
 {
     PVPDifficultyEntry const* maxEntry = nullptr;           // used for level > max listed level case
@@ -3108,9 +3393,14 @@ std::vector<RewardPackXItemEntry const*> const* DB2Manager::GetRewardPackItemsBy
     return Trinity::Containers::MapGetValuePtr(_rewardPackItems, rewardPackID);
 }
 
-ShapeshiftFormModelData const* DB2Manager::GetShapeshiftFormModelData(uint8 race, uint8 gender, uint8 form) const
+ChrCustomizationChoiceEntry const* DB2Manager::GetShapeshiftRaceDefaultOptions(uint8 race, uint8 form) const
 {
-    return Trinity::Containers::MapGetValuePtr(_chrCustomizationChoicesForShapeshifts, { race, gender, form });
+    return Trinity::Containers::MapGetValuePtr(_shapeshiftRaceFormDefaultOptions, { race, form });
+}
+
+ShapeshiftFormModelData const* DB2Manager::GetShapeshiftFormModelData(uint8 race, uint8 form) const
+{
+    return Trinity::Containers::MapGetValuePtr(_chrCustomizationChoicesForShapeshifts, { race, form });
 }
 
 std::vector<SkillLineEntry const*> const* DB2Manager::GetSkillLinesForParentSkill(uint32 parentSkillId) const
@@ -3125,7 +3415,6 @@ std::vector<SkillLineAbilityEntry const*> const* DB2Manager::GetSkillLineAbiliti
 
 SkillRaceClassInfoEntry const* DB2Manager::GetSkillRaceClassInfo(uint32 skill, uint8 race, uint8 class_) const
 {
-    SkillRaceClassInfoEntry const* result = nullptr;
     for (auto&& [_, skllRaceClassInfo] : Trinity::Containers::MapEqualRange(_skillRaceClassInfoBySkill, skill))
     {
         if (!skllRaceClassInfo->RaceMask.IsEmpty() && !(skllRaceClassInfo->RaceMask.HasRace(race)))
@@ -3133,12 +3422,10 @@ SkillRaceClassInfoEntry const* DB2Manager::GetSkillRaceClassInfo(uint32 skill, u
         if (skllRaceClassInfo->ClassMask && !(skllRaceClassInfo->ClassMask & (1 << (class_ - 1))))
             continue;
 
-        // unordered_multimap returns equal keys in no fixed order, several rows can match
-        if (!result || skllRaceClassInfo->ID < result->ID)
-            result = skllRaceClassInfo;
+        return skllRaceClassInfo;
     }
 
-    return result;
+    return nullptr;
 }
 
 std::vector<SkillRaceClassInfoEntry const*> DB2Manager::GetSkillRaceClassInfo(uint32 skill) const
@@ -3570,6 +3857,52 @@ WMOAreaTableEntry const* DB2Manager::GetWMOAreaTable(int32 rootId, int32 adtId, 
         wmoAreaTableEntry = Trinity::Containers::MapGetValuePtr(_wmoAreaTableLookup, WMOAreaTableKey(int16(rootId), int8(adtId), -1));
 
     return wmoAreaTableEntry;
+}
+
+std::vector<ModifiedCraftingSpellSlotEntry const*> DB2Manager::GetMCRSpellSlotBySpell(uint32 spellId)
+{
+    return _MCRSpellSlotBySpell[spellId];
+}
+
+std::vector<ModifiedCraftingCategoryEntry const*> DB2Manager::GetMCRCategoryByReagentSlot(uint32 reagentSlotID)
+{
+    return _MCRCategoryByReagentSlot[reagentSlotID];
+}
+
+std::vector<ModifiedCraftingReagentItemEntry const*> DB2Manager::GetMCRReagentItemByCategory(uint32 categoryID)
+{
+    return _MCRReagentItemByCategory[categoryID];
+}
+
+std::set<ItemSparseEntry const*> DB2Manager::GetItemSparseByMCRReagentItem(uint32 reagentItemID)
+{
+    return _ItemSparseByMCRReagentItem[reagentItemID];
+}
+
+std::vector<uint32> DB2Manager::GetCraftingDataItemIDByCraftingData(uint32 craftingDataID)
+{
+    return _CraftingDataItemIDByCraftingData[craftingDataID];
+}
+
+CraftingReagentQualityEntry const* DB2Manager::GetCraftingReagentQualityByItem(uint32 itemID)
+{
+    return _CraftingReagentQualityByItem[itemID];
+}
+
+uint32 DB2Manager::GetCraftingQualityTierByDifficultyPercent(int32 craftingDifficultyID, uint32 difficultyPercent)
+{
+    CraftingDifficultyQualityEntry const* matchedDifficultyQuality = nullptr;
+
+    for (CraftingDifficultyQualityEntry const* craftingDifficultyQuality : sCraftingDifficultyQualityStore)
+        if (craftingDifficultyQuality->CraftingDifficultyID == craftingDifficultyID && craftingDifficultyQuality->QualityPercentage <= difficultyPercent)
+            if (!matchedDifficultyQuality || matchedDifficultyQuality->QualityPercentage < craftingDifficultyQuality->QualityPercentage)
+                matchedDifficultyQuality = craftingDifficultyQuality;
+
+    if (matchedDifficultyQuality)
+        if (CraftingQualityEntry const* craftingQualityEntry = sCraftingQualityStore.LookupEntry(matchedDifficultyQuality->CraftingQualityID))
+            return craftingQualityEntry->QualityTier;
+
+    return 0;
 }
 
 std::unordered_set<uint32> const* DB2Manager::GetPVPStatIDsForMap(uint32 mapId) const

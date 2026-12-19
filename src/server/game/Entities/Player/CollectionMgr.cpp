@@ -401,6 +401,12 @@ void CollectionMgr::LoadAccountMounts(PreparedQueryResult result)
     } while (result->NextRow());
 }
 
+bool CollectionMgr::UpdateAccountMounts(uint32 spellID, MountStatusFlags flags)
+{
+    _saveMounts.insert(MountContainer::value_type(spellID, flags));
+    return _mounts.insert(MountContainer::value_type(spellID, flags)).second;
+}
+
 void CollectionMgr::SaveAccountMounts(LoginDatabaseTransaction trans)
 {
     for (auto const& mount : _mounts)
@@ -456,6 +462,21 @@ void CollectionMgr::MountSetFavorite(uint32 spellId, bool favorite)
         itr->second = MountStatusFlags(itr->second & ~MOUNT_IS_FAVORITE);
 
     SendSingleMountUpdate(*itr);
+}
+
+void CollectionMgr::ClearMountFanfare(uint32 spellId)
+{
+    auto itr = _mounts.find(spellId);
+    if (itr == _mounts.end())
+        return;
+
+    itr->second = MountStatusFlags(itr->second & ~MOUNT_NEEDS_FANFARE);
+    SendSingleMountUpdate(*itr);
+}
+
+bool CollectionMgr::HasMount(uint32 spellID)
+{
+    return _mounts.find(spellID) != _mounts.end();
 }
 
 void CollectionMgr::SendSingleMountUpdate(std::pair<uint32, MountStatusFlags> mount)
@@ -551,7 +572,8 @@ void CollectionMgr::LoadAccountItemAppearances(PreparedQueryResult knownAppearan
         168665, // Hidden Bracers
         158329, // Hidden Gloves
         143539, // Hidden Belt
-        168664  // Hidden Boots
+        168664, // Hidden Boots
+        216696  // Hidden Pants
     };
 
     for (uint32 hiddenItem : hiddenAppearanceItems)

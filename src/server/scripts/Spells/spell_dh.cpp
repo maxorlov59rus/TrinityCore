@@ -69,6 +69,11 @@ enum DemonHunterSpells
     SPELL_DH_COLLECTIVE_ANGUISH_EYE_BEAM_DAMAGE    = 391058,
     SPELL_DH_COLLECTIVE_ANGUISH_FEL_DEVASTATION    = 393831,
     SPELL_DH_CONSUME_ENERGIZE                      = 1261710,
+    SPELL_DH_CONSUME_SOUL_SPAWN                    = 1223448,
+    SPELL_DH_VOID_METAMORPHOSIS_PASSIVE            = 471306,
+    SPELL_DH_VOID_METAMORPHOSIS_COUNTER            = 1225789,
+    SPELL_DH_VOID_METAMORPHOSIS_ACTIVE             = 1217605,
+    SPELL_DH_VOID_METAMORPHOSIS_BUFF               = 1217607,
     SPELL_DH_CONSUME_MAGIC                         = 1277738,
     SPELL_DH_CONSUME_SOUL_DEVOURER                 = 1223423,
     SPELL_DH_CONSUME_SOUL_HAVOC_DEMON              = 228556,
@@ -170,7 +175,6 @@ enum DemonHunterSpells
     SPELL_DH_JAGGED_SPIKES_PROC                    = 208796,
     SPELL_DH_MANA_RIFT_DMG_POWER_BURN              = 235904,
     SPELL_DH_METAMORPHOSIS                         = 191428,
-    SPELL_DH_METAMORPHOSIS_DEVOURER_TRANSFORM      = 1217607,
     SPELL_DH_METAMORPHOSIS_DUMMY                   = 191427,
     SPELL_DH_METAMORPHOSIS_IMPACT_DAMAGE           = 200166,
     SPELL_DH_METAMORPHOSIS_RESET                   = 320645,
@@ -285,17 +289,47 @@ enum DemonHunterSpells
     SPELL_DH_VOIDGLARE_BOON_ENERGIZE               = 1241922,
     SPELL_DH_VOIDGLARE_BOON_TALENT                 = 1240202,
     SPELL_DH_VOIDSTEP                              = 1223157,
-    SPELL_DH_VOID_METAMORPHOSIS_BUFF               = 1217607,
     SPELL_DH_VOID_RAY_DAMAGE                       = 1213649,
     SPELL_DH_WAVE_OF_DEBILITATION_TALENT           = 452403,
     SPELL_DH_WAVE_OF_DEBILITATION_SLOW             = 453263,
-    SPELL_DH_WINGS_OF_WRATH                        = 1266493
-};
+    SPELL_DH_WINGS_OF_WRATH                        = 1266493,
 
+    SPELL_DH_BALANCED_BLADES                       = 201470,
+    SPELL_DH_REAP_FURY                             = 1261679,
+    SPELL_DH_CULL                                  = 1245453,
+    SPELL_DH_DEVOUR                                = 1217610,
+    SPELL_DH_ERADICATE_PASSIVE                     = 1226033,
+    SPELL_DH_ERADICATE                             = 1225826,
+    SPELL_DH_ERADICATE_DAMAGE_META                 = 1279200,
+    SPELL_DH_ERADICATE_OVERRIDE                    = 1239524,
+    SPELL_DH_COLLAPSING_STAR_PASSIVE               = 1221167,
+    SPELL_DH_COLLAPSING_STAR_COUNTER               = 1227702,
+    SPELL_DH_FEAST_OF_SOULS_PASSIVE                = 1237270,
+    SPELL_DH_FEAST_OF_SOULS_BUFF                   = 1232310,
+    SPELL_DH_ENTROPY                               = 1261684,
+    SPELL_DH_HUNGERING_SLASH_PASSIVE               = 1239519,
+    SPELL_DH_HUNGERING_SLASH_OVERRIDE              = 1239525,
+    SPELL_DH_HUNGERING_SLASH_VOIDSTEP              = 1223157,
+    SPELL_DH_THE_HUNT_DAMAGE                       = 1246169,
+    SPELL_DH_VOIDSTEP_DAMAGE                       = 1239526,
+    SPELL_DH_VENGEFUL_RETREAT_DAMAGE               = 198813,
+    SPELL_DH_EMPTINESS_PASSIVE                     = 1242492,
+    SPELL_DH_EMPTINESS_BUFF                        = 1242504,
+    SPELL_DH_SPONTANEOUS_IMMOLATION                = 1246556,
+    SPELL_DH_VOIDFALL_STACK                        = 1256301,
+    SPELL_DH_VOIDFALL_METEOR_VENGEANCE             = 1256303,
+    SPELL_DH_VOIDFALL_METEOR_HAVOC                 = 1256304,
+    SPELL_DH_METEORIC_RISE_PASSIVE                 = 1253377,
+    SPELL_DH_DOOMSAYER_PASSIVE                     = 1253676,
+    SPELL_DH_DOOMSAYER_BUFF                        = 1265768,
+    SPELL_DH_MIDNIGHT_PASSIVE                      = 1250088,
+    SPELL_DH_HAVOC_SPEC                            = 212612,
+};
 enum DemonHunterSpellCategories
 {
-    SPELL_CATEGORY_DH_EYE_BEAM      = 1582,
-    SPELL_CATEGORY_DH_BLADE_DANCE   = 1640
+    SPELL_CATEGORY_DH_EYE_BEAM                     = 1582,
+    SPELL_CATEGORY_DH_BLADE_DANCE                  = 1640,
+    SPELL_CATEGORY_DH_VOIDBLADE                    = 2426
 };
 
 struct spell_dh_shattered_souls_base_lesser
@@ -787,15 +821,33 @@ class spell_dh_consume_energize : public SpellScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo ({ SPELL_DH_CONSUME_ENERGIZE });
+        return ValidateSpellInfo({ SPELL_DH_CONSUME_ENERGIZE, SPELL_DH_CONSUME_SOUL_SPAWN, SPELL_DH_SHATTERED_SOUL_DEVOURER_LESSER_RIGHT,
+            SPELL_DH_VOIDFALL_STACK, SPELL_DH_VOIDFALL_METEOR_VENGEANCE, SPELL_DH_VOIDFALL_METEOR_HAVOC });
     }
 
     void HandleAfterCast() const
     {
-        GetCaster()->CastSpell(GetCaster(), SPELL_DH_CONSUME_ENERGIZE, CastSpellExtraArgsInit{
+        Unit* caster = GetCaster();
+        Unit* target = GetExplTargetUnit();
+
+        caster->CastSpell(caster, SPELL_DH_CONSUME_ENERGIZE, CastSpellExtraArgsInit{
             .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
             .TriggeringSpell = GetSpell()
         });
+
+        if (target)
+        {
+            // 1223448 - lesser soul fragment (left)
+            target->CastSpell(caster, SPELL_DH_CONSUME_SOUL_SPAWN, CastSpellExtraArgsInit{
+                .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
+                .TriggeringSpell = GetSpell()
+                });
+            // 1223445 - lesser soul fragment (right)
+            target->CastSpell(caster, SPELL_DH_SHATTERED_SOUL_DEVOURER_LESSER_RIGHT, CastSpellExtraArgsInit{
+                .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
+                .TriggeringSpell = GetSpell()
+                });
+        }
     }
 
     void Register() override
@@ -1286,7 +1338,7 @@ class spell_dh_enduring_torment : public AuraScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DH_ENDURING_TORMENT_BUFF, SPELL_DH_METAMORPHOSIS_TRANSFORM, SPELL_DH_METAMORPHOSIS_DEVOURER_TRANSFORM });
+        return ValidateSpellInfo({ SPELL_DH_ENDURING_TORMENT_BUFF, SPELL_DH_METAMORPHOSIS_TRANSFORM, SPELL_DH_VOID_METAMORPHOSIS_BUFF });
     }
 
     void HandlePeriodic(AuraEffect const* aurEff) const
@@ -1294,7 +1346,7 @@ class spell_dh_enduring_torment : public AuraScript
         Unit* target = GetTarget();
         Aura* statBuff = target->GetOwnedAura(SPELL_DH_ENDURING_TORMENT_BUFF);
 
-        if (target->HasAura(SPELL_DH_METAMORPHOSIS_TRANSFORM) || target->HasAura(SPELL_DH_METAMORPHOSIS_DEVOURER_TRANSFORM))
+        if (target->HasAura(SPELL_DH_METAMORPHOSIS_TRANSFORM) || target->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF))
         {
             if (statBuff)
                 target->RemoveOwnedAura(statBuff);
@@ -2804,6 +2856,68 @@ private:
     uint32 _triggeredSpellIdDemon;
 };
 
+class spell_dh_feast_of_souls_tracker : public AuraScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_DH_FEAST_OF_SOULS_BUFF });
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->RemoveAura(SPELL_DH_FEAST_OF_SOULS_BUFF);
+    }
+
+public:
+    void AddStack(Unit* unit)
+    {
+        Player* player = unit ? unit->ToPlayer() : nullptr;
+        if (!player)
+            return;
+
+        // Compute effective duration: 10s base + Sweet Suffering flat modifier
+        int32 stackDuration = 10000;
+        if (SpellInfo const* buffInfo = sSpellMgr->GetSpellInfo(SPELL_DH_FEAST_OF_SOULS_BUFF, DIFFICULTY_NONE))
+            player->ApplySpellMod(buffInfo, SpellModOp::Duration, stackDuration);
+        stackDuration = std::max(stackDuration, 1000);
+
+        if (Aura* buff = player->GetAura(SPELL_DH_FEAST_OF_SOULS_BUFF))
+        {
+            buff->SetStackAmount(std::min<uint8>(buff->GetStackAmount() + 1, 20));
+            buff->SetMaxDuration(stackDuration);
+            buff->SetDuration(stackDuration);
+        }
+        else
+        {
+            player->CastSpell(player, SPELL_DH_FEAST_OF_SOULS_BUFF,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+            if (Aura* buff = player->GetAura(SPELL_DH_FEAST_OF_SOULS_BUFF))
+            {
+                buff->SetMaxDuration(stackDuration);
+                buff->SetDuration(stackDuration);
+            }
+        }
+
+        player->m_Events.AddEventAtOffset([playerGUID = player->GetGUID()]()
+            {
+                if (Player* p = ObjectAccessor::FindConnectedPlayer(playerGUID))
+                    if (Aura* buff = p->GetAura(SPELL_DH_FEAST_OF_SOULS_BUFF))
+                    {
+                        uint8 stacks = buff->GetStackAmount();
+                        if (stacks <= 1)
+                            p->RemoveAura(SPELL_DH_FEAST_OF_SOULS_BUFF);
+                        else
+                            buff->SetStackAmount(stacks - 1);
+                    }
+            }, Milliseconds(stackDuration));
+    }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectRemoveFn(spell_dh_feast_of_souls_tracker::HandleRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
 // 209693 - Shattered Souls, 209788 - Shattered Souls and 1223412 - Soul Fragment
 // Id - 3680, 6659 and 36671
 template<uint32 SpellId>
@@ -2811,9 +2925,55 @@ struct at_dh_shattered_souls : public AreaTriggerAI
 {
     using AreaTriggerAI::AreaTriggerAI;
 
+    uint32 _spawnDelay = 500;
+
+    void OnUpdate(uint32 diff) override
+    {
+        if (!_spawnDelay)
+            return;
+
+        if (_spawnDelay > diff)
+        {
+            _spawnDelay -= diff;
+            return;
+        }
+
+        _spawnDelay = 0;
+
+        // Check if caster is already inside now that delay expired
+        if (Unit* caster = at->GetCaster())
+            if (at->GetInsideUnits().count(caster->GetGUID()))
+                Collect(caster);
+    }
+
     void OnUnitEnter(Unit* unit) override
     {
+        if (_spawnDelay)
+            return;
+
+        Collect(unit);
+    }
+
+    void Collect(Unit * unit)
+    {
         unit->CastSpell(at->GetPosition(), SpellId, TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+
+        if (unit->HasAura(SPELL_DH_VOID_METAMORPHOSIS_PASSIVE) && !unit->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF))
+            unit->CastSpell(unit, SPELL_DH_VOID_METAMORPHOSIS_COUNTER,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+
+        if (unit->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF) && unit->HasAura(SPELL_DH_COLLAPSING_STAR_PASSIVE))
+            unit->CastSpell(unit, SPELL_DH_COLLAPSING_STAR_COUNTER,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+
+        if (unit->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF) && unit->HasAura(SPELL_DH_EMPTINESS_PASSIVE))
+            unit->CastSpell(unit, SPELL_DH_EMPTINESS_BUFF,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+
+        if (Aura* fos = unit->GetAura(SPELL_DH_FEAST_OF_SOULS_PASSIVE))
+            if (auto* script = fos->GetScript<spell_dh_feast_of_souls_tracker>())
+                script->AddStack(unit);
+
         at->Remove();
     }
 
@@ -3337,7 +3497,7 @@ class spell_dh_vengeful_retreat_damage : public SpellScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DH_VENGEFUL_BONDS });
+        return ValidateSpellInfo({ SPELL_DH_VENGEFUL_BONDS, SPELL_DH_HUNGERING_SLASH_VOIDSTEP, SPELL_DH_VOIDSTEP_DAMAGE });
     }
 
     void HandleVengefulBonds(std::list<WorldObject*>& targets)
@@ -3346,9 +3506,26 @@ class spell_dh_vengeful_retreat_damage : public SpellScript
             targets.clear();
     }
 
+    void HandleVoidstep() const
+    {
+        Unit* caster = GetCaster();
+
+        // Consume the "temporary charge" (Evasive Action aura) immediately upon cast 
+        // to prevent the player from multi-casting Vengeful Retreat infinitely!
+        caster->RemoveAurasDueToSpell(444929);
+
+        if (!caster->HasAura(SPELL_DH_HUNGERING_SLASH_VOIDSTEP))
+            return;
+
+        caster->CastSpell(caster, SPELL_DH_VOIDSTEP_DAMAGE,
+            TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        caster->RemoveAurasDueToSpell(SPELL_DH_HUNGERING_SLASH_VOIDSTEP);
+    }
+
     void Register() override
     {
         OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_dh_vengeful_retreat_damage::HandleVengefulBonds, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+        AfterCast += SpellCastFn(spell_dh_vengeful_retreat_damage::HandleVoidstep);
     }
 };
 
@@ -3383,7 +3560,7 @@ class spell_dh_voidblade : public SpellScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DH_VOIDBLADE_CHARGE, SPELL_DH_VOIDBLADE_DAMAGE });
+        return ValidateSpellInfo({ SPELL_DH_VOIDBLADE_CHARGE, SPELL_DH_VOIDBLADE_DAMAGE, SPELL_DH_HUNGERING_SLASH_PASSIVE, SPELL_DH_HUNGERING_SLASH_OVERRIDE });
     }
 
     void HandleCharge(SpellEffIndex /*effIndex*/) const
@@ -3395,9 +3572,18 @@ class spell_dh_voidblade : public SpellScript
         });
     }
 
+    void HandleAfterCast() const
+    {
+        Unit* caster = GetCaster();
+        if (caster->HasAura(SPELL_DH_HUNGERING_SLASH_PASSIVE))
+            caster->CastSpell(caster, SPELL_DH_HUNGERING_SLASH_OVERRIDE,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+    }
+
     void Register() override
     {
         OnEffectHitTarget += SpellEffectFn(spell_dh_voidblade::HandleCharge, EFFECT_0, SPELL_EFFECT_DUMMY);
+        AfterCast += SpellCastFn(spell_dh_voidblade::HandleAfterCast);
     }
 };
 
@@ -3451,26 +3637,118 @@ class spell_dh_voidglare_boon : public AuraScript
     }
 };
 
+static void SetVoidMetaReapOverride(Unit* target, bool enable)
+{
+    if (Aura* metaBuff = target->GetAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF))
+        for (AuraEffect* eff : metaBuff->GetAuraEffects())
+            if (eff->GetAuraType() == SPELL_AURA_OVERRIDE_ACTIONBAR_SPELLS && uint32(eff->GetMiscValue()) == SPELL_DH_REAP)
+            {
+                eff->ChangeAmount(enable ? SPELL_DH_CULL : 0);
+                break;
+            }
+}
+
+// 1253676 - Doomsayer passive: tracks combat entry time for the 10s window
+class spell_dh_doomsayer_passive : public AuraScript
+{
+    TimePoint _combatEnterTime = TimePoint::min();
+
+    void HandleProc(AuraEffect const* /*aurEff*/, ProcEventInfo const& /*eventInfo*/)
+    {
+        if (_combatEnterTime == TimePoint::min())
+            _combatEnterTime = GameTime::Now();
+        // Reset if previous combat ended (gap > window means new fight)
+        else if (std::chrono::duration_cast<Milliseconds>(GameTime::Now() - _combatEnterTime).count() > 30000)
+            _combatEnterTime = GameTime::Now();
+    }
+
+public:
+    bool IsWithinCombatWindow(Unit* target) const
+    {
+        if (_combatEnterTime == TimePoint::min())
+            return false;
+        // EFFECT_1 BP=2, 1265768 duration=5000ms -> window = 2 * 5000 = 10000ms
+        int32 multiplier = target->GetAuraEffectAmount(SPELL_DH_DOOMSAYER_PASSIVE, EFFECT_1);
+        int64 windowMs = int64(multiplier) * 5000;
+        return std::chrono::duration_cast<Milliseconds>(GameTime::Now() - _combatEnterTime).count() <= windowMs;
+    }
+
+    void Register() override
+    {
+        OnEffectProc += AuraEffectProcFn(spell_dh_doomsayer_passive::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+    }
+};
+
 // 473728 - Void Ray
 class spell_dh_void_ray : public AuraScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DH_VOID_RAY_DAMAGE });
+        return ValidateSpellInfo({ SPELL_DH_VOID_RAY_DAMAGE, SPELL_DH_DOOMSAYER_BUFF });
+    }
+
+    void HandleApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        Unit* target = GetTarget();
+        if (!target->HasAura(SPELL_DH_DOOMSAYER_PASSIVE))
+            return;
+
+        if (!target->IsInCombat())
+            target->CastSpell(target, SPELL_DH_DOOMSAYER_BUFF,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        else if (Aura const* passive = target->GetAura(SPELL_DH_DOOMSAYER_PASSIVE))
+            if (auto* script = passive->GetScript<spell_dh_doomsayer_passive>())
+                if (script->IsWithinCombatWindow(target))
+                    target->CastSpell(target, SPELL_DH_DOOMSAYER_BUFF,
+                        TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
     }
 
     void HandleEffectPeriodic(AuraEffect const* aurEff) const
     {
-        if (Unit* caster = GetCaster())
-            caster->CastSpell(nullptr, SPELL_DH_VOID_RAY_DAMAGE, CastSpellExtraArgsInit{
-                .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
-                .TriggeringAura = aurEff
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        TriggerCastFlags flags = TriggerCastFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        if (caster->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF))
+            flags = TriggerCastFlags(flags | TRIGGERED_IGNORE_POWER_COST);
+
+        caster->CastSpell(nullptr, SPELL_DH_VOID_RAY_DAMAGE, CastSpellExtraArgsInit{
+            .TriggerFlags = flags,
+            .TriggeringAura = aurEff
             });
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE)
+            return;
+
+        Unit* target = GetTarget();
+
+        if (target->HasAura(SPELL_DH_METEORIC_RISE_PASSIVE))
+            target->CastSpell(target, SPELL_DH_VOIDFALL_STACK,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+
+        // Moment of Craving: reset Reap CD + apply buff (+6 fragments + Eradicate override)
+        if (target->HasAura(SPELL_DH_MOMENT_OF_CRAVING_TALENT))
+        {
+            target->GetSpellHistory()->ResetCooldown(SPELL_DH_REAP, true);
+            target->GetSpellHistory()->ResetCooldown(SPELL_DH_CULL, true);
+            target->GetSpellHistory()->ResetCooldown(SPELL_DH_ERADICATE, true);
+            target->CastSpell(target, SPELL_DH_MOMENT_OF_CRAVING_BUFF,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+            target->CastSpell(target, SPELL_DH_ERADICATE_OVERRIDE,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+            SetVoidMetaReapOverride(target, false);
+        }
     }
 
     void Register() override
     {
+        AfterEffectApply += AuraEffectApplyFn(spell_dh_void_ray::HandleApply, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
         OnEffectPeriodic += AuraEffectPeriodicFn(spell_dh_void_ray::HandleEffectPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_dh_void_ray::HandleRemove, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
     }
 };
 
@@ -3501,6 +3779,38 @@ class spell_dh_wave_of_debilitation : public AuraScript
         AfterEffectRemove += AuraEffectRemoveFn(spell_dh_wave_of_debilitation::OnRemove, EFFECT_0, SPELL_AURA_MOD_STUN, AURA_EFFECT_HANDLE_REAL);
     }
 };
+
+static void CollectSoulFragments(Unit* caster, uint32 maxCount, Spell const* triggeringSpell = nullptr)
+{
+    std::vector<AreaTrigger*> fragments = caster->GetAreaTriggers(SPELL_DH_SOUL_FRAGMENT_DEVOURER);
+    uint32 collected = 0;
+    for (AreaTrigger* at : fragments)
+    {
+        if (collected >= maxCount)
+            break;
+
+        CastSpellExtraArgs args(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        if (triggeringSpell)
+            args.SetTriggeringSpell(triggeringSpell);
+        caster->CastSpell(at->GetPosition(), SPELL_DH_CONSUME_SOUL_DEVOURER, args);
+
+        if (caster->HasAura(SPELL_DH_VOID_METAMORPHOSIS_PASSIVE) && !caster->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF))
+            caster->CastSpell(caster, SPELL_DH_VOID_METAMORPHOSIS_COUNTER,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        if (caster->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF) && caster->HasAura(SPELL_DH_COLLAPSING_STAR_PASSIVE))
+            caster->CastSpell(caster, SPELL_DH_COLLAPSING_STAR_COUNTER,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        if (caster->HasAura(SPELL_DH_VOID_METAMORPHOSIS_BUFF) && caster->HasAura(SPELL_DH_EMPTINESS_PASSIVE))
+            caster->CastSpell(caster, SPELL_DH_EMPTINESS_BUFF,
+                TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR);
+        if (Aura* fos = caster->GetAura(SPELL_DH_FEAST_OF_SOULS_PASSIVE))
+            if (auto* script = fos->GetScript<spell_dh_feast_of_souls_tracker>())
+                script->AddStack(caster);
+
+        at->Remove();
+        ++collected;
+    }
+}
 
 void AddSC_demon_hunter_spell_scripts()
 {
@@ -3622,6 +3932,7 @@ void AddSC_demon_hunter_spell_scripts()
     RegisterSpellScript(spell_dh_voidblade);
     RegisterSpellScript(spell_dh_voidblade_charge);
     RegisterSpellScript(spell_dh_voidglare_boon);
+    RegisterSpellScript(spell_dh_feast_of_souls_tracker);
     RegisterSpellScript(spell_dh_void_ray);
     RegisterSpellScript(spell_dh_wave_of_debilitation);
 

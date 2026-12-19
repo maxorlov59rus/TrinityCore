@@ -56,6 +56,7 @@ LootStore LootTemplates_Prospecting("prospecting_loot_template",     "item entry
 LootStore LootTemplates_Reference("reference_loot_template",         "reference id",                    false);
 LootStore LootTemplates_Skinning("skinning_loot_template",           "creature skinning id",            true);
 LootStore LootTemplates_Spell("spell_loot_template",                 "spell id (random item creating)", false);
+LootStore LootTemplates_Scrapping("scrapping_loot_template",         "scrapping id",                    true);
 
 // Selects invalid loot items to be removed from group possible entries (before rolling)
 struct LootGroupInvalidSelector
@@ -1391,7 +1392,6 @@ void LoadLootTemplates_Skinning()
 
 void LoadLootTemplates_Spell()
 {
-    // TODO: change this to use MiscValue from spell effect as id instead of spell id
     TC_LOG_INFO("server.loading", "Loading spell loot templates...");
 
     uint32 oldMSTime = getMSTime();
@@ -1406,19 +1406,36 @@ void LoadLootTemplates_Spell()
         if (!spellInfo->IsLootCrafting())
             return;
 
-        if (!lootIdSet.contains(spellInfo->Id))
+        // A loot-crafting spell's table is keyed by its spell id (legacy
+        // SPELL_EFFECT_CREATE_RANDOM_ITEM data) or, for SPELL_EFFECT_CREATE_LOOT, by the
+        // effect's MiscValue (e.g. archaeology solve spells share one loot table per project
+        // family).
+        bool hasLootEntry = lootIdSet.contains(spellInfo->Id);
+        if (hasLootEntry)
+            lootIdSetUsed.insert(spellInfo->Id);
+
+        for (SpellEffectInfo const& effect : spellInfo->GetEffects())
+            if (effect.Effect == SPELL_EFFECT_CREATE_LOOT && effect.MiscValue && lootIdSet.contains(uint32(effect.MiscValue)))
+            {
+                hasLootEntry = true;
+                lootIdSetUsed.insert(uint32(effect.MiscValue));
+            }
+
+        if (!hasLootEntry)
         {
             // not report about not trainable spells (optionally supported by DB)
             // ignore 61756 (Northrend Inscription Research (FAST QA VERSION) for example
             if (!spellInfo->HasAttribute(SPELL_ATTR0_NOT_SHAPESHIFTED) || spellInfo->HasAttribute(SPELL_ATTR0_IS_TRADESKILL))
                 LootTemplates_Spell.ReportNonExistingId(spellInfo->Id, "Spell", spellInfo->Id);
         }
-        else
-            lootIdSetUsed.insert(spellInfo->Id);
     });
 
     for (uint32 lootId : lootIdSetUsed)
         lootIdSet.erase(lootId);
+
+    // Scripted consumers (e.g. spell scripts rolling a solve reward) may key
+    // spell_loot_template by any real spell id, not only by loot-crafting spell ids.
+    std::erase_if(lootIdSet, [](uint32 lootId) { return sSpellMgr->GetSpellInfo(lootId, DIFFICULTY_NONE) != nullptr; });
 
     // output error for any still listed (not referenced from appropriate table) ids
     LootTemplates_Spell.ReportUnusedIds(lootIdSet);
@@ -1450,11 +1467,54 @@ void LoadLootTemplates_Reference()
     LootTemplates_Prospecting.CheckLootRefs(&lootIdSet);
     LootTemplates_Mail.CheckLootRefs(&lootIdSet);
     LootTemplates_Reference.CheckLootRefs(&lootIdSet);
+    LootTemplates_Scrapping.CheckLootRefs(&lootIdSet);
 
     // output error for any still listed ids (not referenced from any loot table)
     LootTemplates_Reference.ReportUnusedIds(lootIdSet);
 
     TC_LOG_INFO("server.loading", ">> Loaded reference loot templates in {} ms", GetMSTimeDiffToNow(oldMSTime));
+}
+
+void LoadLootTemplates_Scrapping()
+{
+    TC_LOG_INFO("server.loading", "Loading scrapping loot templates...");
+
+    uint32 oldMSTime = getMSTime();
+
+    LootIdSet lootIdSet, lootIdSetUsed;
+    uint32 count = LootTemplates_Scrapping.LoadAndCollectLootIds(lootIdSet);
+
+    for (auto const& itemScrappingLoot : *sObjectMgr->GetItemScrappingLootStore())
+    {
+        uint32 lootid = itemScrappingLoot.Id;
+        if (lootIdSet.find(lootid) == lootIdSet.end())
+            LootTemplates_Scrapping.ReportNonExistingId(lootid, "ItemScrappingLoot", lootid);
+        else
+            lootIdSetUsed.insert(lootid);
+    }
+
+    for (ItemBonusEntry const* itemBonus : sItemBonusStore)
+    {
+        if (itemBonus->Type != ITEM_BONUS_SCRAPPING_LOOT_ID)
+            continue;
+
+        uint32 lootid = itemBonus->Value[0];
+        if (!lootIdSet.contains(lootid))
+            LootTemplates_Scrapping.ReportNonExistingId(lootid, "ItemBonusList", itemBonus->ParentItemBonusListID);
+        else
+            lootIdSetUsed.insert(lootid);
+    }
+
+    for (uint32 lootId : lootIdSetUsed)
+        lootIdSet.erase(lootId);
+
+    // output error for any still listed (not referenced from appropriate table) ids
+    LootTemplates_Scrapping.ReportUnusedIds(lootIdSet);
+
+    if (count)
+        TC_LOG_INFO("server.loading", ">> Loaded {} scrapping loot templates in {} ms", count, GetMSTimeDiffToNow(oldMSTime));
+    else
+        TC_LOG_INFO("server.loading", ">> Loaded 0 scrapping loot templates. DB table `scrapping_loot_template` is empty");
 }
 
 void LoadLootTables()
@@ -1470,6 +1530,7 @@ void LoadLootTables()
     LoadLootTemplates_Disenchant();
     LoadLootTemplates_Prospecting();
     LoadLootTemplates_Spell();
+    LoadLootTemplates_Scrapping();
 
     LoadLootTemplates_Reference();
 }

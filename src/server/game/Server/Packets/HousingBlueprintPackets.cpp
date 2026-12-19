@@ -185,4 +185,28 @@ WorldPacket const* HousingBlueprintContents::Write()
 
     return &_worldPacket;
 }
+
+WorldPacket const* HousingHouseBudgetsUpdate::Write()
+{
+    // HouseGuid is a convenience prefix so the client can associate the update with a house.
+    _worldPacket << HouseGuid;
+    _worldPacket << Size<uint32>(InteriorBudgets);
+    for (JamHouseBudgetEntry const& entry : InteriorBudgets)
+    {
+        _worldPacket << uint32(entry.BudgetType);
+        _worldPacket << int32(entry.Max);
+        _worldPacket << int32(entry.Current);
+        _worldPacket << int32(entry.Cost);
+    }
+    _worldPacket << Size<uint32>(ExteriorBudgets);
+    for (JamHouseBudgetEntry const& entry : ExteriorBudgets)
+    {
+        _worldPacket << uint32(entry.BudgetType);
+        _worldPacket << int32(entry.Max);
+        _worldPacket << int32(entry.Current);
+        _worldPacket << int32(entry.Cost);
+    }
+
+    return &_worldPacket;
+}
 }

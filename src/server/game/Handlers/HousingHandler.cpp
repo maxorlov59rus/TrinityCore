@@ -35,7 +35,6 @@
 #include "HousingPackets.h"
 #include "HousingPlayerHouseEntity.h"
 #include "HousingRoomEntity.h"
-#include "InitiativeManager.h"
 #include "Log.h"
 #include "MapManager.h"
 #include "MeshObject.h"
@@ -961,14 +960,6 @@ void WorldSession::HandleHousingDecorPlace(WorldPackets::Housing::HousingDecorPl
         posX, posY, posZ, rotation.x, rotation.y, rotation.z, rotation.w, roomGuid, housingDecorPlace.Scale,
         DecorStackParentFrom(housingDecorPlace.AttachParentGuid));
 
-    if (result != HOUSING_RESULT_SUCCESS)
-        TC_LOG_ERROR("housing", "CMSG_HOUSING_DECOR_PLACE failed: guid={} entry={} room={} pos=({:.2f},{:.2f},{:.2f}) result={} "
-            "(interiorUsed={}/{} exteriorUsed={}/{} roomUsed={}/{})",
-            housingDecorPlace.DecorGuid.ToString(), decorEntryId, roomGuid.ToString(), posX, posY, posZ, uint32(result),
-            housing->GetInteriorDecorWeightUsed(), housing->GetMaxInteriorDecorBudget(),
-            housing->GetExteriorDecorWeightUsed(), housing->GetMaxExteriorDecorBudget(),
-            housing->GetRoomWeightUsed(), housing->GetMaxRoomBudget());
-
     // Response must precede the MeshObject CREATE or the preview snaps to camera.
     WorldPackets::Housing::HousingDecorPlaceResponse response;
     response.PlayerGuid = player->GetGUID();
@@ -1329,36 +1320,17 @@ void WorldSession::BuildHousingAccountEntitiesUpdate(UpdateData* data, Player* p
             entity.BuildUpdateChangesMask();
             entity.BuildCreateUpdateBlockForPlayer(data, player);
             player->m_clientGUIDs.insert(entity.GetGUID());
-            TC_LOG_ERROR("housing", "BuildHousingAccountEntitiesUpdate: CREATE entity guid={} asCreate={} atClient={}",
-                entity.GetGUID().ToString(), accountAsCreate, player->HaveAtClient(&entity));
         }
         else
         {
             entity.BuildUpdateChangesMask();
             entity.BuildValuesUpdateBlockForPlayer(data, player);
-            TC_LOG_ERROR("housing", "BuildHousingAccountEntitiesUpdate: VALUES entity guid={} asCreate={} atClient={}",
-                entity.GetGUID().ToString(), accountAsCreate, player->HaveAtClient(&entity));
         }
     };
 
     build(GetBattlenetAccount());
     if (CanSeeHousingPlayerHouseEntity())
-    {
-        HousingPlayerHouseEntity& houseEntity = GetHousingPlayerHouseEntity();
-        TC_LOG_ERROR("housing", "BuildHousingAccountEntitiesUpdate: HouseEntity guid={} BnetAccount={} CosmeticOwner={} EntityGUID={} PlotIndex={} lvl={} int={} ext={} room={} fixture={} CurrentHouse={}",
-            houseEntity.GetGUID().ToString(),
-            (*houseEntity.m_housingPlayerHouseData->BnetAccount).ToString(),
-            (*houseEntity.m_housingPlayerHouseData->CosmeticOwner).ToString(),
-            (*houseEntity.m_housingPlayerHouseData->EntityGUID).ToString(),
-            *houseEntity.m_housingPlayerHouseData->PlotIndex,
-            *houseEntity.m_housingPlayerHouseData->Level,
-            *houseEntity.m_housingPlayerHouseData->InteriorDecorPlacementBudget,
-            *houseEntity.m_housingPlayerHouseData->ExteriorDecorPlacementBudget,
-            *houseEntity.m_housingPlayerHouseData->RoomPlacementBudget,
-            *houseEntity.m_housingPlayerHouseData->ExteriorFixtureBudget,
-            player->m_playerHouseInfoComponentData.has_value() ? (*player->m_playerHouseInfoComponentData->CurrentHouse).ToString() : "no-fragment");
-        build(houseEntity);
-    }
+        build(GetHousingPlayerHouseEntity());
 }
 
 void WorldSession::HandleHousingDecorRequestStorage(WorldPackets::Housing::HousingDecorRequestStorage const& /*housingDecorRequestStorage*/)
@@ -1659,9 +1631,7 @@ void WorldSession::HandleHousingFixtureSetEditMode(WorldPackets::Housing::Housin
     }
 
     // 3. SMSG_MOVE_SET_COMPOUND_STATE: root + disable gravity on enter, unroot on exit.
-    // Inside a house interior gravity stays off: the map has no terrain collision.
     {
-        bool const keepGravityOff = dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr;
         if (entering)
         {
             player->RemoveUnitMovementFlag(MOVEMENTFLAG_MASK_MOVING);
@@ -1673,8 +1643,7 @@ void WorldSession::HandleHousingFixtureSetEditMode(WorldPackets::Housing::Housin
         else
         {
             player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT);
-            if (!keepGravityOff)
-                player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
+            player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
         }
 
         WorldPackets::Movement::MoveSetCompoundState compoundState;
@@ -1687,8 +1656,7 @@ void WorldSession::HandleHousingFixtureSetEditMode(WorldPackets::Housing::Housin
         else
         {
             compoundState.StateChanges.emplace_back(SMSG_MOVE_UNROOT, player->m_movementCounter++);
-            if (!keepGravityOff)
-                compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
+            compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
         }
         SendPacket(compoundState.Write());
     }
@@ -2257,18 +2225,13 @@ void WorldSession::HandleHousingRoomSetLayoutEditMode(WorldPackets::Housing::Hou
     }
     else
     {
-        // The interior keeps gravity off (no terrain collision): only unroot there.
-        bool const keepGravityOff = dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr;
         player->ClearUnitState(UNIT_STATE_STUNNED | UNIT_STATE_ROOT);
-        player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT);
-        if (!keepGravityOff)
-            player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
+        player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT | MOVEMENTFLAG_DISABLE_GRAVITY);
 
         WorldPackets::Movement::MoveSetCompoundState compoundState;
         compoundState.MoverGUID = player->GetGUID();
         compoundState.StateChanges.emplace_back(SMSG_MOVE_UNROOT, player->m_movementCounter++);
-        if (!keepGravityOff)
-            compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
+        compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
         SendPacket(compoundState.Write());
 
         player->SetPlayHoverAnim(false);
@@ -3140,17 +3103,13 @@ void WorldSession::ForceExitHousingEditorModes(ObjectGuid houseGuid)
         case uint8(HOUSE_EDITING_CONTEXT_FIXTURE):
         {
             // The fixture editor roots the player; unroot on exit like its CMSG exit path.
-            // Inside the interior gravity stays off (no terrain collision).
-            bool const keepGravityOff = dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr;
             player->RemoveUnitMovementFlag(MOVEMENTFLAG_ROOT);
-            if (!keepGravityOff)
-                player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
+            player->RemoveUnitMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY);
 
             WorldPackets::Movement::MoveSetCompoundState compoundState;
             compoundState.MoverGUID = player->GetGUID();
             compoundState.StateChanges.emplace_back(SMSG_MOVE_UNROOT, player->m_movementCounter++);
-            if (!keepGravityOff)
-                compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
+            compoundState.StateChanges.emplace_back(SMSG_MOVE_ENABLE_GRAVITY, player->m_movementCounter++);
             SendPacket(compoundState.Write());
 
             // Empty EditorPlayerGuid = exit.
@@ -3448,7 +3407,7 @@ void WorldSession::HandleHousingSvcsPlayerViewHousesByBnetAccount(WorldPackets::
     SendPacket(response.Write());
 }
 
-void WorldSession::SendPlayerHousesInfo()
+void WorldSession::HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::HousingSvcsGetPlayerHousesInfo const& /*housingSvcsGetPlayerHousesInfo*/)
 {
     Player* player = GetPlayer();
     if (!player)
@@ -3465,20 +3424,7 @@ void WorldSession::SendPlayerHousesInfo()
         house.PlotIndex = housing->GetPlotIndex();
         response.Houses.push_back(std::move(house));
     }
-    TC_LOG_ERROR("housing", "SendPlayerHousesInfo: player={} count={} first={}", player->GetGUID().ToString(), uint32(response.Houses.size()),
-        response.Houses.empty() ? std::string("<none>") : response.Houses[0].HouseGUID.ToString());
     SendPacket(response.Write());
-
-    // The client gates the housing UI on the initiative service status, but only asks for that
-    // status once the panel is already open - announce it together with the houses info.
-    sInitiativeManager.SendInitiativeServiceStatus(this, true);
-}
-
-void WorldSession::HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::HousingSvcsGetPlayerHousesInfo const& /*housingSvcsGetPlayerHousesInfo*/)
-{
-    TC_LOG_ERROR("housing", "HandleHousingSvcsGetPlayerHousesInfo: requested by player={}",
-        GetPlayer() ? GetPlayer()->GetGUID().ToString() : std::string("<none>"));
-    SendPlayerHousesInfo();
 }
 
 void WorldSession::HandleHousingSvcsTeleportToPlot(WorldPackets::Housing::HousingSvcsTeleportToPlot const& housingSvcsTeleportToPlot)
@@ -4060,9 +4006,6 @@ void WorldSession::HandleHousingHouseStatus(WorldPackets::Housing::HousingHouseS
 
     if (!response.HouseGuid.IsEmpty())
     {
-        TC_LOG_ERROR("housing", "HandleHousingHouseStatus: player={} interior={} house={} account={} owner={} status={} edit={}",
-            player->GetGUID().ToString(), isInterior ? "yes" : "no", response.HouseGuid.ToString(),
-            response.AccountGuid.ToString(), response.OwnerPlayerGuid.ToString(), uint32(response.Status), uint32(response.EditModeFlags));
         SendPacket(response.Write());
         return;
     }
@@ -4116,10 +4059,6 @@ void WorldSession::HandleHousingGetPlayerPermissions(WorldPackets::Housing::Hous
         return;
 
     WorldPackets::Housing::HousingGetPlayerPermissionsResponse response;
-
-    TC_LOG_ERROR("housing", "HandleHousingGetPlayerPermissions: player={} requestedHouse={} insideInterior={}",
-        player->GetGUID().ToString(), housingGetPlayerPermissions.HouseGuid ? housingGetPlayerPermissions.HouseGuid->ToString() : "<none>",
-        dynamic_cast<HouseInteriorMap*>(player->GetMap()) != nullptr);
 
     // Resolve whose place this is BEFORE the owner lookup; a houseless visitor must
     // still get a visitor answer or the client hides its visitor UI.
@@ -4226,8 +4165,6 @@ void WorldSession::HandleHousingGetPlayerPermissions(WorldPackets::Housing::Hous
                 | (sHousingMgr.CanVisitorExportBlueprint(player, visitedOwnerGuid, visitedSettingsFlags)
                     ? HOUSING_PERMISSIONS_BLUEPRINT : 0))
             : 0x00;
-        TC_LOG_ERROR("housing", "HandleHousingGetPlayerPermissions VISITED reply: house={} owner={} flags={:#x} result={}",
-            response.HouseGuid.ToString(), visitedOwnerGuid.ToString(), uint32(response.PermissionFlags), uint32(response.ResultCode));
         SendPacket(response.Write());
         return;
     }
@@ -4249,8 +4186,6 @@ void WorldSession::HandleHousingGetPlayerPermissions(WorldPackets::Housing::Hous
         response.ResultCode = 0;
         response.PermissionFlags = 0;
     }
-    TC_LOG_ERROR("housing", "HandleHousingGetPlayerPermissions OWNER reply: house={} flags={:#x} result={} hasHousing={}",
-        response.HouseGuid.ToString(), uint32(response.PermissionFlags), uint32(response.ResultCode), housing != nullptr);
     SendPacket(response.Write());
 }
 
@@ -4343,9 +4278,6 @@ void WorldSession::HandleHousingGetCurrentHouseInfo(WorldPackets::Housing::Housi
             response.House.NeighborhoodGUID = neighborhood->GetGuid();
     }
     response.Result = 0;
-    TC_LOG_ERROR("housing", "HandleHousingGetCurrentHouseInfo: player={} visitedOwner={} house={} owner={} neighborhood={} plot={}",
-        player->GetGUID().ToString(), visitedOwnerGuid.ToString(), response.House.HouseGUID.ToString(),
-        response.House.OwnerGUID.ToString(), response.House.NeighborhoodGUID.ToString(), uint32(response.House.PlotIndex));
     WorldPacket const* houseInfoPkt = response.Write();
     SendPacket(houseInfoPkt);
 }

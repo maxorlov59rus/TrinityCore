@@ -48,6 +48,390 @@ struct AchievementEntry
     int32 LegacyAfterTimeEvent;                                     // category changes clientside to Legacy after this TimeEvent is passed
 };
 
+// One rectangle of a room's floor footprint on the layout grid; round and cross-shaped rooms have several
+struct RoomGridLineEntry
+{
+    DBCPosition3D Offset;
+    uint32 ID;
+    float SizeX;
+    float SizeY;
+    uint32 RoomWmoDataID;                    // ParentIndexField
+};
+
+struct RoomWmoDataEntry
+{
+    uint32 ID;
+    float BoundingBoxMinX;
+    float BoundingBoxMinY;
+    float BoundingBoxMinZ;
+    float BoundingBoxMaxX;
+    float BoundingBoxMaxY;
+    float BoundingBoxMaxZ;
+    float Height;
+};
+
+struct RoomComponentTextureEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Type;
+    int32 FileDataID;
+    int32 Flags;
+    int32 UiOrder;
+    uint32 RoomComponentID;                 // ParentIndexField
+};
+
+struct RoomComponentEntry
+{
+    DBCPosition3D OffsetPos;
+    DBCPosition3D OffsetRot;
+    uint32 ID;
+    int32 RoomWmoDataID;
+    int32 ModelFileDataID;
+    uint8 Type;
+    int32 MeshStyleFilterID;
+    uint8 ConnectionType;
+    int32 Flags;
+};
+
+struct RoomComponentOptionTextureEntry
+{
+    uint32 ID;
+    int32 RoomComponentOptionID;
+    int32 RoomComponentTextureID;
+    int32 Flags;
+};
+
+struct RoomComponentOptionEntry
+{
+    uint32 ID;
+    uint8 Type;
+    uint8 SubType;
+    int32 ModelFileDataID;
+    int32 RoomComponentID;
+    int32 MeshStyleFilterID;
+    int32 HouseThemeID;
+    int32 Flags;
+};
+
+struct NeighborhoodPlotEntry
+{
+    uint64 Cost;
+    char const* Name;
+    DBCPosition3D HousePosition;
+    DBCPosition3D HouseRotation;
+    DBCPosition3D CornerstonePosition;
+    DBCPosition3D CornerstoneRotation;
+    DBCPosition3D TeleportPosition;
+    uint32 ID;
+    uint32 NeighborhoodMapID;
+    int32 Field_010;
+    int32 CornerstoneGameObjectID;
+    int32 PlotIndex;
+    int32 WorldState;
+    int32 PlotGameObjectID;
+    float TeleportFacing;                    // facing angle at TeleportPosition
+    int32 Field_016;
+};
+
+struct NeighborhoodNameGenEntry
+{
+    uint32 ID;
+    LocalizedString Prefix;
+    LocalizedString Middle;
+    LocalizedString Suffix;
+    uint32 NeighborhoodMapID;
+};
+
+struct NeighborhoodMapEntry
+{
+    DBCPosition3D Position;
+    uint32 ID;
+    int32 MapID;
+    float EntryRotation;
+    uint32 UiTextureKitID;
+    int32 Flags;
+};
+
+struct NeighborhoodInitiativeEntry
+{
+    LocalizedString Name;
+    LocalizedString Description;
+    uint32 ID;
+    int32 InitiativeType;
+    int32 Duration;
+    int32 RequiredParticipants;
+    int32 RewardCurrencyID;
+};
+
+struct InitiativeXTaskEntry
+{
+    uint32 ID;
+    int32 InitiativeTaskID;
+    int32 SortOrder;
+    uint32 NeighborhoodInitiativeID;        // ParentIndexField
+};
+
+struct InitiativeTaskEntry
+{
+    LocalizedString TaskName;
+    LocalizedString Description;
+    uint32 ID;
+    int32 CriteriaTreeID;
+    int32 QuestID;
+    int32 ProgressContributionAmount;
+    int32 RepetitionContributionDampeningCurve;
+    int32 Supersedes;
+    int32 Field_8;                           // WoWDBDefs: Field_12_0_0_63534_008
+};
+
+struct InitiativeRewardXMilestoneEntry
+{
+    uint32 ID;
+    int32 InitiativeRewardID;
+    uint32 InitiativeMilestoneID;           // ParentIndexField
+};
+
+struct InitiativeRewardEntry
+{
+    int64 Money;
+    LocalizedString Title;
+    LocalizedString Description;
+    uint32 ID;
+    int32 DecorID;
+    int32 DecorQuantity;
+    int32 Field_6;                           // WoWDBDefs: Field_12_0_0_63534_006
+    int32 Favor;
+    int32 RewardQuestID;
+};
+
+struct InitiativeMilestoneEntry
+{
+    uint32 ID;
+    int32 MilestoneOrderIndex;
+    float RequiredContributionAmount;
+    int32 Field_3;                           // WoWDBDefs: Field_12_0_0_63534_003
+    uint32 NeighborhoodInitiativeID;         // ParentIndexField
+};
+
+struct InitiativeCycleEntry
+{
+    uint32 ID;
+    int32 RewardGroupID;            // Unknown FK (values 600-2607), not NeighborhoodInitiative
+    int32 CycleIndex;
+    int32 StartDay;
+    int32 HouseXPCap;
+    int32 InitiativeID;                      // FK -> NeighborhoodInitiative.ID
+};
+
+struct InitiativeCyclePriorityEntry
+{
+    uint32 ID;
+    int32 Priority;
+    int32 Weight;
+    int32 Flags;
+    uint32 InitiativeCycleID;               // ParentIndexField
+};
+
+struct HouseThemeEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Flags;
+    int32 ParentThemeID;
+};
+
+struct HouseRoomEntry
+{
+    // 12.1.0 client meta places Name before ID and appends a trailing SortPriority field
+    LocalizedString Name;
+    uint32 ID;
+    int8 Size;
+    int32 Flags;
+    int32 Field_002;
+    int32 RoomWmoDataID;
+    int32 UiTextureAtlasElementID;
+    int32 WeightCost;
+    int32 ItemID;
+    int32 SortPriority;
+};
+
+struct HouseLevelRewardInfoEntry
+{
+    LocalizedString Name;
+    LocalizedString Description;
+    uint32 ID;
+    int32 HouseLevelDataID;
+    int32 Field_4;                           // WoWDBDefs: Field_12_0_0_63967_004
+    int32 IconFileDataID;
+};
+
+struct HouseLevelDataEntry
+{
+    uint32 ID;
+    int32 Level;
+    int32 QuestID;
+    int32 Field_12_0_7_67808_003;           // added in 12.0.7, unnamed in all sources
+};
+
+struct HouseExteriorWmoDataEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Flags;
+    int32 UnlockItemID;
+    int32 IconFileDataID;
+    int32 OnSelectSoundKitID;               // layout 8600AEC8
+};
+
+struct HouseDecorThemeSetEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    int32 ThemeID;
+    int32 IconFileDataID;
+};
+
+struct HouseDecorEntry
+{
+    LocalizedString Name;
+    DBCPosition3D InitialRotation;
+    uint32 ID;
+    int32 GameObjectID;
+    int32 Flags;
+    uint8 Type;
+    uint8 ModelType;
+    int32 ModelFileDataID;
+    int32 ThumbnailFileDataID;
+    int32 WeightCost;
+    int32 ItemID;
+    float InitialScale;
+    int32 FirstAcquisitionBonus;             // house XP gained on first acquisition (per Lua API)
+    int32 OrderIndex;
+    int8 Size;                               // HousingCatalogEntrySize
+    int32 StartingQuantity;
+    int32 UiModelSceneID;
+};
+
+struct HouseDecorMaterialEntry
+{
+    uint32 ID;
+    uint64 WMOMaterialReference;
+    int32 MaterialTextureIndex;
+    int32 HouseThemeID;
+    int32 TextureAFileDataID;
+    int32 TextureBFileDataID;
+};
+
+struct ExteriorComponentXGroupEntry
+{
+    uint32 ID;
+    int32 ExteriorComponentGroupID;
+    int32 ExteriorComponentID;
+};
+
+struct ExteriorComponentTypeEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    int32 ParentComponentType;
+};
+
+struct ExteriorComponentEntry
+{
+    // HouseExteriorWmoDataID is the ParentIndexField and sits mid-record, right after Size
+    LocalizedString Name;
+    std::array<float, 3> Position;
+    uint32 ID;
+    uint8 Size;
+    uint32 HouseExteriorWmoDataID;          // ParentIndexField - must be unsigned
+    int32 ParentComponentID;                // references another ExteriorComponent (0 for defaults)
+    int32 ModelFileDataID;
+    int32 Flags;                            // 0x1 IsDefaultFixture, 0x2 UnlockedByDefault
+    uint8 Field_7;                          // unknown (always 1)
+    uint8 Type;                             // references ExteriorComponentType
+    int32 Field_9;
+    int32 GameObjectID;
+    int32 Field_11;                         // WoWDBDefs: Field_11_2_7_64044_011
+    int32 ItemID;                           // references Item.ID - component can be sold/earned as an item, like HouseDecor.ItemID
+};
+
+struct ExteriorComponentHookEntry
+{
+    std::array<float, 3> Position;
+    std::array<float, 3> Rotation;
+    uint32 ID;
+    int32 ExteriorComponentTypeID;
+    uint32 ExteriorComponentID;             // ParentIndexField
+};
+
+struct ExteriorComponentGroupXHookEntry
+{
+    uint32 ID;
+    uint32 ExteriorComponentGroupID;        // ParentIndexField
+    int32 ExteriorComponentHookID;
+};
+
+struct ExteriorComponentGroupEntry
+{
+    std::array<float, 3> Position;
+    uint32 ID;
+    uint32 HouseExteriorWmoDataID;          // ParentIndexField
+};
+
+struct ExteriorComponentExitPointEntry
+{
+    std::array<float, 3> Position;
+    std::array<float, 3> Rotation;
+    uint32 ID;
+    uint32 ExteriorComponentID;             // ParentIndexField
+};
+
+struct DyeColorEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    uint32 DyeColorCategoryID;               // ParentIndexField - must be unsigned
+    int32 GradientTextureIndex;
+    int32 ItemID;
+    int32 SwatchColorStart;
+    int32 SwatchColorEnd;
+    int32 SortOrder;
+};
+
+struct DecorXDecorSubcategoryEntry
+{
+    uint32 ID;
+    uint32 HouseDecorID;
+    int32 DecorSubcategoryID;
+};
+
+struct DecorSubcategoryEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 UiTextureAtlasElementID;
+    int32 DecorCategoryID;
+    int32 OrderIndex;
+};
+
+struct DecorDyeSlotEntry
+{
+    uint32 ID;
+    int32 DyeColorCategoryID;
+    int32 HouseDecorID;                      // nullable
+    int32 OrderIndex;
+    int32 Channel;
+};
+
+struct DecorCategoryEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 UiTextureAtlasElementID;
+    int32 OrderIndex;
+};
+
 struct Achievement_CategoryEntry
 {
     LocalizedString Name;
@@ -655,6 +1039,22 @@ struct CharTitlesEntry
     int32 Flags;
 };
 
+struct CharHairGeosetsEntry
+{
+    uint32 ID;
+    uint8 RaceID;
+    uint8 SexID;
+    int8 VariationID;
+    int8 GeosetID;
+    uint8 Showscalp;
+    int8 VariationType;
+    int8 GeosetType;
+    int8 ColorIndex;
+    int32 CustomGeoFileDataID;
+    int32 HdCustomGeoFileDataID;
+    int8 unk83;
+};
+
 struct CharacterLoadoutEntry
 {
     uint32 ID;
@@ -685,6 +1085,13 @@ struct ChatChannelsEntry
 
     EnumFlag<ChatChannelFlags> GetFlags() const { return static_cast<ChatChannelFlags>(Flags); }
     ChatChannelRuleset GetRuleset() const { return static_cast<ChatChannelRuleset>(Ruleset); }
+};
+
+struct ChatProfanityEntry
+{
+    uint32 ID;
+    char const* Text;
+    int8 Language;
 };
 
 struct ChrClassUIDisplayEntry
@@ -792,6 +1199,13 @@ struct ChrCustomizationElementEntry
     int32 ChrCustGeoComponentLinkID;
 };
 
+struct ChrCustomizationMaterialEntry
+{
+    uint32 ID;
+    int32 ChrModelTextureTargetID;
+    int32 MaterialResourcesID;
+};
+
 struct ChrCustomizationOptionEntry
 {
     LocalizedString Name;
@@ -851,6 +1265,17 @@ struct ChrModelEntry
     float BarberShopCameraOffsetScale;
     float BarberShopCameraHeightOffsetScale; // applied after BarberShopCameraOffsetScale
     float BarberShopCameraRotationOffset;
+};
+
+struct ChrRaceRacialAbilityEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    LocalizedString Description;
+    LocalizedString DescriptionShort;
+    int32 Icon;
+    int32 Order;
+    int32 ChrRacesID;
 };
 
 struct ChrRaceXChrModelEntry
@@ -1060,11 +1485,72 @@ struct CorruptionEffectsEntry
     int32 Flags;
 };
 
+struct CraftingDataEntry
+{
+    uint32 ID;
+    int32 Type;
+    int32 CraftingDifficultyID;
+    int32 CraftedItemID;
+    int32 ItemBonusTreeID;
+    int32 CraftingDifficulty;
+    float Field_10_0_0_44649_005;
+    float CraftSkillBonusPercent;
+    float ReCraftSkillBonusPercent;
+    float InspirationSkillBonusPercent;
+    float Field_10_0_0_44649_009;
+    float Field_10_0_0_45141_011;
+    int32 FirstCraftFlagQuestID;
+    int32 FirstCraftTreasureID;
+    int32 Field_10_2_5_52432_014;
+    int32 CraftedTreasureID;
+};
+
+struct CraftingDataItemQualityEntry
+{
+    uint32 ID;
+    int32 ItemID;
+    int32 CraftingDataID;
+};
+
+struct CraftingDifficultyEntry
+{
+    uint32 ID;
+    float MaxRandomSkillBonusPercent;
+    float CraftSkillBonusPercent;
+    float ReCraftSkillBonusPercent;
+    float InspirationSkillBonusPercent;
+    float Field_10_0_0_44649_004;
+    int32 ConcentrationSkillCurveID;
+    int32 ConcentrationDifficultyCurveID;
+};
+
+struct CraftingDifficultyQualityEntry
+{
+    uint32 ID;
+    int32 Order;
+    int32 CraftingQualityID;
+    float QualityPercentage;
+    float Field_10_0_0_44895_004;
+    int32 CraftingDifficultyID;
+};
+
 struct CraftingQualityEntry
 {
     uint32 ID;
     int32 QualityTier;
     int32 CraftingQualityAtlasSetID;
+};
+
+struct CraftingReagentQualityEntry
+{
+    uint32 ID;
+    int32 OrderIndex;
+    int32 ItemID;
+    int32 CurrencyTypesID;
+    float MaxDifficultyAdjustment;
+    float ReagentEffectPct;
+    int32 Field_12_0_0_64124_006;
+    int32 ModifiedCraftingCategoryID;
 };
 
 //struct CreatureDifficultyEntry
@@ -1121,6 +1607,14 @@ struct CreatureDisplayInfoExtraEntry
     int32 Flags;
     int32 BakeMaterialResourcesID;
     int32 HDBakeMaterialResourcesID;
+};
+
+struct CreatureDisplayInfoOptionEntry
+{
+    uint32 ID;
+    int32 ChrCustomizationOptionID;
+    int32 ChrCustomizationChoiceID;
+    int32 CreatureDisplayInfoExtraID;
 };
 
 struct CreatureFamilyEntry
@@ -1540,6 +2034,19 @@ struct CurvePointEntry
     uint32 OrderIndex;
 };
 
+struct DataTagXHouseDecorRecordEntry
+{
+    uint32 ID;
+    int32 DataTagID;
+    int32 HouseDecorID;
+};
+
+struct DyeColorCategoryEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+};
+
 struct DestructibleModelDataEntry
 {
     uint32 ID;
@@ -1584,6 +2091,36 @@ struct DifficultyEntry
     uint32 GroupSizeDmgCurveID;
     uint32 GroupSizeSpellPointsCurveID;
     int32 Unknown1105;
+};
+
+struct DriveCapabilityEntry
+{
+    uint32 ID;
+    float ForwardAcceleration;
+    float BackwardMaxSpeed;
+    float IdleFriction;
+    float BackwardAcceleration;
+    float Field_5;
+    float Field_6;
+    float Field_7; 
+    float Field_8;
+    float Field_9;
+    float Field_10;
+    float Field_11;
+    float Field_12;
+    float Field_13;
+    float Field_14;
+    float Field_15;
+    float Field_16;
+};
+
+struct DriveCapabilityTierEntry
+{
+    uint32 ID;
+    float Acceleration;
+    float MaxSpeed;
+    int32 DriveCapabilityID;
+    int32 OrderIndex;
 };
 
 struct DungeonEncounterEntry
@@ -1864,6 +2401,16 @@ struct GameObjectsEntry
     std::array<int32, 8> PropValue;
 };
 
+struct GameTipsEntry
+{
+    uint32 ID;
+    LocalizedString Text;
+    int32 SortIndex;
+    int32 MinLevel;
+    int32 MaxLevel;
+    int32 ContentTuningID;
+};
+
 struct GarrAbilityEntry
 {
     uint32 ID;
@@ -2089,6 +2636,14 @@ struct GlobalCurveEntry
     int32 Subtype;
 };
 
+struct GlobalStringsEntry
+{
+    uint32 ID;
+    char const* BaseTag;
+    LocalizedString Text;
+    uint32 Flags;
+};
+
 struct GlyphBindableSpellEntry
 {
     uint32 ID;
@@ -2132,6 +2687,34 @@ struct GossipNPCOptionEntry
     int32 Unknown_1002_14;
     int32 NeighborhoodMapID;
     int32 SkillLineID;
+};
+
+struct GuildTabardEmblemEntry
+{
+    uint32 ID;
+    int32 Component;
+    int32 Color;
+    int32 FileDataID;
+    uint32 EmblemID;
+};
+
+struct GuildTabardBackgroundEntry
+{
+    uint32 ID;
+    int32 Tier;
+    int32 Component;
+    int32 FileDataID;
+    uint32 Color;
+};
+
+struct GuildTabardBorderEntry
+{
+    uint32 ID;
+    int32 BorderID;
+    int32 Tier;
+    int32 Component;
+    int32 FileDataID;
+    uint32 Color;
 };
 
 struct GuildColorBackgroundEntry
@@ -2196,6 +2779,15 @@ struct HolidaysEntry
     std::array<uint32, MAX_HOLIDAY_DATES> Date;                     // dates in unix time starting at January, 1, 2000
     std::array<uint8, MAX_HOLIDAY_DURATIONS> CalendarFlags;
     std::array<int32, 3> TextureFileDataID;
+};
+
+struct HouseEntry
+{
+    uint32 ID;
+    char const* InternalName;
+    int32 HouseTypeID;
+    int32 MapID;
+    int32 Flags;
 };
 
 struct ImportPriceArmorEntry
@@ -2431,6 +3023,27 @@ struct ItemDisenchantLootEntry
     uint16 SkillRequired;
     int8 ExpansionID;
     uint32 Class;
+};
+
+struct ItemDisplayInfoEntry
+{
+    uint32 ID;
+    int32 GeosetGroupOverride;
+    int32 ItemVisual;
+    int32 ParticleColorID;
+    uint32 ItemRangedDisplayInfoID;
+    uint32 OverrideSwooshSoundKitID;
+    int32 SheatheTransformMatrixID;
+    int32 StateSpellVisualKitID;
+    int32 SheathedSpellVisualKitID;
+    uint32 UnsheathedSpellVisualKitID;
+    int32 Flags;
+    std::array<uint32, 2> ModelResourcesID;
+    std::array<int32, 2> ModelMaterialResourcesID;
+    std::array<uint32, 2> ModelType;
+    std::array<int32, 6> GeosetGroup;
+    std::array<int32, 6> AttachmentGeosetGroup;
+    std::array<int32, 2> HelmetGeosetVis;
 };
 
 struct ItemEffectEntry
@@ -2852,6 +3465,9 @@ struct LightEntry
     float GameFalloffEnd;
     int16 ContinentID;
     std::array<uint16, 8> LightParamsID;
+
+    // Helpers
+    int16 Continent() const { return ContinentID; }
 };
 
 struct LiquidTypeEntry
@@ -2940,7 +3556,7 @@ struct MapEntry
 
     bool IsDungeon() const { return (InstanceType == MAP_INSTANCE || InstanceType == MAP_RAID || InstanceType == MAP_SCENARIO) && !IsGarrison(); }
     bool IsNonRaidDungeon() const { return InstanceType == MAP_INSTANCE; }
-    bool Instanceable() const { return InstanceType == MAP_INSTANCE || InstanceType == MAP_RAID || InstanceType == MAP_BATTLEGROUND || InstanceType == MAP_ARENA || InstanceType == MAP_SCENARIO; }
+    bool Instanceable() const { return InstanceType == MAP_INSTANCE || InstanceType == MAP_RAID || InstanceType == MAP_BATTLEGROUND || InstanceType == MAP_ARENA || InstanceType == MAP_SCENARIO || InstanceType == MAP_HOUSE_INTERIOR || InstanceType == MAP_HOUSE_NEIGHBORHOOD; }
     bool IsRaid() const { return InstanceType == MAP_RAID; }
     bool IsBattleground() const { return InstanceType == MAP_BATTLEGROUND; }
     bool IsBattleArena() const { return InstanceType == MAP_ARENA; }
@@ -2984,6 +3600,8 @@ struct MapEntry
     bool IsDynamicDifficultyMap() const { return GetFlags().HasFlag(MapFlags::DynamicDifficulty); }
     bool IsFlexLocking() const { return GetFlags().HasFlag(MapFlags::FlexibleRaidLocking); }
     bool IsGarrison() const { return GetFlags().HasFlag(MapFlags::Garrison); }
+    bool IsNeighborhood() const { return InstanceType == MAP_HOUSE_NEIGHBORHOOD; }
+    bool IsHouseInterior() const { return InstanceType == MAP_HOUSE_INTERIOR; }
     bool IsSplitByFaction() const
     {
         return ID == 609 || // Acherus (DeathKnight Start)
@@ -3045,6 +3663,15 @@ struct MapDifficultyEntry
     EnumFlag<MapDifficultyFlags> GetFlags() const { return static_cast<MapDifficultyFlags>(Flags); }
 };
 
+struct ModelFileDataEntry
+{
+    std::array<float, 6> Geobox;
+    uint32 ID;
+    uint32 Flags;
+    uint8 LogCount;
+    uint32 ModelID;
+};
+
 struct MapDifficultyXConditionEntry
 {
     uint32 ID;
@@ -3059,6 +3686,58 @@ struct MawPowerEntry
     uint32 ID;
     uint32 SpellID;
     int32 MawPowerRarityID;
+};
+
+struct MCRSlotXMCRCategoryEntry
+{
+    uint32 ID;
+    int32 ModifiedCraftingCategoryID;
+    int32 Order;
+    int32 ModifiedCraftingReagentSlotID;
+};
+
+struct ModifiedCraftingCategoryEntry
+{
+    uint32 ID;
+    LocalizedString DisplayName;
+    LocalizedString Description;
+    int32 Field_9_0_1_33978_001;
+    float MatQualityWeight;
+    int32 Field_10_0_0_44649_004;
+};
+
+struct ModifiedCraftingReagentItemEntry
+{
+    uint32 ID;
+    LocalizedString Description;
+    int32 ModifiedCraftingCategoryID;
+    int32 ItemBonusTreeID;
+    int32 Flags;
+    int32 Field_9_1_0_38511_004;
+    int32 ItemContextOffset;
+};
+
+struct ModifiedCraftingReagentSlotEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Flags;
+    int32 PlayerConditionID;
+    int32 ReagentType;
+    int8 ReagentSource;
+    int32 Field_11_2_0_61476_006;
+    float Field_12_0_0_63534_007;
+};
+
+struct ModifiedCraftingSpellSlotEntry
+{
+    uint32 ID;
+    int32 SpellID;
+    int32 Slot;
+    int32 ModifiedCraftingReagentSlotID;
+    int32 Field_9_0_1_35679_003;
+    int32 ReagentCount;
+    int32 ReagentReCraftCount;
 };
 
 struct ModifiedCraftingItemEntry
@@ -3189,6 +3868,30 @@ struct NamesReservedLocaleEntry
     uint8 LocaleMask;
 };
 
+struct NPCModelItemSlotDisplayInfoEntry
+{
+    uint32 ID;
+    int32 DisplayID;
+    int8 Slot;
+    uint32 ExtendedDisplayID;
+};
+
+struct NPCSoundsEntry
+{
+    uint32 ID;
+    uint32 hello;
+    uint32 goodbye;
+    uint32 pissed;
+    uint32 ack;
+};
+
+struct CreatureDisplayInfoStore
+{
+    bool HasRecord(uint32 id) const;
+    const CreatureDisplayInfoEntry* LookupEntry(uint32 id) const;
+    const CreatureDisplayInfoEntry* AssertEntry(uint32 id) const;
+};
+
 struct NumTalentsAtLevelEntry
 {
     uint32 ID;
@@ -3257,6 +3960,107 @@ struct PerksActivityEntry
     int32 ThresholdContributionAmount;
     int32 Supersedes;
     int32 Priority;
+};
+
+struct PerksActivityThresholdEntry
+{
+    uint32 ID;
+    int32 PerksActivityCount;
+    int32 CurrencyAmount;
+    int32 Unknown;
+    uint32 ThresholdGroupID;
+};
+
+struct PerksActivityThresholdGroupEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Unknown;
+};
+
+struct PerksActivityXIntervalEntry
+{
+    uint32 ID;
+    int32 PerksActivityID;
+    uint32 IntervalID;
+};
+
+struct PerksActivityConditionEntry
+{
+    uint32 ID;
+    int32 PlayerConditionID;
+    int32 Field_002;
+    uint32 PerksActivityID;
+};
+
+struct PerksActivityTagEntry
+{
+    LocalizedString TagName;
+    uint32 ID;
+};
+
+struct PerksActivityXHolidaysEntry
+{
+    uint32 ID;
+    int32 HolidayID;
+    uint32 PerksActivityID;
+};
+
+struct PerksActivityXTagEntry
+{
+    uint32 ID;
+    int32 PerksActivityTagID;
+    uint32 PerksActivityID;
+};
+
+struct PerksUIThemeEntry
+{
+    uint32 ID;
+    int32 UiTextureKitID;
+    int32 Field_002;
+};
+
+struct PerksVendorCategoryEntry
+{
+    LocalizedString DisplayName;
+    uint32 ID;
+    int32 PerksVendorType;
+    int32 DefaultUIModelSceneID;
+};
+
+struct PerksVendorItemEntry
+{
+    uint32 ID;
+    int8  PerksVendorCategoryID;
+    int32 Field_10_0_5_47118_002;
+    int32 ItemID;
+    int32 Field_10_0_5_47118_004;
+    int32 CreatureDisplayInfoID;
+    int32 Cost;
+    int32 UiModelSceneID;
+    int32 UiGroupInfo;
+};
+
+struct PerksVendorItemUIGroupEntry
+{
+    LocalizedString Name;
+    uint32 ID;
+    int32 Priority;
+};
+
+struct PerksVendorItemUIInfoEntry
+{
+    uint32 ID;
+    int32 Field_10_0_5_47118_001;
+    int32 CreatureDisplayInfoID;
+    int32 Field_10_2_5_52206_003;
+};
+
+struct PerksVendorItemXIntervalEntry
+{
+    uint32 ID;
+    int32 PerksVendorItemID;
+    int32 PerksActivityThresholdID;
 };
 
 struct PhaseEntry
@@ -3459,6 +4263,13 @@ struct PrestigeLevelInfoEntry
     bool IsDisabled() const { return (Flags & PRESTIGE_FLAG_DISABLED) != 0; }
 };
 
+struct PVPBracketTypesEntry
+{
+    int32 ID;
+    uint8 BracketID;
+    int32 WeeklyQuestID[4];
+};
+
 struct PVPDifficultyEntry
 {
     uint32 ID;
@@ -3570,6 +4381,15 @@ struct QuestPackageItemEntry
     uint8 DisplayType;
 };
 
+struct QuestPOIPointEntry
+{
+    int32 ID;
+    int16 X;
+    int16 Y;
+    int16 Z;
+    int32 QuestPOIBlobID;
+};
+
 struct QuestSortEntry
 {
     uint32 ID;
@@ -3604,6 +4424,46 @@ struct RandPropPointsEntry
     std::array<uint32, 5> Epic;
     std::array<uint32, 5> Superior;
     std::array<uint32, 5> Good;
+};
+
+struct ResearchBranchEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    uint8 ResearchFieldID;
+    uint16 CurrencyID;
+    int32 TextureFileID;
+    int32 BigTextureFileID;
+    int32 ItemID;
+};
+
+struct ResearchFieldEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    uint8 Slot;
+};
+
+struct ResearchProjectEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    LocalizedString Description;
+    uint8 Rarity;
+    int32 SpellID;
+    uint16 ResearchBranchID;
+    uint8 NumSockets;
+    int32 TextureFileID;
+    uint32 RequiredWeight;
+};
+
+struct ResearchSiteEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    int16 MapID;
+    int32 QuestPOIBlobID;
+    uint32 AreaPOIIconEnum;
 };
 
 struct RewardPackEntry
@@ -3702,6 +4562,23 @@ struct ServerMessagesEntry
     LocalizedString Text;
 };
 
+struct ScreenEffectEntry
+{
+    int32 ID;
+    char const* DisplayName;
+    int32 Param[4];
+    int8 Effect;
+    uint32 FullScreenEffectID;
+    uint16 LightParamsID;
+    uint32 LightParamsFadeIn;
+    uint32 LightParamsFadeOut;
+    uint32 SoundAmbienceID;
+    uint32 ZoneMusicID;
+    int16 TimeOfDayOverride;
+    int8 EffectMask;
+    uint32 LightFlags;
+};
+
 struct SkillLineEntry
 {
     LocalizedString DisplayName;
@@ -3798,6 +4675,78 @@ struct SoundKitEntry
     uint32 SoundMixGroupID;
 };
 
+struct SoundKitEntryEntry
+{
+    int32       ID;
+    uint32      SoundKitID;
+    int32       FileDataID;
+    uint8       Frequency;
+    float       Volume;
+    uint32      PlayerConditionID;
+};
+
+struct SoundKitAdvancedEntry
+{
+    int32       ID;
+    uint32      SoundKitID;
+    float       InnerRadius2D;
+    float       OuterRadius2D;
+    uint32      TimeA;
+    uint32      TimeB;
+    uint32      TimeC;
+    uint32      TimeD;
+    int32       RandomOffsetRange;
+    int8        Usage;
+    uint32      TimeIntervalMin;
+    uint32      TimeIntervalMax;
+    uint32      DelayMin;
+    uint32      DelayMax;
+    uint8       VolumeSliderCategory;
+    float       DuckToSFX;
+    float       DuckToMusic;
+    float       DuckToAmbience;
+    float       DuckToDialog;
+    float       DuckToSuppressors;
+    float       DuckToCinematicSFX;
+    float       DuckToCinematicMusic;
+    float       Field_11_2_0_61476_021;
+    float       InnerRadiusOfInfluence;
+    float       OuterRadiusOfInfluence;
+    uint32      TimeToDuck;
+    uint32      TimeToUnduck;
+    float       InsideAngle;
+    float       OutsideAngle;
+    float       OutsideVolume;
+    uint8       MinRandomPosOffset;
+    uint16      MaxRandomPosOffset;
+    int32       MsOffset;
+    uint32      TimeCooldownMin;
+    uint32      TimeCooldownMax;
+    uint8       MaxInstancesBehavior;
+    uint8       VolumeControlType;
+    int32       VolumeFadeInTimeMin;
+    int32       VolumeFadeInTimeMax;
+    uint32      VolumeFadeInCurveID;
+    int32       VolumeFadeOutTimeMin;
+    int32       VolumeFadeOutTimeMax;
+    uint32      VolumeFadeOutCurveID;
+    float       ChanceToPlay;
+    int32       RolloffType;
+    float       RolloffParam0;
+    float       Field_8_2_0_30080_045;
+    float       Field_8_2_0_30080_046;
+    int32       Field_8_2_0_30080_047;
+    int32       Field_8_2_0_30080_048;
+    float       Field_8_2_0_30080_049;
+    float       Field_8_2_0_30080_050;
+    float       Field_8_2_0_30080_051;
+    float       Field_8_2_0_30080_052;
+    float       Field_8_2_0_30080_053;
+    float       Field_8_2_0_30080_054;
+    float       Field_9_1_0_38312_055;
+    float       Field_9_1_0_38312_056;
+};
+
 struct SpecializationSpellsEntry
 {
     LocalizedString Description;
@@ -3806,6 +4755,13 @@ struct SpecializationSpellsEntry
     int32 SpellID;
     int32 OverridesSpellID;
     uint8 DisplayOrder;
+};
+
+struct SpecializationSpellsDisplayEntry
+{
+    uint32 ID;
+    uint16 SpecializationID;
+    uint32 SpecllID[6];
 };
 
 struct SpecSetMemberEntry
@@ -3914,18 +4870,6 @@ struct SpellCooldownsEntry
     uint32 SpellID;
 };
 
-struct SpellDiminishEntry
-{
-    uint32 ID;
-    LocalizedString Name;
-    int32 Duration;
-    float Multiplier;
-    int32 Unknown1200;
-    int32 ImmunityStacks;
-    int32 MaxStacks;
-    int32 IconFileDataID;
-};
-
 struct SpellDurationEntry
 {
     uint32 ID;
@@ -3994,6 +4938,16 @@ struct SpellEquippedItemsEntry
     int32 EquippedItemClass;
     int32 EquippedItemInvTypes;
     int32 EquippedItemSubclass;
+};
+
+struct SpellEntry
+{
+    uint32 ID;
+    LocalizedString NameSubtext;
+    LocalizedString Description;
+    LocalizedString AuraDescription;
+
+    SpellEffectEntry const* GetSpellEffect(uint32 eff, uint8 diff = 0) const;
 };
 
 struct SpellFocusObjectEntry
@@ -4458,6 +5412,13 @@ struct TaxiPathNodeEntry
     uint32 Delay;
     int32 ArrivalEventID;
     int32 DepartureEventID;
+};
+
+struct TextureFileDataEntry
+{
+    uint32 ID;
+    uint8 UsageType;
+    int32 TextureID;
 };
 
 struct TotemCategoryEntry
@@ -4967,6 +5928,24 @@ struct UISplashScreenEntry
     int32 RequiredTimeEventPassed; // serverside TimeEvent table, see ModifierTreeType::HasTimeEventPassed
 };
 
+struct UIChromieTimeExpansionInfoEntry
+{
+    uint32 ID;
+    LocalizedString Name;
+    LocalizedString Description;
+    LocalizedString AllianceOverrideDesc;
+    LocalizedString HordeOverrideDesc;
+    int32 SpellID;
+    int32 MapAtlasElement;
+    int32 PreviewAtlasElement;
+    int32 ShowPlayerConditionID;
+    int32 ExpansionMask;
+    int32 ContentTuningID;
+    int32 CompletedPlayerConditionID;
+    int32 SortPriority;
+    int32 RecommendPlayerConditionID;
+};
+
 #define MAX_UNIT_CONDITION_VALUES 8
 
 struct UnitConditionEntry
@@ -5098,11 +6077,21 @@ struct VehicleSeatEntry
     inline bool CanEnterOrExit() const { return HasFlag(VehicleSeatFlags(VEHICLE_SEAT_FLAG_CAN_ENTER_OR_EXIT | VEHICLE_SEAT_FLAG_CAN_CONTROL | VEHICLE_SEAT_FLAG_SHOULD_USE_VEH_SEAT_EXIT_ANIM_ON_VOLUNTARY_EXIT)); }
     inline bool CanSwitchFromSeat() const { return HasFlag(VEHICLE_SEAT_FLAG_CAN_SWITCH); }
     inline bool IsUsableByOverride() const {
-        return HasFlag(VehicleSeatFlags(VEHICLE_SEAT_FLAG_PASSENGER_MAY_SHAPESHIFT | VEHICLE_SEAT_FLAG_UNK18))
+        return HasFlag(VehicleSeatFlags(VEHICLE_SEAT_FLAG_UNCONTROLLED | VEHICLE_SEAT_FLAG_UNK18))
             || HasFlag(VehicleSeatFlagsB(VEHICLE_SEAT_FLAG_B_USABLE_FORCED | VEHICLE_SEAT_FLAG_B_USABLE_FORCED_2 |
                 VEHICLE_SEAT_FLAG_B_USABLE_FORCED_3 | VEHICLE_SEAT_FLAG_B_USABLE_FORCED_4));
     }
     inline bool IsEjectable() const { return HasFlag(VEHICLE_SEAT_FLAG_B_EJECTABLE); }
+};
+
+struct VehiclePOITypeEntry
+{
+    int32 ID;
+    int32 Flags;
+    int32 TextureWidth;
+    int32 TextureHeight;
+    int32 OccupiedTexture;
+    int32 UnoccupiedTexture;
 };
 
 struct VignetteEntry
@@ -5142,21 +6131,6 @@ struct WarbandSceneEntry
     int32 DefaultScenePriority;
 
     EnumFlag<WarbandSceneFlags> GetFlags() const { return static_cast<WarbandSceneFlags>(Flags); }
-};
-
-struct WarbandScenePlacementEntry
-{
-    DBCPosition3D Position;
-    uint32 ID;
-    uint32 WarbandSceneID;
-    int32 SlotType;
-    float Rotation;
-    float Scale;
-    uint32 Unknown1100_1;
-    uint32 Unknown1100_2;
-    int32 Unknown1200_1;
-    int32 SlotID;
-    int32 Unknown1200_2;
 };
 
 struct WMOAreaTableEntry
@@ -5216,406 +6190,89 @@ struct WorldStateExpressionEntry
     char const* Expression;
 };
 
-struct DataTagXHouseDecorRecordEntry
-{
-    uint32 ID;
-    int32 DataTagID;
-    int32 HouseDecorID;
-};
-
-struct DecorCategoryEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-    int32 UiTextureAtlasElementID;
-    int32 OrderIndex;
-};
-
-struct DecorDyeSlotEntry
-{
-    uint32 ID;
-    int32 DyeColorCategoryID;
-    int32 HouseDecorID;
-    int32 OrderIndex;
-    int32 Channel;
-};
-
-struct DecorSubcategoryEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-    int32 UiTextureAtlasElementID;
-    int32 DecorCategoryID;
-    int32 OrderIndex;
-};
-
-struct DecorXDecorSubcategoryEntry
-{
-    uint32 ID;
-    int32 HouseDecorID;
-    int32 DecorSubcategoryID;
-};
-
-struct HouseDecorEntry
-{
-    LocalizedString Name;
-    DBCPosition3D InitialRotation;
-    uint32 ID;
-    int32 GameObjectID;
-    int32 Flags;
-    uint8 Type;
-    uint8 ModelType;
-    int32 ModelFileDataID;
-    int32 ThumbnailFileDataID;
-    int32 WeightCost;
-    int32 ItemID;
-    float InitialScale;
-    int32 FirstAcquisitionBonus;
-    int32 OrderIndex;
-    int8 Size;
-    int32 StartingQuantity;
-    int32 UiModelSceneID;
-};
-
-struct HouseDecorMaterialEntry
-{
-    uint32 ID;
-    uint64 WMOMaterialReference;
-    int32 MaterialTextureIndex;
-    int32 HouseThemeID;
-    int32 TextureAFileDataID;
-    int32 TextureBFileDataID;
-};
-
-struct HouseDecorThemeSetEntry
-{
-    uint32 ID;
-    LocalizedString Name;
-    int32 ThemeID;
-    int32 IconFileDataID;
-};
-
-struct HouseLevelDataEntry
-{
-    uint32 ID;
-    int32 Level;
-    int32 QuestID;
-    int32 Field_12_0_7_67808_003;
-};
-
-struct HouseLevelRewardInfoEntry
-{
-    LocalizedString Name;
-    LocalizedString Description;
-    uint32 ID;
-    int32 HouseLevelDataID;
-    int32 Field_4;
-    int32 IconFileDataID;
-};
-
-struct HouseRoomEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-    int8 Size;
-    int32 Flags;
-    int32 Field_002;
-    int32 RoomWmoDataID;
-    int32 UiTextureAtlasElementID;
-    int32 WeightCost;
-    int32 ItemID;
-    int32 SortPriority;
-};
-
-struct HouseThemeEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-    int32 Flags;
-    int32 ParentThemeID;
-};
-
-struct InitiativeCycleEntry
-{
-    uint32 ID;
-    int32 RewardGroupID;
-    int32 CycleIndex;
-    int32 StartDay;
-    int32 HouseXPCap;
-    int32 InitiativeID;
-};
-
-struct InitiativeCyclePriorityEntry
-{
-    uint32 ID;
-    int32 InitiativeCycleID;
-    int32 Weight;
-    int32 Field_12_0_0_63534_003;
-    int32 InitiativeID;
-};
-
-struct InitiativeMilestoneEntry
-{
-    uint32 ID;
-    int32 MilestoneOrderIndex;
-    float RequiredContributionAmount;
-    int32 Field_3;
-    int32 NeighborhoodInitiativeID;
-};
-
-struct InitiativeRewardEntry
-{
-    int64 Money;
-    LocalizedString Title;
-    LocalizedString Description;
-    uint32 ID;
-    int32 DecorID;
-    int32 DecorQuantity;
-    int32 Field_6;
-    int32 Favor;
-    int32 RewardQuestID;
-};
-
-struct InitiativeRewardXMilestoneEntry
-{
-    uint32 ID;
-    int32 InitiativeRewardID;
-    int32 InitiativeMilestoneID;
-};
-
-struct InitiativeTaskEntry
-{
-    LocalizedString TaskName;
-    LocalizedString Description;
-    uint32 ID;
-    int32 CriteriaTreeID;
-    int32 QuestID;
-    int32 ProgressContributionAmount;
-    int32 RepetitionContributionDampeningCurve;
-    int32 Supersedes;
-    int32 Field_8;
-};
-
-struct InitiativeXTaskEntry
-{
-    uint32 ID;
-    int32 InitiativeTaskID;
-    int32 SortOrder;
-    int32 NeighborhoodInitiativeID;
-};
-
-struct NeighborhoodInitiativeEntry
-{
-    LocalizedString Name;
-    LocalizedString Description;
-    uint32 ID;
-    int32 InitiativeType;
-    int32 Duration;
-    int32 RequiredParticipants;
-    int32 RewardCurrencyID;
-};
-
-struct NeighborhoodMapEntry
-{
-    DBCPosition3D Position;
-    uint32 ID;
-    int32 MapID;
-    float EntryRotation;
-    uint32 UiTextureKitID;
-    int32 Flags;
-};
-
-struct NeighborhoodNameGenEntry
-{
-    uint32 ID;
-    LocalizedString Prefix;
-    LocalizedString Middle;
-    LocalizedString Suffix;
-    int32 NeighborhoodMapID;
-};
-
-struct NeighborhoodPlotEntry
-{
-    uint64 Cost;
-    char const* Name;
-    DBCPosition3D HousePosition;
-    DBCPosition3D HouseRotation;
-    DBCPosition3D CornerstonePosition;
-    DBCPosition3D CornerstoneRotation;
-    DBCPosition3D TeleportPosition;
-    uint32 ID;
-    int32 NeighborhoodMapID;
-    int32 Field_010;
-    int32 CornerstoneGameObjectID;
-    int32 PlotIndex;
-    int32 WorldState;
-    int32 PlotGameObjectID;
-    float TeleportFacing;
-    int32 Field_016;
-};
-
-struct DyeColorEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-    int32 DyeColorCategoryID;
-    int32 GradientTextureIndex;
-    int32 ItemID;
-    int32 SwatchColorStart;
-    int32 SwatchColorEnd;
-    int32 SortOrder;
-};
-
-struct DyeColorCategoryEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-};
-
-struct ExteriorComponentEntry
-{
-    LocalizedString Name;
-    DBCPosition3D Position;
-    uint32 ID;
-    uint8 Size;
-    int32 HouseExteriorWmoDataID;
-    int32 ParentComponentID;
-    int32 ModelFileDataID;
-    int32 Flags;
-    uint8 Field_7;
-    uint8 Type;
-    int32 Field_9;
-    int32 GameObjectID;
-    int32 Field_11;
-    int32 ItemID;
-};
-
-struct ExteriorComponentExitPointEntry
-{
-    DBCPosition3D Position;
-    DBCPosition3D Rotation;
-    uint32 ID;
-    int32 ExteriorComponentID;
-};
-
-struct ExteriorComponentGroupEntry
-{
-    DBCPosition3D Position;
-    uint32 ID;
-    int32 HouseExteriorWmoDataID;
-};
-
-struct ExteriorComponentGroupXHookEntry
-{
-    uint32 ID;
-    int32 ExteriorComponentGroupID;
-    int32 ExteriorComponentHookID;
-};
-
-struct ExteriorComponentHookEntry
-{
-    DBCPosition3D Position;
-    DBCPosition3D Rotation;
-    uint32 ID;
-    int32 ExteriorComponentTypeID;
-    int32 ExteriorComponentID;
-};
-
-struct ExteriorComponentTypeEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-    int32 ParentComponentType;
-};
-
-struct ExteriorComponentXGroupEntry
-{
-    uint32 ID;
-    int32 ExteriorComponentGroupID;
-    int32 ExteriorComponentID;
-};
-
-struct HouseEntry
+struct ZoneLightEntry
 {
     uint32 ID;
     char const* Name;
-    int32 HouseTypeID;
-    int32 MapID;
+    uint16 MapID;
+    uint16 LightID;
+    uint8 Flags;
+    float Zmin;
+    float Zmax;
+};
+
+struct LightSkyboxEntry
+{
+    uint32 ID;
+    char const* Name;
     int32 Flags;
+    int32 SkyboxFileDataID;
+    int32 CelestialSkyboxFileDataID;
 };
 
-struct RoomComponentEntry
+struct LightParamsEntry
 {
-    DBCPosition3D OffsetPos;
-    DBCPosition3D OffsetRot;
     uint32 ID;
-    int32 RoomWmoDataID;
-    int32 ModelFileDataID;
-    uint8 Type;
-    int32 MeshStyleFilterID;
-    uint8 ConnectionType;
+    float OverrideCelestialSphere[3];
+    float OverrideSunPosition[3];
+    uint8 HighlightSky;
+    uint16 LightSkyboxID;
+    uint8 CloudTypeID;
+    float Glow;
+    float WaterShallowAlpha;
+    float WaterDeepAlpha;
+    float OceanShallowAlpha;
+    float OceanDeepAlpha;
     int32 Flags;
+    int32 SsaoSettingsID;
+    float SunPolar;
+    float SunAzimuth;
+    float SunAttenuationStart;
+    float SunAttenuationEnd;
+    float Field_12_0_1_65617_016;
+    float Field_12_0_1_65617_017;
+    float Field_12_0_1_65617_018;
+    float Field_12_0_1_65617_019;
+    float Field_12_0_1_65617_020;
+    float Field_12_0_1_65617_021;
+    float Field_12_0_1_65617_022;
+    float Field_12_0_1_65617_023;
+    float Field_12_0_1_65617_024;
+    float Field_12_0_1_65617_025;
+    float Field_12_0_1_65617_026;
+    int32 Field_12_0_1_65617_027;
+    float Field_12_0_1_65617_028;
+    float Field_12_0_1_65617_029;
+    float Field_12_0_1_65617_030;
+    float Field_12_0_1_65617_031;
+    float Field_1_60_1_69876_032;
+    float Field_1_60_1_69876_033;
+    float Field_1_60_1_69876_034;
+    int32 Field_1_60_1_69876_035;
+    float Field_1_60_1_69876_036;
+    float Field_1_60_1_69876_037;
+    float Field_1_60_1_69876_038;
 };
 
-struct RoomComponentOptionEntry
+struct SoundAmbienceEntry
 {
-    uint32 ID;
-    uint8 Type;
-    uint8 SubType;
-    int32 ModelFileDataID;
-    int32 RoomComponentID;
-    int32 MeshStyleFilterID;
-    int32 HouseThemeID;
-    int32 Flags;
-};
-
-struct RoomComponentOptionTextureEntry
-{
-    uint32 ID;
-    int32 RoomComponentOptionID;
-    int32 RoomComponentTextureID;
-    int32 Flags;
-};
-
-struct RoomComponentTextureEntry
-{
-    LocalizedString Name;
-    uint32 ID;
-    int32 Type;
-    int32 FileDataID;
-    int32 Flags;
-    int32 UiOrder;
-    int32 RoomComponentID;
-};
-
-struct RoomGridLineEntry
-{
-    DBCPosition3D Offset;
-    uint32 ID;
-    float SizeX;
-    float SizeY;
-    int32 RoomWmoDataID;
-};
-
-struct RoomWmoDataEntry
-{
-    uint32 ID;
-    float BoundingBoxMinX;
-    float BoundingBoxMinY;
-    float BoundingBoxMinZ;
-    float BoundingBoxMaxX;
-    float BoundingBoxMaxY;
-    float BoundingBoxMaxZ;
-    float Height;
-};
-
-struct HouseExteriorWmoDataEntry
-{
-    LocalizedString Name;
     uint32 ID;
     int32 Flags;
-    int32 Field_003;
-    int32 Field_004;
+    uint32 SoundFilterID;
+    uint32 FlavorSoundFilterID;
+    uint32 AmbienceID[2];
+    uint32 AmbienceStartID[2];
+    uint32 AmbienceStopID[2];
+    uint32 SoundKitID[2];
+};
+
+struct ZoneMusicEntry
+{
+    uint32 ID;
+    char const* SetName;
+    uint32 SilenceIntervalMin[2];
+    uint32 SilenceIntervalMax[2];
+    uint32 Sounds[2];
 };
 
 #pragma pack(pop)

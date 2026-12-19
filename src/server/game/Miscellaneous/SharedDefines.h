@@ -99,12 +99,23 @@ enum Expansions
     EXPANSION_DRAGONFLIGHT             = 9,
     EXPANSION_THE_WAR_WITHIN           = 10,
     EXPANSION_MIDNIGHT                 = 11,
+    EXPANSION_CLASS_AND_RACE_BLOCKER   = 13,
     MAX_EXPANSIONS,
 
     MAX_ACCOUNT_EXPANSIONS
 };
 
 #define CURRENT_EXPANSION EXPANSION_MIDNIGHT
+
+enum TimerunningSeasons : uint32
+{
+    TIMERUNNING_SEASON_NONE = 0,
+    TIMERUNNING_SEASON_PANDARIA = 1,
+    TIMERUNNING_SEASON_LEGION = 2
+};
+
+constexpr uint32 CONTENT_TUNING_ID_TIMERUNNING_ITEM             = 2905;
+constexpr uint32 CONTENT_TUNING_ID_TIMERUNNING_LEGION_ARTIFACT  = 4579;
 
 constexpr uint32 GetMaxLevelForExpansion(uint32 expansion)
 {
@@ -134,6 +145,8 @@ constexpr uint32 GetMaxLevelForExpansion(uint32 expansion)
             return 80;
         case EXPANSION_MIDNIGHT:
             return 90;
+        case EXPANSION_CLASS_AND_RACE_BLOCKER:
+            return 100;
         default:
             break;
     }
@@ -922,7 +935,7 @@ enum SpellAttr13 : uint32
     SPELL_ATTR13_UNK5                            = 0x00000020, // TITLE Unknown attribute 5@Attr13
     SPELL_ATTR13_UNK6                            = 0x00000040, // TITLE Unknown attribute 6@Attr13
     SPELL_ATTR13_UNK7                            = 0x00000080, // TITLE Unknown attribute 7@Attr13
-    SPELL_ATTR13_UNK8                            = 0x00000100, // TITLE Unknown attribute 8@Attr13
+    SPELL_ATTR13_CANNOT_LIFESTEAL_LEECH          = 0x00000100, // TITLE TITLE Cannot Lifesteal/Leech
     SPELL_ATTR13_UNK9                            = 0x00000200, // TITLE Unknown attribute 9@Attr13
     SPELL_ATTR13_UNK10                           = 0x00000400, // TITLE Unknown attribute 10@Attr13
     SPELL_ATTR13_UNK11                           = 0x00000800, // TITLE Unknown attribute 11@Attr13
@@ -1667,7 +1680,7 @@ enum SpellEffects
     SPELL_EFFECT_321                                = 321,
     SPELL_EFFECT_322                                = 322,
     SPELL_EFFECT_323                                = 323,
-    SPELL_EFFECT_324                                = 324,
+    SPELL_EFFECT_COLLECT_HOUSING_DECOR              = 324,
     SPELL_EFFECT_325                                = 325,
     SPELL_EFFECT_326                                = 326,
     SPELL_EFFECT_327                                = 327,
@@ -7233,6 +7246,7 @@ enum GroupJoinBattlegroundResult
     ERR_BATTLEFIELD_TEAM_PARTY_SIZE                 = 22,       // Incorrect party size for this battlefield.
     ERR_NOT_ON_TOURNAMENT_REALM                     = 23,       // Not available on a Tournament Realm.
     ERR_BATTLEGROUND_PLAYERS_FROM_DIFFERENT_REALMS  = 24,       // You cannot queue for a battleground while players from different realms are in your party.
+    ERR_BATTLEGROUND_LEAVE_QUEUE                    = 30,       // Leave queue
     ERR_BATTLEGROUND_JOIN_LEVELUP                   = 33,       // You have been removed from a PvP queue because you have gained a level.
     ERR_REMOVE_FROM_PVP_QUEUE_FACTION_CHANGE        = 34,       // You have been removed from a PvP Queue because you changed your faction.
     ERR_BATTLEGROUND_JOIN_FAILED                    = 35,       // Join as a group failed
@@ -8920,6 +8934,20 @@ enum class SoundKitPlayType : uint8
     Normal      = 0,
     ObjectSound = 1,
     Max         = 2
+};
+
+enum BracketType
+{
+    BRACKET_TYPE_ARENA_2 = 0,
+    BRACKET_TYPE_ARENA_3 = 1,
+    BRACKET_TYPE_ARENA_5 = 2,
+    BRACKET_TYPE_RATED_BG = 3,
+    BRACKET_TYPE_SKIRMISH_2 = 4,
+    BRACKET_TYPE_SKIRMISH_3 = 5,
+    BRACKET_TYPE_BRAWL_BATTLEGROUND = 6,
+    BRACKET_TYPE_BRAWL_ARENA = 7,
+
+    BRACKET_TYPE_MAX
 };
 
 #endif

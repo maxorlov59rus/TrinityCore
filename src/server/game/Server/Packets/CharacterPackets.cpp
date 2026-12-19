@@ -77,7 +77,125 @@ EnumCharacters::EnumCharacters(WorldPacket&& packet) : ClientPacket(std::move(pa
     ASSERT(GetOpcode() == CMSG_ENUM_CHARACTERS || GetOpcode() == CMSG_ENUM_CHARACTERS_DELETED_BY_CLIENT);
 }
 
-EnumCharactersResult::CharacterInfoBasic::CharacterInfoBasic(Field const* fields)
+void GetAccountCharacterList::Read()
+{
+    _worldPacket >> Token;
+    _worldPacket >> Flags;
+}
+
+WorldPacket const* GetAccountCharacterListResult::Write()
+{
+    _worldPacket << uint32(Token);
+    _worldPacket << Size<uint32>(Characters);
+
+    for (AccountCharacterEntry const& character : Characters)
+    {
+        _worldPacket << character.WowAccount;
+        _worldPacket << character.Guid;
+        _worldPacket << uint32(character.VirtualRealmAddress);
+        _worldPacket << uint8(character.RaceID);
+        _worldPacket << uint8(character.ClassID);
+        _worldPacket << uint8(character.SexID);
+        _worldPacket << uint8(character.ExperienceLevel);
+        _worldPacket << int64(character.LastActiveTime);
+        _worldPacket << int32(character.ContentSetID);
+
+        _worldPacket << SizedString::BitsSize<6>(character.Name);
+        _worldPacket << Bits<3>(0);
+        _worldPacket << SizedString::BitsSize<6>(character.RealmName);
+        _worldPacket.FlushBits();
+
+        _worldPacket << SizedString::Data(character.Name);
+        _worldPacket << SizedString::Data(character.RealmName);
+    }
+
+    return &_worldPacket;
+}
+
+void SetupWarbandGroups::Read()
+{
+    uint32 groupCount = _worldPacket.ReadBits(5);
+    _worldPacket.FlushBits();
+
+    Groups.resize(groupCount);
+    for (uint32 i = 0; i < groupCount; ++i)
+    {
+        _worldPacket >> Groups[i].GroupID;
+        _worldPacket >> Groups[i].OrderIndex;
+        _worldPacket >> Groups[i].WarbandSceneID;
+        _worldPacket >> Groups[i].Flags;
+        _worldPacket >> Groups[i].ContentSetID;
+
+        uint32 memberCount;
+        _worldPacket >> memberCount;
+
+        Groups[i].Members.resize(memberCount);
+        for (uint32 j = 0; j < memberCount; ++j)
+        {
+            _worldPacket >> Groups[i].Members[j].WarbandScenePlacementID;
+            _worldPacket >> Groups[i].Members[j].Type;
+            _worldPacket >> Groups[i].Members[j].ContentSetID;
+
+            if (Groups[i].Members[j].Type == 0)
+                _worldPacket >> Groups[i].Members[j].Guid;
+        }
+
+        _worldPacket >> SizedString::BitsSize<9>(Groups[i].Name);
+        _worldPacket.FlushBits();
+        _worldPacket >> SizedString::Data(Groups[i].Name);
+    }
+}
+
+void GetRegionwideCharacterRestrictionAndMailData::Read()
+{
+    _worldPacket >> Size<uint32>(CharacterGuids);
+
+    for (ObjectGuid& guid : CharacterGuids)
+        _worldPacket >> guid;
+}
+
+WorldPacket const* RegionwideCharacterRestrictionsData::Write()
+{
+    _worldPacket << Size<uint32>(Characters);
+
+    for (RestrictionEntry const& entry : Characters)
+    {
+        _worldPacket << uint8(entry.Flags);
+        _worldPacket << entry.Guid;
+        _worldPacket << uint32(entry.RestrictionID);
+        _worldPacket << uint32(entry.Unk);
+    }
+
+    return &_worldPacket;
+}
+
+WorldPacket const* RegionwideCharacterMailData::Write()
+{
+    _worldPacket << Size<uint32>(Characters);
+
+    for (MailEntry const& entry : Characters)
+    {
+        _worldPacket << uint8(entry.Type);
+        _worldPacket << entry.Guid;
+        _worldPacket << Size<uint32>(entry.MailSenders);
+        _worldPacket << Size<uint32>(entry.MailSenderTypes);
+
+        if (!entry.MailSenderTypes.empty())
+            _worldPacket.append(entry.MailSenderTypes.data(), entry.MailSenderTypes.size());
+
+        for (std::string const& str : entry.MailSenders)
+            _worldPacket << SizedCString::BitsSize<6>(str);
+
+        _worldPacket.FlushBits();
+
+        for (std::string const& str : entry.MailSenders)
+            _worldPacket << SizedCString::Data(str);
+    }
+
+    return &_worldPacket;
+}
+
+EnumCharactersResult::CharacterInfoBasic::CharacterInfoBasic(Field const* fields, uint32 virtualRealmAddress, uint32 homeRealmId)
 {
     //         0                1                2                3                 4                  5
     // "SELECT characters.guid, characters.name, characters.race, characters.class, characters.gender, characters.level, "
@@ -93,8 +211,13 @@ EnumCharactersResult::CharacterInfoBasic::CharacterInfoBasic(Field const* fields
     //  180
     // "character_declinedname.genitive"
 
-    Guid              = ObjectGuid::Create<HighGuid::Player>(fields[0].GetUInt64());
-    VirtualRealmAddress = GetVirtualRealmAddress();
+    // cross-realm entries carry their home realm in the guid, the client identifies characters
+    // by the full guid and the same character must look identical from every realm's list
+    // (subType and arg1 are zero for plain player guids)
+    Guid = homeRealmId
+        ? ObjectGuidFactory::CreatePlayer(homeRealmId, 0, 0, fields[0].GetUInt64())
+        : ObjectGuid::Create<HighGuid::Player>(fields[0].GetUInt64());
+    VirtualRealmAddress = virtualRealmAddress ? virtualRealmAddress : GetVirtualRealmAddress();
     GuildClubMemberID = ::Battlenet::Services::Clubs::CreateClubMemberId(Guid);
     Name              = fields[1].GetStringView();
     RaceID            = fields[2].GetUInt8();
@@ -129,7 +252,7 @@ EnumCharactersResult::CharacterInfoBasic::CharacterInfoBasic(Field const* fields
     if (fields[17].GetUInt64())
         Flags |= CHARACTER_FLAG_LOCKED_BY_BILLING;
 
-    if (sWorld->getBoolConfig(CONFIG_DECLINED_NAMES_USED) && !fields[180].GetStringView().empty())
+    if (sWorld->getBoolConfig(CONFIG_DECLINED_NAMES_USED) && !fields[182].GetStringView().empty())
         Flags |= CHARACTER_FLAG_DECLINED;
 
     if (atLoginFlags & AT_LOGIN_CUSTOMIZE)
@@ -184,11 +307,14 @@ EnumCharactersResult::CharacterInfoBasic::CharacterInfoBasic(Field const* fields
     PersonalTabard.BorderColor = fields[26].GetInt32();
     PersonalTabard.BackgroundColor = fields[27].GetInt32();
 
+    TimerunningSeasonID = int32(fields[28].GetUInt32());
+    Flags4 = fields[29].GetUInt32();
+
     for (std::size_t slot = 0; slot < VisualItems.size(); ++slot)
     {
         constexpr std::size_t equipmentFieldsPerSlot = 8;
 
-        std::size_t visualBase = 28 + slot * equipmentFieldsPerSlot;
+        std::size_t visualBase = 30 + slot * equipmentFieldsPerSlot;
         VisualItems[slot].ItemID = fields[visualBase + 0].GetUInt32();
         VisualItems[slot].TransmogrifiedItemID = fields[visualBase + 1].GetUInt32();
         VisualItems[slot].Subclass = fields[visualBase + 2].GetUInt8();
@@ -381,17 +507,6 @@ ByteBuffer& operator<<(ByteBuffer& data, WarbandGroupMember const& warbandGroupM
     return data;
 }
 
-ByteBuffer& operator>>(ByteBuffer& data, WarbandGroupMember& warbandGroupMember)
-{
-    data >> warbandGroupMember.WarbandScenePlacementID;
-    data >> warbandGroupMember.Type;
-    data >> warbandGroupMember.ContentSetID;
-    if (warbandGroupMember.Type == 0)
-        data >> warbandGroupMember.Guid;
-
-    return data;
-}
-
 ByteBuffer& operator<<(ByteBuffer& data, WarbandGroup const& warbandGroup)
 {
     data << uint64(warbandGroup.GroupID);
@@ -412,52 +527,11 @@ ByteBuffer& operator<<(ByteBuffer& data, WarbandGroup const& warbandGroup)
     return data;
 }
 
-ByteBuffer& operator>>(ByteBuffer& data, WarbandGroup& warbandGroup)
-{
-    data >> warbandGroup.GroupID;
-    data >> warbandGroup.OrderIndex;
-    data >> warbandGroup.WarbandSceneID;
-    data >> warbandGroup.Flags;
-    data >> warbandGroup.ContentSetID;
-
-    uint32 memberCount;
-    data >> memberCount;
-
-    // Every member has three 32-bit fields, even when its type has no GUID.
-    // Bound allocations by the packet data before resizing the member vector.
-    constexpr size_t MinimumMemberSize = sizeof(uint32) + 2 * sizeof(int32);
-    if (memberCount > (data.size() - data.rpos()) / MinimumMemberSize)
-        data.OnInvalidPosition(data.rpos(), size_t(memberCount) * MinimumMemberSize);
-
-    warbandGroup.Members.resize(memberCount);
-    for (WarbandGroupMember& member : warbandGroup.Members)
-        data >> member;
-
-    data >> SizedString::BitsSize<9>(warbandGroup.Name);
-    data >> SizedString::Data(warbandGroup.Name);
-
-    return data;
-}
-
-void SetupWarbandGroups::Read()
-{
-    std::vector<WarbandGroup> groups(_worldPacket.ReadBits(5));
-    _worldPacket.ResetBitPos();
-
-    for (WarbandGroup& group : groups)
-        _worldPacket >> group;
-
-    if (_worldPacket.rpos() != _worldPacket.size())
-        throw ByteBufferException("Unexpected trailing data in SetupWarbandGroups");
-
-    Groups = std::move(groups);
-}
-
-EnumCharactersResult::CharacterInfo::CharacterInfo(Field const* fields) : Basic(fields)
+EnumCharactersResult::CharacterInfo::CharacterInfo(Field const* fields, uint32 virtualRealmAddress, uint32 homeRealmId) : Basic(fields, virtualRealmAddress, homeRealmId)
 {
 }
 
-EnumCharactersResult::RegionwideCharacterListEntry::RegionwideCharacterListEntry(Field const* fields) : Basic(fields)
+EnumCharactersResult::RegionwideCharacterListEntry::RegionwideCharacterListEntry(Field const* fields, uint32 virtualRealmAddress, uint32 homeRealmId) : Basic(fields, virtualRealmAddress, homeRealmId)
 {
 }
 
@@ -926,6 +1000,14 @@ void SetFactionNotAtWar::Read()
     _worldPacket >> FactionIndex;
 }
 
+WorldPacket const* SetFactionAtWarResult::Write()
+{
+    _worldPacket << uint32(FactionIndex);
+    _worldPacket << uint16(Flags);
+
+    return &_worldPacket;
+}
+
 void SetFactionInactive::Read()
 {
     _worldPacket >> Index;
@@ -978,6 +1060,21 @@ void SavePersonalEmblem::Read()
 WorldPacket const* PlayerSavePersonalEmblem::Write()
 {
     _worldPacket << int32(Error);
+
+    return &_worldPacket;
+}
+
+void ConvertTimerunningCharacter::Read()
+{
+    _worldPacket >> CharacterGuid;
+    _worldPacket >> RaceAndFaction;
+}
+
+WorldPacket const* NeutralPlayerFactionSelectResult::Write()
+{
+    _worldPacket << NewRaceID;
+    _worldPacket >> Bits<1>(Success);
+    _worldPacket.FlushBits();
 
     return &_worldPacket;
 }

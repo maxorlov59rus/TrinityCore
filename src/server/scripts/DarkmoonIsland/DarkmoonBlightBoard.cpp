@@ -146,9 +146,7 @@ enum eEvents
     EVENT_JUMP_SCREAM                                   = 13,
     EVENT_WHOOOOOOAH                                    = 14,
 
-    EVENT_DESPAWN_ALL                                   = 15,
-    EVENT_KNIGHT_WALK                                   = 16,
-    EVENT_IN_THE_CROWD                                  = 17
+    EVENT_DESPAWN_ALL                                   = 15
 };
 
 static Position destSummon[10] =
@@ -280,7 +278,7 @@ public:
                     break;
                 }
 
-                if (finishwp && me->movespline->Finalized())
+                if (finishwp && me->IsSplineFinished())
                 {
                     finishwp = false;
                     me->SetOrientation(1.598367f);
@@ -424,7 +422,7 @@ public:
         {
             events.Reset();
             DespawnAllSummons();
-            me->RemoveAllDynObjects();
+            me->RemoveAllAreaObjects();
             me->SetReactState(REACT_PASSIVE);
             DoCast(SPELL_SWORD);
             army = false;
@@ -447,7 +445,7 @@ public:
         void JustDied(Unit* /*killer*/) override
         {
             Talk(SAY_DEATH_METAL_KNIGHT_DEATH);
-            me->RemoveAllDynObjects();
+            me->RemoveAllAreaObjects();
             DespawnAllSummons();
         }
 
@@ -470,7 +468,11 @@ public:
                 Talk(SAY_DEATH_METAL_KNIGHT_INTRO_1);
                 me->SetReactState(REACT_PASSIVE);
                 me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_NOT_ATTACKABLE_1);
-                events.ScheduleEvent(EVENT_KNIGHT_WALK, 15000ms);
+                me->AddDelayedEvent(15000, [=]() -> void
+                {
+                    me->SetWalk(true);
+                    me->GetMotionMaster()->MovePoint(1, -4179.04f, 6026.6616f, 6.154604f);
+                });
             }
         }
 
@@ -507,16 +509,18 @@ public:
 
         void UpdateAI(uint32 diff) override
         {
+            if (!UpdateVictim())
+                return;
+
             events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                return;
 
             if (uint32 eventId = events.ExecuteEvent())
             {
                 switch (eventId)
                 {
-                case EVENT_KNIGHT_WALK:
-                    me->SetWalk(true);
-                    me->GetMotionMaster()->MovePoint(1, -4179.04f, 6026.6616f, 6.154604f);
-                    break;
                 case EVENT_BANSHEE_AT:
                     Talk(SAY_DEATH_METAL_KNIGHT_SUMMON_BANSHEE);
 
@@ -534,12 +538,6 @@ public:
                     break;
                 }
             }
-
-            if (!UpdateVictim())
-                return;
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
         }
     };
 
@@ -619,12 +617,9 @@ public:
                     DoCast(SPELL_STAGE_DIVE);
                     events.RescheduleEvent(EVENT_WHOOOOOOAH, 13000ms);
                     Talk(SAY_DEVLYNN_STYX_SCREAM);
-                    events.ScheduleEvent(EVENT_IN_THE_CROWD, 1000ms);
+                    me->AddDelayedEvent(1000, [=]() -> void { DoCast(SPELL_IN_THE_CROWD); });
                     break;
                 }
-                case EVENT_IN_THE_CROWD:
-                    DoCast(SPELL_IN_THE_CROWD);
-                    break;
                 case EVENT_WHOOOOOOAH:
                     std::list<Player*> playerList;
                     GetPlayerListInGrid(playerList, me, 100.0f);

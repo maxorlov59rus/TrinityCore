@@ -387,10 +387,28 @@ void WorldSession::HandleMoveWorldportAck()
 
     // resummon pet
     player->ResummonPetTemporaryUnSummonedIfAny();
+    player->ResummonAnimalCompanionIfAny();
     player->ResummonBattlePetTemporaryUnSummonedIfAny();
 
     //lets process all delayed operations on successful teleport
     player->ProcessDelayedOperations();
+}
+
+namespace
+{
+    // Stock far-teleport NewWorld; the redirect release builds its own packet to match the
+    // retail in-world transfer form.
+    void SendNewWorldToPlayer(Player* player, WorldSession* session)
+    {
+        TeleportLocation const& loc = player->GetTeleportDest();
+
+        WorldPackets::Movement::NewWorld packet;
+        packet.MapID = loc.Location.GetMapId();
+        packet.Loc.Pos = loc.Location;
+        packet.Reason = player->GetTeleportOptions().HasFlag(TELE_TO_SEAMLESS) ? NEW_WORLD_SEAMLESS : NEW_WORLD_NORMAL;
+        packet.Counter = player->GetNewWorldCounter();
+        session->SendPacket(packet.Write());
+    }
 }
 
 void WorldSession::HandleSuspendTokenResponse(WorldPackets::Movement::SuspendTokenResponse& /*suspendTokenResponse*/)
@@ -407,12 +425,19 @@ void WorldSession::HandleSuspendTokenResponse(WorldPackets::Movement::SuspendTok
         SendPacket(updateLastInstance.Write());
     }
 
-    WorldPackets::Movement::NewWorld packet;
-    packet.MapID = loc.Location.GetMapId();
-    packet.Loc.Pos = loc.Location;
-    packet.Reason = !_player->GetTeleportOptions().HasFlag(TELE_TO_SEAMLESS) ? NEW_WORLD_NORMAL : NEW_WORLD_SEAMLESS;
-    packet.Counter = _player->GetNewWorldCounter();
-    SendPacket(packet.Write());
+    // World redirect: instead of NewWorld, point the client back at our own world connection.
+    // The client re-auths and re-attaches to this session; the deferred NewWorld is released
+    // once comms are resumed on the new connection.
+    if (_worldRedirectStage == WorldRedirectStage::Pending)
+    {
+        _worldRedirectStage = WorldRedirectStage::DelayConnectTo;
+        _worldRedirectDeadline = std::chrono::steady_clock::now() + WorldRedirectPhaseDelay;
+        _worldRedirectOldSocket = m_Socket[CONNECTION_TYPE_INSTANCE];
+        _player->SetTeleportState(TeleportState::WaitingForWorldPortAck);
+        return;
+    }
+
+    SendNewWorldToPlayer(_player, this);
 
     _player->SetTeleportState(TeleportState::WaitingForWorldPortAck);
 
@@ -473,6 +498,7 @@ void WorldSession::HandleMoveTeleportAck(WorldPackets::Movement::MoveTeleportAck
 
     // resummon pet
     GetPlayer()->ResummonPetTemporaryUnSummonedIfAny();
+    GetPlayer()->ResummonAnimalCompanionIfAny();
 
     //lets process all delayed operations on successful teleport
     GetPlayer()->ProcessDelayedOperations();
@@ -818,6 +844,16 @@ void WorldSession::HandleMoveApplyMovementForceAck(WorldPackets::Movement::MoveA
     mover->SendMessageToSet(updateApplyMovementForce.Write(), false);
 }
 
+void WorldSession::HandleDiscardedTimeSyncAcks(WorldPackets::Movement::DiscardedTimeSyncAcks& packet)
+{
+    Player* player = GetPlayer();
+
+    if (player->m_movementCounter != packet.MaxSequenceIndex)
+        TC_LOG_ERROR("network", "Received CMSG_DISCARDED_TIME_SYNC_ACKS from player {}, but maxSequenceIndex {} isn't equal real server SequenceIndex {}", player->GetName(), packet.MaxSequenceIndex, player->m_movementCounter);
+
+    player->m_movementCounter = 0;
+}
+
 void WorldSession::HandleMoveRemoveMovementForceAck(WorldPackets::Movement::MoveRemoveMovementForceAck& moveRemoveMovementForceAck)
 {
     Unit* mover = ValidateAndGetUnitBeingMoved(moveRemoveMovementForceAck.Ack.Status.guid, moveRemoveMovementForceAck.GetOpcode(), true);
@@ -1031,9 +1067,30 @@ void WorldSession::HandleTimeSyncResponse(WorldPackets::Misc::TimeSyncResponse c
     HandleTimeSync(timeSyncResponse.SequenceIndex, timeSyncResponse.ClientTime, timeSyncResponse.GetReceivedTime());
 }
 
+void WorldSession::HandleSuspendCommsAck(WorldPackets::Null& /*null*/)
+{
+    if (_worldRedirectStage != WorldRedirectStage::AwaitCommsAck)
+        return;
+
+    _worldRedirectStage = WorldRedirectStage::AwaitQueuedEnd;
+    _worldRedirectOldSocket.reset();
+    RegisterTimeSync(SPECIAL_RESUME_COMMS_TIME_SYNC_COUNTER);
+    SendPacket(WorldPackets::Auth::ResumeComms(CONNECTION_TYPE_INSTANCE).Write());
+}
+
 void WorldSession::HandleQueuedMessagesEnd(WorldPackets::Auth::QueuedMessagesEnd const& queuedMessagesEnd)
 {
     HandleTimeSync(SPECIAL_RESUME_COMMS_TIME_SYNC_COUNTER, queuedMessagesEnd.Timestamp, queuedMessagesEnd.GetRawPacket()->GetReceivedTime());
+
+    // Release the world-redirect transfer: the client finished the reconnect handshake and
+    // is owed its NewWorld. The release itself is paced from WorldSession::Update - the
+    // client needs the phase gap to finish its post-reconnect rebuild.
+    if (_worldRedirectStage == WorldRedirectStage::AwaitQueuedEnd && _player
+        && _player->GetTeleportState() == TeleportState::WaitingForWorldPortAck)
+    {
+        _worldRedirectStage = WorldRedirectStage::DelayNewWorld;
+        _worldRedirectDeadline = std::chrono::steady_clock::now() + WorldRedirectPhaseDelay;
+    }
 }
 
 void WorldSession::HandleMoveInitActiveMoverComplete(WorldPackets::Movement::MoveInitActiveMoverComplete const& moveInitActiveMoverComplete)
@@ -1082,4 +1139,37 @@ void WorldSession::ComputeNewClockDelta()
         _player->SetPlayerLocalFlag(PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME);
         _player->SetTransportServerTime(int32(_timeSyncClockDelta));
     }
+}
+
+void WorldSession::HandleMoveAddImpulseAck(WorldPackets::Movement::MoveAddImpulseAck& moveAddImpulseAck)
+{
+    Unit* mover = _player->m_unitMovedByMe;
+    ASSERT(mover != nullptr);
+    ValidateMovementInfo(mover, &moveAddImpulseAck.Ack.Status);
+
+    if (moveAddImpulseAck.Ack.Status.guid != mover->GetGUID())
+    {
+        TC_LOG_ERROR("network", "HandleMoveAddImpulseAck: guid error, expected {}, got {}",
+            mover->GetGUID().ToString(), moveAddImpulseAck.Ack.Status.guid.ToString());
+        return;
+    }
+
+    moveAddImpulseAck.Ack.Status.time = AdjustClientMovementTime(moveAddImpulseAck.Ack.Status.time);
+
+    WorldPackets::Movement::MoveUpdateAddImpulse updateAddImpulse;
+    updateAddImpulse.Status = &moveAddImpulseAck.Ack.Status;
+    mover->SendMessageToSet(updateAddImpulse.Write(), false);
+}
+
+void WorldSession::HandleMoveSetCanDriveAck(WorldPackets::Movement::MoveSetCanDriveAck& moveSetCanDriveAck)
+{
+    Unit* mover = _player->m_unitMovedByMe;
+    if (!mover)
+        return;
+    ValidateMovementInfo(mover, &moveSetCanDriveAck.Ack.Status);
+}
+
+void WorldSession::HandleMoveStartDriveForward(WorldPackets::Movement::MoveStartDriveForward& moveStartDriveForward)
+{
+    HandleMovementOpcode(CMSG_MOVE_START_DRIVE_FORWARD, moveStartDriveForward.Status);
 }

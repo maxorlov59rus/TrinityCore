@@ -39,6 +39,9 @@
 #include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
 #include "Util.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 #include "World.h"
 #include <algorithm>
 
@@ -255,6 +258,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 return ChatMessageResult::LevelTooLow;
             }
 
+#ifdef ELUNA
+            if (Eluna* e = sWorld->GetEluna())
+                if (!e->OnChat(sender, type, lang, msg))
+                    return ChatMessageResult::Ok;
+#endif
+
             sender->Say(msg, lang);
             break;
         }
@@ -270,6 +279,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 return ChatMessageResult::LevelTooLow;
             }
 
+#ifdef ELUNA
+            if (Eluna* e = sWorld->GetEluna())
+                if (!e->OnChat(sender, type, LANG_UNIVERSAL, msg))
+                    return ChatMessageResult::Ok;
+#endif
+
             sender->TextEmote(msg);
             break;
         }
@@ -284,6 +299,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 SendNotification(GetTrinityString(LANG_SAY_REQ), sWorld->getIntConfig(CONFIG_CHAT_YELL_LEVEL_REQ));
                 return ChatMessageResult::LevelTooLow;
             }
+
+#ifdef ELUNA
+            if (Eluna* e = sWorld->GetEluna())
+                if (!e->OnChat(sender, type, lang, msg))
+                    return ChatMessageResult::Ok;
+#endif
 
             sender->Yell(msg, lang);
             break;
@@ -342,6 +363,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 (HasPermission(rbac::RBAC_PERM_CAN_FILTER_WHISPERS) && !sender->isAcceptWhispers() && !sender->IsInWhisperWhiteList(receiver->GetGUID())))
                 sender->AddWhisperWhiteList(receiver->GetGUID());
 
+#ifdef ELUNA
+            if (Eluna* e = sWorld->GetEluna())
+                if (!e->OnChat(GetPlayer(), type, lang, msg, receiver))
+                    return ChatMessageResult::Ok;
+#endif
+
             GetPlayer()->Whisper(msg, lang, receiver);
             break;
         }
@@ -360,6 +387,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
 
             sScriptMgr->OnPlayerChat(GetPlayer(), type, lang, msg, group);
 
+#ifdef ELUNA
+            if (Eluna* e = sWorld->GetEluna())
+                if (!e->OnChat(sender, type, lang, msg, group))
+                    return ChatMessageResult::Ok;
+#endif
+
             WorldPackets::Chat::Chat packet;
             packet.Initialize(ChatMsg(type), lang, sender, nullptr, msg);
             group->BroadcastPacket(packet.Write(), false, group->GetMemberGroup(GetPlayer()->GetGUID()));
@@ -373,6 +406,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 {
                     sScriptMgr->OnPlayerChat(GetPlayer(), type, lang, msg, guild);
 
+#ifdef ELUNA
+                    if (Eluna* e = sWorld->GetEluna())
+                        if (!e->OnChat(sender, type, lang, msg, guild))
+                            return ChatMessageResult::Ok;
+#endif
+
                     guild->BroadcastToGuild(this, false, msg, lang == LANG_ADDON ? LANG_ADDON : LANG_UNIVERSAL);
                 }
             }
@@ -385,6 +424,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 if (Guild* guild = sGuildMgr->GetGuildById(GetPlayer()->GetGuildId()))
                 {
                     sScriptMgr->OnPlayerChat(GetPlayer(), type, lang, msg, guild);
+
+#ifdef ELUNA
+                    if (Eluna* e = sWorld->GetEluna())
+                        if (!e->OnChat(sender, type, lang, msg, guild))
+                            return ChatMessageResult::Ok;
+#endif
 
                     guild->BroadcastToGuild(this, true, msg, lang == LANG_ADDON ? LANG_ADDON : LANG_UNIVERSAL);
                 }
@@ -401,6 +446,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 type = CHAT_MSG_RAID_LEADER;
 
             sScriptMgr->OnPlayerChat(GetPlayer(), type, lang, msg, group);
+
+#ifdef ELUNA
+            if (Eluna* e = sWorld->GetEluna())
+                if (!e->OnChat(sender, type, lang, msg, group))
+                    return ChatMessageResult::Ok;
+#endif
 
             WorldPackets::Chat::Chat packet;
             packet.Initialize(ChatMsg(type), lang, sender, nullptr, msg);
@@ -422,6 +473,12 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                 return ChatMessageResult::RaidWarningInPartyDisabled;
 
             sScriptMgr->OnPlayerChat(GetPlayer(), type, lang, msg, group);
+
+#ifdef ELUNA
+            if (Eluna* e = sWorld->GetEluna())
+                if (!e->OnChat(sender, type, lang, msg, group))
+                    return ChatMessageResult::Ok;
+#endif
 
             WorldPackets::Chat::Chat packet;
             //in battleground, raid warning is sent only to players in battleground - code is ok
@@ -450,6 +507,13 @@ ChatMessageResult WorldSession::HandleChatMessage(ChatMsg type, Language lang, s
                         return ChatMessageResult::ChannelIsReadOnly;
 
                 sScriptMgr->OnPlayerChat(sender, type, lang, msg, chn);
+
+#ifdef ELUNA
+                if (Eluna* e = sWorld->GetEluna())
+                    if (!e->OnChat(sender, type, lang, msg, chn))
+                        return ChatMessageResult::Ok;
+#endif
+
                 chn->Say(sender->GetGUID(), msg, lang);
             }
             break;
@@ -641,6 +705,12 @@ void WorldSession::HandleChatMessageAFKOpcode(WorldPackets::Chat::ChatMessageAFK
     if (Guild* guild = sender->GetGuild())
         guild->SendEventAwayChanged(sender->GetGUID(), sender->isAFK(), sender->isDND());
 
+#ifdef ELUNA
+    if (Eluna* e = sWorld->GetEluna())
+        if (!e->OnChat(sender, CHAT_MSG_AFK, LANG_UNIVERSAL, chatMessageAFK.Text))
+            return;
+#endif
+
     sScriptMgr->OnPlayerChat(sender, CHAT_MSG_AFK, LANG_UNIVERSAL, chatMessageAFK.Text);
 }
 
@@ -686,6 +756,12 @@ void WorldSession::HandleChatMessageDNDOpcode(WorldPackets::Chat::ChatMessageDND
 
     if (Guild* guild = sender->GetGuild())
         guild->SendEventAwayChanged(sender->GetGUID(), sender->isAFK(), sender->isDND());
+
+#ifdef ELUNA
+    if (Eluna* e = sWorld->GetEluna())
+        if (!e->OnChat(sender, CHAT_MSG_DND, LANG_UNIVERSAL, chatMessageDND.Text))
+            return;
+#endif
 
     sScriptMgr->OnPlayerChat(sender, CHAT_MSG_DND, LANG_UNIVERSAL, chatMessageDND.Text);
 }

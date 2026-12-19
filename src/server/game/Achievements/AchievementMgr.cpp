@@ -38,6 +38,9 @@
 #include "StringConvert.h"
 #include "World.h"
 #include "WorldSession.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 
 struct VisibleAchievementCheck
 {
@@ -495,6 +498,11 @@ void PlayerAchievementMgr::CompletedAchievement(AchievementEntry const* achievem
     referencePlayer->UpdateCriteria(CriteriaType::EarnAchievementPoints, achievement->Points, 0, 0, nullptr);
 
     sScriptMgr->OnAchievementCompleted(referencePlayer, achievement);
+
+#ifdef ELUNA
+    if (Eluna* e = referencePlayer->GetEluna())
+        e->OnAchievementComplete(referencePlayer, achievement->ID);
+#endif
 
     // reward items and titles if any
     AchievementReward const* reward = sAchievementMgr->GetAchievementReward(achievement);

@@ -32,12 +32,16 @@
 #include "SpellAuraEffects.h"
 #include "SpellHistory.h"
 #include "SpellMgr.h"
+#include "PathGenerator.h"
 #include "SpellScript.h"
 #include "TaskScheduler.h"
 
 enum EvokerSpells
 {
     SPELL_EVOKER_AZURE_ESSENCE_BURST            = 375721,
+    SPELL_EVOKER_SCINTILLATION                  = 370821,
+	SPELL_EVOKER_DRAGONRAGE                     = 375087,
+    SPELL_EVOKER_DRAGONRAGE_TRIGGER             = 375088,
     SPELL_EVOKER_BLAST_FURNACE                  = 375510,
     SPELL_EVOKER_BLESSING_OF_THE_BRONZE_DK      = 381732,
     SPELL_EVOKER_BLESSING_OF_THE_BRONZE_DH      = 381741,
@@ -62,6 +66,8 @@ enum EvokerSpells
     SPELL_EVOKER_ESSENCE_BURST                  = 359618,
     SPELL_EVOKER_FIRESTORM_DAMAGE               = 369374,
     SPELL_EVOKER_ETERNITY_SURGE                 = 359073,
+	SPELL_EVOKER_LANDSLIDE                      = 358385,
+    SPELL_EVOKER_ETERNITY_SURGE_BLUE            = 382411,
     SPELL_EVOKER_FIRE_BREATH                    = 357208,
     SPELL_EVOKER_FIRE_BREATH_DAMAGE             = 357209,
     SPELL_EVOKER_GLIDE_KNOCKBACK                = 358736,
@@ -81,14 +87,14 @@ enum EvokerSpells
     SPELL_EVOKER_SNAPFIRE                       = 370818,
     SPELL_EVOKER_SOAR_RACIAL                    = 369536,
     SPELL_EVOKER_VERDANT_EMBRACE_HEAL           = 361195,
-    SPELL_EVOKER_VERDANT_EMBRACE_JUMP           = 373514
+    SPELL_EVOKER_VERDANT_EMBRACE_JUMP           = 373514,
+    SPELL_SKYWARD_ASCENT                        = 376744,
+    SPELL_SURGE_FORWARD                         = 376743,
 };
-
 enum EvokerSpellLabels
 {
     SPELL_LABEL_EVOKER_BLUE                 = 1465,
 };
-
 enum EvokerSpellVisuals
 {
     SPELL_VISUAL_KIT_EVOKER_VERDANT_EMBRACE_JUMP    = 152557,
@@ -213,7 +219,7 @@ class spell_evo_call_of_ysera : public SpellScript
     }
 };
 
-static constexpr std::array<uint32, 2> CausalityAffectedEmpowerSpells = { SPELL_EVOKER_ETERNITY_SURGE, SPELL_EVOKER_FIRE_BREATH };
+static constexpr std::array<uint32, 3> CausalityAffectedEmpowerSpells = { SPELL_EVOKER_ETERNITY_SURGE, SPELL_EVOKER_ETERNITY_SURGE_BLUE, SPELL_EVOKER_FIRE_BREATH };
 
 // Called by 356995 - Disintegrate (Blue)
 class spell_evo_causality_disintegrate : public AuraScript
@@ -287,8 +293,7 @@ class spell_evo_charged_blast : public AuraScript
     }
 };
 
-// 355913 - Emerald Blossom (Green)
-// ID - 23318
+// 355913 - Emerald Blossom
 struct at_evo_emerald_blossom : AreaTriggerAI
 {
     using AreaTriggerAI::AreaTriggerAI;
@@ -329,11 +334,14 @@ public:
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ _talentAuraId, SPELL_EVOKER_ESSENCE_BURST });
+        return ValidateSpellInfo({ _talentAuraId, SPELL_EVOKER_ESSENCE_BURST, SPELL_EVOKER_DRAGONRAGE });
     }
 
     bool Load() override
     {
+		if (GetCaster()->HasAura(SPELL_EVOKER_DRAGONRAGE))
+            return true;
+		
         AuraEffect const* aurEff = GetCaster()->GetAuraEffect(_talentAuraId, EFFECT_0);
         return aurEff && roll_chance(aurEff->GetAmount());
     }
@@ -403,7 +411,6 @@ class spell_evo_fire_breath_damage : public SpellScript
         if (!params)
             return;
 
-        // damage is done after aura is applied, grab periodic amount
         if (AuraEffect const* fireBreath = victim->GetAuraEffect(GetSpellInfo()->Id, EFFECT_1, GetCaster()->GetGUID()))
             flatMod += fireBreath->GetEstimatedAmount().value_or(fireBreath->GetAmount()) * (params->EmpowerLevel - 1) * 3;
     }
@@ -444,7 +451,7 @@ struct at_evo_firestorm : AreaTriggerAI
 
         _scheduler.Schedule(0ms, [this](TaskContext& task)
         {
-            FloatMilliseconds period = 2s; // 2s, affected by haste
+            FloatMilliseconds period = 2s;
             if (Unit* caster = at->GetCaster())
             {
                 period *= *caster->m_unitData->ModCastingSpeed;
@@ -682,7 +689,7 @@ class spell_evo_pyre : public SpellScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo ({ SPELL_EVOKER_PYRE_DAMAGE });
+        return ValidateSpellInfo({ SPELL_EVOKER_PYRE_DAMAGE });
     }
 
     void HandleDamage(SpellEffIndex /*effIndex*/)
@@ -693,7 +700,7 @@ class spell_evo_pyre : public SpellScript
     void Register() override
     {
         OnEffectHitTarget += SpellEffectFn(spell_evo_pyre::HandleDamage, EFFECT_0, SPELL_EFFECT_DUMMY);
-    }
+      }
 };
 
 // 361500 Living Flame (Red)
@@ -873,4 +880,5 @@ void AddSC_evoker_spell_scripts()
     RegisterSpellScript(spell_evo_snapfire_bonus_damage);
     RegisterSpellScript(spell_evo_verdant_embrace);
     RegisterSpellScript(spell_evo_verdant_embrace_trigger_heal);
+
 }

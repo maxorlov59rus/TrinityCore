@@ -3357,6 +3357,11 @@ void SpellMgr::LoadSpellInfoCustomAttributes()
                 const_cast<SpellInfo&>(spellInfo).AttributesCu |= SPELL_ATTR0_CU_AURA_CANNOT_BE_SAVED;
     }
 
+    // Dragonriding flight style auras - applied fresh on login, do not save
+    for (uint32 spellId : { 404464u, 404468u, 372773u })
+        for (SpellInfo const& spellInfo : _GetSpellInfo(spellId))
+            const_cast<SpellInfo&>(spellInfo).AttributesCu |= SPELL_ATTR0_CU_AURA_CANNOT_BE_SAVED;
+
     TC_LOG_INFO("server.loading", ">> Loaded SpellInfo custom attributes in {} ms", GetMSTimeDiffToNow(oldMSTime));
 }
 
@@ -3390,17 +3395,6 @@ inline void ApplySpellEffectFix(SpellInfo* spellInfo, SpellEffIndex effectIndex,
 void SpellMgr::LoadSpellInfoCorrections()
 {
     uint32 oldMSTime = getMSTime();
-
-    // Exile's Reach: Jaina's camp aura fires at a fixed point over Darkmaul Citadel.
-    // Retail 71240/71263 sniffs have a destination and no unit target; the
-    // serverside target of TARGET_DEST_NEARBY_ENTRY is not part of the spawn data.
-    ApplySpellFix({ 1239043 }, [](SpellInfo* spellInfo)
-    {
-        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
-        {
-            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
-        });
-    });
 
     // Some spells have no amplitude set
     {
@@ -4667,31 +4661,32 @@ void SpellMgr::LoadSpellInfoCorrections()
     });
 
     //
-    // SILVERPINE FOREST SPELLS
+    // MONK SPELLS
     //
 
-    // Toss Bomb
-    ApplySpellFix({ 84467 }, [](SpellInfo* spellInfo)
+    // Transcendence (for Transcendence: Transfer)
+    ApplySpellFix({ 101643 }, [](SpellInfo* spellInfo)
     {
-        spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(5); // 40 yards
-
-        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+        ApplySpellEffectFix(spellInfo, EFFECT_1, [](SpellEffectInfo* spellEffectInfo)
         {
-            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
+            spellEffectInfo->ApplyAuraName = SPELL_AURA_PERIODIC_DUMMY;
+            spellEffectInfo->ApplyAuraPeriod = 500;
         });
     });
 
-    // Toss Bomb
-    ApplySpellFix({ 84468 }, [](SpellInfo* spellInfo)
+    // Zen Pilgrimage
+    ApplySpellFix({ 126892 }, [](SpellInfo* spellInfo)
     {
-        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+        ApplySpellEffectFix(spellInfo, EFFECT_3, [](SpellEffectInfo* spellEffectInfo)
         {
-            spellEffectInfo->Effect = SPELL_EFFECT_SUMMON;
-            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
-            spellEffectInfo->MiscValue = 45237;
-            spellEffectInfo->MiscValueB = 64;
+            // Override spell trying to replace with unrelated version
+            spellEffectInfo->Effect = SPELL_EFFECT_NONE;
+            spellEffectInfo->BasePoints = 0;
+            spellEffectInfo->MiscValue = 0;
         });
     });
+
+    // END OF MONK SPELLS
 
     //
     // FIRELANDS SPELLS
@@ -5087,23 +5082,85 @@ void SpellMgr::LoadSpellInfoCorrections()
 
     //
     // THE WANDERING ISLE SPELLS
-    //
-
-    // Summon Master Li Fei
-    ApplySpellFix({ 102445 }, [](SpellInfo* spellInfo)
-    {
-        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+    // Summon Pet
+    ApplySpellFix({ 107924 }, [](SpellInfo* spellInfo)
         {
-            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
+            ApplySpellEffectFix(spellInfo, EFFECT_1, [](SpellEffectInfo* spellEffectInfo)
+                {
+                    spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_UNIT_CASTER);
+                });
         });
-    });
+
+    ApplySpellFix({
+        102445, // Summon Master Li Fei
+        102499, // Fire Crash
+        108858, // Summon Tiger Stand
+        }, [](SpellInfo* spellInfo)
+        {
+            ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+                {
+                    spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
+                });
+        });
+
+    ApplySpellFix({
+        114710, // Forcecast Summon Amberleaf Troublemaker
+        118032  // Water Spout
+        }, [](SpellInfo* spellInfo)
+        {
+            spellInfo->MaxAffectedTargets = 1;
+        });
+
+    // Summon Lightning
+    ApplySpellFix({ 109062 }, [](SpellInfo* spellInfo)
+        {
+            spellInfo->CastTimeEntry = sSpellCastTimesStore.LookupEntry(1);
+        });
 
     // Flame Spout
     ApplySpellFix({ 114685 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
-        spellInfo->AttributesEx8 |= SPELL_ATTR8_CAN_ATTACK_IMMUNE_PC;
-    });
+        {
+            ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+                {
+                    spellEffectInfo->TargetARadiusEntry = sSpellRadiusStore.LookupEntry(EFFECT_RADIUS_1_YARD);
+                });
+
+            spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
+            spellInfo->AttributesEx8 |= SPELL_ATTR8_CAN_ATTACK_IMMUNE_PC;
+        });
+
+    // Ride Vehicle
+    ApplySpellFix({ 102717 }, [](SpellInfo* spellInfo)
+        {
+            spellInfo->RecoveryTime = 0;
+        });
+
+    // Summon Jojo Ironbrow
+    ApplySpellFix({ 108845 }, [](SpellInfo* spellInfo)
+        {
+            spellInfo->DurationEntry = sSpellDurationStore.LookupEntry(4); // 120 seconds
+        });
+
+    // Eject Passenger 1
+    ApplySpellFix({ 60603 }, [](SpellInfo* spellInfo)
+        {
+            ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+                {
+                    spellEffectInfo->BasePoints = 1;
+                });
+        });
+
+    ApplySpellFix({
+        104012, // Break Gong Credit
+        105002, // Summon Hot Air Balloon
+        120344, // Summon Aysa
+        120345, // Summon Jojo
+        120749, // Summon Ji
+        120753  // Summon Garrosh
+        }, [](SpellInfo* spellInfo)
+        {
+            spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(7); // 10yd
+        });
 
     // ENDOF THE WANDERING ISLE SPELLS
     //
@@ -5185,21 +5242,6 @@ void SpellMgr::LoadSpellInfoCorrections()
         });
     });
 
-    // Fel Rush
-    ApplySpellFix({ 199737, 346123 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->AttributesEx12 |= SPELL_ATTR12_IGNORE_CASTING_DISABLED;
-    });
-
-    // Fel Rush
-    ApplySpellFix({ 197923 }, [](SpellInfo* spellInfo)
-    {
-        ApplySpellEffectFix(spellInfo, EFFECT_6, [](SpellEffectInfo* spellEffectInfo)
-        {
-            spellEffectInfo->Effect = SPELL_EFFECT_NONE;
-        });
-    });
-
     // Headless Horseman Climax - Return Head (Hallow End)
     // Headless Horseman Climax - Body Regen (confuse only - removed on death)
     // Headless Horseman Climax - Head Is Dead
@@ -5276,10 +5318,10 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesEx4 |= SPELL_ATTR4_AURA_IS_BUFF;
     });
 
-    // TODO: temporary, remove with dragonriding
-    ApplySpellFix({ 404468 }, [](SpellInfo* spellInfo)
+    // Dragonrider Energy
+    ApplySpellFix({ 372773 }, [](SpellInfo* spellInfo)
     {
-        spellInfo->AttributesCu |= SPELL_ATTR0_CU_AURA_CANNOT_BE_SAVED;
+        spellInfo->AuraInterruptFlags = SpellAuraInterruptFlags::None;
     });
 
     // Sigil of Flame
@@ -5301,15 +5343,6 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 391057, 393831 }, [](SpellInfo* spellInfo)
     {
         spellInfo->AttributesEx &= ~SPELL_ATTR1_IS_CHANNELLED;
-    });
-
-    // Hot Rod Radio
-    ApplySpellFix({ 66298 }, [](SpellInfo* spellInfo)
-    {
-        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
-        {
-            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_UNIT_PASSENGER_0);
-        });
     });
 
     for (SpellInfo const& s : mSpellInfoMap)

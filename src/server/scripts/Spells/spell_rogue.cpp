@@ -430,17 +430,43 @@ class spell_rog_envenom : public SpellScript
 // 196819 - Eviscerate
 class spell_rog_eviscerate : public SpellScript
 {
-    void CalculateDamage(SpellEffectInfo const& /*spellEffectInfo*/, Unit* /*victim*/, int32& /*damage*/, int32& flatMod, float& pctMod) const
+    void CalculateDamage(SpellEffIndex /*effIndex*/)
     {
-        pctMod *= GetSpell()->GetPowerTypeCostAmount(POWER_COMBO_POINTS).value_or(0);
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
 
-        if (AuraEffect const* t5 = GetCaster()->GetAuraEffect(SPELL_ROGUE_T5_2P_SET_BONUS, EFFECT_0))
-            flatMod += t5->GetAmountAsInt();
+        int32 damagePerCombo = GetHitDamage();
+
+        if (AuraEffect const* t5 = caster->GetAuraEffect(SPELL_ROGUE_T5_2P_SET_BONUS, EFFECT_0))
+            damagePerCombo += t5->GetAmount();
+
+        int32 comboPoints = 0;
+        if (Spell* spell = GetSpell())
+            comboPoints = spell->GetUsedComboPoints();
+
+        if (comboPoints == 0)
+            comboPoints = 1;
+
+        int32 totalDamage = damagePerCombo * comboPoints;
+        SetHitDamage(totalDamage);
+
+        if (AuraEffect const* darkFinish = caster->GetAuraEffect(382511, EFFECT_0))
+        {
+            if (target->HasAura(91021))
+            {
+                int32 bonusPct = darkFinish->GetAmountAsInt();
+                int32 shadowDamage = CalculatePct(totalDamage, bonusPct);
+
+                caster->DealDamage(caster, target, shadowDamage, nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_SHADOW, GetSpellInfo(), false);
+            }
+        }
     }
 
     void Register() override
     {
-        CalcDamage += SpellCalcDamageFn(spell_rog_eviscerate::CalculateDamage);
+        OnEffectHitTarget += SpellEffectFn(spell_rog_eviscerate::CalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
@@ -612,6 +638,27 @@ class spell_rog_improved_shiv : public SpellScript
         GetCaster()->CastSpell(GetHitUnit(), SPELL_ROGUE_SHIV_NATURE_DAMAGE, CastSpellExtraArgs()
             .SetTriggerFlags(TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR)
             .SetTriggeringSpell(GetSpell()));
+    }
+
+    void HandleOnHit()
+    {
+        Unit* Caster = GetCaster();
+        Unit* Target = GetHitUnit();
+        Player* Owner = Caster->GetSpellModOwner();
+
+        if (Owner == nullptr || Target == nullptr)
+            return;
+
+        if (Owner->HasAura(SPELL_ROGUE_CRIPPLING_POISON))
+            Caster->CastSpell(Target, SPELL_ROGUE_CRIPPLING_POISON_DEBUFF, true);
+        else if (Owner->HasAura(SPELL_ROGUE_NUMBING_POISON))
+            Caster->CastSpell(Target, SPELL_ROGUE_NUMBING_POISON_DEBUFF, true);
+        else if (Owner->HasAura(SPELL_ROGUE_WOUND_POISON))
+            Caster->CastSpell(Target, SPELL_ROGUE_WOUND_POISON_DEBUFF, true);
+        else if (Owner->HasAura(SPELL_ROGUE_INSTANT_POISON))
+            Caster->CastSpell(Target, SPELL_ROGUE_INSTANT_POISON_DAMAGE, true);
+        else if (Owner->HasAura(SPELL_ROGUE_ATROPHIC_POISON))
+            Caster->CastSpell(Target, SPELL_ROGUE_ATROPHIC_POISON_DEBUFF, true);
     }
 
     void Register() override
@@ -1614,4 +1661,5 @@ void AddSC_rogue_spell_scripts()
     RegisterSpellScript(spell_rog_vanish);
     RegisterSpellScript(spell_rog_vanish_aura);
     RegisterSpellScript(spell_rog_venomous_wounds);
+
 }

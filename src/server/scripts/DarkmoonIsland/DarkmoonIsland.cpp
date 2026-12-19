@@ -211,7 +211,7 @@ struct boss_darkmoon_moonfang_mother : public ScriptedAI
         if (prevEvent1)
         {
             SummonMoonfang();
-            Talk(SAY_SUMM_SNARLER, nullptr);
+            ZoneTalk(SAY_SUMM_SNARLER, nullptr);
         }
     }
 
@@ -235,7 +235,7 @@ struct boss_darkmoon_moonfang_mother : public ScriptedAI
         {
             prevEvent1 = false;
             prevEvent2 = true;
-            Talk(SAY_SUMM_DREADHOWL, nullptr);
+            ZoneTalk(SAY_SUMM_DREADHOWL, nullptr);
             SummonMoonfang();
         }
 
@@ -243,7 +243,7 @@ struct boss_darkmoon_moonfang_mother : public ScriptedAI
         {
             prevEvent2 = false;
             me->SetVisible(true);
-            Talk(SAY_SUMM_MOTHER, nullptr);
+            ZoneTalk(SAY_SUMM_MOTHER, nullptr);
         }
     }
 

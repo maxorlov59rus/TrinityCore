@@ -21,6 +21,25 @@
  * Scriptnames of files in this file should be prefixed with "spell_warl_".
  */
 
+#include "AreaTriggerAI.h"
+#include "AreaTriggerTemplate.h"
+#include "Battleground.h"
+#include "SpellPackets.h"
+#include "ObjectMgr.h"
+#include "Object.h"
+#include "CellImpl.h"
+#include "DatabaseEnv.h"
+#include "GridNotifiersImpl.h"
+#include "GameObjectAI.h"
+#include "Unit.h"
+#include "Spell.h"
+#include "PetAI.h"
+#include "ScriptedCreature.h"
+#include "PassiveAI.h"
+#include "CombatAI.h"
+#include "Item.h"
+#include <G3D/Vector3.h>
+#include <Hoff.h>
 #include "ScriptMgr.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
@@ -123,14 +142,35 @@ enum WarlockSpells
     SPELL_WARLOCK_VOLATILE_AGONY_TALENT             = 453034,
     SPELL_WARLOCK_WITHER_PERIODIC                   = 445474,
     SPELL_WARLOCK_WITHER_TALENT                     = 445465,
-};
+    SPELL_WARLOCK_FEAR_EFFECT                       = 118699,
+    SPELL_WARLOCK_DEMONIC_GATEWAY_PERIODIC_CHARGE   = 113901,
+    SPELL_WARLOCK_IMMOLATE                          = 348,
+    SPELL_WARLOCK_GLYPH_OF_CONFLAGRATE              = 56235,
+    SPELL_WARLOCK_CONFLAGRATE                       = 17962,
+    SPELL_WARLOCK_CONFLAGRATE_FIRE_AND_BRIMSTONE    = 108685,
+    SPELL_WARLOCK_IMMOLATE_FIRE_AND_BRIMSTONE       = 108686,
+    SPELL_WARLOCK_SHARPENED_DREADFANGS              = 211123,
+    SPELL_WARLOCK_DEMONIC_CONSUMPTION_BUFF          = 267972,
 
+    // Diabolist - Diabolic Ritual System
+    SPELL_WARLOCK_DIABOLIC_RITUAL_PASSIVE           = 428514,
+    SPELL_WARLOCK_EYE_EXPLOSION                     = 1269800,
+    SPELL_WARLOCK_MINDS_EYES                        = 1268716,
+    // Ruination System
+    SPELL_WARLOCK_SUMMON_DIABOLIC_IMP               = 438822,
+
+    // Avatar of Destruction & Dimensional Rift
+    SPELL_WARLOCK_AVATAR_OF_DESTRUCTION             = 1245089,
+    SPELL_WARLOCK_DIMENSIONAL_RIFT_TALENT           = 1280868,
+
+    // Diabolist Summoned Creature Spells
+    SPELL_WARLOCK_INCINERATE                        = 29722,
+};
 enum MiscSpells
 {
     SPELL_GEN_REPLENISHMENT                         = 57669,
     SPELL_PRIEST_SHADOW_WORD_DEATH                  = 32409
 };
-
 enum WarlockSpellVisuals
 {
     SPELL_VISUAL_WARLOCK_BILESCOURGE_BOMBERS_CRASH  = 75806
@@ -1101,49 +1141,66 @@ class spell_warl_haunt : public AuraScript
 // 755 - Health Funnel
 class spell_warl_health_funnel : public AuraScript
 {
-    void ApplyEffect(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    bool Load() override
+    {
+        Unit const* caster = GetCaster();
+        if (!caster)
+            return false;
+
+        return true;
+    }
+
+    void HandleEffectApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
         Unit* caster = GetCaster();
         if (!caster)
             return;
 
         Unit* target = GetTarget();
+        
         if (caster->HasAura(SPELL_WARLOCK_IMPROVED_HEALTH_FUNNEL_R2))
             target->CastSpell(target, SPELL_WARLOCK_IMPROVED_HEALTH_FUNNEL_BUFF_R2, true);
         else if (caster->HasAura(SPELL_WARLOCK_IMPROVED_HEALTH_FUNNEL_R1))
             target->CastSpell(target, SPELL_WARLOCK_IMPROVED_HEALTH_FUNNEL_BUFF_R1, true);
     }
 
-    void RemoveEffect(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    void HandleEffectRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
         Unit* target = GetTarget();
         target->RemoveAurasDueToSpell(SPELL_WARLOCK_IMPROVED_HEALTH_FUNNEL_BUFF_R1);
         target->RemoveAurasDueToSpell(SPELL_WARLOCK_IMPROVED_HEALTH_FUNNEL_BUFF_R2);
     }
 
-    void OnPeriodic(AuraEffect const* aurEff)
+    void HandlePeriodic(AuraEffect const* aurEff)
     {
         Unit* caster = GetCaster();
-        if (!caster)
+        Unit* target = GetTarget();
+
+        if (!caster || !target)
             return;
-        //! HACK for self damage, is not blizz :/
-        uint32 damage = caster->CountPctFromMaxHealth(aurEff->GetBaseAmount());
 
-        if (Player* modOwner = caster->GetSpellModOwner())
-            modOwner->ApplySpellMod(GetSpellInfo(), SpellModOp::PowerCost0, damage);
+        int32 pct = aurEff->GetAmount(); 
+        uint32 damage = caster->CountPctFromMaxHealth(pct);
 
-        SpellNonMeleeDamage damageInfo(caster, caster, GetSpellInfo(), GetAura()->GetSpellVisual(), GetSpellInfo()->SchoolMask, GetAura()->GetCastId());
+        SpellNonMeleeDamage damageInfo(caster, caster, GetSpellInfo(), GetAura()->GetSpellVisual(), GetSpellInfo()->GetSchoolMask(), GetAura()->GetCastId());
         damageInfo.periodicLog = true;
         damageInfo.damage = damage;
+        
         caster->DealSpellDamage(&damageInfo, false);
         caster->SendSpellNonMeleeDamageLog(&damageInfo);
+        
+        int32 healAmount = int32(damage) * 2;
+
+        HealInfo healInfo(caster, target, healAmount, GetSpellInfo(), GetSpellInfo()->GetSchoolMask());
+
+        caster->HealBySpell(healInfo);
     }
 
     void Register() override
     {
-        OnEffectApply += AuraEffectApplyFn(spell_warl_health_funnel::ApplyEffect, EFFECT_0, SPELL_AURA_OBS_MOD_HEALTH, AURA_EFFECT_HANDLE_REAL);
-        OnEffectRemove += AuraEffectRemoveFn(spell_warl_health_funnel::RemoveEffect, EFFECT_0, SPELL_AURA_OBS_MOD_HEALTH, AURA_EFFECT_HANDLE_REAL);
-        OnEffectPeriodic += AuraEffectPeriodicFn(spell_warl_health_funnel::OnPeriodic, EFFECT_0, SPELL_AURA_OBS_MOD_HEALTH);
+        OnEffectApply += AuraEffectApplyFn(spell_warl_health_funnel::HandleEffectApply, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+        OnEffectRemove += AuraEffectRemoveFn(spell_warl_health_funnel::HandleEffectRemove, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL);
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_warl_health_funnel::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
     }
 };
 
@@ -2176,4 +2233,6 @@ void AddSC_warlock_spell_scripts()
     RegisterSpellScript(spell_warl_unstable_affliction);
     RegisterSpellScript(spell_warl_vile_taint);
     RegisterSpellScript(spell_warl_volatile_agony);
+
+
 }

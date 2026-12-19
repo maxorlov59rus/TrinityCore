@@ -616,6 +616,16 @@ namespace WorldPackets
             float Height = 1.0f;
         };
 
+        class DiscardedTimeSyncAcks final : public ClientPacket
+        {
+        public:
+            DiscardedTimeSyncAcks(WorldPacket&& packet) : ClientPacket(CMSG_DISCARDED_TIME_SYNC_ACKS, std::move(packet)) {}
+
+            void Read() override;
+
+            uint32 MaxSequenceIndex = 0;
+        };
+
         class MoveTimeSkipped final : public ClientPacket
         {
         public:
@@ -689,6 +699,14 @@ namespace WorldPackets
             int32 AreaID = 0;
             SummonReason Reason = SPELL;
             bool SkipStartingArea = false;
+        };
+
+        class SummonCancel final : public ServerPacket
+        {
+        public:
+            explicit SummonCancel() : ServerPacket(SMSG_SUMMON_CANCEL, 0) {}
+
+            WorldPacket const* Write() override { return &_worldPacket; }
         };
 
         class SuspendToken final : public ServerPacket
@@ -852,8 +870,8 @@ namespace WorldPackets
             MovementInfo* Status = nullptr;
             int32 InertiaID = 0;
         };
-
-        class MoveForceGravityModifierChangeAck final : public ClientPacket
+								
+		class MoveForceGravityModifierChangeAck final : public ClientPacket
         {
         public:
             explicit MoveForceGravityModifierChangeAck(WorldPacket&& packet) : ClientPacket(CMSG_MOVE_FORCE_GRAVITY_MODIFIER_CHANGE_ACK, std::move(packet)) { }
@@ -885,6 +903,93 @@ namespace WorldPackets
 
             MovementInfo* Status = nullptr;
             float GravityModifier = 1.0f;
+        };
+
+        class MoveAddImpulse final : public ServerPacket
+        {
+        public:
+            explicit MoveAddImpulse() : ServerPacket(SMSG_MOVE_ADD_IMPULSE, 16 + 4 + 12) {}
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid MoverGUID;
+            uint32 SequenceIndex = 0;
+            TaggedPosition<Position::XYZ> Direction;
+        };
+
+        class MoveAddImpulseAck final : public ClientPacket
+        {
+        public:
+            explicit MoveAddImpulseAck(WorldPacket&& packet) : ClientPacket(CMSG_MOVE_ADD_IMPULSE_ACK, std::move(packet)) {}
+
+            void Read() override;
+
+            MovementAck Ack;
+        };
+
+        class MoveUpdateAddImpulse final : public ServerPacket
+        {
+        public:
+            explicit MoveUpdateAddImpulse() : ServerPacket(SMSG_MOVE_UPDATE_ADD_IMPULSE) {}
+
+            WorldPacket const* Write() override;
+
+            MovementInfo* Status = nullptr;
+        };
+
+        class MoveSetCanDrive final : public ServerPacket
+        {
+        public:
+            explicit MoveSetCanDrive() : ServerPacket(SMSG_MOVE_SET_CAN_DRIVE, 16 + 4 + 4) {}
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid MoverGUID;
+            uint32 SequenceIndex = 0;
+            int32 DriveCapabilityRecID = 0;
+        };
+
+        class MoveUnsetCanDrive final : public ServerPacket
+        {
+        public:
+            explicit MoveUnsetCanDrive() : ServerPacket(SMSG_MOVE_UNSET_CAN_DRIVE, 16 + 4) {}
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid MoverGUID;
+            uint32 SequenceIndex = 0;
+        };
+
+        class MoveSetCanDriveAck final : public ClientPacket
+        {
+        public:
+            explicit MoveSetCanDriveAck(WorldPacket&& packet) : ClientPacket(CMSG_MOVE_SET_CAN_DRIVE_ACK, std::move(packet)) {}
+
+            void Read() override;
+
+            MovementAck Ack;
+            int32 DriveCapabilityRecID = 0;
+        };
+
+        class MoveStartDriveForward final : public ClientPacket
+        {
+        public:
+            explicit MoveStartDriveForward(WorldPacket&& packet) : ClientPacket(CMSG_MOVE_START_DRIVE_FORWARD, std::move(packet)) {}
+
+            void Read() override;
+
+            MovementInfo Status;
+        };
+
+        class AdjustSplineDuration final : public ServerPacket
+        {
+        public:
+            explicit AdjustSplineDuration() : ServerPacket(SMSG_ADJUST_SPLINE_DURATION, 16 + 4) {}
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid MoverGUID;
+            float Scale = 1.0f;
         };
 
         ByteBuffer& operator>>(ByteBuffer& data, MovementAck& ack);

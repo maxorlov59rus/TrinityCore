@@ -49,6 +49,26 @@ enum ItemUpdateState
     ITEM_REMOVED                                 = 3
 };
 
+enum ItemSortInventory
+{
+    ITEM_SORT_SPECIAL_ITEM                       = 0,
+    ITEM_SORT_CONSUMABLE                         = 1,
+    ITEM_SORT_WEAPON                             = 2,
+    ITEM_SORT_SHIELD                             = 3,
+    ITEM_SORT_HEAD                               = 4,
+    ITEM_SORT_SHOULDERS                          = 5,
+    ITEM_SORT_CHEST                              = 6,
+    ITEM_SORT_WRISTS                             = 7,
+    ITEM_SORT_HANDS                              = 8,
+    ITEM_SORT_WAIST                              = 9,
+    ITEM_SORT_LEGS                               = 10,
+    ITEM_SORT_FEET                               = 11,
+    ITEM_SORT_CLOAK                              = 12,
+    ITEM_SORT_ACCESSORY                          = 13,
+    ITEM_SORT_BODY_TABARD                        = 14,
+    ITEM_SORT_OTHER_ITEMS                        = 15
+};
+
 #define MAX_ITEM_SPELLS 5
 
 bool ItemCanGoIntoBag(ItemTemplate const* proto, ItemTemplate const* pBagProto);
@@ -232,6 +252,9 @@ class TC_GAME_API Item : public Object
 
         bool IsSoulBound() const { return HasItemFlag(ITEM_FIELD_FLAG_SOULBOUND); }
         bool IsBoundAccountWide() const { return GetTemplate()->HasFlag(ITEM_FLAG_IS_BOUND_TO_ACCOUNT); }
+        bool IsWarbandBound() const;
+        bool IsAccountBound() const { return IsBoundAccountWide() || IsWarbandBound(); }
+        void ConvertToSoulbound();
         bool IsBattlenetAccountBound() const { return GetTemplate()->HasFlag(ITEM_FLAG2_BNET_ACCOUNT_TRADE_OK); }
         bool IsBindedNotWith(Player const* player) const;
         bool IsBoundByEnchant() const;
@@ -352,10 +375,11 @@ class TC_GAME_API Item : public Object
         uint32 GetQuality() const { return _bonusData.Quality; }
         uint32 GetItemLevel(Player const* owner) const;
         static uint32 GetItemLevel(ItemTemplate const* itemTemplate, BonusData const& bonusData, uint32 level, uint32 fixedLevel,
-            int32 minItemLevel, int32 minItemLevelCutoff, int32 maxItemLevel, bool pvpBonus, uint32 azeriteLevel, uint32 overrideContentTuningId);
+            int32 minItemLevel, int32 minItemLevelCutoff, int32 maxItemLevel, bool pvpBonus, uint32 azeriteLevel, uint32 overrideContentTuningId, bool applySquish = true);
         int32 GetRequiredLevel() const;
-        int32 GetItemStatType(uint32 index) const { ASSERT(index < MAX_ITEM_PROTO_STATS); return _bonusData.ItemStatType[index]; }
+		int32 GetItemStatType(uint32 index) const;
         float GetItemStatValue(uint32 index, Player const* owner) const;
+        float GetItemStatValue(uint32 index, uint32 itemLevel) const;
         uint32 GetSocketColor(uint32 index) const { ASSERT(index < MAX_ITEM_PROTO_SOCKETS); return _bonusData.SocketColor[index]; }
         uint32 GetAppearanceModId() const { return m_itemData->ItemAppearanceModID; }
         void SetAppearanceModId(uint32 appearanceModId) { SetUpdateFieldValue(m_values.ModifyValue(&Item::m_itemData).ModifyValue(&UF::ItemData::ItemAppearanceModID), appearanceModId); }

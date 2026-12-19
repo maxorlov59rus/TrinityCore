@@ -69,6 +69,9 @@
 #include "VMapManager.h"
 #include "World.h"
 #include "WorldSession.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 #include <numeric>
 #include <sstream>
 
@@ -132,6 +135,9 @@ SpellCastTargets::SpellCastTargets(Unit* caster, WorldPackets::Spells::SpellCast
         if (spellCastRequest.Target.Orientation)
             pos->SetOrientation(*spellCastRequest.Target.Orientation);
     }
+
+    for (WorldPackets::Spells::SpellCraftingReagent const& reagent : spellCastRequest.CraftingReagents)
+        ModifiedCraftingReagents[reagent.Slot].push_back(reagent);
 
     SetPitch(spellCastRequest.MissileTrajectory.Pitch);
     SetSpeed(spellCastRequest.MissileTrajectory.Speed);
@@ -3722,6 +3728,11 @@ void Spell::_cast(bool skipCheck)
         cancel();
         return;
     }
+
+#ifdef ELUNA
+    if (Eluna* e = m_caster->GetEluna())
+        e->OnSpellCast(this, skipCheck);
+#endif
 
     if (Player* playerCaster = m_caster->ToPlayer())
     {
@@ -7657,7 +7668,7 @@ SpellCastResult Spell::CheckItems(int32* param1 /*= nullptr*/, int32* param2 /*=
                         }
                     }
                 }
-                if (!player->HasItemCount(itemid, itemcount))
+                if (itemcount && !player->HasItemCount(itemid, itemcount))
                 {
                     if (param1)
                         *param1 = itemid;
@@ -9112,6 +9123,19 @@ void Spell::CallScriptObjectTargetSelectHandlers(WorldObject*& target, SpellEffI
     }
 }
 
+void Spell::CallScriptOnSummonHandlers(Creature* creature)
+{
+    for (SpellScript* script : m_loadedScripts)
+    {
+        script->_PrepareScriptCall(SPELL_SCRIPT_HOOK_ON_SUMMON);
+        auto hookItrEnd = script->OnEffectSummon.end(), hookItr = script->OnEffectSummon.begin();
+        for (; hookItr != hookItrEnd; ++hookItr)
+            hookItr->Call(script, creature);
+
+        script->_FinishScriptCall();
+    }
+}
+
 void Spell::CallScriptDestinationTargetSelectHandlers(SpellDestination& target, SpellEffIndex effIndex, SpellImplicitTargetInfo const& targetType)
 {
     for (SpellScript* script : m_loadedScripts)
@@ -9335,6 +9359,18 @@ void Spell::CancelGlobalCooldown()
         return;
 
     m_caster->ToUnit()->GetSpellHistory()->CancelGlobalCooldown(m_spellInfo);
+}
+
+bool Spell::IsCritForTarget(Unit* target) const
+{
+    if (!target)
+        return false;
+
+    for (const auto& itr : m_UniqueTargetInfo)
+        if (itr.TargetGUID == target->GetGUID() && itr.ProcHitMask == PROC_HIT_CRITICAL)
+            return true;
+
+    return false;
 }
 
 std::string Spell::GetDebugInfo() const
@@ -9762,4 +9798,22 @@ SpellCastVisual::operator UF::SpellCastVisual() const
 SpellCastVisual::operator WorldPackets::Spells::SpellCastVisual() const
 {
     return { int32(SpellXSpellVisualID), int32(ScriptVisualID) };
+}
+
+SpellPowerCost const* Spell::GetPowerCost(Powers power) const
+{
+    std::vector<SpellPowerCost> const& costs = GetPowerCost();
+    auto c = std::find_if(costs.begin(), costs.end(), [power](SpellPowerCost const& cost) { return cost.Power == power; });
+    if (c != costs.end())
+        return &(*c);
+
+    return nullptr;
+}
+
+int32 Spell::GetUsedComboPoints() const
+{
+    auto cost = GetPowerCost(POWER_COMBO_POINTS);
+    if (!cost)
+        return 0;
+    return cost->Amount;
 }

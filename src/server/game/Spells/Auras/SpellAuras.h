@@ -179,6 +179,8 @@ class TC_GAME_API Aura
     friend class Unit;
 
     public:
+        ThisCore::AnyData Variables;
+
         typedef std::unordered_map<ObjectGuid, AuraApplication*> ApplicationMap;
 
         static uint32 BuildEffectMaskForOwner(SpellInfo const* spellProto, uint32 availableEffectMask, WorldObject* owner);
@@ -447,6 +449,10 @@ class TC_GAME_API Aura
 
         struct NoopAuraDeleter { void operator()(Aura*) const { /*noop - not managed*/ } };
         Trinity::unique_trackable_ptr<Aura> m_scriptRef;
+
+    public:
+        uint32 GetMaxStackAmount() const;
+        void ModDuration(int32 duration, bool withMods = false) { SetDuration(GetDuration() + duration, withMods); }
 };
 
 class TC_GAME_API UnitAura : public Aura

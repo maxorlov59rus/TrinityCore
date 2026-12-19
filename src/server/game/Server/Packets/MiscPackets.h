@@ -41,6 +41,26 @@ namespace WorldPackets
 {
     namespace Misc
     {
+        class PreloadWorld final : public ServerPacket
+        {
+        public:
+            PreloadWorld() : ServerPacket(SMSG_PRELOAD_WORLD) { }
+
+            WorldPacket const* Write() override;
+
+            uint32 MapID = 0;
+            float x = 0.f;
+            float y = 0.f;
+            float z = 0.f;
+            float o = 0.f;
+            uint32 unk1 = -1;
+            uint32 unk2 = -1;
+            uint32 unk3 = 21;
+            uint32 unk4 = 0;
+            uint32 unk5 = 0;
+            uint32 unk6 = 0;
+        };
+
         class BindPointUpdate final : public ServerPacket
         {
         public:
@@ -362,6 +382,14 @@ namespace WorldPackets
             WorldPacket const* Write() override;
 
             ObjectGuid PlayerGUID;
+        };
+
+        class ForcedDeathUpdate final : public ServerPacket
+        {
+        public:
+            explicit ForcedDeathUpdate() : ServerPacket(SMSG_FORCED_DEATH_UPDATE, 0) {}
+
+            WorldPacket const* Write() override { return &_worldPacket; }
         };
 
         class ReclaimCorpse final : public ClientPacket
@@ -903,7 +931,7 @@ namespace WorldPackets
             bool Enable = false;
         };
 
-        class OverrideLight final : public ServerPacket
+        class TC_GAME_API OverrideLight final : public ServerPacket
         {
         public:
             explicit OverrideLight() : ServerPacket(SMSG_OVERRIDE_LIGHT, 4 + 4 + 4) { }
@@ -1034,6 +1062,56 @@ namespace WorldPackets
             uint32 CurrencyID = 0;
         };
 
+         class LegendaryCraftingOpenNpc  final : public ServerPacket
+        {
+        public:
+            explicit LegendaryCraftingOpenNpc() : ServerPacket(SMSG_RUNEFORGE_LEGENDARY_CRAFTING_OPEN_NPC, 16) {}
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid ObjGUID;
+            bool IsUpgrade = false;
+        };
+
+        class PerksProgramReqestPendingRewards final : public ClientPacket
+        {
+        public:
+            explicit PerksProgramReqestPendingRewards(WorldPacket&& packet) : ClientPacket(CMSG_PERKS_PROGRAM_REQUEST_PENDING_REWARDS, std::move(packet)) { }
+
+            void Read() override {}
+        };
+
+        class OverrideScreenFlash final : public ClientPacket
+        {
+        public:
+            explicit OverrideScreenFlash(WorldPacket&& packet) : ClientPacket(CMSG_OVERRIDE_SCREEN_FLASH, std::move(packet)) { }
+
+            void Read() override;
+
+            bool BlackScreenOrRedScreen;
+        };
+
+        class PlayerChoiceClear final : public ServerPacket
+        {
+        public:
+            explicit PlayerChoiceClear() :ServerPacket(SMSG_PLAYER_CHOICE_CLEAR) { }
+
+            WorldPacket const* Write() override;
+
+            int32 ChoiceID;
+            bool Status;
+        };
+
+        class NotifyMoney final : public ServerPacket
+        {
+        public:
+            explicit NotifyMoney() : ServerPacket(SMSG_NOTIFY_MONEY, 8) {}
+
+            WorldPacket const* Write() override;
+
+            uint64 Money = 0;
+        };
+
         class AccountWarbandSceneUpdate final : public ServerPacket
         {
         public:
@@ -1044,6 +1122,168 @@ namespace WorldPackets
             bool IsFullUpdate = false;
             WarbandSceneCollectionContainer const* WarbandScenes = nullptr;
         };
+
+        class FactionSelect final : public ClientPacket
+        {
+        public:
+            FactionSelect(WorldPacket&& packet) : ClientPacket(CMSG_NEUTRAL_PLAYER_SELECT_FACTION, std::move(packet)) {}
+
+            void Read() override;
+
+            uint8 FactionChoice = 0;
+        };
+
+        class FactionSelectUI final : public ServerPacket
+        {
+        public:
+            FactionSelectUI() : ServerPacket(SMSG_SHOW_NEUTRAL_PLAYER_FACTION_SELECT_UI, 0) {}
+
+            WorldPacket const* Write() override { return &_worldPacket; }
+        };
+
+        class AccountNotificationAcknowledge final : public ClientPacket
+        {
+        public:
+            explicit AccountNotificationAcknowledge(WorldPacket&& packet) : ClientPacket(CMSG_ACCOUNT_NOTIFICATION_ACKNOWLEDGED, std::move(packet)) { }
+
+            void Read() override;
+
+            int64 unk;
+            int32 unk2;
+            int32 unk3;
+        };
+
+        class ShowTradeSkillResponse final : public ServerPacket
+        {
+        public:
+            explicit ShowTradeSkillResponse() : ServerPacket(SMSG_SHOW_TRADE_SKILL_RESPONSE, 16 + 4 + 12) { }
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid PlayerGUID;
+            uint32 SpellId = 0;
+            std::vector<int32> SkillLineIDs;
+            std::vector<int32> SkillRanks;
+            std::vector<int32> SkillMaxRanks;
+            std::vector<int32> KnownAbilitySpellIDs;
+        };
+
+        class ShowTradeSkill final : public ClientPacket
+        {
+        public:
+            explicit ShowTradeSkill(WorldPacket&& packet) : ClientPacket(CMSG_SHOW_TRADE_SKILL, std::move(packet)) { }
+
+            void Read() override;
+
+            ObjectGuid PlayerGUID;
+            uint32 SpellID = 0;
+            uint32 SkillLineID = 0;
+        };
+        
+        class ActivateSoulbind final : public ClientPacket
+        {
+        public:
+            ActivateSoulbind(WorldPacket&& packet) : ClientPacket(CMSG_ACTIVATE_SOULBIND, std::move(packet)) { }
+
+            void Read() override;
+
+            uint32 CovenantID;
+        };
+
+        class ActivateSoulbindFailed final : public ServerPacket
+        {
+        public:
+            ActivateSoulbindFailed() : ServerPacket(SMSG_ACTIVATE_SOULBIND_FAILED) { }
+
+            WorldPacket const* Write() override;
+
+            uint8 unk;
+            uint32 CovenantID;
+        };
+
+        class ChromieTimeSelectExpansion final : public ClientPacket
+        {
+        public:
+            explicit ChromieTimeSelectExpansion(WorldPacket&& packet) : ClientPacket(CMSG_CHROMIE_TIME_SELECT_EXPANSION, std::move(packet)) {}
+
+            void Read() override;
+
+            ObjectGuid Vendor;     // packed GUID of the Chromie NPC the player is interacting with
+            int32 ExpansionID = 0; // UIChromieTimeExpansionInfo.ID (NOT the Expansions enum)
+        };
+
+        class ChromieTimeSelectExpansionSuccess final : public ServerPacket
+        {
+        public:
+            ChromieTimeSelectExpansionSuccess() : ServerPacket(SMSG_CHROMIE_TIME_SELECT_EXPANSION_SUCCESS, 0) {}
+
+            WorldPacket const* Write() override { return &_worldPacket; }
+        };
+
+        class TimerunningSeasonEnded final : public ServerPacket
+        {
+        public:
+            TimerunningSeasonEnded() : ServerPacket(SMSG_TIMERUNNING_SEASON_ENDED, 4) {}
+
+            WorldPacket const* Write() override;
+
+            uint32 SeasonID = 0;
+        };
+
+        struct CTROptionsBlock
+        {
+            std::vector<uint32> ConditionalFlags;
+            uint8 FactionGroup = 0;
+            uint32 ChromieTimeExpansionMask = 0;
+        };
+
+        class SetCtrOptions final : public ServerPacket
+        {
+        public:
+            SetCtrOptions() : ServerPacket(SMSG_SET_CTR_OPTIONS, 26) {}
+
+            WorldPacket const* Write() override;
+
+            CTROptionsBlock Previous;
+            CTROptionsBlock Current;
+        };
+
+        class RequestStoreFrontInfoUpdate final : public ClientPacket
+        {
+        public:
+            explicit RequestStoreFrontInfoUpdate(WorldPacket&& packet) : ClientPacket(CMSG_REQUEST_STORE_FRONT_INFO_UPDATE, std::move(packet)) { }
+
+            void Read() override;
+
+            uint32 StoreFrontID = 0;
+            std::vector<uint32> CurrencyIDs;
+        };
+
+        class AccountStoreFrontUpdate final : public ServerPacket
+        {
+        public:
+            AccountStoreFrontUpdate() : ServerPacket(SMSG_ACCOUNT_STORE_FRONT_UPDATE, 12) { }
+
+            WorldPacket const* Write() override;
+
+            uint32 StoreFrontID = 0;
+            int32 Result = 0;
+            uint32 Unknown = 0;
+        };
+
+        // Floats a server-authored, already-formatted string in the 3D world (the
+        // engine behind the Lua AddWorldText / AddCustomWorldText bindings) — not a
+        // chat line or combat-text entry. The client formats the string tokens with
+        // Arg1/Arg2 and raises no Lua event, so the display string is entirely the
+        // server's to compose. Retail uses it for "+XP", "+Gold" and "+Neighborly"
+        // style floats, sometimes with a null guid.
+        //
+        // Wire (sniff-verified):
+        //   PackedGuid Guid    anchor unit; a null guid falls back to the receiver
+        //   uint32     Arg1
+        //   uint32     Arg2
+        //   Bits<12>   Text length, then FlushBits (pad bits are always 0)
+        //   char[len]  Text    no NUL on the wire
         class DisplayWorldText final : public ServerPacket
         {
         public:
@@ -1055,57 +1295,6 @@ namespace WorldPackets
             uint32 Arg1 = 0;
             uint32 Arg2 = 0;
             std::string Text;
-        };
-
-        class RequestMythicPlusSeasonData final : public ClientPacket
-        {
-        public:
-            explicit RequestMythicPlusSeasonData(WorldPacket&& packet) : ClientPacket(CMSG_REQUEST_MYTHIC_PLUS_SEASON_DATA, std::move(packet)) { }
-
-            void Read() override { }
-        };
-
-        class MythicPlusSeasonData final : public ServerPacket
-        {
-        public:
-            explicit MythicPlusSeasonData() : ServerPacket(SMSG_MYTHIC_PLUS_SEASON_DATA) { }
-
-            WorldPacket const* Write() override;
-
-            bool IsMythicPlusActive = false;
-        };
-
-        class RequestScheduledPvpInfo final : public ClientPacket
-        {
-        public:
-            explicit RequestScheduledPvpInfo(WorldPacket&& packet) : ClientPacket(CMSG_REQUEST_SCHEDULED_PVP_INFO, std::move(packet)) { }
-
-            void Read() override { }
-        };
-
-        struct BrawlInfoData
-        {
-            int32 PvpBrawlID = 0;
-            int32 Time = 0;
-            bool Started = false;
-        };
-
-        struct SpecialEventInfoData
-        {
-            int32 PvpBrawlID = 0;
-            int32 AchievementId = 0;
-            bool CanQueue = false;
-        };
-
-        class RequestScheduledPvpInfoResponse final : public ServerPacket
-        {
-        public:
-            explicit RequestScheduledPvpInfoResponse() : ServerPacket(SMSG_REQUEST_SCHEDULED_PVP_INFO_RESPONSE) { }
-
-            WorldPacket const* Write() override;
-
-            BrawlInfoData BrawlInfo;
-            SpecialEventInfoData SpecialEventInfo;
         };
     }
 }

@@ -29,6 +29,7 @@
 #include "GameTime.h"
 #include "Garrison.h"
 #include "Group.h"
+#include "Housing.h"
 #include "InitiativeManager.h"
 #include "InstanceScript.h"
 #include "Item.h"
@@ -39,6 +40,7 @@
 #include "MapManager.h"
 #include "MapUtils.h"
 #include "ObjectMgr.h"
+#include "PerksProgramMgr.h"
 #include "PhasingHandler.h"
 #include "Player.h"
 #include "QuestMgr.h"
@@ -505,6 +507,10 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         if (!data->Meets(referencePlayer, ref, uint32(miscValue1), uint32(miscValue2)))
             return;
 
+    // Housing initiative hook: notify InitiativeManager when validated criteria fires
+    if (referencePlayer)
+        sInitiativeManager.OnCriteriaProgress(referencePlayer, criteria->ID);
+
     switch (CriteriaType(criteria->Entry->Type))
     {
         // std. case: increment at 1
@@ -570,6 +576,9 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         case CriteriaType::SellItemsToVendors:
         case CriteriaType::ReachMaxLevel:
         case CriteriaType::LearnTaxiNode:
+        case CriteriaType::PlaceDecor:
+        case CriteriaType::RemoveDecor:
+        case CriteriaType::CollectUniqueDecor:
             SetCriteriaProgress(criteria, 1, referencePlayer, PROGRESS_ACCUMULATE);
             break;
         // std case: increment at miscValue1
@@ -817,6 +826,34 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
                     break;
             }
             break;
+        case CriteriaType::CompleteResearchProject:
+            if (miscValue1)  // event-driven: specific project completed
+                SetCriteriaProgress(criteria, 1, referencePlayer);
+            else  // login case: recompute from completed-project history
+            {
+                std::unordered_set<uint32> const& completed = referencePlayer->GetCompletedResearchProjects();
+                SetCriteriaProgress(criteria, completed.count(uint32(criteria->Entry->Asset.ResearchProjectID)) ? 1 : 0, referencePlayer);
+            }
+            break;
+        case CriteriaType::CompleteAnyResearchProject:
+            if (miscValue2)  // event-driven: miscValue2 is the research branch id, nonzero for a real completion
+                SetCriteriaProgress(criteria, 1, referencePlayer, PROGRESS_ACCUMULATE);
+            else  // login case: recount only completed projects matching this criteria's modifier tree
+            {
+                uint32 count = 0;
+                for (uint32 projectId : referencePlayer->GetCompletedResearchProjects())
+                    if (ResearchProjectEntry const* project = sResearchProjectStore.LookupEntry(projectId))
+                        if (!criteria->Modifier || ModifierTreeSatisfied(criteria->Modifier, project->Rarity, project->ResearchBranchID, nullptr, referencePlayer))
+                            ++count;
+                SetCriteriaProgress(criteria, count, referencePlayer);
+            }
+            break;
+        case CriteriaType::FindResearchObject:
+            SetCriteriaProgress(criteria, 1, referencePlayer, PROGRESS_ACCUMULATE);
+            break;
+        case CriteriaType::ExhaustAnyResearchSite:
+            SetCriteriaProgress(criteria, 1, referencePlayer, PROGRESS_ACCUMULATE);
+            break;
         // FIXME: not triggered in code as result, need to implement
         case CriteriaType::RunInstance:
         case CriteriaType::EarnTeamArenaRating:
@@ -832,7 +869,6 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         case CriteriaType::CompleteQuestsCountForGuild:
         case CriteriaType::HonorableKillsForGuild:
         case CriteriaType::KillAnyCreatureForGuild:
-        case CriteriaType::CompleteAnyResearchProject:
         case CriteriaType::CompleteGuildChallenge:
         case CriteriaType::CompleteAnyGuildChallenge:
         case CriteriaType::CompletedLFRDungeon:
@@ -854,8 +890,6 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
         case CriteriaType::CollectGarrisonShipment:
         case CriteriaType::ItemLevelChangedForGarrisonFollower:
         case CriteriaType::LevelChangedForGarrisonFollower:
-        case CriteriaType::FindResearchObject:
-        case CriteriaType::ExhaustAnyResearchSite:
         case CriteriaType::CompleteInternalCriteria:
         case CriteriaType::CompleteAnyChallengeMode:
         case CriteriaType::KilledAllUnitsInSpawnRegion:
@@ -889,7 +923,22 @@ void CriteriaHandler::UpdateCriteria(Criteria const* criteria, uint64 miscValue1
     for (CriteriaTree const* tree : *trees)
     {
         if (IsCompletedCriteriaTree(tree))
+        {
             CompletedCriteriaTree(tree, referencePlayer);
+
+            // Perks Program milestone hook: check if this criteria tree
+                // corresponds to a threshold milestone activity for the current month.
+            if (referencePlayer)
+            {
+                if (int32 milestoneActivityID = sPerksProgramMgr->GetThresholdActivityForCriteriaTree(tree->ID))
+                    if (!referencePlayer->HasPerksMilestone(milestoneActivityID))
+                    {
+                        referencePlayer->AddPerksMilestone(milestoneActivityID);
+                        if (referencePlayer->GetSession())
+                            referencePlayer->GetSession()->SendPerksProgramActivityComplete(milestoneActivityID);
+                    }
+            }
+        }
 
         AfterCriteriaTreeUpdate(tree, referencePlayer);
     }
@@ -1066,9 +1115,6 @@ void CriteriaHandler::SetCriteriaProgress(Criteria const* criteria, uint64 chang
     }
 
     SendCriteriaUpdate(criteria, progress, timeElapsed, true);
-
-    if (referencePlayer)
-        sInitiativeManager.OnCriteriaProgress(referencePlayer, criteria->ID);
 }
 
 void CriteriaHandler::RemoveCriteriaProgress(Criteria const* criteria)
@@ -1267,6 +1313,10 @@ bool CriteriaHandler::IsCompletedCriteria(Criteria const* criteria, uint64 requi
         case CriteriaType::ReachRenownLevel:
         case CriteriaType::BankTabPurchased:
         case CriteriaType::LearnTaxiNode:
+        case CriteriaType::CompleteResearchProject:
+        case CriteriaType::CompleteAnyResearchProject:
+        case CriteriaType::FindResearchObject:
+        case CriteriaType::ExhaustAnyResearchSite:
             return progress->Counter >= requiredAmount;
         case CriteriaType::EarnAchievement:
         case CriteriaType::CompleteQuest:
@@ -1669,8 +1719,7 @@ bool CriteriaHandler::RequirementsSatisfied(Criteria const* criteria, uint64 mis
                 return false;
             break;
         case CriteriaType::LeaveArea:
-            if (!miscValue1 || !DB2Manager::IsInArea(uint32(miscValue1), uint32(criteria->Entry->Asset.AreaID))
-                || DB2Manager::IsInArea(uint32(miscValue2), uint32(criteria->Entry->Asset.AreaID)))
+            if (!miscValue1 || DB2Manager::IsInArea(uint32(miscValue1), uint32(criteria->Entry->Asset.AreaID)))
                 return false;
             break;
         case CriteriaType::CurrencyGained:
@@ -1742,6 +1791,13 @@ bool CriteriaHandler::RequirementsSatisfied(Criteria const* criteria, uint64 mis
             break;
         case CriteriaType::LearnTaxiNode:
             if (miscValue1 != uint32(criteria->Entry->Asset.TaxiNodesID))
+                return false;
+            break;
+        // No asset - the ModifierTree discriminates, but it needs a real HouseDecor entry in miscValue1.
+        case CriteriaType::PlaceDecor:
+        case CriteriaType::RemoveDecor:
+        case CriteriaType::CollectUniqueDecor:
+            if (!miscValue1)
                 return false;
             break;
         default:
@@ -2110,8 +2166,16 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
             if (referencePlayer->GetRBGPersonalRating() < reqValue)
                 return false;
             break;
-        case ModifierTreeType::ResearchProjectRarity: // 65 NYI
-        case ModifierTreeType::ResearchProjectBranch: // 66 NYI
+        case ModifierTreeType::ResearchProjectRarity: // 65
+            // miscValue1 is the completed project's rarity
+            if (miscValue1 != reqValue)
+                return false;
+            break;
+        case ModifierTreeType::ResearchProjectBranch: // 66
+            // miscValue2 is the completed project's research branch id
+            if (miscValue2 != reqValue)
+                return false;
+            break;
             return false;
         case ModifierTreeType::WorldStateExpression: // 67
             if (WorldStateExpressionEntry const* worldStateExpression = sWorldStateExpressionStore.LookupEntry(reqValue))
@@ -2430,11 +2494,11 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
                 return false;
             break;
         case ModifierTreeType::PvpSeasonIsActive: // 124
-            if (!sGameEventMgr->GetCurrentSeasonId(GameEventSeasonType::Arena))
+            if (!sWorld->getBoolConfig(CONFIG_ARENA_SEASON_IN_PROGRESS))
                 return false;
             break;
         case ModifierTreeType::PvpSeason: // 125
-            if (sGameEventMgr->GetCurrentSeasonId(GameEventSeasonType::Arena) != reqValue)
+            if (sWorld->getIntConfig(CONFIG_ARENA_SEASON_ID) != reqValue)
                 return false;
             break;
         case ModifierTreeType::GarrisonTierEqualOrGreaterThan: // 126
@@ -3718,7 +3782,7 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
             return false;
         case ModifierTreeType::PlayerSpellShapeshiftFormCreatureDisplayInfoSelection: // 308
         {
-            ShapeshiftFormModelData const* formModelData = sDB2Manager.GetShapeshiftFormModelData(referencePlayer->GetRace(), referencePlayer->GetNativeGender(), secondaryAsset);
+            ShapeshiftFormModelData const* formModelData = sDB2Manager.GetShapeshiftFormModelData(referencePlayer->GetRace(), secondaryAsset);
             if (!formModelData)
                 return false;
             uint32 formChoice = referencePlayer->GetCustomizationChoice(formModelData->OptionID);
@@ -4058,6 +4122,10 @@ bool CriteriaHandler::ModifierSatisfied(ModifierTreeEntry const* modifier, uint6
             break;
         case ModifierTreeType::PlayerIsInGuild: // 404
             if (!referencePlayer->GetGuildId())
+                return false;
+            break;
+        case ModifierTreeType::PlayerHousesCountEqualOrGreaterThan: // 419
+            if (referencePlayer->GetAllHousings().size() < reqValue)
                 return false;
             break;
         case ModifierTreeType::ItemHasInventoryType: // 364
@@ -4596,6 +4664,7 @@ inline bool IsCriteriaTypeStoredByAsset(CriteriaType type)
     {
         case CriteriaType::KillCreature:
         case CriteriaType::WinBattleground:
+        case CriteriaType::CompleteResearchProject:
         case CriteriaType::SkillRaised:
         case CriteriaType::EarnAchievement:
         case CriteriaType::CompleteQuestsInZone:
@@ -4630,6 +4699,7 @@ inline bool IsCriteriaTypeStoredByAsset(CriteriaType type)
         case CriteriaType::LearnToy:
         case CriteriaType::LearnTransmog:
         case CriteriaType::LearnAnyTransmog:
+        case CriteriaType::FindResearchObject:
             return true;
         default:
             break;
@@ -4967,6 +5037,33 @@ void CriteriaMgr::LoadCriteriaData()
     while (result->NextRow());
 
     TC_LOG_INFO("server.loading", ">> Loaded {} additional criteria data in {} ms", count, GetMSTimeDiffToNow(oldMSTime));
+}
+
+void CriteriaMgr::ReloadQuestObjectiveLinks()
+{
+    // Build new quest objective lookup from current quest templates
+    std::unordered_map<uint32 /*criteriaTreeID*/, QuestObjective const*> questObjectiveCriteriaTreeIds;
+    for (auto const& [questId, quest] : sObjectMgr->GetQuestTemplates())
+    {
+        for (QuestObjective const& objective : quest->Objectives)
+        {
+            if (objective.Type != QUEST_OBJECTIVE_CRITERIA_TREE)
+                continue;
+
+            if (objective.ObjectID)
+                questObjectiveCriteriaTreeIds[objective.ObjectID] = &objective;
+        }
+    }
+
+    // Re-link all criteria trees that have quest objectives
+    for (auto& [treeId, criteriaTree] : _criteriaTrees)
+    {
+        if (!criteriaTree.QuestObjective)
+            continue;
+
+        auto itr = questObjectiveCriteriaTreeIds.find(criteriaTree.Entry->ID);
+        criteriaTree.QuestObjective = (itr != questObjectiveCriteriaTreeIds.end()) ? itr->second : nullptr;
+    }
 }
 
 CriteriaTree const* CriteriaMgr::GetCriteriaTree(uint32 criteriaTreeId) const

@@ -17,17 +17,16 @@
 
 #include "GridNotifiers.h"
 #include "Account.h"
-#include "MeshObject.h"
 #include "CellImpl.h"
-#include "HousingNeighborhoodMirrorEntity.h"
-#include "HousingPlayerHouseEntity.h"
-#include "WorldSession.h"
 #include "CreatureAI.h"
 #include "GridNotifiersImpl.h"
+#include "HousingNeighborhoodMirrorEntity.h"
+#include "HousingPlayerHouseEntity.h"
 #include "ObjectAccessor.h"
 #include "Transport.h"
 #include "UpdateData.h"
 #include "WorldPacket.h"
+#include "WorldSession.h"
 
 using namespace Trinity;
 
@@ -72,10 +71,21 @@ void VisibleNotifier::SendToSelf()
             }
         }
     }
+	
+	if (Map* map = i_player.GetMap())
+    {
+        for (const ObjectGuid& obj : map->GetInfiniteGameObjects()) {
+            if (vis_guids.find(obj) != vis_guids.end())
+                vis_guids.erase(obj);
 
-    // The session's own entities (Battle.net account, player house) live outside the grid, so
-    // no grid visit ever marks them visible - they are not out of range. Retail never destroys them;
-    // doing so drops the client's house state (budgets/storage) while it is still in use.
+            if (GameObject* gob = i_player.GetMap()->GetGameObject(obj))
+                i_player.UpdateVisibilityOf(gob, i_data, i_visibleNow);
+        }
+    }
+
+    // The session's own entities (Battle.net account, player house, neighborhood mirror) live outside the grid, so
+    // no grid visit ever marks them visible - they are not out of range. Retail never destroys them; doing so drops
+    // the client's house state while it is still in use (the mirror went out of range on every visibility pass).
     if (WorldSession* session = i_player.GetSession())
     {
         vis_guids.erase(session->GetBattlenetAccount().GetGUID());

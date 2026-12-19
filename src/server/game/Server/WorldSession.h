@@ -22,9 +22,9 @@
 #include "AsyncCallbackProcessor.h"
 #include "AuthDefines.h"
 #include "ClientBuildInfo.h"
+#include "ChatPackets.h"
 #include "DatabaseEnvFwd.h"
 #include "Duration.h"
-#include "HousingDefines.h"
 #include "IteratorPair.h"
 #include "LockedQueue.h"
 #include "ObjectGuid.h"
@@ -38,23 +38,21 @@
 #include <map>
 #include <memory>
 #include <unordered_map>
-#include <unordered_set>
 
 class BlackMarketEntry;
 class CollectionMgr;
-class WarbandGroupMgr;
 class Creature;
 class InstanceLock;
 class Item;
 class LoginQueryHolder;
 class MessageBuffer;
-class Player;
 class HousingPlayerHouseEntity;
 class HousingNeighborhoodMirrorEntity;
+class Player;
+class UpdateData;
 class Unit;
 class WorldPacket;
 class WorldSession;
-class Housing;
 class WorldSocket;
 struct AuctionPosting;
 struct BlackMarketTemplate;
@@ -70,7 +68,10 @@ enum class AuctionResult : int8;
 enum class PlayerInteractionType : int32;
 enum InventoryResult : uint8;
 enum class StableResult : uint8;
+enum HousingResult : uint8;
 enum class TabardVendorType : int32;
+
+class Housing;
 
 namespace Battlenet
 {
@@ -106,118 +107,6 @@ namespace UF
 
 namespace WorldPackets
 {
-    namespace Housing
-    {
-        class HousingBlueprintRequestCollection;
-        class HousingBlueprintRequestContents;
-        class HousingBlueprintExport;
-        class HousingBlueprintRename;
-        class HousingBlueprintDelete;
-        class HousingBlueprintImport;
-        class HouseExteriorCommitPosition;
-        class HouseInteriorLeaveHouse;
-        class HousingDecorSetEditMode;
-        class HousingDecorPlace;
-        class HousingDecorMove;
-        class HousingDecorRemove;
-        class HousingDecorLock;
-        class HousingDecorSetBattlePet;
-        class HousingDecorSetDyeSlots;
-        class HousingDecorDeleteFromStorage;
-        class HousingDecorRequestStorage;
-        class HousingDecorRedeemDeferredDecor;
-        class HousingDecorStartPlacingNewDecor;
-        class HousingDecorCatalogCreateSearcher;
-        class GetLastCatalogFetch;
-        class UpdateLastCatalogFetch;
-        class HousingFixtureSetEditMode;
-        class HousingFixtureSetCoreFixture;
-        class HousingFixtureCreateFixture;
-        class HousingFixtureDeleteFixture;
-        class HousingRoomSetLayoutEditMode;
-        class HousingRoomAdd;
-        class HousingRoomRemove;
-        class HousingRoomRotate;
-        class HousingRoomMoveRoom;
-        class HousingRoomSetComponentTheme;
-        class HousingRoomApplyComponentMaterials;
-        class HousingRoomSetDoorType;
-        class HousingRoomSetCeilingType;
-        class HousingSvcsGuildCreateNeighborhood;
-        class HousingSvcsNeighborhoodReservePlot;
-        class HousingSvcsRelinquishHouse;
-        class HousingSvcsUpdateHouseSettings;
-        class HousingSvcsPlayerViewHousesByPlayer;
-        class HousingSvcsPlayerViewHousesByBnetAccount;
-        class HousingSvcsGetPlayerHousesInfo;
-        class HousingSvcsTeleportToPlot;
-        class HousingSvcsStartTutorial;
-        class HousingSvcsSetTutorialState;
-        class HousingSvcsCompleteTutorialStep;
-        class HousingSvcsSkipTutorial;
-        class HousingSvcsQueryPendingInvites;
-        class HousingSvcsAcceptNeighborhoodOwnership;
-        class HousingSvcsRejectNeighborhoodOwnership;
-        class HousingSvcsGetPotentialHouseOwners;
-        class HousingSvcsGetHouseFinderInfo;
-        class HousingSvcsGetHouseFinderNeighborhood;
-        class HousingSvcsHouseFinderIgnoreNeighborhood;
-        class HousingSvcsGetBnetFriendNeighborhoods;
-        class HousingSvcsDeleteAllNeighborhoodInvites;
-        class HousingHouseStatus;
-        class HousingGetCurrentHouseInfo;
-        class HousingGetPlayerPermissions;
-        class HousingResetKioskMode;
-        class HousingResetHouse;
-        class DeclineNeighborhoodInvites;
-        class QueryNeighborhoodInfo;
-        class InvitePlayerToNeighborhood;
-        class GuildGetOthersOwnedHouses;
-        class HouseExteriorLock;
-        class HousingPhotoSharingCompleteAuthorization;
-        class HousingPhotoSharingClearAuthorization;
-        class HousingFixtureSetHouseSize;
-        class HousingFixtureSetHouseType;
-        class GetAllLicensedDecorQuantities;
-        class GetDecorRefundList;
-        class BulkRefund;
-        class HousingRequestEditorAvailability;
-        class HousingDecorStartPlacingFromSource;
-        class HousingDecorBatchOperation;
-        class HousingDecorPlacementPreview;
-        // HouseSnapshot / ExportHouse / UpdateHouseInfo have no client senders in this build.
-    }
-
-    namespace Neighborhood
-    {
-        class NeighborhoodCharterOpenConfirmationUI;
-        class NeighborhoodCharterCreate;
-        class NeighborhoodCharterEdit;
-        class NeighborhoodCharterFinalize;
-        class NeighborhoodCharterAddSignature;
-        class NeighborhoodCharterSendSignatureRequest;
-        class NeighborhoodUpdateName;
-        class NeighborhoodSetPublicFlag;
-        class NeighborhoodAddSecondaryOwner;
-        class NeighborhoodRemoveSecondaryOwner;
-        class NeighborhoodInviteResident;
-        class NeighborhoodCancelInvitation;
-        class NeighborhoodPlayerDeclineInvite;
-        class NeighborhoodPlayerGetInvite;
-        class NeighborhoodGetInvites;
-        class NeighborhoodBuyHouse;
-        class NeighborhoodMoveHouse;
-        class NeighborhoodOpenCornerstoneUI;
-        class NeighborhoodOfferOwnership;
-        class NeighborhoodGetRoster;
-        class NeighborhoodEvictPlot;
-        class NeighborhoodInitiativeServiceStatusCheck;
-        class GetAvailableInitiativeRequest;
-        class GetPlayerInitiativeInfoRequest;
-        class GetInitiativeActivityLogRequest;
-        class InitiativeUpdateActiveNeighborhood;
-    }
-
     namespace Achievement
     {
         class GuildSetFocusedAchievement;
@@ -289,6 +178,9 @@ namespace WorldPackets
         class AutoStoreBankItem;
         class BuyBankTab;
         class UpdateBankTabSettings;
+        class AutoDepositAccountBank;
+        class AccountBankDepositMoney;
+        class AccountBankWithdrawMoney;
         class AutoDepositCharacterBank;
         class BankerActivate;
     }
@@ -301,6 +193,7 @@ namespace WorldPackets
         class PVPLogDataRequest;
         class BattlemasterJoin;
         class BattlemasterJoinArena;
+        class JoinSkirmish;
         class BattlefieldLeave;
         class BattlefieldPort;
         class BattlefieldListRequest;
@@ -308,7 +201,11 @@ namespace WorldPackets
         class RequestBattlefieldStatus;
         class ReportPvPPlayerAFK;
         class RequestPVPRewards;
-        class RequestRatedPvpInfo;
+        class RequestRatedPVPInfo;
+        class AcceptWargameInvite;
+        class BattlemasterJoinBrawl;
+        class RequestScheduledPVPInfo;
+        class RequestScheduledPVPInfoResponse;
     }
 
     namespace Battlenet
@@ -370,6 +267,8 @@ namespace WorldPackets
 
         class AlterApperance;
         class EnumCharacters;
+        class GetAccountCharacterList;
+        class GetRegionwideCharacterRestrictionAndMailData;
         class CreateCharacter;
         class CharDelete;
         class CharacterRenameRequest;
@@ -379,7 +278,6 @@ namespace WorldPackets
         class GenerateRandomCharacterName;
         class GetUndeleteCharacterCooldownStatus;
         class ReorderCharacters;
-        class SetupWarbandGroups;
         class UndeleteCharacter;
         class PlayerLogin;
         class LogoutRequest;
@@ -394,6 +292,8 @@ namespace WorldPackets
         class SetWatchedFaction;
         class SetPlayerDeclinedNames;
         class SavePersonalEmblem;
+        class ConvertTimerunningCharacter;
+        class SetupWarbandGroups;
 
         enum class LoginFailureReason : uint8;
     }
@@ -433,9 +333,24 @@ namespace WorldPackets
         class UpdateAADCStatus;
     }
 
+    namespace ClubFinder
+    {
+        class ClubFinderPost;
+        class ClubFinderRequestSubscribedClubPostingIds;
+        class ClubFinderRequestClubsData;
+        class ClubFinderRequestClubsList;
+        class ClubFinderRequestMembershipToClub;
+        class ClubFinderGetApplicantsList;
+        class ClubFinderRequestPendingClubsList;
+        class ClubFinderRespondToApplicant;
+        class ClubFinderApplicationResponse;
+        class ClubFinderWhisperApplicantRequest;
+    }
+
     namespace Collections
     {
         class CollectionItemSetFavorite;
+        class MountClearFanfare;
         class AddAccountCosmetic;
     }
 
@@ -529,6 +444,14 @@ namespace WorldPackets
         class GuildChallengeUpdateRequest;
         class SaveGuildEmblem;
         class GuildSetAchievementTracking;
+        class GuildRequestRenameStatus;
+        class GuildRequestRenameNameCheck;
+        class GuildRequestRename;
+        class GuildRequestRenameRefund;
+        class GuildQueryRecipes;
+        class GuildQueryMemberRecipes;
+        class GuildQueryMembersForRecipe;
+        class GuildChangeNameRequest;
     }
 
     namespace Hotfix
@@ -537,9 +460,33 @@ namespace WorldPackets
         class HotfixRequest;
     }
 
-    namespace Housing
+    namespace Neighborhood
     {
-        class DeclineNeighborhoodInvites;
+        class NeighborhoodCharterOpenConfirmationUI;
+        class NeighborhoodCharterCreate;
+        class NeighborhoodCharterEdit;
+        class NeighborhoodCharterFinalize;
+        class NeighborhoodCharterAddSignature;
+        class NeighborhoodCharterSendSignatureRequest;
+        class NeighborhoodUpdateName;
+        class NeighborhoodSetPublicFlag;
+        class NeighborhoodAddSecondaryOwner;
+        class NeighborhoodRemoveSecondaryOwner;
+        class NeighborhoodInviteResident;
+        class NeighborhoodCancelInvitation;
+        class NeighborhoodPlayerDeclineInvite;
+        class NeighborhoodPlayerGetInvite;
+        class NeighborhoodGetInvites;
+        class NeighborhoodBuyHouse;
+        class NeighborhoodMoveHouse;
+        class NeighborhoodOpenCornerstoneUI;
+        class NeighborhoodOfferOwnership;
+        class NeighborhoodGetRoster;
+        class NeighborhoodEvictPlot;
+        class NeighborhoodInitiativeServiceStatusCheck;
+        class GetAvailableInitiativeRequest;
+        class GetInitiativeActivityLogRequest;
+        class InitiativeUpdateActiveNeighborhood;
     }
 
     namespace Inspect
@@ -659,10 +606,97 @@ namespace WorldPackets
         class RequestLatestSplashScreen;
         class QueryCountdownTimer;
         class SetCurrencyFlags;
-        class RequestMythicPlusSeasonData;
-        class RequestScheduledPvpInfo;
+        class PerksProgramReqestPendingRewards;
+        class FactionSelect;
+        class AccountNotificationAcknowledge;
+        class OverrideScreenFlash;
+        class ShowTradeSkill;
+        class ActivateSoulbind;
+        class ChromieTimeSelectExpansion;
+        class RequestStoreFrontInfoUpdate;
     }
 
+    namespace Housing
+    {
+        class HousingBlueprintRequestCollection;
+        class HousingBlueprintRequestContents;
+        class HousingBlueprintExport;
+        class HousingBlueprintRename;
+        class HousingBlueprintDelete;
+        class HousingBlueprintImport;
+        class HouseExteriorCommitPosition;
+        class HouseInteriorLeaveHouse;
+        class HousingDecorSetEditMode;
+        class HousingDecorPlace;
+        class HousingDecorMove;
+        class HousingDecorRemove;
+        class HousingDecorLock;
+        class HousingDecorSetBattlePet;
+        class HousingDecorSetDyeSlots;
+        class HousingDecorDeleteFromStorage;
+        class HousingDecorRequestStorage;
+        class HousingDecorRedeemDeferredDecor;
+        class HousingDecorStartPlacingNewDecor;
+        class HousingDecorCatalogCreateSearcher;
+        class GetLastCatalogFetch;
+        class UpdateLastCatalogFetch;
+        class HousingFixtureSetEditMode;
+        class HousingFixtureSetCoreFixture;
+        class HousingFixtureCreateFixture;
+        class HousingFixtureDeleteFixture;
+        class HousingRoomSetLayoutEditMode;
+        class HousingRoomAdd;
+        class HousingRoomRemove;
+        class HousingRoomRotate;
+        class HousingRoomMoveRoom;
+        class HousingRoomSetComponentTheme;
+        class HousingRoomApplyComponentMaterials;
+        class HousingRoomSetDoorType;
+        class HousingRoomSetCeilingType;
+        class HousingSvcsGuildCreateNeighborhood;
+        class HousingSvcsNeighborhoodReservePlot;
+        class HousingSvcsRelinquishHouse;
+        class HousingSvcsUpdateHouseSettings;
+        class HousingSvcsPlayerViewHousesByPlayer;
+        class HousingSvcsPlayerViewHousesByBnetAccount;
+        class HousingSvcsGetPlayerHousesInfo;
+        class HousingSvcsTeleportToPlot;
+        class HousingSvcsStartTutorial;
+        class HousingSvcsSetTutorialState;
+        class HousingSvcsCompleteTutorialStep;
+        class HousingSvcsSkipTutorial;
+        class HousingSvcsQueryPendingInvites;
+        class HousingSvcsAcceptNeighborhoodOwnership;
+        class HousingSvcsRejectNeighborhoodOwnership;
+        class HousingSvcsGetPotentialHouseOwners;
+        class HousingSvcsGetHouseFinderInfo;
+        class HousingSvcsGetHouseFinderNeighborhood;
+        class HousingSvcsHouseFinderIgnoreNeighborhood;
+        class HousingSvcsGetBnetFriendNeighborhoods;
+        class HousingSvcsDeleteAllNeighborhoodInvites;
+        class HousingHouseStatus;
+        class HousingGetCurrentHouseInfo;
+        class HousingGetPlayerPermissions;
+        class HousingResetKioskMode;
+        class HousingResetHouse;
+        class DeclineNeighborhoodInvites;
+        class QueryNeighborhoodInfo;
+        class InvitePlayerToNeighborhood;
+        class GuildGetOthersOwnedHouses;
+        class HouseExteriorLock;
+        class HousingPhotoSharingCompleteAuthorization;
+        class HousingPhotoSharingClearAuthorization;
+        class HousingFixtureSetHouseSize;
+        class HousingFixtureSetHouseType;
+        class GetAllLicensedDecorQuantities;
+        class GetDecorRefundList;
+        class BulkRefund;
+        class HousingRequestEditorAvailability;
+        class HousingDecorStartPlacingFromSource;
+        class HousingDecorBatchOperation;
+        class HousingDecorPlacementPreview;
+        // HouseSnapshot / ExportHouse / UpdateHouseInfo have no client senders in this build.
+    }
     namespace Movement
     {
         class ClientPlayerMovement;
@@ -674,17 +708,20 @@ namespace WorldPackets
         class MoveKnockBackAck;
         class SetActiveMover;
         class MoveSetCollisionHeightAck;
+        class DiscardedTimeSyncAcks;
         class MoveTimeSkipped;
         class SummonResponse;
         class MoveSplineDone;
         class SuspendTokenResponse;
-        class MoveAddImpulseAck;
         class MoveApplyMovementForceAck;
         class MoveRemoveMovementForceAck;
         class MoveApplyInertiaAck;
         class MoveRemoveInertiaAck;
         class MoveForceGravityModifierChangeAck;
         class MoveInitActiveMoverComplete;
+        class MoveAddImpulseAck;
+        class MoveSetCanDriveAck;
+        class MoveStartDriveForward;
     }
 
     namespace NPC
@@ -744,6 +781,18 @@ namespace WorldPackets
         class SendPingCooldown;
     }
 
+    namespace PerksProgram
+    {
+        class RequestStoreFrontInfoUpdate;
+        class PerksProgramStatusRequest;
+        class PerksProgramGetRecentPurchases;
+        class PerksProgramRequestPurchase;
+        class PerksProgramRequestCartCheckout;
+        class PerksProgramSetFrozenVendorItem;
+        class PerksProgramItemsRefreshed;
+        class PerksProgramRequestRefund;
+    }
+
     namespace Pet
     {
         class DismissCritter;
@@ -753,9 +802,11 @@ namespace WorldPackets
         class PetStopAttack;
         class PetSpellAutocast;
         class PetRename;
+        class SetPetSpecializationClient;
         class PetAction;
         class PetCancelAura;
         class PetSetAction;
+        class SetPetFavorite;
     }
 
     namespace Petition
@@ -776,6 +827,7 @@ namespace WorldPackets
         class QueryCreature;
         struct NameCacheLookupResult;
         class QueryPlayerNames;
+        class QueryPlayerNamesForCommunity;
         class QueryPageText;
         class QueryNPCText;
         class QueryGameObject;
@@ -810,7 +862,6 @@ namespace WorldPackets
         class ChoiceResponse;
         class UiMapQuestLinesRequest;
         class SpawnTrackingUpdate;
-        class QueryQuestItemUsability;
     }
 
     namespace RaF
@@ -1012,7 +1063,7 @@ enum AccountDataType
 #define NUM_ACCOUNT_DATA_TYPES        20
 
 #define ALL_ACCOUNT_DATA_CACHE_MASK 0x000FFFFFu
-#define GLOBAL_CACHE_MASK           0x000BA515u
+#define GLOBAL_CACHE_MASK           0x000DA515u
 #define PER_CHARACTER_CACHE_MASK    0x00045AEAu
 
 struct AccountData
@@ -1145,6 +1196,18 @@ class TC_GAME_API WorldSession
         uint32 GetBattlenetAccountId() const;
         ObjectGuid GetBattlenetAccountGUID() const;
         Battlenet::Account& GetBattlenetAccount() const { return *_battlenetAccount; }
+        bool HasHousingPlayerHouseEntity() const { return _housingPlayerHouseEntity != nullptr; }
+        /// Retail only sends the player's own Housing/3 entity in neighborhoods where the account has a house.
+        bool CanSeeHousingPlayerHouseEntity() const;
+        bool HasHousingNeighborhoodMirrorEntity() const { return _housingNeighborhoodMirrorEntity != nullptr; }
+        HousingPlayerHouseEntity& GetHousingPlayerHouseEntity() const { return *_housingPlayerHouseEntity; }
+        HousingNeighborhoodMirrorEntity& GetHousingNeighborhoodMirrorEntity() const { return *_housingNeighborhoodMirrorEntity; }
+        // accountAsCreate forces a full CREATE: the client only re-ingests the Decor map on a CreateObject1.
+        void BuildHousingAccountEntitiesUpdate(UpdateData* data, Player* player, bool accountAsCreate = false);
+        // Re-sends the roster on every map entry (the client's HousingNeighborhoodState singleton only fills from it).
+        void SendNeighborhoodMapRefresh();
+        // SMSG_NEIGHBORHOOD_CHARTER_OPEN_UI_RESPONSE with the player's pending charter (charter item use).
+        void SendNeighborhoodCharterOpenUI();
         Player* GetPlayer() const { return _player; }
         std::string const& GetPlayerName() const;
         std::string GetPlayerInfo() const;
@@ -1179,30 +1242,6 @@ class TC_GAME_API WorldSession
         }
 
         void LogoutPlayer(bool save);
-        bool CanSeeHousingPlayerHouseEntity() const;
-        HousingResult AddHousingRoomAtDoor(Housing* housing, ObjectGuid sourceRoomGuid, uint32 targetDoorComponentID, uint32 houseRoomID, ObjectGuid* outRoomGuid, std::function<void(HousingResult)> const& onPlaced = nullptr);
-        void RespawnHousingAfterBlueprintImport(Player* player, Housing* housing, bool interiorChanged, bool exteriorChanged, std::vector<ObjectGuid> const& removedDecor);
-        void BuildHousingAccountEntitiesUpdate(UpdateData* data, Player* player, bool accountAsCreate);
-        HousingPlayerHouseEntity& GetHousingPlayerHouseEntity() const { return *_housingPlayerHouseEntity; }
-        HousingNeighborhoodMirrorEntity& GetHousingNeighborhoodMirrorEntity() const { return *_housingNeighborhoodMirrorEntity; }
-
-
-        void LeaveHouseInterior();
-
-    static constexpr std::chrono::milliseconds WorldRedirectPhaseDelay{ 350 };
-    enum class WorldRedirectStage : uint8
-    {
-        None,
-        Pending,
-        DelayConnectTo,
-        AwaitReconnect,
-        AwaitCommsAck,
-        AwaitQueuedEnd,
-        DelayNewWorld
-    };
-    WorldRedirectStage _worldRedirectStage = WorldRedirectStage::None;
-    uint32 _housingDecorThrottleWindowStart = 0;
-    uint32 _housingDecorThrottleCount = 0;
         void KickPlayer(std::string_view reason);
         // Returns true if all contained hyperlinks are valid
         // May kick player on false depending on world config (handler should abort)
@@ -1220,6 +1259,7 @@ class TC_GAME_API WorldSession
         void SendSetTimeZoneInformation();
         void SendFeatureSystemStatus();
         void SendFeatureSystemStatusGlueScreen();
+        void SendMirrorVars();
 
         void BuildNameQueryData(ObjectGuid guid, WorldPackets::Query::NameCacheLookupResult& lookupData);
 
@@ -1249,6 +1289,9 @@ class TC_GAME_API WorldSession
         void SetAccountData(AccountDataType type, time_t time, std::string const& data);
         void SendAccountDataTimes(ObjectGuid playerGuid, uint32 mask);
         void LoadAccountData(PreparedQueryResult result, uint32 mask);
+
+        void SendRegionwideCharacterRestrictionsData(GuidVector const& characterGuids);
+        void SendRegionwideCharacterMailData(GuidVector const& characterGuids);
 
         void LoadTutorialsData(PreparedQueryResult result);
         void SendTutorialsData();
@@ -1381,7 +1424,6 @@ class TC_GAME_API WorldSession
         BattlePets::BattlePetMgr* GetBattlePetMgr() const { return _battlePetMgr.get(); }
 
         CollectionMgr* GetCollectionMgr() const { return _collectionMgr.get(); }
-        WarbandGroupMgr* GetWarbandGroupMgr() const { return _warbandGroupMgr.get(); }
 
     public:                                                 // opcodes handlers
 
@@ -1389,15 +1431,22 @@ class TC_GAME_API WorldSession
         void Handle_EarlyProccess(WorldPackets::Null& null); // just mark packets processed in WorldSocket::ReadDataHandler
         void LogUnprocessedTail(WorldPacket const* packet);
 
-        void HandleCharEnum(CharacterDatabaseQueryHolder const& holder);
+        void HandleCharEnum(CharacterDatabaseQueryHolder const& holder, std::vector<QueryResult> crossRealmCharacters, std::vector<QueryResult> crossRealmCustomizations);
         void HandleCharEnumOpcode(WorldPackets::Character::EnumCharacters& enumCharacters);
-        void HandleSetupWarbandGroups(WorldPackets::Character::SetupWarbandGroups& setupWarbandGroups);
         void HandleCharUndeleteEnumOpcode(WorldPackets::Character::EnumCharacters& enumCharacters);
+        void HandleSetupWarbandGroups(WorldPackets::Character::SetupWarbandGroups& setupWarbandGroups);
+        void HandleGetAccountCharacterList(WorldPackets::Character::GetAccountCharacterList& getAccountCharacterList);
+        void HandleGetRegionwideCharacterRestrictionAndMailData(WorldPackets::Character::GetRegionwideCharacterRestrictionAndMailData& packet);
         void HandleCharDeleteOpcode(WorldPackets::Character::CharDelete& charDelete);
         void HandleCharCreateOpcode(WorldPackets::Character::CreateCharacter& charCreate);
         void HandlePlayerLoginOpcode(WorldPackets::Character::PlayerLogin& playerLogin);
+        void HandleCommentatorModeOpcode(WorldPackets::Chat::CommentatorModeEnable& packet);
 
         void SendConnectToInstance(WorldPackets::Auth::ConnectToSerial serial);
+        void SendConnectToHomeRealm(uint32 homeRealmId, ObjectGuid::LowType characterGuid);
+        void SendConnectToSelf();
+        void SendWorldRedirectNewWorld();
+        void BeginRealmTransferLogin(ObjectGuid::LowType characterGuid);
         void HandleContinuePlayerLogin();
         void AbortLogin(WorldPackets::Character::LoginFailureReason reason);
         void HandleLoadScreenOpcode(WorldPackets::Character::LoadingScreenNotify& loadingScreenNotify);
@@ -1458,10 +1507,15 @@ class TC_GAME_API WorldSession
         void HandleSetCollisionHeightAck(WorldPackets::Movement::MoveSetCollisionHeightAck& setCollisionHeightAck);
 
         // Movement forces
-        void HandleMoveAddImpulseAck(WorldPackets::Movement::MoveAddImpulseAck& moveAddImpulseAck);
         void HandleMoveApplyMovementForceAck(WorldPackets::Movement::MoveApplyMovementForceAck& moveApplyMovementForceAck);
+        void HandleDiscardedTimeSyncAcks(WorldPackets::Movement::DiscardedTimeSyncAcks& packet);
         void HandleMoveRemoveMovementForceAck(WorldPackets::Movement::MoveRemoveMovementForceAck& moveRemoveMovementForceAck);
         void HandleMoveSetModMovementForceMagnitudeAck(WorldPackets::Movement::MovementSpeedAck& setModMovementForceMagnitudeAck);
+
+        // Dragonriding / Inertia / Impulse / Drive
+        void HandleMoveAddImpulseAck(WorldPackets::Movement::MoveAddImpulseAck& moveAddImpulseAck);
+        void HandleMoveSetCanDriveAck(WorldPackets::Movement::MoveSetCanDriveAck& moveSetCanDriveAck);
+        void HandleMoveStartDriveForward(WorldPackets::Movement::MoveStartDriveForward& moveStartDriveForward);
 
         // Inertia
         void HandleMoveApplyInertiaAck(WorldPackets::Movement::MoveApplyInertiaAck& moveApplyInertiaAck);
@@ -1522,6 +1576,7 @@ class TC_GAME_API WorldSession
         void HandleGameobjectReportUse(WorldPackets::GameObject::GameObjReportUse& packet);
 
         void HandleQueryPlayerNames(WorldPackets::Query::QueryPlayerNames& queryPlayerNames);
+        void HandleQueryPlayerNamesForCommunity(WorldPackets::Query::QueryPlayerNamesForCommunity& queryPlayerNames);
         void HandleQueryTimeOpcode(WorldPackets::Query::QueryTime& queryTime);
         void HandleCreatureQuery(WorldPackets::Query::QueryCreature& packet);
         void HandleGameObjectQueryOpcode(WorldPackets::Query::QueryGameObject& packet);
@@ -1532,6 +1587,7 @@ class TC_GAME_API WorldSession
         void HandleMoveWorldportAckOpcode(WorldPackets::Movement::WorldPortResponse& packet);
         void HandleMoveWorldportAck();                // for server-side calls
         void HandleSuspendTokenResponse(WorldPackets::Movement::SuspendTokenResponse& suspendTokenResponse);
+        void HandleSuspendCommsAck(WorldPackets::Null& /*null*/);
 
         // Validates that correct unit is moved, coords are in valid range and movement flags
         bool ValidateMovementInfo(Unit const* mover, MovementInfo* mi) const;
@@ -1592,10 +1648,14 @@ class TC_GAME_API WorldSession
         void HandleTurnInPetition(WorldPackets::Petition::TurnInPetition& packet);
 
         void HandleGuildQueryOpcode(WorldPackets::Guild::QueryGuildInfo& query);
+        void HandleGuildQueryRecipes(WorldPackets::Guild::GuildQueryRecipes& packet);
+        void HandleGuildQueryMemberRecipes(WorldPackets::Guild::GuildQueryMemberRecipes& packet);
+        void HandleGuildQueryMembersForRecipe(WorldPackets::Guild::GuildQueryMembersForRecipe& packet);
         void HandleGuildInviteByName(WorldPackets::Guild::GuildInviteByName& packet);
         void HandleGuildOfficerRemoveMember(WorldPackets::Guild::GuildOfficerRemoveMember& packet);
         void HandleGuildAcceptInvite(WorldPackets::Guild::AcceptGuildInvite& invite);
         void HandleGuildDeclineInvitation(WorldPackets::Guild::GuildDeclineInvitation& decline);
+        void HandleGuildChangeNameRequest(WorldPackets::Guild::GuildChangeNameRequest& packet);
         void HandleGuildEventLogQuery(WorldPackets::Guild::GuildEventLogQuery& packet);
         void HandleGuildGetRoster(WorldPackets::Guild::GuildGetRoster& packet);
         void HandleRequestGuildRewardsList(WorldPackets::Guild::RequestGuildRewardsList& packet);
@@ -1607,6 +1667,10 @@ class TC_GAME_API WorldSession
         void HandleGuildReplaceGuildMaster(WorldPackets::Guild::GuildReplaceGuildMaster& replaceGuildMaster);
         void HandleGuildSetAchievementTracking(WorldPackets::Guild::GuildSetAchievementTracking& packet);
         void HandleGuildGetAchievementMembers(WorldPackets::Achievement::GuildGetAchievementMembers& getAchievementMembers);
+        void HandleGuildRequestRenameStatus(WorldPackets::Guild::GuildRequestRenameStatus& packet);
+        void HandleGuildRequestRenameNameCheck(WorldPackets::Guild::GuildRequestRenameNameCheck& packet);
+        void HandleGuildRequestRename(WorldPackets::Guild::GuildRequestRename& packet);
+        void HandleGuildRequestRenameRefund(WorldPackets::Guild::GuildRequestRenameRefund& packet);
         void HandleGuildSetGuildMaster(WorldPackets::Guild::GuildSetGuildMaster& packet);
         void HandleGuildUpdateMotdText(WorldPackets::Guild::GuildUpdateMotdText& packet);
         void HandleGuildNewsUpdateSticky(WorldPackets::Guild::GuildNewsUpdateSticky& packet);
@@ -1623,23 +1687,32 @@ class TC_GAME_API WorldSession
         void HandleGuildChallengeUpdateRequest(WorldPackets::Guild::GuildChallengeUpdateRequest& packet);
         void HandleDeclineGuildInvites(WorldPackets::Guild::DeclineGuildInvites& packet);
 
-        void HandleDeclineNeighborhoodInvites(WorldPackets::Housing::DeclineNeighborhoodInvites const& declineNeighborhoodInvites);
+        // Club Finder
+        void HandleClubFinderPost(WorldPackets::ClubFinder::ClubFinderPost& clubFinderPost);
+        void HandleClubFinderRequestSubscribedClubPostingIDs(WorldPackets::ClubFinder::ClubFinderRequestSubscribedClubPostingIds& request);
+        void HandleClubFinderRequestClubsData(WorldPackets::ClubFinder::ClubFinderRequestClubsData& request);
+        void HandleClubFinderRequestClubsList(WorldPackets::ClubFinder::ClubFinderRequestClubsList& request);
+        void HandleClubFinderRequestMembershipToClub(WorldPackets::ClubFinder::ClubFinderRequestMembershipToClub& request);
+        void HandleClubFinderGetApplicantsList(WorldPackets::ClubFinder::ClubFinderGetApplicantsList& request);
+        void HandleClubFinderRequestPendingClubsList(WorldPackets::ClubFinder::ClubFinderRequestPendingClubsList& request);
+        void HandleClubFinderRespondToApplicant(WorldPackets::ClubFinder::ClubFinderRespondToApplicant& request);
+        void HandleClubFinderApplicationResponse(WorldPackets::ClubFinder::ClubFinderApplicationResponse& request);
+        void HandleClubFinderWhisperApplicantRequest(WorldPackets::ClubFinder::ClubFinderWhisperApplicantRequest& request);
+        void SendClubFinderPendingApplications(uint8 type);
 
-        bool CheckHousingDecorThrottle();
-        void SendFixtureUpdateObject(Player* player, Housing* housing);
-        void RequestWorldRedirect() { _worldRedirectStage = WorldRedirectStage::Pending; }
-                bool HasHousingPlayerHouseEntity() const { return _housingPlayerHouseEntity != nullptr; }
-        bool HasHousingNeighborhoodMirrorEntity() const { return _housingNeighborhoodMirrorEntity != nullptr; }
-        void SendNeighborhoodMapRefresh();
-        void SendNeighborhoodCharterOpenUI();
-                void AddPendingCharterSignatureRequest(uint64 charterId) { _pendingCharterSignatureRequests.insert(charterId); }
-        bool HasPendingCharterSignatureRequest(uint64 charterId) const { return _pendingCharterSignatureRequests.contains(charterId); }
-        void ClearPendingCharterSignatureRequest(uint64 charterId) { _pendingCharterSignatureRequests.erase(charterId); }
-        void ClearHousingHouseContext(ObjectGuid houseGuid);
-        void ForceExitHousingEditorModes(ObjectGuid houseGuid = ObjectGuid::Empty);
+        // Housing - Exterior/Interior
         void HandleHouseExteriorSetHousePosition(WorldPackets::Housing::HouseExteriorCommitPosition const& houseExteriorCommitPosition);
         void HandleHouseExteriorLock(WorldPackets::Housing::HouseExteriorLock const& houseExteriorLock);
         void HandleHouseInteriorLeaveHouse(WorldPackets::Housing::HouseInteriorLeaveHouse const& houseInteriorLeaveHouse);
+
+        // Housing - Decor System
+        // False (no budget consumed) when the per-session decoration throttle trips.
+        bool CheckHousingDecorThrottle();
+
+        // A charter may only be signed by someone who was asked to sign it.
+        void AddPendingCharterSignatureRequest(uint64 charterId) { _pendingCharterSignatureRequests.insert(charterId); }
+        bool HasPendingCharterSignatureRequest(uint64 charterId) const { return _pendingCharterSignatureRequests.contains(charterId); }
+        void ClearPendingCharterSignatureRequest(uint64 charterId) { _pendingCharterSignatureRequests.erase(charterId); }
         void HandleHousingDecorSetEditMode(WorldPackets::Housing::HousingDecorSetEditMode const& housingDecorSetEditMode);
         void HandleHousingDecorPlace(WorldPackets::Housing::HousingDecorPlace const& housingDecorPlace);
         void HandleHousingDecorMove(WorldPackets::Housing::HousingDecorMove const& housingDecorMove);
@@ -1652,18 +1725,32 @@ class TC_GAME_API WorldSession
         void HandleHousingDecorRedeemDeferredDecor(WorldPackets::Housing::HousingDecorRedeemDeferredDecor const& housingDecorRedeemDeferredDecor);
         void HandleGetLastCatalogFetch(WorldPackets::Housing::GetLastCatalogFetch const& getLastCatalogFetch);
         void HandleUpdateLastCatalogFetch(WorldPackets::Housing::UpdateLastCatalogFetch const& updateLastCatalogFetch);
+
+        // Housing - Blueprint System. See HousingHandler.cpp.
         void HandleHousingBlueprintRequestCollection(WorldPackets::Housing::HousingBlueprintRequestCollection const& packet);
         void HandleHousingBlueprintRequestContents(WorldPackets::Housing::HousingBlueprintRequestContents const& packet);
         void HandleHousingBlueprintExport(WorldPackets::Housing::HousingBlueprintExport const& packet);
         void HandleHousingBlueprintRename(WorldPackets::Housing::HousingBlueprintRename const& packet);
         void HandleHousingBlueprintDelete(WorldPackets::Housing::HousingBlueprintDelete const& packet);
         void HandleHousingBlueprintImport(WorldPackets::Housing::HousingBlueprintImport const& packet);
+
+        // Housing - Fixture System
+        void SendFixtureUpdateObject(Player* player, Housing* housing);
         void HandleHousingFixtureSetEditMode(WorldPackets::Housing::HousingFixtureSetEditMode const& housingFixtureSetEditMode);
         void HandleHousingFixtureSetCoreFixture(WorldPackets::Housing::HousingFixtureSetCoreFixture const& housingFixtureSetCoreFixture);
         void HandleHousingFixtureCreateFixture(WorldPackets::Housing::HousingFixtureCreateFixture const& housingFixtureCreateFixture);
         void HandleHousingFixtureDeleteFixture(WorldPackets::Housing::HousingFixtureDeleteFixture const& housingFixtureDeleteFixture);
         void HandleHousingFixtureSetHouseSize(WorldPackets::Housing::HousingFixtureSetHouseSize const& housingFixtureSetHouseSize);
         void HandleHousingFixtureSetHouseType(WorldPackets::Housing::HousingFixtureSetHouseType const& housingFixtureSetHouseType);
+
+        void LeaveHouseInterior();
+        /// Divert the next far teleport into a redirect to our own world connection.
+        void RequestWorldRedirect() { _worldRedirectStage = WorldRedirectStage::Pending; }
+        HousingResult AddHousingRoomAtDoor(Housing* housing, ObjectGuid sourceRoomGuid, uint32 targetDoorComponentID, uint32 houseRoomID, ObjectGuid* outRoomGuid,
+            std::function<void(HousingResult)> const& onPlaced = nullptr);
+        // Rebuilds everything spawned for this house on the map the player is on after a blueprint import.
+        void RespawnHousingAfterBlueprintImport(Player* player, Housing* housing, bool interiorChanged, bool exteriorChanged,
+            std::vector<ObjectGuid> const& removedDecor);
         void HandleHousingRoomSetLayoutEditMode(WorldPackets::Housing::HousingRoomSetLayoutEditMode const& housingRoomSetLayoutEditMode);
         void HandleHousingRoomAdd(WorldPackets::Housing::HousingRoomAdd const& housingRoomAdd);
         void HandleHousingRoomRemove(WorldPackets::Housing::HousingRoomRemove const& housingRoomRemove);
@@ -1673,14 +1760,19 @@ class TC_GAME_API WorldSession
         void HandleHousingRoomApplyComponentMaterials(WorldPackets::Housing::HousingRoomApplyComponentMaterials const& housingRoomApplyComponentMaterials);
         void HandleHousingRoomSetDoorType(WorldPackets::Housing::HousingRoomSetDoorType const& housingRoomSetDoorType);
         void HandleHousingRoomSetCeilingType(WorldPackets::Housing::HousingRoomSetCeilingType const& housingRoomSetCeilingType);
+
+        // Housing - Services System
         void HandleHousingSvcsGuildCreateNeighborhood(WorldPackets::Housing::HousingSvcsGuildCreateNeighborhood const& housingSvcsGuildCreateNeighborhood);
         void HandleHousingSvcsNeighborhoodReservePlot(WorldPackets::Housing::HousingSvcsNeighborhoodReservePlot const& housingSvcsNeighborhoodReservePlot);
         void HandleHousingSvcsRelinquishHouse(WorldPackets::Housing::HousingSvcsRelinquishHouse const& housingSvcsRelinquishHouse);
+        // Replays each editor mode's normal exit sequence; the client keeps its UI open until EditorMode is 0.
+        void ForceExitHousingEditorModes(ObjectGuid houseGuid = ObjectGuid::Empty);
+        // CurrentHouse -> Empty + HOUSE_STATUS 0, so the client drops its "at your house" state.
+        void ClearHousingHouseContext(ObjectGuid houseGuid);
         void HandleHousingSvcsUpdateHouseSettings(WorldPackets::Housing::HousingSvcsUpdateHouseSettings const& housingSvcsUpdateHouseSettings);
         void HandleHousingSvcsPlayerViewHousesByPlayer(WorldPackets::Housing::HousingSvcsPlayerViewHousesByPlayer const& housingSvcsPlayerViewHousesByPlayer);
         void HandleHousingSvcsPlayerViewHousesByBnetAccount(WorldPackets::Housing::HousingSvcsPlayerViewHousesByBnetAccount const& housingSvcsPlayerViewHousesByBnetAccount);
         void HandleHousingSvcsGetPlayerHousesInfo(WorldPackets::Housing::HousingSvcsGetPlayerHousesInfo const& housingSvcsGetPlayerHousesInfo);
-    void SendPlayerHousesInfo();
         void HandleHousingSvcsTeleportToPlot(WorldPackets::Housing::HousingSvcsTeleportToPlot const& housingSvcsTeleportToPlot);
         void HandleHousingSvcsStartTutorial(WorldPackets::Housing::HousingSvcsStartTutorial const& housingSvcsStartTutorial);
         void HandleHousingSvcsAcceptNeighborhoodOwnership(WorldPackets::Housing::HousingSvcsAcceptNeighborhoodOwnership const& housingSvcsAcceptNeighborhoodOwnership);
@@ -1691,25 +1783,37 @@ class TC_GAME_API WorldSession
         void HandleHousingSvcsHouseFinderIgnoreNeighborhood(WorldPackets::Housing::HousingSvcsHouseFinderIgnoreNeighborhood const& housingSvcsHouseFinderIgnoreNeighborhood);
         void HandleHousingSvcsGetBnetFriendNeighborhoods(WorldPackets::Housing::HousingSvcsGetBnetFriendNeighborhoods const& housingSvcsGetBnetFriendNeighborhoods);
         void HandleHousingSvcsDeleteAllNeighborhoodInvites(WorldPackets::Housing::HousingSvcsDeleteAllNeighborhoodInvites const& housingSvcsDeleteAllNeighborhoodInvites);
+
+        // Housing - Decor Licensing / Refund
         void HandleGetAllLicensedDecorQuantities(WorldPackets::Housing::GetAllLicensedDecorQuantities const& getAllLicensedDecorQuantities);
         void HandleGetDecorRefundList(WorldPackets::Housing::GetDecorRefundList const& getDecorRefundList);
         void HandleBulkRefund(WorldPackets::Housing::BulkRefund const& bulkRefund);
+
+        // Housing - Photo Sharing
         void HandleHousingPhotoSharingCompleteAuthorization(WorldPackets::Housing::HousingPhotoSharingCompleteAuthorization const& packet);
         void HandleHousingPhotoSharingClearAuthorization(WorldPackets::Housing::HousingPhotoSharingClearAuthorization const& packet);
+
+        // Housing - Misc
         void HandleHousingHouseStatus(WorldPackets::Housing::HousingHouseStatus const& housingHouseStatus);
         void HandleHousingGetCurrentHouseInfo(WorldPackets::Housing::HousingGetCurrentHouseInfo const& housingGetCurrentHouseInfo);
         void HandleHousingGetPlayerPermissions(WorldPackets::Housing::HousingGetPlayerPermissions const& housingGetPlayerPermissions);
         void HandleHousingResetKioskMode(WorldPackets::Housing::HousingResetKioskMode const& housingResetKioskMode);
         void HandleHousingResetHouse(WorldPackets::Housing::HousingResetHouse const& housingResetHouse);
+
+        void HandleDeclineNeighborhoodInvites(WorldPackets::Housing::DeclineNeighborhoodInvites const& declineNeighborhoodInvites);
         void HandleQueryNeighborhoodInfo(WorldPackets::Housing::QueryNeighborhoodInfo const& queryNeighborhoodInfo);
         void HandleInvitePlayerToNeighborhood(WorldPackets::Housing::InvitePlayerToNeighborhood const& invitePlayerToNeighborhood);
         void HandleGuildGetOthersOwnedHouses(WorldPackets::Housing::GuildGetOthersOwnedHouses const& guildGetOthersOwnedHouses);
+
+        // Neighborhood - Charter System
         void HandleNeighborhoodCharterOpenConfirmationUI(WorldPackets::Neighborhood::NeighborhoodCharterOpenConfirmationUI const& neighborhoodCharterOpenConfirmationUI);
         void HandleNeighborhoodCharterCreate(WorldPackets::Neighborhood::NeighborhoodCharterCreate const& neighborhoodCharterCreate);
         void HandleNeighborhoodCharterEdit(WorldPackets::Neighborhood::NeighborhoodCharterEdit const& neighborhoodCharterEdit);
         void HandleNeighborhoodCharterFinalize(WorldPackets::Neighborhood::NeighborhoodCharterFinalize const& neighborhoodCharterFinalize);
         void HandleNeighborhoodCharterAddSignature(WorldPackets::Neighborhood::NeighborhoodCharterAddSignature const& neighborhoodCharterAddSignature);
         void HandleNeighborhoodCharterSendSignatureRequest(WorldPackets::Neighborhood::NeighborhoodCharterSendSignatureRequest const& neighborhoodCharterSendSignatureRequest);
+
+        // Neighborhood - Management System
         void HandleNeighborhoodUpdateName(WorldPackets::Neighborhood::NeighborhoodUpdateName const& neighborhoodUpdateName);
         void HandleNeighborhoodSetPublicFlag(WorldPackets::Neighborhood::NeighborhoodSetPublicFlag const& neighborhoodSetPublicFlag);
         void HandleNeighborhoodAddSecondaryOwner(WorldPackets::Neighborhood::NeighborhoodAddSecondaryOwner const& neighborhoodAddSecondaryOwner);
@@ -1725,12 +1829,12 @@ class TC_GAME_API WorldSession
         void HandleNeighborhoodOfferOwnership(WorldPackets::Neighborhood::NeighborhoodOfferOwnership const& neighborhoodOfferOwnership);
         void HandleNeighborhoodGetRoster(WorldPackets::Neighborhood::NeighborhoodGetRoster const& neighborhoodGetRoster);
         void HandleNeighborhoodEvictPlot(WorldPackets::Neighborhood::NeighborhoodEvictPlot const& neighborhoodEvictPlot);
+
+        // Neighborhood - Initiative System
         void HandleNeighborhoodInitiativeServiceStatusCheck(WorldPackets::Neighborhood::NeighborhoodInitiativeServiceStatusCheck const& packet);
         void HandleGetAvailableInitiativeRequest(WorldPackets::Neighborhood::GetAvailableInitiativeRequest const& getAvailableInitiativeRequest);
-        void HandleGetPlayerInitiativeInfoRequest(WorldPackets::Neighborhood::GetPlayerInitiativeInfoRequest const& getPlayerInitiativeInfoRequest);
         void HandleGetInitiativeActivityLogRequest(WorldPackets::Neighborhood::GetInitiativeActivityLogRequest const& getInitiativeActivityLogRequest);
         void HandleInitiativeUpdateActiveNeighborhood(WorldPackets::Neighborhood::InitiativeUpdateActiveNeighborhood const& initiativeUpdateActiveNeighborhood);
-
         void HandleEnableTaxiNodeOpcode(WorldPackets::Taxi::EnableTaxiNode& enableTaxiNode);
         void HandleTaxiNodeStatusQueryOpcode(WorldPackets::Taxi::TaxiNodeStatusQuery& taxiNodeStatusQuery);
         void HandleTaxiQueryAvailableNodesOpcode(WorldPackets::Taxi::TaxiQueryAvailableNodes& taxiQueryAvailableNodes);
@@ -1793,6 +1897,10 @@ class TC_GAME_API WorldSession
         void HandleBuyBankTab(WorldPackets::Bank::BuyBankTab const& buyBankTab);
         void HandleUpdateBankTabSettings(WorldPackets::Bank::UpdateBankTabSettings const& updateBankTabSettings);
         void HandleAutoDepositCharacterBank(WorldPackets::Bank::AutoDepositCharacterBank const& autoDepositCharacterBank);
+        void HandleAutoDepositAccountBank(WorldPackets::Bank::AutoDepositAccountBank const& autoDepositAccountBank);
+        void HandleAccountBankDepositMoney(WorldPackets::Bank::AccountBankDepositMoney const& accountBankDepositMoney);
+        void HandleAccountBankWithdrawMoney(WorldPackets::Bank::AccountBankWithdrawMoney const& accountBankWithdrawMoney);
+        void MigrateAccountBankItems();
 
         // Black Market
         void HandleBlackMarketOpen(WorldPackets::BlackMarket::BlackMarketOpen& blackMarketOpen);
@@ -1885,7 +1993,6 @@ class TC_GAME_API WorldSession
         void HandleUiMapQuestLinesRequest(WorldPackets::Quest::UiMapQuestLinesRequest& uiMapQuestLinesRequest);
         void HandleQueryTreasurePicker(WorldPackets::Query::QueryTreasurePicker const& queryTreasurePicker);
         void HandleSpawnTrackingUpdate(WorldPackets::Quest::SpawnTrackingUpdate& spawnTrackingUpdate);
-        void HandleQueryQuestItemUsability(WorldPackets::Quest::QueryQuestItemUsability& packet);
 
         void HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage& chatMessage);
         void HandleChatMessageWhisperOpcode(WorldPackets::Chat::ChatMessageWhisper& chatMessageWhisper);
@@ -1934,9 +2041,11 @@ class TC_GAME_API WorldSession
         void HandlePetActionHelper(Unit* pet, ObjectGuid guid1, uint32 spellid, uint16 flag, ObjectGuid guid2, Position const& pos);
         void HandleQueryPetName(WorldPackets::Query::QueryPetName& packet);
         void HandlePetSetAction(WorldPackets::Pet::PetSetAction& packet);
+        void HandleSetPetFavorite(WorldPackets::Pet::SetPetFavorite& packet);
         void HandlePetAbandon(WorldPackets::Pet::PetAbandon& packet);
         void HandlePetAbandonByNumber(WorldPackets::Pet::PetAbandonByNumber const& petAbandonByNumber);
         void HandlePetRename(WorldPackets::Pet::PetRename& packet);
+        void HandleSetPetSpecialization(WorldPackets::Pet::SetPetSpecializationClient& packet);
         void HandlePetCancelAuraOpcode(WorldPackets::Spells::PetCancelAura& packet);
         void HandlePetSpellAutocastOpcode(WorldPackets::Pet::PetSpellAutocast& packet);
         void HandlePetCastSpellOpcode(WorldPackets::Spells::PetCastSpell& petCastSpell);
@@ -1954,14 +2063,19 @@ class TC_GAME_API WorldSession
         void HandleBattlefieldListOpcode(WorldPackets::Battleground::BattlefieldListRequest& battlefieldList);
         void HandleBattlefieldLeaveOpcode(WorldPackets::Battleground::BattlefieldLeave& battlefieldLeave);
         void HandleBattlemasterJoinArena(WorldPackets::Battleground::BattlemasterJoinArena& packet);
+        void HandleJoinSkirmish(WorldPackets::Battleground::JoinSkirmish& packet);
         void HandleReportPvPAFK(WorldPackets::Battleground::ReportPvPPlayerAFK& reportPvPPlayerAFK);
-        void HandleRequestRatedPvpInfo(WorldPackets::Battleground::RequestRatedPvpInfo& packet);
+        void HandleRequestRatedPVPInfo(WorldPackets::Battleground::RequestRatedPVPInfo& packet);
         void HandleGetPVPOptionsEnabled(WorldPackets::Battleground::GetPVPOptionsEnabled& getPvPOptionsEnabled);
         void HandleRequestPvpReward(WorldPackets::Battleground::RequestPVPRewards& packet);
         void HandleAreaSpiritHealerQueryOpcode(WorldPackets::Battleground::AreaSpiritHealerQuery& areaSpiritHealerQuery);
         void HandleAreaSpiritHealerQueueOpcode(WorldPackets::Battleground::AreaSpiritHealerQueue& areaSpiritHealerQueue);
         void HandleHearthAndResurrect(WorldPackets::Battleground::HearthAndResurrect& hearthAndResurrect);
         void HandleRequestBattlefieldStatusOpcode(WorldPackets::Battleground::RequestBattlefieldStatus& requestBattlefieldStatus);
+        void HandleAcceptWargameInvite(WorldPackets::Battleground::AcceptWargameInvite& packet);
+        void JoinBracket(uint8 slot, uint8 rolesMask = 0);
+        void HandleBattlemasterJoinBrawl(WorldPackets::Battleground::BattlemasterJoinBrawl& packet);
+        void HandleRequestScheduledPVPInfo(WorldPackets::Battleground::RequestScheduledPVPInfo& /*packet*/);
 
         void HandleMinimapPingOpcode(WorldPackets::Party::MinimapPingClient& packet);
         void HandleRandomRollOpcode(WorldPackets::Misc::RandomRollClient& packet);
@@ -2007,7 +2121,6 @@ class TC_GAME_API WorldSession
         void HandleSocketGems(WorldPackets::Item::SocketGems& socketGems);
         void HandleSortAccountBankBags(WorldPackets::Item::SortAccountBankBags& sortBankBags);
         void HandleSortBags(WorldPackets::Item::SortBags& sortBags);
-        void HandleSortBankBags(WorldPackets::Item::SortBankBags& sortBankBags);
         void HandleRemoveNewItem(WorldPackets::Item::RemoveNewItem& removeNewItem);
 
         void HandleCancelTempEnchantmentOpcode(WorldPackets::Item::CancelTempEnchantment& cancelTempEnchantment);
@@ -2066,6 +2179,7 @@ class TC_GAME_API WorldSession
 
         // Collections
         void HandleCollectionItemSetFavorite(WorldPackets::Collections::CollectionItemSetFavorite& collectionItemSetFavorite);
+        void HandleMountClearFanfare(WorldPackets::Collections::MountClearFanfare& packet);
         void HandleAddAccountCosmetic(WorldPackets::Collections::AddAccountCosmetic const& addAccountCosmetic);
 
         // Transmogrification
@@ -2093,8 +2207,16 @@ class TC_GAME_API WorldSession
         void HandleKeyboundOverride(WorldPackets::Spells::KeyboundOverride& keyboundOverride);
         void HandleQueryCountdownTimer(WorldPackets::Misc::QueryCountdownTimer& queryCountdownTimer);
         void HandleSetCurrencyFlags(WorldPackets::Misc::SetCurrencyFlags const& setCurrenctFlags);
-        void HandleRequestMythicPlusSeasonData(WorldPackets::Misc::RequestMythicPlusSeasonData& requestMythicPlusSeasonData);
-        void HandleRequestScheduledPvpInfo(WorldPackets::Misc::RequestScheduledPvpInfo const& requestScheduledPvpInfo);
+        void HandleSelectFactionOpcode(WorldPackets::Misc::FactionSelect& selectFaction);
+        void HandleOverrideScreenFlash(WorldPackets::Misc::OverrideScreenFlash& overrideScreenFlash);
+        void HandleChromieTimeSelectExpansion(WorldPackets::Misc::ChromieTimeSelectExpansion& chromieTimeSelectExpansion);
+        void HandleConvertTimerunningCharacter(WorldPackets::Character::ConvertTimerunningCharacter& convertTimerunningCharacter);
+        void HandleRequestStoreFrontInfoUpdate(WorldPackets::Misc::RequestStoreFrontInfoUpdate& packet);
+
+        // Commentator
+        void HandleAccountNotificationAcknowledge(WorldPackets::Misc::AccountNotificationAcknowledge& packet);
+        void HandleShowTradeSkill(WorldPackets::Misc::ShowTradeSkill& packet);
+        void HandleActivateSoulbind(WorldPackets::Misc::ActivateSoulbind& packet);
 
         // Adventure Journal
         void HandleAdventureJournalOpenQuest(WorldPackets::AdventureJournal::AdventureJournalOpenQuest& openQuest);
@@ -2119,6 +2241,22 @@ class TC_GAME_API WorldSession
         // Token
         void HandleCommerceTokenGetLog(WorldPackets::Token::CommerceTokenGetLog& updateListedAuctionableTokens);
         void HandleCommerceTokenGetMarketPrice(WorldPackets::Token::CommerceTokenGetMarketPrice& requestWowTokenMarketPrice);
+
+        // Perks Program (Trading Post)
+        void HandlePerksProgramStatusRequest(WorldPackets::PerksProgram::PerksProgramStatusRequest& packet);
+        void HandlePerksProgramReqestPendingRewards(WorldPackets::Misc::PerksProgramReqestPendingRewards& packet);
+        void HandlePerksProgramGetRecentPurchases(WorldPackets::PerksProgram::PerksProgramGetRecentPurchases& packet);
+        void HandlePerksProgramRequestPurchase(WorldPackets::PerksProgram::PerksProgramRequestPurchase& packet);
+        void HandlePerksProgramRequestCartCheckout(WorldPackets::PerksProgram::PerksProgramRequestCartCheckout& packet);
+        void HandlePerksProgramSetFrozenVendorItem(WorldPackets::PerksProgram::PerksProgramSetFrozenVendorItem& packet);
+        void HandlePerksProgramItemsRefreshed(WorldPackets::PerksProgram::PerksProgramItemsRefreshed& packet);
+        void HandlePerksProgramRequestRefund(WorldPackets::PerksProgram::PerksProgramRequestRefund& packet);
+        void SendPerksAnimToggleKillSwitch();
+        void SendPerksProgramCurrencyUpdate();
+        void SendPerksProgramActivityUpdate();
+        void SendPerksProgramVendorList(ObjectGuid vendorGuid);
+        void SendPerksProgramActivityComplete(int32 activityID);
+        void SendPerksProgramVendorUpdate();
 
         // Compact Unit Frames (4.x)
         void HandleSaveCUFProfiles(WorldPackets::Misc::SaveCUFProfiles& packet);
@@ -2192,6 +2330,7 @@ class TC_GAME_API WorldSession
         };
 
         uint64 GetConnectToInstanceKey() const { return _instanceConnectKey.Raw; }
+        void SetInstanceConnectKey(uint64 key) { _instanceConnectKey.Raw = key; }
         static void AddInstanceConnection(WorldSession* session, std::weak_ptr<WorldSocket> sockRef, ConnectToKey key);
 
     public:
@@ -2258,12 +2397,12 @@ class TC_GAME_API WorldSession
         // characters who failed on Player::BuildEnumData shouldn't login
         GuidSet _legitCharacters;
 
+        // characters of sibling realms shown in the regionwide list, homed to their own realm;
+        // they must not enter _legitCharacters or logging into them would skip the realm redirect
+        GuidSet _crossRealmCharacters;
+
         ObjectGuid::LowType m_GUIDLow;                      // set logined or recently logout player (while m_playerRecentlyLogout set)
-        HousingPlayerHouseEntity* _housingPlayerHouseEntity = nullptr;
-    HousingNeighborhoodMirrorEntity* _housingNeighborhoodMirrorEntity = nullptr;
-    std::unordered_set<uint64> _pendingCharterSignatureRequests;
-    uint32 _lastClientPlotIndex = 0;
-    Player* _player;
+        Player* _player;
         std::array<std::shared_ptr<WorldSocket>, MAX_CONNECTION_TYPES> m_Socket;
         std::string m_Address;                              // Current Remote Address
      // std::string m_LAddress;                             // Last Attempted Remote Adress - we can not set attempted ip for a non-existing session!
@@ -2272,6 +2411,8 @@ class TC_GAME_API WorldSession
         uint32 _accountId;
         std::string _accountName;
         std::unique_ptr<Battlenet::Account> _battlenetAccount;
+        std::unique_ptr<HousingPlayerHouseEntity> _housingPlayerHouseEntity;
+        std::unique_ptr<HousingNeighborhoodMirrorEntity> _housingNeighborhoodMirrorEntity;
         uint8 m_accountExpansion;
         uint8 m_expansion;
         std::string _os;
@@ -2323,9 +2464,36 @@ class TC_GAME_API WorldSession
         std::unique_ptr<BattlePets::BattlePetMgr> _battlePetMgr;
 
         std::unique_ptr<CollectionMgr> _collectionMgr;
-        std::unique_ptr<WarbandGroupMgr> _warbandGroupMgr;
 
         ConnectToKey _instanceConnectKey;
+        ObjectGuid::LowType _realmTransferCharacterGuid = 0; // character selected before a cross-realm handoff, entered into the world after the session resume
+
+        static constexpr std::chrono::milliseconds WorldRedirectPhaseDelay{ 350 };
+        enum class WorldRedirectStage : uint8
+        {
+            None,
+            Pending,        // the next far teleport diverts at the suspend-token stage
+            DelayConnectTo, // suspend-token acked, pacing the ConnectTo like retail before sending it
+            AwaitReconnect, // redirect sent, waiting for the client to re-auth and attach
+            AwaitCommsAck,  // suspend-comms sent on the old socket, waiting for the ack
+            AwaitQueuedEnd, // comms resumed on the new socket, waiting to release the transfer
+            DelayNewWorld   // comms resumed, pacing the NewWorld release like retail
+        };
+        WorldRedirectStage _worldRedirectStage = WorldRedirectStage::None;
+        uint32 _worldRedirectSerial = 43;        // retail per-session redirect counter, +30 per redirect
+        uint32 _worldRedirectSuspendSerial = 47; // retail suspend-comms echoes the redirect serial + 4
+        std::shared_ptr<WorldSocket> _worldRedirectOldSocket; // pre-redirect world socket, receives suspend-comms
+        std::chrono::steady_clock::time_point _worldRedirectDeadline; // expiry of the current retail pacing delay
+
+        // Client's last-used PlotIndex from OpenCornerstoneUI, cached for the subsequent BuyHouse CMSG.
+        uint32 _lastClientPlotIndex = 0;
+
+        // Sliding window: HOUSING_DECOR_THROTTLE_BURST edits per HOUSING_DECOR_THROTTLE_WINDOW_MS.
+        uint32 _housingDecorThrottleWindowStart = 0;
+        uint32 _housingDecorThrottleCount = 0;
+
+        // Charter ids this session was actually asked to sign; blocks signing unrequested (enumerated) ids.
+        std::unordered_set<uint64> _pendingCharterSignatureRequests;
 
         WorldSession(WorldSession const& right) = delete;
         WorldSession& operator=(WorldSession const& right) = delete;

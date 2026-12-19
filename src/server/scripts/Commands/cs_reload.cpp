@@ -31,6 +31,7 @@ EndScriptData */
 #include "CharacterTemplateDataStore.h"
 #include "Chat.h"
 #include "ChatCommand.h"
+#include "CreatureOutfit.h"
 #include "ConversationDataStore.h"
 #include "CreatureTextMgr.h"
 #include "DatabaseEnv.h"
@@ -50,6 +51,30 @@ EndScriptData */
 #include "SupportMgr.h"
 #include "WaypointManager.h"
 #include "World.h"
+
+// new include
+#include "DB2Store.h"
+#include "DB2Stores.h"
+#include "DB2LoadInfo.h"
+#include "DB2DatabaseLoader.h"
+#include "HotfixPackets.h"
+#include "WorldSession.h"
+#include "PacketUtilities.h"
+#include "WorldSocket.h"
+#include "ClientConfigPackets.h"
+#include "WorldPacket.h"
+#include "Corpse.h"
+#include "Creature.h"
+#include "PerksProgramMgr.h"
+#include "DynamicObject.h"
+#include "GameObject.h"
+#include "GridNotifiers.h"
+#include "Item.h"
+#include "Map.h"
+#include "ObjectDefines.h"
+#include "Pet.h"
+#include "Player.h"
+#include "Transport.h"
 
 #if TRINITY_COMPILER_IS_GCC
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
@@ -168,6 +193,15 @@ public:
             { "vehicle_template",              rbac::RBAC_PERM_COMMAND_RELOAD_VEHICLE_TEMPLATE,                 true,  &HandleReloadVehicleTemplateCommand,            "" },
             { "vehicle_accessory",             rbac::RBAC_PERM_COMMAND_RELOAD_VEHICLE_ACCESORY,                 true,  &HandleReloadVehicleAccessoryCommand,           "" },
             { "vehicle_template_accessory",    rbac::RBAC_PERM_COMMAND_RELOAD_VEHICLE_TEMPLATE_ACCESSORY,       true,  &HandleReloadVehicleTemplateAccessoryCommand,   "" },
+            { "hotfixes",                      rbac::RBAC_PERM_COMMAND_RELOAD_ALL,                              true,  &HandleReloadHotfixesCommand,                   "" },
+            { "creature_equip_template",       rbac::RBAC_PERM_COMMAND_RELOAD_ALL,                              true,  &HandleReloadCreatureEquipTemplateCommand,      "" },
+            { "gameobject_template",           rbac::RBAC_PERM_COMMAND_RELOAD_ALL,                              true,  &HandleReloadGameObjectTemplateCommand,         "" },
+            { "creature_template_addons",      rbac::RBAC_PERM_COMMAND_RELOAD_ALL,                              true,  &HandleReloadCreatureTemplateAddCommand,        "" },
+            { "creature_addons",               rbac::RBAC_PERM_COMMAND_RELOAD_ALL,                              true,  &HandleReloadCreatureAddonsCommand,             "" },
+            { "creature_template_all",         rbac::RBAC_PERM_COMMAND_RELOAD_CREATURE_TEMPLATE,                true,  &HandleReloadCreatureTemplateAllCommand,        "" },
+            { "creature_template_outfits",     rbac::RBAC_PERM_COMMAND_RELOAD_CREATURE_TEMPLATE,                true,  &HandleReloadCreatureTemplateOutfitsCommand,    "" },
+            { "perks_vendor",                  rbac::RBAC_PERM_COMMAND_RELOAD_ALL,                              true,  &HandleReloadPerksProgramCommand,               "" },
+            { "trading_post",                  rbac::RBAC_PERM_COMMAND_RELOAD_ALL,                              true,  &HandleReloadPerksProgramCommand,               "" },
         };
         static ChatCommandTable commandTable =
         {
@@ -461,6 +495,45 @@ public:
         handler->SendGlobalGMSysMessage("Creature template reloaded.");
         return true;
     }
+	
+	static bool HandleReloadCreatureTemplateOutfitsCommand(ChatHandler* handler, char const* /*args*/)
+    {
+        TC_LOG_INFO("misc", "Loading Creature Outfits... (`creature_template_outfits`)");
+        sObjectMgr->LoadCreatureOutfits();
+        sMapMgr->DoForAllMaps([](Map* map)
+        {
+            for (auto e : map->GetCreatureBySpawnIdStore())
+            {
+                // Get current outfit from creature
+                std::shared_ptr<CreatureOutfit> const& oldOutfit = e.second->GetOutfit();
+                if (!oldOutfit || !oldOutfit->GetId())
+                    continue;
+
+                // Get updated outfit from ObjectMgr by outfit ID
+                std::shared_ptr<CreatureOutfit> const& newOutfit = sObjectMgr->GetOutfit(oldOutfit->GetId());
+                if (newOutfit)
+                {
+                    // Update creature with new outfit (this will also update displayId)
+                    e.second->SetOutfit(newOutfit);
+                }
+            }
+        });
+
+        handler->SendGlobalGMSysMessage("DB table `creature_template_outfits` reloaded.");
+        return true;
+    }
+
+    static bool HandleReloadPerksProgramCommand(ChatHandler* handler, char const* /*args*/)
+    {
+        TC_LOG_INFO("misc", "Re-Loading Perks Program (Trading Post) tables...");
+        sPerksProgramMgr->LoadVendorItems();
+        sPerksProgramMgr->LoadMonthlyRotation();
+        sPerksProgramMgr->LoadActivityIntervals();
+        sPerksProgramMgr->BuildCriteriaTreeMap();
+        sPerksProgramMgr->LoadCurrentActivities();
+        handler->SendGlobalGMSysMessage("Perks Program (Trading Post) tables reloaded.");
+        return true;
+    }
 
     static bool HandleReloadCreatureQuestStarterCommand(ChatHandler* handler, char const* /*args*/)
     {
@@ -542,6 +615,9 @@ public:
         sObjectMgr->LoadQuests();
         sObjectMgr->InitializeQueriesData(QUERY_DATA_QUESTS);
         handler->SendGlobalGMSysMessage("DB table `quest_template` (quest definitions) reloaded.");
+
+        /// Re-link criteria trees to new quest objective pointers after reload
+        sCriteriaMgr->ReloadQuestObjectiveLinks();
 
         /// dependent also from `gameobject` but this table not reloaded anyway
         TC_LOG_INFO("misc", "Re-Loading GameObjects for quests...");
@@ -1142,6 +1218,182 @@ public:
         sAccountMgr->LoadRBAC();
         sWorld->ReloadRBAC();
         handler->SendGlobalGMSysMessage("RBAC data reloaded.");
+        return true;
+    }
+	
+	static bool HandleReloadHotfixesCommand(ChatHandler* handler, const char* /*args*/)
+    {
+        // Reload hotfix data
+        TC_LOG_INFO("misc", "Reloading hotfix info...");
+        sDB2Manager.LoadHotfixData(13); //change on your lang mask 
+
+        // DB2 stores - now thread-safe with RCU (Read-Copy-Update) semantics
+        // The DB2StorageBase uses atomic snapshots, so readers always see consistent data
+        sAreaTableStore.LoadFromDB();
+        sAreaTriggerStore.LoadFromDB();
+        sArmorLocationStore.LoadFromDB();
+        sArtifactStore.LoadFromDB();
+        sArtifactAppearanceStore.LoadFromDB();
+        sArtifactAppearanceSetStore.LoadFromDB();
+        sArtifactCategoryStore.LoadFromDB();
+        sArtifactPowerStore.LoadFromDB();
+        sArtifactPowerPickerStore.LoadFromDB();
+        sAuctionHouseStore.LoadFromDB();
+        sBroadcastTextStore.LoadFromDB();
+        sCharTitlesStore.LoadFromDB();
+        sChatChannelsStore.LoadFromDB();
+        sChrClassesStore.LoadFromDB();
+        sChrRacesStore.LoadFromDB();
+        sChrSpecializationStore.LoadFromDB();
+        sChrCustomizationChoiceStore.LoadFromDB();
+        sChrCustomizationOptionStore.LoadFromDB();
+        sCreatureDisplayInfoExtraStore.LoadFromDB();
+        sCriteriaStore.LoadFromDB();
+        sCriteriaTreeStore.LoadFromDB();
+        sCurrencyTypesStore.LoadFromDB();
+        sDestructibleModelDataStore.LoadFromDB();
+        sEmotesStore.LoadFromDB();
+        sEmotesTextStore.LoadFromDB();
+        sFactionStore.LoadFromDB();
+        sFactionTemplateStore.LoadFromDB();
+        sGameObjectsStore.LoadFromDB();
+        sGameObjectDisplayInfoStore.LoadFromDB();
+        sGemPropertiesStore.LoadFromDB();
+        sGlyphPropertiesStore.LoadFromDB();
+        sItemAppearanceStore.LoadFromDB();
+        sItemArmorQualityStore.LoadFromDB();
+        sItemArmorShieldStore.LoadFromDB();
+        sItemArmorTotalStore.LoadFromDB();
+        sItemBagFamilyStore.LoadFromDB();
+        sItemDamageAmmoStore.LoadFromDB();
+        sItemDamageOneHandStore.LoadFromDB();
+        sItemDamageOneHandCasterStore.LoadFromDB();
+        sItemDamageTwoHandStore.LoadFromDB();
+        sItemDamageTwoHandCasterStore.LoadFromDB();
+        sItemDisenchantLootStore.LoadFromDB();
+        sItemEffectStore.LoadFromDB();
+        sItemStore.LoadFromDB();
+        sItemExtendedCostStore.LoadFromDB();
+        sItemLimitCategoryStore.LoadFromDB();
+        sItemModifiedAppearanceStore.LoadFromDB();
+        sItemPriceBaseStore.LoadFromDB();
+        sItemSearchNameStore.LoadFromDB();
+        sItemSetStore.LoadFromDB();
+        sItemSetSpellStore.LoadFromDB();
+        sItemSparseStore.LoadFromDB();
+        sItemSparseStore.LoadStringsFromDB(LocaleConstant::LOCALE_ruRU);
+        sItemSpecStore.LoadFromDB();
+        sItemSpecOverrideStore.LoadFromDB();
+        sMapStore.LoadFromDB();
+        sModifierTreeStore.LoadFromDB();
+        sMountCapabilityStore.LoadFromDB();
+        sMountStore.LoadFromDB();
+        sOverrideSpellDataStore.LoadFromDB();
+        sPlayerConditionStore.LoadFromDB();
+        sPowerDisplayStore.LoadFromDB();
+        sScenarioStore.LoadFromDB();
+        sScenarioStepStore.LoadFromDB();
+        sSceneScriptPackageStore.LoadFromDB();
+        sSkillLineStore.LoadFromDB();
+        sSkillLineAbilityStore.LoadFromDB();
+        sSkillRaceClassInfoStore.LoadFromDB();
+        sSpecializationSpellsDisplayStore.LoadFromDB();
+        sSpellStore.LoadFromDB();
+        sSpellAuraOptionsStore.LoadFromDB();
+        sSpellAuraRestrictionsStore.LoadFromDB();
+        sSpellCastTimesStore.LoadFromDB();
+        sSpellCastingRequirementsStore.LoadFromDB();
+        sSpellCategoriesStore.LoadFromDB();
+        sSpellCategoryStore.LoadFromDB();
+        sSpellClassOptionsStore.LoadFromDB();
+        sSpellCooldownsStore.LoadFromDB();
+        sSpellDurationStore.LoadFromDB();
+        sSpellEffectStore.LoadFromDB();
+        sSpellEquippedItemsStore.LoadFromDB();
+        sSpellFocusObjectStore.LoadFromDB();
+        sSpellInterruptsStore.LoadFromDB();
+        sSpellItemEnchantmentStore.LoadFromDB();
+        sSpellItemEnchantmentConditionStore.LoadFromDB();
+        sSpellLearnSpellStore.LoadFromDB();
+        sSpellLevelsStore.LoadFromDB();
+        sSpellLabelStore.LoadFromDB();
+        sSpellMiscStore.LoadFromDB();
+        sSpellPowerStore.LoadFromDB();
+        sSpellProcsPerMinuteStore.LoadFromDB();
+        sSpellRadiusStore.LoadFromDB();
+        sSpellRangeStore.LoadFromDB();
+        sSpellReagentsStore.LoadFromDB();
+        sSpellScalingStore.LoadFromDB();
+        sSpellTargetRestrictionsStore.LoadFromDB();
+        sTalentStore.LoadFromDB();
+        sTaxiNodesStore.LoadFromDB();
+        sTaxiPathStore.LoadFromDB();
+        sTextureFileDataStore.LoadFromDB();
+        sModelFileDataStore.LoadFromDB();
+        sChrCustomizationMaterialStore.LoadFromDB();
+
+        // For items
+        sObjectMgr->LoadItemTemplates();
+        sObjectMgr->LoadItemTemplateAddon();
+        sObjectMgr->LoadItemScriptNames();
+
+
+        // Send hotfix packet to players
+        std::shared_lock<std::shared_mutex> lock(*HashMapHolder<Player>::GetLock());
+
+        HashMapHolder<Player>::MapType const& m = ObjectAccessor::GetPlayers();
+        for (HashMapHolder<Player>::MapType::const_iterator itr = m.begin(); itr != m.end(); ++itr)
+            itr->second->GetSession()->SendAvailableHotfixes();
+
+        handler->SendGlobalGMSysMessage("101 DB2 stores reloaded (thread-safe).");
+        handler->SendGlobalGMSysMessage("Hotfixes data reloaded.");
+
+        return true;
+    }
+
+    static bool HandleReloadCreatureEquipTemplateCommand(ChatHandler* handler, const char* /*args*/)
+    {
+        TC_LOG_INFO("misc", "Reloading Creature Equipment Templates tables...");
+        sObjectMgr->LoadEquipmentTemplates();
+        handler->SendGlobalGMSysMessage("Creature Equip Template reloaded.");
+        return true;
+    }
+
+    static bool HandleReloadGameObjectTemplateCommand(ChatHandler* handler, const char* /*args*/)
+    {
+        TC_LOG_INFO("misc", "Reloading GameObject Templates tables...");
+        sObjectMgr->LoadGameObjectTemplate();
+        TC_LOG_INFO("server.loading", "Initialize query data...");
+        sObjectMgr->InitializeQueriesData(QUERY_DATA_GAMEOBJECTS);
+        handler->SendGlobalGMSysMessage("GameObject Template reloaded.");
+        return true;
+    }
+
+    static bool HandleReloadCreatureTemplateAddCommand(ChatHandler* handler, const char* /*args*/)
+    {
+        TC_LOG_INFO("misc", "Reloading Creature Templates Addons tables...");
+        sObjectMgr->LoadCreatureTemplateAddons();
+        handler->SendGlobalGMSysMessage("Creature Template Addons reloaded.");
+        return true;
+    }
+
+    static bool HandleReloadCreatureAddonsCommand(ChatHandler* handler, const char* /*args*/)
+    {
+        TC_LOG_INFO("misc", "Reloading Creature Addons tables...");
+        sObjectMgr->LoadCreatureAddons();
+        handler->SendGlobalGMSysMessage("Creature Addons reloaded.");
+        return true;
+    }
+
+    static bool HandleReloadCreatureTemplateAllCommand(ChatHandler* handler, const char* /*args*/)
+    {
+        TC_LOG_INFO("misc", "Reloading creature model info...");
+        sObjectMgr->LoadCreatureModelInfo();
+        TC_LOG_INFO("misc", "Reloading creature template...");
+        sObjectMgr->LoadCreatureTemplates();
+        handler->SendGlobalGMSysMessage("DB table `creature_template` and `creature_model_info` reloaded.");
+        TC_LOG_INFO("server.loading", "Initialize query data...");
+        sObjectMgr->InitializeQueriesData(QUERY_DATA_CREATURES);
         return true;
     }
 };

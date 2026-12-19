@@ -119,6 +119,7 @@ enum PriestSpells
     SPELL_PRIEST_ESSENCE_DEVOURER                   = 415479,
     SPELL_PRIEST_ESSENCE_DEVOURER_SHADOWFIEND_HEAL  = 415673,
     SPELL_PRIEST_ESSENCE_DEVOURER_MINDBENDER_HEAL   = 415676,
+    SPELL_PRIEST_ETERNAL_BARRIER                    = 238135,
     SPELL_PRIEST_EVANGELISM                         = 472433,
     SPELL_PRIEST_EXPIATION                          = 390832,
     SPELL_PRIEST_EXPIATION_DAMAGE                   = 390844,
@@ -272,14 +273,16 @@ enum PriestSpells
     SPELL_PRIEST_WEAKENED_SOUL                      = 6788,
     SPELL_PRIEST_WHISPERING_SHADOWS                 = 406777,
     SPELL_PRIEST_WHISPERING_SHADOWS_DUMMY           = 391286,
-    SPELL_PVP_RULES_ENABLED_HARDCODED               = 134735
-};
+    SPELL_PVP_RULES_ENABLED_HARDCODED               = 134735,
 
+    SPELL_PRIEST_VOID_ERUPTION                      = 228260,
+    SPELL_PRIEST_VOID_BOLT                          = 205448,
+
+};
 enum PriestSpellLabels
 {
     SPELL_LABEL_PRIEST_APOTHEOSIS                   = 3635,
 };
-
 enum PriestSpellVisuals
 {
     SPELL_VISUAL_PRIEST_POWER_WORD_RADIANCE                 = 52872,
@@ -311,7 +314,6 @@ enum PriestSpellVisuals
     SPELL_VISUAL_PRIEST_SHADOWY_APPARITION_PANDAREN_MALE    = 33589,
     SPELL_VISUAL_PRIEST_SHADOWY_APPARITION_PANDAREN_FEMALE  = 33590,
 };
-
 enum PriestSummons
 {
     NPC_PRIEST_DIVINE_IMAGE                         = 198236,
@@ -555,7 +557,20 @@ class spell_pri_atonement : public AuraScript
 
     void HandleOnProc(AuraEffect const* aurEff, ProcEventInfo const& eventInfo)
     {
-        TriggerAtonementHealOnTargets(aurEff, eventInfo);
+        DamageInfo* damageInfo = eventInfo.GetDamageInfo();
+        CastSpellExtraArgs args(aurEff);
+        args.AddSpellMod(SPELLVALUE_BASE_POINT0, CalculatePct(damageInfo->GetDamage(), aurEff->GetAmount()));
+        _appliedAtonements.erase(std::remove_if(_appliedAtonements.begin(), _appliedAtonements.end(), [this, &args](ObjectGuid const& targetGuid)
+        {
+            if (Unit* target = ObjectAccessor::GetUnit(*GetTarget(), targetGuid))
+            {
+                if (target->GetExactDist(GetTarget()) < GetEffectInfo(EFFECT_1).CalcValue())
+                    GetTarget()->CastSpell(target, SPELL_PRIEST_ATONEMENT_HEAL, args);
+
+                return false;
+            }
+            return true;
+        }), _appliedAtonements.end());
     }
 
     void Register() override
@@ -3631,21 +3646,28 @@ public:
             && ValidateSpellEffect({ { SPELL_PRIEST_PRAYER_OF_MENDING_HEAL, EFFECT_0 } });
     }
 
-    bool Load() override
-    {
-        _spellInfoHeal = sSpellMgr->AssertSpellInfo(SPELL_PRIEST_PRAYER_OF_MENDING_HEAL, DIFFICULTY_NONE);
-        return true;
-    }
-
     void CastPrayerOfMendingAura(Unit* caster, Unit* target, Unit* visualSender, int32 stack, bool firstCast) const
     {
+        if (!caster || !target)
+            return;
+
+        SpellInfo const* spellInfoHeal = sSpellMgr->GetSpellInfo(SPELL_PRIEST_PRAYER_OF_MENDING_HEAL, DIFFICULTY_NONE);
+        if (!spellInfoHeal)
+            return;
+
         CastSpellExtraArgs args;
         args.TriggerFlags = TRIGGERED_FULL_MASK;
         args.AddSpellMod(SPELLVALUE_AURA_STACK, stack);
 
+        if (spellInfoHeal->GetEffects().size() <= EFFECT_0)
+            return;
+
         // Note: this line's purpose is to show the correct amount in Points field in SMSG_AURA_UPDATE.
-        SpellEffectInfo const* healEffectDummy = &_spellInfoHeal->GetEffect(EFFECT_0);
-        uint32 basePoints = caster->SpellHealingBonusDone(target, _spellInfoHeal, healEffectDummy->CalcValueAsInt(caster), HEAL, *healEffectDummy);
+        SpellEffectInfo const* healEffectDummy = &spellInfoHeal->GetEffect(EFFECT_0);
+        if (!healEffectDummy)
+            return;
+
+        uint32 basePoints = caster->SpellHealingBonusDone(target, spellInfoHeal, healEffectDummy->CalcValue(caster), HEAL, *healEffectDummy);
         args.AddSpellMod(SPELLVALUE_BASE_POINT0, basePoints);
 
         // Note: Focused Mending talent.
@@ -3654,7 +3676,8 @@ public:
         caster->CastSpell(target, SPELL_PRIEST_PRAYER_OF_MENDING_AURA, args);
 
         // Note: the visualSender is the priest if it is first cast or the aura holder when the aura triggers.
-        visualSender->SendPlaySpellVisual(target, SPELL_VISUAL_PRIEST_PRAYER_OF_MENDING, 0, 0, 40.0f);
+        if (visualSender)
+            visualSender->SendPlaySpellVisual(target, SPELL_VISUAL_PRIEST_PRAYER_OF_MENDING, 0, 0, 40.0f);
     }
 
 protected:
@@ -3961,6 +3984,13 @@ class spell_pri_assured_safety : public spell_pri_prayer_of_mending_SpellScriptB
     void HandleEffectHitTarget(SpellEffIndex /*effIndex*/) const
     {
         Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        Unit* target = GetHitUnit();
+        if (!target)
+            return;
+
         if (AuraEffect const* effect = caster->GetAuraEffect(SPELL_PRIEST_ASSURED_SAFETY, EFFECT_0))
             CastPrayerOfMendingAura(caster, GetHitUnit(), caster, effect->GetAmountAsInt(), false);
     }
@@ -5575,7 +5605,7 @@ void AddSC_priest_spell_scripts()
     RegisterSpellScript(spell_pri_shadowy_apparition_dummy);
     RegisterSpellScript(spell_pri_surge_of_light);
     RegisterSpellScript(spell_pri_trail_of_light);
-    RegisterSpellScript(spell_pri_train_of_thought);
+    //RegisterSpellScript(spell_pri_train_of_thought); - not used in the game
     RegisterSpellScript(spell_pri_t3_4p_bonus);
     RegisterSpellScript(spell_pri_t5_heal_2p_bonus);
     RegisterSpellScript(spell_pri_t10_heal_2p_bonus);
@@ -5594,4 +5624,5 @@ void AddSC_priest_spell_scripts()
     RegisterSpellScript(spell_pri_void_volley);
     RegisterSpellScript(spell_pri_whispering_shadows);
     RegisterSpellScript(spell_pri_whispering_shadows_effect);
+
 }

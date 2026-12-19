@@ -245,6 +245,7 @@ bool Pet::LoadPetFromDB(Player* owner, uint32 petEntry, uint32 petnumber, bool c
         return false;
     }
 
+    owner->SendPetGuids();
     owner->SetTemporaryUnsummonedPetNumber(0);
 
     Map* map = owner->GetMap();
@@ -396,7 +397,7 @@ bool Pet::LoadPetFromDB(Player* owner, uint32 petEntry, uint32 petnumber, bool c
         _LoadAuras(holder.GetPreparedResult(PetLoadQueryHolder::AURAS), holder.GetPreparedResult(PetLoadQueryHolder::AURA_EFFECTS), timediff);
 
         // load action bar, if data broken will fill later by default spells.
-        if (!isTemporarySummon)
+        if (!isTemporarySummon && !IsAnimalCompanion())
         {
             _LoadSpells(holder.GetPreparedResult(PetLoadQueryHolder::SPELLS));
             GetSpellHistory()->LoadFromDB<Pet>(holder.GetPreparedResult(PetLoadQueryHolder::COOLDOWNS), holder.GetPreparedResult(PetLoadQueryHolder::CHARGES));
@@ -408,20 +409,24 @@ bool Pet::LoadPetFromDB(Player* owner, uint32 petEntry, uint32 petnumber, bool c
             CastPetAuras(current);
         }
 
-        TC_LOG_DEBUG("entities.pet", "New Pet has {}", GetGUID().ToString());
-
-        uint16 specId = specializationId;
-        if (ChrSpecializationEntry const* petSpec = sChrSpecializationStore.LookupEntry(specId))
-            specId = sDB2Manager.GetChrSpecializationByIndex(owner->HasAuraType(SPELL_AURA_OVERRIDE_PET_SPECS) ? PET_SPEC_OVERRIDE_CLASS_INDEX : 0, petSpec->OrderIndex)->ID;
-
-        SetSpecialization(specId);
-
-        // The SetSpecialization function will run these functions if the pet's spec is not 0
-        if (!GetSpecialization())
+        //Animal Companion don't have any spell for player
+        if (!IsAnimalCompanion())
         {
-            CleanupActionBar();                                     // remove unknown spells from action bar after load
+            TC_LOG_DEBUG("entities.pet", "New Pet has {}", GetGUID().ToString());
 
-            owner->PetSpellInitialize();
+            uint16 specId = specializationId;
+            if (ChrSpecializationEntry const* petSpec = sChrSpecializationStore.LookupEntry(specId))
+                specId = sDB2Manager.GetChrSpecializationByIndex(owner->HasAuraType(SPELL_AURA_OVERRIDE_PET_SPECS) ? PET_SPEC_OVERRIDE_CLASS_INDEX : 0, petSpec->OrderIndex)->ID;
+
+            SetSpecialization(specId);
+
+            // The SetSpecialization function will run these functions if the pet's spec is not 0
+            if (!GetSpecialization())
+            {
+                CleanupActionBar();                                     // remove unknown spells from action bar after load
+
+                owner->PetSpellInitialize();
+            }
         }
 
         SetGroupUpdateFlag(GROUP_UPDATE_PET_FULL);
@@ -448,13 +453,19 @@ bool Pet::LoadPetFromDB(Player* owner, uint32 petEntry, uint32 petnumber, bool c
     return true;
 }
 
-void Pet::SavePetToDB(PetSaveMode mode)
+void Pet::SavePetToDB(PetSaveMode mode, bool stampeded /*= false*/)
 {
     if (!GetEntry())
         return;
 
     // save only fully controlled creature
     if (!isControlled())
+        return;
+
+    if (stampeded)
+        return;
+
+    if (IsInStampeded() || IsAnimalCompanion())
         return;
 
     // not save not player pets
@@ -648,7 +659,7 @@ void Pet::Update(uint32 diff)
 
             if (isControlled())
             {
-                if (owner->GetPetGUID() != GetGUID())
+                if (owner->GetPetGUID() != GetGUID() && !IsInStampeded() && !IsAnimalCompanion())
                 {
                     TC_LOG_ERROR("entities.pet", "Pet {} is not pet of owner {}, removed", GetEntry(), GetOwner()->GetName());
                     ASSERT(getPetType() != HUNTER_PET, "Unexpected unlinked pet found for owner %s", owner->GetSession()->GetPlayerInfo().c_str());
@@ -708,9 +719,9 @@ void Pet::Update(uint32 diff)
     Creature::Update(diff);
 }
 
-void Pet::Remove(PetSaveMode mode, bool returnreagent)
+void Pet::Remove(PetSaveMode mode, bool returnreagent, bool stampeded)
 {
-    GetOwner()->RemovePet(this, mode, returnreagent);
+    GetOwner()->RemovePet(this, mode, returnreagent, stampeded);
 }
 
 void Pet::GivePetXP(uint32 xp)
@@ -1074,17 +1085,23 @@ bool Guardian::InitStatsForLevel(uint8 petlevel)
                 }
                 default:
                 {
-                    /* ToDo: Check what 5f5d2028 broke/fixed and how much of Creature::UpdateLevelDependantStats()
-                     * should be copied here (or moved to another method or if that function should be called here
-                     * or not just for this default case)
-                     */
+                    SetCreateStat(STAT_STRENGTH, 0);
+                    SetCreateStat(STAT_AGILITY, 0);
+                    SetCreateStat(STAT_STAMINA, 0);
+                    SetCreateStat(STAT_INTELLECT, 0);
+
                     float basedamage = GetBaseDamageForLevel(petlevel);
 
-                    float weaponBaseMinDamage = basedamage;
-                    float weaponBaseMaxDamage = basedamage * 1.5f;
+                    SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, basedamage);
+                    SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, basedamage);
+                    SetBaseWeaponDamage(OFF_ATTACK, MINDAMAGE, basedamage * 0.5f);
+                    SetBaseWeaponDamage(OFF_ATTACK, MAXDAMAGE, basedamage * 0.5f);
+                    SetBaseWeaponDamage(RANGED_ATTACK, MINDAMAGE, basedamage);
+                    SetBaseWeaponDamage(RANGED_ATTACK, MAXDAMAGE, basedamage);
 
-                    SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, weaponBaseMinDamage);
-                    SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, weaponBaseMaxDamage);
+                    CreatureBaseStats const* baseStats = sObjectMgr->GetCreatureBaseStats(petlevel, cinfo->unit_class);
+                    m_baseAttackPower       = baseStats->AttackPower;
+                    m_baseRangedAttackPower = baseStats->RangedAttackPower;
                     break;
                 }
             }

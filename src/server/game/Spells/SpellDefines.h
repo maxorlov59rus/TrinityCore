@@ -25,6 +25,7 @@
 #include "Optional.h"
 #include "Position.h"
 #include "ScriptActionResult.h"
+#include "SpellPackets.h"
 #include <any>
 #include <vector>
 
@@ -44,16 +45,6 @@ enum SpellCastResult : int32;
 namespace UF
 {
     struct SpellCastVisual;
-}
-
-namespace WorldPackets
-{
-    namespace Spells
-    {
-        struct SpellCastRequest;
-        struct SpellCastVisual;
-        struct SpellTargetData;
-    }
 }
 
 enum class SpellInterruptFlags : uint32
@@ -268,6 +259,14 @@ enum SpellFacingFlags
     SPELL_FACING_FLAG_INFRONT = 0x0001
 };
 
+enum SpellLearnLanguage
+{
+    SPELL_LEARN_LANGUAGE_COMMON = 668,
+    SPELL_LEARN_LANGUAGE_ORCISH = 669,
+    SPELL_LEARN_LANGUAGE_PANDAREN_ALLIANCE = 108130,
+    SPELL_LEARN_LANGUAGE_PANDAREN_HORDE = 108131
+};
+
 enum TriggerCastFlags : uint32
 {
     TRIGGERED_NONE                                  = 0x00000000,   //!< Not triggered
@@ -446,6 +445,8 @@ public:
 
     void Update(WorldObject* caster);
     std::string const& GetTargetString() const { return m_strTarget; }
+
+    std::unordered_map<uint32 /*SpellSlot*/, std::vector<WorldPackets::Spells::SpellCraftingReagent>> ModifiedCraftingReagents;
 
 private:
     uint32 m_targetMask;

@@ -129,18 +129,6 @@ public:
     bool HasUnclaimedRewards(uint64 neighborhoodGuid, uint32 initiativeID, uint64 playerGuid) const;
     bool ClaimMilestoneReward(uint64 neighborhoodGuid, uint32 initiativeID, uint32 milestoneIndex, Player* player);
 
-    // Endeavor coffer: 250 House XP + 30 Community Coupons, once per player per completed initiative.
-    void GrantCompletionRewards(Player* player, uint64 neighborhoodGuid, uint32 initiativeID);
-    bool HasClaimedCompletion(uint64 neighborhoodGuid, uint32 initiativeID, uint64 playerGuid) const;
-    // Hidden vendor Griftah unlocks after 4 reached milestones or a completed endeavor in the neighborhood.
-    bool IsGriftahUnlocked(uint64 neighborhoodGuid) const;
-
-    static constexpr uint32 COMMUNITY_COUPONS_CURRENCY_ID = 3363;
-    static constexpr uint32 ENDEAVOR_COMPLETION_FAVOR = 250;
-    static constexpr uint32 ENDEAVOR_COMPLETION_COUPONS = 30;
-    static constexpr uint32 TASK_COMPLETION_COUPONS = 5;
-    static constexpr uint32 ENDEAVOR_COMPLETION_CLAIM_INDEX = 1000;
-
     // Per-player contribution queries
     uint32 GetPlayerContribution(uint64 neighborhoodGuid, uint32 initiativeID, uint64 playerGuid) const;
     std::vector<std::pair<uint64, uint32>> GetTopContributors(uint64 neighborhoodGuid, uint32 initiativeID, uint32 limit) const;
@@ -157,8 +145,7 @@ public:
     void BroadcastInitiativeComplete(Neighborhood* neighborhood, uint32 initiativeID) const;
     void BroadcastRewardAvailable(Neighborhood* neighborhood, uint32 initiativeID, uint32 milestoneIndex) const;
     // Login: SMSG_INITIATIVE_REWARD_AVAILABLE for the player's houses with an unclaimed reached milestone.
-    // Also grants the unclaimed Endeavor Coffer reward for completed endeavors.
-    void SendRewardsAvailable(Player* player);
+    void SendRewardsAvailable(Player* player) const;
     // SMSG_CLEAR_INITIATIVE_TASK_CRITERIA_PROGRESS: zeroes the client's cached progress after a server-side reset.
     void BroadcastClearTaskCriteriaProgress(Neighborhood* neighborhood, std::vector<uint64> const& criteriaIDs) const;
 

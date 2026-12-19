@@ -21,7 +21,6 @@
 #define TRINITYCORE_HOUSING_BLUEPRINT_PACKETS_H
 
 #include "ObjectGuid.h"
-#include "Opcodes.h"
 #include "Packet.h"
 #include <string>
 #include <vector>
@@ -120,7 +119,7 @@ namespace WorldPackets::Housing
     class HousingBlueprintCollection final : public ServerPacket
     {
     public:
-        HousingBlueprintCollection() : ServerPacket(SMSG_HOUSING_BLUEPRINT_GET_RESPONSE) { }
+        HousingBlueprintCollection() : ServerPacket(SMSG_HOUSING_BLUEPRINT_COLLECTION) { }
         WorldPacket const* Write() override;
 
         uint8 Result = 0;
@@ -185,7 +184,7 @@ namespace WorldPackets::Housing
     class HousingBlueprintContents final : public ServerPacket
     {
     public:
-        HousingBlueprintContents() : ServerPacket(SMSG_HOUSING_BLUEPRINT_CHECK_RESPONSE) { }
+        HousingBlueprintContents() : ServerPacket(SMSG_HOUSING_BLUEPRINT_CONTENTS) { }
         WorldPacket const* Write() override;
 
         uint8 Result = 0;
@@ -200,6 +199,24 @@ namespace WorldPackets::Housing
         std::string Uuid;
     };
 
+    struct JamHouseBudgetEntry
+    {
+        uint32 BudgetType = 0;
+        int32 Max = 0;
+        int32 Current = 0;
+        int32 Cost = 0;
+    };
+
+    class HousingHouseBudgetsUpdate final : public ServerPacket
+    {
+    public:
+        HousingHouseBudgetsUpdate() : ServerPacket(SMSG_HOUSING_HOUSE_BUDGETS_UPDATE) { }
+        WorldPacket const* Write() override;
+
+        ObjectGuid HouseGuid;
+        std::vector<JamHouseBudgetEntry> InteriorBudgets;
+        std::vector<JamHouseBudgetEntry> ExteriorBudgets;
+    };
 }
 
 #endif // TRINITYCORE_HOUSING_BLUEPRINT_PACKETS_H

@@ -49,6 +49,9 @@
 #include "Util.h"
 #include "WorldStateMgr.h"
 #include <cstdarg>
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 
 template<class Do>
 void Battleground::BroadcastWorker(Do& _do)
@@ -111,6 +114,12 @@ Battleground::Battleground(Battleground const&) = default;
 
 Battleground::~Battleground()
 {
+#ifdef ELUNA
+    if (m_Map)
+        if (Eluna* e = m_Map->GetEluna())
+            e->OnBGDestroy(this, GetTypeID(), GetInstanceID());
+#endif
+
     // unload map
     if (m_Map)
     {
@@ -382,6 +391,11 @@ inline void Battleground::_ProcessJoin(uint32 diff)
     else if (GetStartDelayTime() <= 0 && !(m_Events & BG_STARTING_EVENT_4))
     {
         m_Events |= BG_STARTING_EVENT_4;
+
+#ifdef ELUNA
+        if (Eluna* e = GetBgMap()->GetEluna())
+            e->OnBGStart(this, GetTypeID(), GetInstanceID());
+#endif
 
         GetBgMap()->GetBattlegroundScript()->OnStart();
 
@@ -779,6 +793,11 @@ void Battleground::EndBattleground(Team winner)
 
         GetBgMap()->GetBattlegroundScript()->OnEnd(winner);
     }
+#ifdef ELUNA
+    //the type of the winner,change Team to BattlegroundTeamId,it could be better.
+    if (Eluna* e = GetBgMap()->GetEluna())
+        e->OnBGEnd(this, GetTypeID(), GetInstanceID(), Team(winner));
+#endif
 }
 
 uint32 Battleground::GetScriptId() const
@@ -858,6 +877,8 @@ void Battleground::RemovePlayerAtLeave(ObjectGuid guid, bool Transport, bool Sen
 
     if (participant) // if the player was a match participant, remove auras, calc rating, update queue
     {
+        Group* group = GetBgRaid(team);
+
         if (player)
         {
             player->ClearAfkReports();
@@ -868,12 +889,13 @@ void Battleground::RemovePlayerAtLeave(ObjectGuid guid, bool Transport, bool Sen
                 // unsummon current and summon old pet if there was one and there isn't a current pet
                 player->RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT);
                 player->ResummonPetTemporaryUnSummonedIfAny();
+                player->ResummonAnimalCompanionIfAny();
             }
 
             if (SendPacket && bgQueueTypeId)
             {
                 WorldPackets::Battleground::BattlefieldStatusNone battlefieldStatus;
-                BattlegroundMgr::BuildBattlegroundStatusNone(&battlefieldStatus, player, player->GetBattlegroundQueueIndex(*bgQueueTypeId), player->GetBattlegroundQueueJoinTime(*bgQueueTypeId));
+                BattlegroundMgr::BuildBattlegroundStatusNone(&battlefieldStatus, group ? group->GetGUID() : player->GetGUID(), player->GetBattlegroundQueueIndex(*bgQueueTypeId), player->GetBattlegroundQueueJoinTime(*bgQueueTypeId));
                 player->SendDirectMessage(battlefieldStatus.Write());
             }
 
@@ -883,11 +905,9 @@ void Battleground::RemovePlayerAtLeave(ObjectGuid guid, bool Transport, bool Sen
         }
 
         // remove from raid group if player is member
-        if (Group* group = GetBgRaid(team))
-        {
-            if (!group->RemoveMember(guid))                // group was disbanded
-                SetBgRaid(team, nullptr);
-        }
+        if (group && !group->RemoveMember(guid))                // group was disbanded
+            SetBgRaid(team, nullptr);
+
         DecreaseInvitedCount(team);
         //we should update battleground queue, but only if bg isn't ending
         if (isBattleground() && GetStatus() < STATUS_WAIT_LEAVE && bgQueueTypeId)

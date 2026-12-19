@@ -19,6 +19,7 @@
 
 // This is where scripts' loading functions should be declared:
 // world
+void AddSC_archaeology_spell_scripts();
 void AddSC_areatrigger_scripts();
 void AddSC_conversation_scripts();
 void AddSC_emerald_dragons();
@@ -27,6 +28,9 @@ void AddSC_npc_guard();
 void AddSC_item_scripts();
 void AddSC_npc_professions();
 void AddSC_npcs_special();
+void AddSC_at_housing_plot();
+void AddSC_go_housing_door();
+void AddSC_npc_housing_steward();
 void AddSC_achievement_scripts();
 void AddSC_action_ip_logger();
 void AddSC_scene_scripts();
@@ -42,6 +46,7 @@ void AddSC_duel_reset();
 // void Add${NameOfDirectory}Scripts()
 void AddWorldScripts()
 {
+    AddSC_archaeology_spell_scripts();
     AddSC_areatrigger_scripts();
     AddSC_conversation_scripts();
     AddSC_emerald_dragons();
@@ -50,6 +55,9 @@ void AddWorldScripts()
     AddSC_item_scripts();
     AddSC_npc_professions();
     AddSC_npcs_special();
+    AddSC_at_housing_plot();
+    AddSC_go_housing_door();
+    AddSC_npc_housing_steward();
     AddSC_achievement_scripts();
     AddSC_chat_log(); // location: scripts\World\chat_log.cpp
     AddSC_scene_scripts();

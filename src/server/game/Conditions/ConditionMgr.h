@@ -120,6 +120,7 @@ enum ConditionTypes
     CONDITION_STRING_ID                = 58,
     CONDITION_LABEL                    = 59,                   // Label                  0              0                  true if creature/gameobject has specified Label in CreatureLabel.db2/GameObjectLabel.db2
     CONDITION_GROUP_STATUS             = 60,                   // GroupStatus            0              0                  true if player group status is (0 = not in group, 1 = in group, 2 = in group but not in raid, 3 = in raid group, 4 = not in group or not in raid)
+    CONDITION_CHROMIE_TIME             = 61,                   // expansionId            0              0                  true if player has selected Chromie Time expansion (0 = any)
     CONDITION_MAX
 };
 
@@ -191,6 +192,8 @@ enum ConditionSourceType
     CONDITION_SOURCE_TYPE_PLAYER_CONDITION               = 34,
     CONDITION_SOURCE_TYPE_SKILL_LINE_ABILITY             = 35,
     CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONSE         = 36,
+
+    CONDITION_SOURCE_TYPE_SCRAPPING_LOOT_TEMPLATE        = 50,
 
     CONDITION_SOURCE_TYPE_MAX_DB_ALLOWED,
     CONDITION_SOURCE_TYPE_REFERENCE_CONDITION            = CONDITION_SOURCE_TYPE_MAX_DB_ALLOWED, // internal, not set in db

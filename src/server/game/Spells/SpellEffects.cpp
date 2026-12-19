@@ -16,6 +16,7 @@
  */
 
 #include "Spell.h"
+#include "Account.h"
 #include "AccountMgr.h"
 #include "AreaTrigger.h"
 #include "AzeriteEmpoweredItem.h"
@@ -30,6 +31,7 @@
 #include "Common.h"
 #include "Conversation.h"
 #include "Creature.h"
+#include "Crafting.h"
 #include "CreatureAI.h"
 #include "CreatureTextMgr.h"
 #include "DatabaseEnv.h"
@@ -46,6 +48,9 @@
 #include "GridNotifiersImpl.h"
 #include "Group.h"
 #include "Guild.h"
+#include "Housing.h"
+#include "HousingMgr.h"
+#include "HousingPackets.h"
 #include "InstanceScript.h"
 #include "Item.h"
 #include "Language.h"
@@ -56,6 +61,8 @@
 #include "MiscPackets.h"
 #include "MotionMaster.h"
 #include "MoveSpline.h"
+#include "Neighborhood.h"
+#include "NeighborhoodMgr.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "OutdoorPvPMgr.h"
@@ -64,7 +71,11 @@
 #include "PhasingHandler.h"
 #include "Player.h"
 #include "QuestMgr.h"
+#include "RealmList.h"
 #include "ReputationMgr.h"
+#ifdef ELUNA
+#include "LuaEngine.h"
+#endif
 #include "RestMgr.h"
 #include "SceneObject.h"
 #include "ScriptMgr.h"
@@ -86,6 +97,8 @@
 #include "World.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
+#include "GroupMgr.h"
+#include "TransmogMgr.h"
 
 NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EFFECTS] =
 {
@@ -124,7 +137,7 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectTriggerMissileSpell,                      // 32 SPELL_EFFECT_TRIGGER_MISSILE
     &Spell::EffectOpenLock,                                 // 33 SPELL_EFFECT_OPEN_LOCK
     &Spell::EffectSummonChangeItem,                         // 34 SPELL_EFFECT_SUMMON_CHANGE_ITEM
-    &Spell::EffectUnused,                                   // 35 SPELL_EFFECT_APPLY_AREA_AURA_PARTY
+    &Spell::EffectApplyAreaAura,                            // 35 SPELL_EFFECT_APPLY_AREA_AURA_PARTY
     &Spell::EffectLearnSpell,                               // 36 SPELL_EFFECT_LEARN_SPELL
     &Spell::EffectUnused,                                   // 37 SPELL_EFFECT_SPELL_DEFENSE            one spell: SPELLDEFENSE (DND)
     &Spell::EffectDispel,                                   // 38 SPELL_EFFECT_DISPEL
@@ -154,7 +167,7 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectPowerBurn,                                // 62 SPELL_EFFECT_POWER_BURN
     &Spell::EffectThreat,                                   // 63 SPELL_EFFECT_THREAT
     &Spell::EffectTriggerSpell,                             // 64 SPELL_EFFECT_TRIGGER_SPELL
-    &Spell::EffectUnused,                                   // 65 SPELL_EFFECT_APPLY_AREA_AURA_RAID
+    &Spell::EffectApplyAreaAura,                            // 65 SPELL_EFFECT_APPLY_AREA_AURA_RAID
     &Spell::EffectRechargeItem,                             // 66 SPELL_EFFECT_RECHARGE_ITEM
     &Spell::EffectHealMaxHealth,                            // 67 SPELL_EFFECT_HEAL_MAX_HEALTH
     &Spell::EffectInterruptCast,                            // 68 SPELL_EFFECT_INTERRUPT_CAST
@@ -194,9 +207,9 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectDismissPet,                               //102 SPELL_EFFECT_DISMISS_PET
     &Spell::EffectReputation,                               //103 SPELL_EFFECT_REPUTATION
     &Spell::EffectSummonObject,                             //104 SPELL_EFFECT_SUMMON_OBJECT_SLOT1
-    &Spell::EffectNULL,                                     //105 SPELL_EFFECT_SURVEY
+    &Spell::EffectSurvey,                                   //105 SPELL_EFFECT_SURVEY
     &Spell::EffectChangeRaidMarker,                         //106 SPELL_EFFECT_CHANGE_RAID_MARKER
-    &Spell::EffectNULL,                                     //107 SPELL_EFFECT_SHOW_CORPSE_LOOT
+    &Spell::EffectCorpseLoot,                               //107 SPELL_EFFECT_SHOW_CORPSE_LOOT
     &Spell::EffectDispelMechanic,                           //108 SPELL_EFFECT_DISPEL_MECHANIC
     &Spell::EffectResurrectPet,                             //109 SPELL_EFFECT_RESURRECT_PET
     &Spell::EffectDestroyAllTotems,                         //110 SPELL_EFFECT_DESTROY_ALL_TOTEMS
@@ -208,7 +221,7 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectSkinPlayerCorpse,                         //116 SPELL_EFFECT_SKIN_PLAYER_CORPSE       one spell: Remove Insignia, bg usage, required special corpse flags...
     &Spell::EffectSpiritHeal,                               //117 SPELL_EFFECT_SPIRIT_HEAL              one spell: Spirit Heal
     &Spell::EffectSkill,                                    //118 SPELL_EFFECT_SKILL                    professions and more
-    &Spell::EffectUnused,                                   //119 SPELL_EFFECT_APPLY_AREA_AURA_PET
+    &Spell::EffectApplyAreaAura,                            //119 SPELL_EFFECT_APPLY_AREA_AURA_PET
     &Spell::EffectTeleportGraveyard,                        //120 SPELL_EFFECT_TELEPORT_GRAVEYARD
     &Spell::EffectWeaponDmg,                                //121 SPELL_EFFECT_NORMALIZED_WEAPON_DMG
     &Spell::EffectUnused,                                   //122 SPELL_EFFECT_122                      unused
@@ -217,8 +230,8 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectModifyThreatPercent,                      //125 SPELL_EFFECT_MODIFY_THREAT_PERCENT
     &Spell::EffectStealBeneficialBuff,                      //126 SPELL_EFFECT_STEAL_BENEFICIAL_BUFF    spell steal effect?
     &Spell::EffectProspecting,                              //127 SPELL_EFFECT_PROSPECTING              Prospecting spell
-    &Spell::EffectUnused,                                   //128 SPELL_EFFECT_APPLY_AREA_AURA_FRIEND
-    &Spell::EffectUnused,                                   //129 SPELL_EFFECT_APPLY_AREA_AURA_ENEMY
+    &Spell::EffectApplyAreaAura,                            //128 SPELL_EFFECT_APPLY_AREA_AURA_FRIEND
+    &Spell::EffectApplyAreaAura,                            //129 SPELL_EFFECT_APPLY_AREA_AURA_ENEMY
     &Spell::EffectRedirectThreat,                           //130 SPELL_EFFECT_REDIRECT_THREAT
     &Spell::EffectPlaySound,                                //131 SPELL_EFFECT_PLAY_SOUND               sound id in misc value (SoundEntries.dbc)
     &Spell::EffectPlayMusic,                                //132 SPELL_EFFECT_PLAY_MUSIC               sound id in misc value (SoundEntries.dbc)
@@ -232,7 +245,7 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectForceCast,                                //140 SPELL_EFFECT_FORCE_CAST
     &Spell::EffectForceCast,                                //141 SPELL_EFFECT_FORCE_CAST_WITH_VALUE
     &Spell::EffectTriggerSpell,                             //142 SPELL_EFFECT_TRIGGER_SPELL_WITH_VALUE
-    &Spell::EffectUnused,                                   //143 SPELL_EFFECT_APPLY_AREA_AURA_OWNER
+    &Spell::EffectApplyAreaAura,                            //143 SPELL_EFFECT_APPLY_AREA_AURA_OWNER
     &Spell::EffectKnockBack,                                //144 SPELL_EFFECT_KNOCK_BACK_DEST
     &Spell::EffectPullTowardsDest,                          //145 SPELL_EFFECT_PULL_TOWARDS_DEST        Black Hole Effect
     &Spell::EffectNULL,                                     //146 SPELL_EFFECT_RESTORE_GARRISON_TROOP_VITALITY
@@ -246,13 +259,13 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectDiscoverTaxi,                             //154 SPELL_EFFECT_DISCOVER_TAXI
     &Spell::EffectTitanGrip,                                //155 SPELL_EFFECT_TITAN_GRIP Allows you to equip two-handed axes, maces and swords in one hand, but you attack $49152s1% slower than normal.
     &Spell::EffectEnchantItemPrismatic,                     //156 SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC
-    &Spell::EffectCreateItem2,                              //157 SPELL_EFFECT_CREATE_ITEM_2            create item or create item template and replace by some randon spell loot item
+    &Spell::EffectCreateItem2,                              //157 SPELL_EFFECT_CREATE_LOOT             create loot from spell_loot_template (entry = effect MiscValue)
     &Spell::EffectMilling,                                  //158 SPELL_EFFECT_MILLING                  milling
     &Spell::EffectRenamePet,                                //159 SPELL_EFFECT_ALLOW_RENAME_PET         allow rename pet once again
     &Spell::EffectForceCast2,                               //160 SPELL_EFFECT_FORCE_CAST_2
-    &Spell::EffectNULL,                                     //161 SPELL_EFFECT_TALENT_SPEC_COUNT        second talent spec (learn/revert)
+    &Spell::EffectSpecCount,                                //161 SPELL_EFFECT_TALENT_SPEC_COUNT        second talent spec (learn/revert)
     &Spell::EffectActivateSpec,                             //162 SPELL_EFFECT_TALENT_SPEC_SELECT       activate primary/secondary spec
-    &Spell::EffectNULL,                                     //163 SPELL_EFFECT_OBLITERATE_ITEM
+    &Spell::EffectObliterateItem,                           //163 SPELL_EFFECT_OBLITERATE_ITEM
     &Spell::EffectRemoveAura,                               //164 SPELL_EFFECT_REMOVE_AURA
     &Spell::EffectDamageFromMaxHealthPCT,                   //165 SPELL_EFFECT_DAMAGE_FROM_MAX_HEALTH_PCT
     &Spell::EffectGiveCurrency,                             //166 SPELL_EFFECT_GIVE_CURRENCY
@@ -271,15 +284,15 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectCreateAreaTrigger,                        //179 SPELL_EFFECT_CREATE_AREATRIGGER
     &Spell::EffectNULL,                                     //180 SPELL_EFFECT_UPDATE_AREATRIGGER
     &Spell::EffectRemoveTalent,                             //181 SPELL_EFFECT_REMOVE_TALENT
-    &Spell::EffectNULL,                                     //182 SPELL_EFFECT_DESPAWN_AREATRIGGER
+    &Spell::EffectDespawnAreatrigger,                       //182 SPELL_EFFECT_DESPAWN_AREATRIGGER
     &Spell::EffectNULL,                                     //183 SPELL_EFFECT_183
     &Spell::EffectReputation,                               //184 SPELL_EFFECT_REPUTATION_2
-    &Spell::EffectNULL,                                     //185 SPELL_EFFECT_185
-    &Spell::EffectNULL,                                     //186 SPELL_EFFECT_186
+    &Spell::SendScene,                                      //185 SPELL_EFFECT_185
+    &Spell::SendScene,                                      //186 SPELL_EFFECT_186
     &Spell::EffectNULL,                                     //187 SPELL_EFFECT_RANDOMIZE_ARCHAEOLOGY_DIGSITES
     &Spell::EffectNULL,                                     //188 SPELL_EFFECT_SUMMON_STABLED_PET_AS_GUARDIAN
-    &Spell::EffectNULL,                                     //189 SPELL_EFFECT_LOOT
-    &Spell::EffectNULL,                                     //190 SPELL_EFFECT_CHANGE_PARTY_MEMBERS
+    &Spell::EffectLootWithToast,                            //189 SPELL_EFFECT_LOOT
+    &Spell::EffectJoinOrLeavePlayerParty,                   //190 SPELL_EFFECT_CHANGE_PARTY_MEMBERS
     &Spell::EffectNULL,                                     //191 SPELL_EFFECT_TELEPORT_TO_DIGSITE
     &Spell::EffectUncageBattlePet,                          //192 SPELL_EFFECT_UNCAGE_BATTLEPET
     &Spell::EffectNULL,                                     //193 SPELL_EFFECT_START_PET_BATTLE
@@ -291,13 +304,13 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectNULL,                                     //199 SPELL_EFFECT_DESPAWN_SUMMON
     &Spell::EffectHealBattlePetPct,                         //200 SPELL_EFFECT_HEAL_BATTLEPET_PCT
     &Spell::EffectEnableBattlePets,                         //201 SPELL_EFFECT_ENABLE_BATTLE_PETS
-    &Spell::EffectUnused,                                   //202 SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS
+    &Spell::EffectApplyAreaAura,                            //202 SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS
     &Spell::EffectRemoveAura,                               //203 SPELL_EFFECT_REMOVE_AURA_2
     &Spell::EffectChangeBattlePetQuality,                   //204 SPELL_EFFECT_CHANGE_BATTLEPET_QUALITY
     &Spell::EffectLaunchQuestChoice,                        //205 SPELL_EFFECT_LAUNCH_QUEST_CHOICE
     &Spell::EffectNULL,                                     //206 SPELL_EFFECT_ALTER_ITEM
     &Spell::EffectNULL,                                     //207 SPELL_EFFECT_LAUNCH_QUEST_TASK
-    &Spell::EffectNULL,                                     //208 SPELL_EFFECT_SET_REPUTATION
+    &Spell::EffectModReputation,                            //208 SPELL_EFFECT_SET_REPUTATION
     &Spell::EffectUnused,                                   //209 SPELL_EFFECT_209
     &Spell::EffectLearnGarrisonBuilding,                    //210 SPELL_EFFECT_LEARN_GARRISON_BUILDING
     &Spell::EffectNULL,                                     //211 SPELL_EFFECT_LEARN_GARRISON_SPECIALIZATION
@@ -321,13 +334,13 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectNULL,                                     //229 SPELL_EFFECT_SET_FOLLOWER_QUALITY
     &Spell::EffectNULL,                                     //230 SPELL_EFFECT_230
     &Spell::EffectNULL,                                     //231 SPELL_EFFECT_INCREASE_FOLLOWER_EXPERIENCE
-    &Spell::EffectNULL,                                     //232 SPELL_EFFECT_REMOVE_PHASE
+    &Spell::EffectRemovePhase,                              //232 SPELL_EFFECT_REMOVE_PHASE
     &Spell::EffectNULL,                                     //233 SPELL_EFFECT_RANDOMIZE_FOLLOWER_ABILITIES
     &Spell::EffectNULL,                                     //234 SPELL_EFFECT_234
     &Spell::EffectUnused,                                   //235 SPELL_EFFECT_235
     &Spell::EffectGiveExperience,                           //236 SPELL_EFFECT_GIVE_EXPERIENCE
     &Spell::EffectGiveRestedExperience,                     //237 SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS
-    &Spell::EffectNULL,                                     //238 SPELL_EFFECT_INCREASE_SKILL
+    &Spell::EffectIncreaseSkill,                            //238 SPELL_EFFECT_INCREASE_SKILL
     &Spell::EffectNULL,                                     //239 SPELL_EFFECT_END_GARRISON_BUILDING_CONSTRUCTION
     &Spell::EffectGiveArtifactPower,                        //240 SPELL_EFFECT_GIVE_ARTIFACT_POWER
     &Spell::EffectUnused,                                   //241 SPELL_EFFECT_241
@@ -338,7 +351,7 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectNULL,                                     //246 SPELL_EFFECT_FINISH_GARRISON_MISSION
     &Spell::EffectNULL,                                     //247 SPELL_EFFECT_ADD_GARRISON_MISSION_SET
     &Spell::EffectNULL,                                     //248 SPELL_EFFECT_FINISH_SHIPMENT
-    &Spell::EffectNULL,                                     //249 SPELL_EFFECT_FORCE_EQUIP_ITEM
+    &Spell::EffectForceEquipItem,                           //249 SPELL_EFFECT_FORCE_EQUIP_ITEM
     &Spell::EffectNULL,                                     //250 SPELL_EFFECT_TAKE_SCREENSHOT
     &Spell::EffectNULL,                                     //251 SPELL_EFFECT_SET_GARRISON_CACHE_SIZE
     &Spell::EffectTeleportUnits,                            //252 SPELL_EFFECT_TELEPORT_UNITS
@@ -349,8 +362,8 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectUnused,                                   //257 SPELL_EFFECT_257
     &Spell::EffectNULL,                                     //258 SPELL_EFFECT_MODIFY_KEYSTONE
     &Spell::EffectRespecAzeriteEmpoweredItem,               //259 SPELL_EFFECT_RESPEC_AZERITE_EMPOWERED_ITEM
-    &Spell::EffectNULL,                                     //260 SPELL_EFFECT_SUMMON_STABLED_PET
-    &Spell::EffectNULL,                                     //261 SPELL_EFFECT_SCRAP_ITEM
+    &Spell::EffectSummonStabledPet,                         //260 SPELL_EFFECT_SUMMON_STABLED_PET
+    &Spell::EffectScrapItem,                                //261 SPELL_EFFECT_SCRAP_ITEM
     &Spell::EffectUnused,                                   //262 SPELL_EFFECT_262
     &Spell::EffectNULL,                                     //263 SPELL_EFFECT_REPAIR_ITEM
     &Spell::EffectNULL,                                     //264 SPELL_EFFECT_REMOVE_GEM
@@ -360,13 +373,13 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectApplyMountEquipment,                      //268 SPELL_EFFECT_APPLY_MOUNT_EQUIPMENT
     &Spell::EffectNULL,                                     //269 SPELL_EFFECT_INCREASE_ITEM_BONUS_LIST_GROUP_STEP
     &Spell::EffectNULL,                                     //270 SPELL_EFFECT_270
-    &Spell::EffectUnused,                                   //271 SPELL_EFFECT_APPLY_AREA_AURA_PARTY_NONRANDOM
+    &Spell::EffectApplyAreaAura,                            //271 SPELL_EFFECT_APPLY_AREA_AURA_PARTY_NONRANDOM
     &Spell::EffectNULL,                                     //272 SPELL_EFFECT_SET_COVENANT
     &Spell::EffectNULL,                                     //273 SPELL_EFFECT_CRAFT_RUNEFORGE_LEGENDARY
     &Spell::EffectUnused,                                   //274 SPELL_EFFECT_274
     &Spell::EffectUnused,                                   //275 SPELL_EFFECT_275
     &Spell::EffectLearnTransmogIllusion,                    //276 SPELL_EFFECT_LEARN_TRANSMOG_ILLUSION
-    &Spell::EffectNULL,                                     //277 SPELL_EFFECT_SET_CHROMIE_TIME
+    &Spell::EffectSetChromieTime,                           //277 SPELL_EFFECT_SET_CHROMIE_TIME
     &Spell::EffectNULL,                                     //278 SPELL_EFFECT_278
     &Spell::EffectNULL,                                     //279 SPELL_EFFECT_LEARN_GARR_TALENT
     &Spell::EffectUnused,                                   //280 SPELL_EFFECT_280
@@ -377,7 +390,7 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectNULL,                                     //285 SPELL_EFFECT_MODIFY_KEYSTONE_2
     &Spell::EffectGrantBattlePetExperience,                 //286 SPELL_EFFECT_GRANT_BATTLEPET_EXPERIENCE
     &Spell::EffectNULL,                                     //287 SPELL_EFFECT_SET_GARRISON_FOLLOWER_LEVEL
-    &Spell::EffectNULL,                                     //288 SPELL_EFFECT_CRAFT_ITEM
+    &Spell::EffectCraftItem,                                //288 SPELL_EFFECT_CRAFT_ITEM
     &Spell::EffectModifyAuraStacks,                         //289 SPELL_EFFECT_MODIFY_AURA_STACKS
     &Spell::EffectModifyCooldown,                           //290 SPELL_EFFECT_MODIFY_COOLDOWN
     &Spell::EffectModifyCooldowns,                          //291 SPELL_EFFECT_MODIFY_COOLDOWNS
@@ -413,7 +426,7 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectNULL,                                     //321 SPELL_EFFECT_321
     &Spell::EffectNULL,                                     //322 SPELL_EFFECT_322
     &Spell::EffectNULL,                                     //323 SPELL_EFFECT_323
-    &Spell::EffectNULL,                                     //324 SPELL_EFFECT_324
+    &Spell::EffectCollectHousingDecor,                       //324 SPELL_EFFECT_COLLECT_HOUSING_DECOR
     &Spell::EffectNULL,                                     //325 SPELL_EFFECT_325
     &Spell::EffectNULL,                                     //326 SPELL_EFFECT_326
     &Spell::EffectNULL,                                     //327 SPELL_EFFECT_327
@@ -437,14 +450,14 @@ NonDefaultConstructible<SpellEffectHandlerFn> SpellEffectHandlers[TOTAL_SPELL_EF
     &Spell::EffectNULL,                                     //345 SPELL_EFFECT_ASSIST_ACTION
     &Spell::EffectNULL,                                     //346 SPELL_EFFECT_346
     &Spell::EffectEquipTransmogOutfit,                      //347 SPELL_EFFECT_EQUIP_TRANSMOG_OUTFIT
-    &Spell::EffectNULL,                                     //348 SPELL_EFFECT_GIVE_HOUSE_LEVEL
-    &Spell::EffectNULL,                                     //349 SPELL_EFFECT_LEARN_HOUSE_ROOM
-    &Spell::EffectNULL,                                     //350 SPELL_EFFECT_LEARN_HOUSE_EXTERIOR_COMPONENT
-    &Spell::EffectNULL,                                     //351 SPELL_EFFECT_LEARN_HOUSE_THEME
-    &Spell::EffectNULL,                                     //352 SPELL_EFFECT_LEARN_HOUSE_ROOM_COMPONENT_TEXTURE
+    &Spell::EffectGiveHouseLevel,                            //348 SPELL_EFFECT_GIVE_HOUSE_LEVEL
+    &Spell::EffectLearnHouseRoom,                            //349 SPELL_EFFECT_LEARN_HOUSE_ROOM
+    &Spell::EffectLearnHouseExteriorComponent,               //350 SPELL_EFFECT_LEARN_HOUSE_EXTERIOR_COMPONENT
+    &Spell::EffectLearnHouseTheme,                           //351 SPELL_EFFECT_LEARN_HOUSE_THEME
+    &Spell::EffectLearnHouseRoomComponentTexture,            //352 SPELL_EFFECT_LEARN_HOUSE_ROOM_COMPONENT_TEXTURE
     &Spell::EffectCreateAreaTrigger,                        //353 SPELL_EFFECT_CREATE_AREATRIGGER_2
-    &Spell::EffectNULL,                                     //354 SPELL_EFFECT_SET_NEIGHBORHOOD_INITIATIVE
-    &Spell::EffectNULL,                                     //355 SPELL_EFFECT_LEARN_HOUSE_TYPE
+    &Spell::EffectSetNeighborhoodInitiative,                 //354 SPELL_EFFECT_SET_NEIGHBORHOOD_INITIATIVE
+    &Spell::EffectLearnHouseType,                            //355 SPELL_EFFECT_LEARN_HOUSE_TYPE
     &Spell::EffectNULL,                                     //356 SPELL_EFFECT_356
     &Spell::EffectNULL,                                     //357 SPELL_EFFECT_357
     &Spell::EffectNULL,                                     //358 SPELL_EFFECT_358
@@ -590,6 +603,18 @@ void Spell::EffectDummy()
             return;
         }
     }
+
+#ifdef ELUNA
+    if (Eluna* e = m_caster->GetEluna())
+    {
+        if (gameObjTarget)
+            e->OnDummyEffect(m_caster, m_spellInfo->Id, effectInfo->EffectIndex, gameObjTarget);
+        else if (unitTarget && unitTarget->GetTypeId() == TYPEID_UNIT)
+            e->OnDummyEffect(m_caster, m_spellInfo->Id, effectInfo->EffectIndex, unitTarget->ToCreature());
+        else if (itemTarget)
+            e->OnDummyEffect(m_caster, m_spellInfo->Id, effectInfo->EffectIndex, itemTarget);
+    }
+#endif
 }
 
 void Spell::EffectTriggerSpell()
@@ -1064,7 +1089,8 @@ class DelayedSpellTeleportEvent : public BasicEvent
 {
 public:
     explicit DelayedSpellTeleportEvent(Unit* target, TeleportLocation const& targetDest, TeleportToOptions options, uint32 spellId)
-        : _target(target), _targetDest(targetDest), _options(options), _spellId(spellId){ }
+        : _target(target), _targetDest(targetDest), _options(options), _spellId(spellId) {
+    }
 
     bool Execute(uint64 /*e_time*/, uint32 /*p_time*/) override
     {
@@ -1388,13 +1414,14 @@ void Spell::EffectHealthLeech()
 
         HealInfo healInfo(unitCaster, unitCaster, healthGain, m_spellInfo, m_spellSchoolMask);
         unitCaster->HealBySpell(healInfo);
+        unitCaster->LeechLife(healInfo.GetHeal(), m_spellInfo);
     }
 }
 
-void Spell::DoCreateItem(uint32 itemId, ItemContext context /*= ItemContext::NONE*/, std::vector<int32> const* bonusListIDs /*= nullptr*/)
+Item* Spell::DoCreateItem(uint32 itemId, ItemContext context /*= ItemContext::NONE*/, std::vector<int32> const* bonusListIDs /*= nullptr*/, bool update /*= true*/)
 {
     if (!unitTarget || unitTarget->GetTypeId() != TYPEID_PLAYER)
-        return;
+        return nullptr;
 
     Player* player = unitTarget->ToPlayer();
 
@@ -1403,7 +1430,7 @@ void Spell::DoCreateItem(uint32 itemId, ItemContext context /*= ItemContext::NON
     if (!pProto)
     {
         player->SendEquipError(EQUIP_ERR_ITEM_NOT_FOUND, nullptr, nullptr);
-        return;
+        return nullptr;
     }
 
     uint32 num_to_add = std::clamp<int32>(GetEffectValueAsInt(), 1, pProto->GetMaxStackSize());
@@ -1425,11 +1452,11 @@ void Spell::DoCreateItem(uint32 itemId, ItemContext context /*= ItemContext::NON
     /* == profession specialization handling == */
 
     // init items_count to 1, since 1 item will be created regardless of specialization
-    int items_count=1;
+    int items_count = 1;
     // the chance to create additional items
-    float additionalCreateChance=0.0f;
+    float additionalCreateChance = 0.0f;
     // the maximum number of created additional items
-    uint8 additionalMaxNum=0;
+    uint8 additionalMaxNum = 0;
     // get the chance and maximum number for creating extra items
     if (CanCreateExtraItems(player, m_spellInfo->Id, additionalCreateChance, additionalMaxNum))
         // roll with this chance till we roll not to create or we create the max num
@@ -1454,31 +1481,35 @@ void Spell::DoCreateItem(uint32 itemId, ItemContext context /*= ItemContext::NON
         {
             // if not created by another reason from full inventory or unique items amount limitation
             player->SendEquipError(msg, nullptr, nullptr, newitemid);
-            return;
+            return nullptr;
         }
     }
 
-    if (num_to_add)
+    if (!num_to_add)
+        return nullptr;
+
+    // create the new item and store it
+    Item* item = player->StoreNewItem(dest, newitemid, update, GenerateItemRandomBonusListId(newitemid), GuidSet(), context, bonusListIDs);
+    if (item)
     {
-        // create the new item and store it
-        if (Item* pItem = player->StoreNewItem(dest, newitemid, true, GenerateItemRandomBonusListId(newitemid), GuidSet(), context, bonusListIDs))
-        {
-            // set the "Crafted by ..." property of the item
-            if (pItem->GetTemplate()->HasSignature())
-                pItem->SetCreator(player->GetGUID());
+        // set the "Crafted by ..." property of the item
+        if (item->GetTemplate()->HasSignature())
+            item->SetCreator(player->GetGUID());
 
-            // send info to the client
-            player->SendNewItem(pItem, num_to_add, true, true);
+        // send info to the client
+        if (update)
+            player->SendNewItem(item, num_to_add, true, true);
 
-            if (pItem->GetQuality() > ITEM_QUALITY_EPIC || (pItem->GetQuality() == ITEM_QUALITY_EPIC && pItem->GetItemLevel(player) >= MinNewsItemLevel))
-                if (Guild* guild = player->GetGuild())
-                    guild->AddGuildNews(GUILD_NEWS_ITEM_CRAFTED, player->GetGUID(), 0, pProto->GetId());
-        }
-
-        // we succeeded in creating at least one item, so a levelup is possible
-        if (!m_CastItem)
-            player->UpdateCraftSkill(m_spellInfo);
+        if (item->GetQuality() > ITEM_QUALITY_EPIC || (item->GetQuality() == ITEM_QUALITY_EPIC && item->GetItemLevel(player) >= MinNewsItemLevel))
+            if (Guild* guild = player->GetGuild())
+                guild->AddGuildNews(GUILD_NEWS_ITEM_CRAFTED, player->GetGUID(), 0, pProto->GetId());
     }
+
+    // we succeeded in creating at least one item, so a levelup is possible
+    if (!m_CastItem)
+        player->UpdateCraftSkill(m_spellInfo);
+
+    return item;
 }
 
 void Spell::EffectCreateItem()
@@ -1505,7 +1536,10 @@ void Spell::EffectCreateItem2()
     // Pick a random item from spell_loot_template
     if (m_spellInfo->IsLootCrafting())
     {
-        player->AutoStoreLoot(m_spellInfo->Id, LootTemplates_Spell, context, false, false, true);
+        // SPELL_EFFECT_CREATE_LOOT names its spell_loot_template entry with the effect's
+        // MiscValue (archaeology solve spells share one loot table per project family),
+        // unlike the spell-id-keyed SPELL_EFFECT_CREATE_RANDOM_ITEM tables.
+        player->AutoStoreLoot(uint32(effectInfo->MiscValue), LootTemplates_Spell, context, false, false, true);
         if (!m_CastItem)
             player->UpdateCraftSkill(m_spellInfo);
     }
@@ -1695,6 +1729,10 @@ void Spell::EffectOpenLock()
         // these objects must have been spawned by outdoorpvp!
         else if (gameObjTarget->GetGOInfo()->type == GAMEOBJECT_TYPE_GOOBER && sOutdoorPvPMgr->HandleOpenGo(player, gameObjTarget))
             return;
+        else if (player && gameObjTarget->GetGOInfo()->type == GAMEOBJECT_TYPE_CHEST)
+            if (PlayerConditionEntry const* playerCondition = sPlayerConditionStore.LookupEntry(goInfo->chest.conditionID1))
+                if (!sConditionMgr->IsPlayerMeetingCondition(player, playerCondition))
+                    return;
         lockId = goInfo->GetLockId();
         guid = gameObjTarget->GetGUID();
     }
@@ -1928,7 +1966,7 @@ static bool ValidateEffectValueParameters(uint32 spellId, uint32 summonPropertie
 
 void Spell::EffectSummonType()
 {
-    if (effectHandleMode != SPELL_EFFECT_HANDLE_LAUNCH)
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT)
         return;
 
     uint32 entry = effectInfo->MiscValue;
@@ -2004,7 +2042,7 @@ void Spell::EffectSummonType()
         {
             if (properties->GetFlags().HasFlag(SummonPropertiesFlags::JoinSummonerSpawnGroup))
             {
-                SummonGuardian(effectInfo, entry, properties, numSummons, privateObjectOwner);
+                summon = SummonGuardian(effectInfo, entry, properties, numSummons, privateObjectOwner);
                 break;
             }
 
@@ -2014,7 +2052,7 @@ void Spell::EffectSummonType()
                 case SummonTitle::Guardian:
                 case SummonTitle::Runeblade:
                 case SummonTitle::Minion:
-                    SummonGuardian(effectInfo, entry, properties, numSummons, privateObjectOwner);
+                    summon = SummonGuardian(effectInfo, entry, properties, numSummons, privateObjectOwner);
                     break;
                     // Summons a vehicle, but doesn't force anyone to enter it (see SUMMON_CATEGORY_VEHICLE)
                 case SummonTitle::Vehicle:
@@ -2094,7 +2132,7 @@ void Spell::EffectSummonType()
             break;
         }
         case SUMMON_CATEGORY_PET:
-            SummonGuardian(effectInfo, entry, properties, numSummons, privateObjectOwner);
+            summon = SummonGuardian(effectInfo, entry, properties, numSummons, privateObjectOwner);
             break;
         case SUMMON_CATEGORY_PUPPET:
         {
@@ -2121,6 +2159,7 @@ void Spell::EffectSummonType()
     {
         summon->SetCreatorGUID(caster->GetGUID());
         ExecuteLogEffectSummonObject(effectInfo->Effect, summon);
+        CallScriptOnSummonHandlers(summon);
 
         // The summon properties effect value is either a ride vehicle spell or specified a vehicle seat to enter
         // We execute the ride vehicle cast after setting the creatorGUID so that certain unit target types may find the caster
@@ -2193,7 +2232,7 @@ void Spell::EffectDispel()
 
     // Create dispel mask by dispel type
     uint32 dispel_type = effectInfo->MiscValue;
-    uint32 dispelMask  = SpellInfo::GetDispelMask(DispelType(dispel_type));
+    uint32 dispelMask = SpellInfo::GetDispelMask(DispelType(dispel_type));
 
     DispelChargesList dispelList;
     unitTarget->GetDispellableAuraList(m_caster, dispelMask, dispelList, targetMissInfo == SPELL_MISS_REFLECT);
@@ -3094,7 +3133,7 @@ void Spell::EffectSummonObjectWild()
 
     int32 duration = m_spellInfo->CalcDuration(m_caster);
 
-    go->SetRespawnTime(duration > 0 ? duration/IN_MILLISECONDS : 0);
+    go->SetRespawnTime(duration > 0 ? duration / IN_MILLISECONDS : 0);
     go->SetSpellId(m_spellInfo->Id);
 
     ExecuteLogEffectSummonObject(effectInfo->Effect, go);
@@ -3126,7 +3165,7 @@ void Spell::EffectScriptEffect()
         {
             switch (m_spellInfo->Id)
             {
-                // Shadow Flame (All script effects, not just end ones to prevent player from dodging the last triggered spell)
+                    // Shadow Flame (All script effects, not just end ones to prevent player from dodging the last triggered spell)
                 case 22539:
                 case 22972:
                 case 22975:
@@ -3151,6 +3190,25 @@ void Spell::EffectScriptEffect()
                     // Shadow Flame
                     m_caster->CastSpell(unitTarget, 22682, this);
                     return;
+                }
+                case 29830: // Mirren's Drinking Hat
+                {
+                    uint32 item = 0;
+                    switch (urand(1, 6))
+                    {
+                    case 1:
+                    case 2:
+                    case 3:
+                        item = 23584; break;            ///< Loch Modan Lager
+                    case 4:
+                    case 5:
+                        item = 23585; break;            ///< Stouthammer Lite
+                    case 6:
+                        item = 23586; break;            ///< Aerie Peak Pale Ale
+                    }
+                    if (item)
+                        DoCreateItem(item);
+                    break;
                 }
                 // Mug Transformation
                 case 41931:
@@ -3178,7 +3236,7 @@ void Spell::EffectScriptEffect()
                     if (bag)
                     {
                         if (m_caster->ToPlayer()->GetItemByPos(bag, slot)->GetCount() == 1) m_caster->ToPlayer()->RemoveItem(bag, slot, true);
-                        else m_caster->ToPlayer()->GetItemByPos(bag, slot)->SetCount(m_caster->ToPlayer()->GetItemByPos(bag, slot)->GetCount()-1);
+                        else m_caster->ToPlayer()->GetItemByPos(bag, slot)->SetCount(m_caster->ToPlayer()->GetItemByPos(bag, slot)->GetCount() - 1);
                         // Spell 42518 (Braufest - Gratisprobe des Braufest herstellen)
                         m_caster->CastSpell(m_caster, 42518, this);
                         return;
@@ -3336,7 +3394,7 @@ void Spell::EffectDuel()
     go->SetFaction(caster->GetFaction());
     go->SetLevel(caster->GetLevel() + 1);
     int32 duration = m_spellInfo->CalcDuration(caster);
-    go->SetRespawnTime(duration > 0 ? duration/IN_MILLISECONDS : 0);
+    go->SetRespawnTime(duration > 0 ? duration / IN_MILLISECONDS : 0);
     go->SetSpellId(m_spellInfo->Id);
 
     ExecuteLogEffectSummonObject(effectInfo->Effect, go);
@@ -4369,7 +4427,7 @@ void Spell::EffectResurrectPet()
     pet->SetHealth(pet->CountPctFromMaxHealth(effectValue));
 
     // Reset things for when the AI to takes over
-    CharmInfo *ci = pet->GetCharmInfo();
+    CharmInfo* ci = pet->GetCharmInfo();
     if (ci)
     {
         // In case the pet was at stay, we don't want it running back
@@ -4575,13 +4633,13 @@ void Spell::EffectTransmitted()
             int32 lastSec = 0;
             switch (urand(0, 2))
             {
-                case 0: lastSec =  3; break;
-                case 1: lastSec =  7; break;
+                case 0: lastSec = 3; break;
+                case 1: lastSec = 7; break;
                 case 2: lastSec = 13; break;
             }
 
             // Duration of the fishing bobber can't be higher than the Fishing channeling duration
-            duration = std::min(duration, duration - lastSec*IN_MILLISECONDS + FISHING_BOBBER_READY_TIME*IN_MILLISECONDS);
+            duration = std::min(duration, duration - lastSec * IN_MILLISECONDS + FISHING_BOBBER_READY_TIME * IN_MILLISECONDS);
             break;
         }
         case GAMEOBJECT_TYPE_RITUAL:
@@ -4602,7 +4660,7 @@ void Spell::EffectTransmitted()
             break;
     }
 
-    go->SetRespawnTime(duration > 0 ? duration/IN_MILLISECONDS : 0);
+    go->SetRespawnTime(duration > 0 ? duration / IN_MILLISECONDS : 0);
 
     go->SetOwnerGUID(unitCaster->GetGUID());
 
@@ -5056,11 +5114,11 @@ void Spell::EffectGameObjectSetDestructionState()
     gameObjTarget->SetDestructibleState(GameObjectDestructibleState(effectInfo->MiscValue), m_caster, true);
 }
 
-void Spell::SummonGuardian(SpellEffectInfo const* effect, uint32 entry, SummonPropertiesEntry const* properties, uint32 numGuardians, ObjectGuid privateObjectOwner)
+TempSummon* Spell::SummonGuardian(SpellEffectInfo const* effect, uint32 entry, SummonPropertiesEntry const* properties, uint32 numGuardians, ObjectGuid privateObjectOwner)
 {
     Unit* unitCaster = GetUnitCasterForEffectHandlers();
     if (!unitCaster)
-        return;
+        return nullptr;
 
     if (unitCaster->IsTotem())
         unitCaster = unitCaster->ToTotem()->GetOwner();
@@ -5068,6 +5126,8 @@ void Spell::SummonGuardian(SpellEffectInfo const* effect, uint32 entry, SummonPr
     // in another case summon new
     float radius = 5.0f;
     Milliseconds duration = Milliseconds(m_spellInfo->CalcDuration(m_originalCaster));
+
+    TempSummon* OutSummon = nullptr;
 
     //TempSummonType summonType = (duration == 0) ? TEMPSUMMON_DEAD_DESPAWN : TEMPSUMMON_TIMED_DESPAWN;
     Map* map = unitCaster->GetMap();
@@ -5082,7 +5142,7 @@ void Spell::SummonGuardian(SpellEffectInfo const* effect, uint32 entry, SummonPr
 
         TempSummon* summon = map->SummonCreature(entry, pos, properties, duration, unitCaster, m_spellInfo->Id, 0, privateObjectOwner);
         if (!summon)
-            return;
+            return nullptr;
 
         if (summon->IsGuardian())
         {
@@ -5109,8 +5169,15 @@ void Spell::SummonGuardian(SpellEffectInfo const* effect, uint32 entry, SummonPr
                 summon->SetDisplayId(1126); // modelid1
         }
 
+        // In case we have one creature, we can run the OnSummon hook
+        // Otherwise it doesn't really matter anyway
+        // Used for things like Monk Transcendence
+        OutSummon = summon;
+
         ExecuteLogEffectSummonObject(SpellEffects(effect->Effect), summon);
     }
+
+    return OutSummon;
 }
 
 void Spell::EffectRenamePet()
@@ -6117,6 +6184,25 @@ void Spell::EffectSkipCampaign()
     QuestMgr::SkipCampaignForPlayer(effectInfo->MiscValue, target);
 }
 
+void Spell::EffectSetChromieTime()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* target = Object::ToPlayer(unitTarget);
+    if (!target)
+        return;
+
+    // MiscValue is a UiChromieTimeExpansionInfo record id (row SpellIDs 325400..452212 map
+    // 1:1 to rows); validate like the CMSG select path. 0 clears. No sniff shows
+    // spell-driven toggles - semantics inferred from the effect/DB2 pairing (audit R9/i2).
+    int32 expansionId = effectInfo->MiscValue;
+    if (expansionId != 0 && !sUIChromieTimeExpansionInfoStore.LookupEntry(uint32(expansionId)))
+        return;
+
+    target->SetChromieTime(expansionId);
+}
+
 void Spell::EffectSendChatMessage()
 {
     if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
@@ -6165,6 +6251,28 @@ void Spell::EffectLearnTransmogIllusion()
     player->GetSession()->GetCollectionMgr()->AddTransmogIllusion(illusionId);
 }
 
+void Spell::EffectCraftItem()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* playerCaster = m_caster->ToPlayer();
+    if (!playerCaster)
+        return;
+
+    if (m_targets.ModifiedCraftingReagents.empty())
+    {
+        SendCastResult(SpellCastResult::SPELL_FAILED_NEED_MORE_ITEMS);
+        return;
+    }
+
+    Crafting craftingInstance = Crafting(playerCaster, this);
+    SpellCastResult result = craftingInstance.DoCraft(effectInfo->MiscValue);
+
+    if (result != SpellCastResult::SPELL_CAST_OK)
+        SendCastResult(result);
+}
+
 void Spell::EffectModifyAuraStacks()
 {
     if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
@@ -6210,7 +6318,9 @@ void Spell::EffectModifyCooldowns()
         if (bitIndex < 0 || uint32(bitIndex) >= sizeof(flag128) * 8)
             return false;
 
-        return (spellOnCooldown->SpellFamilyFlags[bitIndex / 32] & 1u << (bitIndex % 32)) != 0;
+        flag128 reqFlag;
+        reqFlag[bitIndex / 32] = 1u << (bitIndex % 32);
+        return bool(spellOnCooldown->SpellFamilyFlags & reqFlag);
     }, Milliseconds(GetEffectValueAsInt()));
 }
 
@@ -6415,5 +6525,818 @@ void Spell::EffectEquipTransmogOutfit()
             break;
     }
 
-    target->EquipTransmogOutfit(m_misc.EquipTransmogOutfit.TransmogOutfitId, static_cast<TransmogSituationTrigger>(m_misc.EquipTransmogOutfit.SituationTrigger), locked);
+    uint32 outfitId = m_misc.EquipTransmogOutfit.TransmogOutfitId;
+    target->EquipTransmogOutfit(outfitId, static_cast<TransmogSituationTrigger>(m_misc.EquipTransmogOutfit.SituationTrigger), locked);
+
+    if (UF::TransmogOutfitData const* transmogOutfit = target->m_activePlayerData->TransmogOutfits.Get(outfitId))
+    {
+        auto isTransmogDisplayed = [](TransmogOutfitDisplayType dt)
+        {
+            return dt == TransmogOutfitDisplayType::Assigned || dt == TransmogOutfitDisplayType::Hidden;
+        };
+
+        UF::TransmogOutfitData const* viewedOutfit = &*target->m_activePlayerData->ViewedOutfit;
+        auto allSlots = TransmogMgr::GetAllSlots();
+
+        auto getEquipSlot = [&](size_t i) -> int32
+        {
+            auto const& slot = allSlots[i].Slot;
+            if (!slot->HasFlag(TransmogOutfitSlotFlags::IsSecondarySlot))
+                return slot->InventorySlotEnum;
+            for (size_t j = 0; j < allSlots.size(); ++j)
+                if (!allSlots[j].Slot->HasFlag(TransmogOutfitSlotFlags::IsSecondarySlot)
+                    && allSlots[j].Slot->SecondarySlotID == static_cast<int32>(slot->ID))
+                    return allSlots[j].Slot->InventorySlotEnum;
+            return -1;
+        };
+
+        struct ItemModChanges { int32 primary = 0, secondary = 0, illusion = 0; };
+        std::unordered_map<int32, ItemModChanges> changesBySlot;
+
+        for (size_t i = 0; i < allSlots.size() && i < viewedOutfit->Slots.size(); ++i)
+        {
+            bool isSecondary = allSlots[i].Slot->HasFlag(TransmogOutfitSlotFlags::IsSecondarySlot);
+            int32 equipSlot = getEquipSlot(i);
+            if (equipSlot < 0 || equipSlot >= EQUIPMENT_SLOT_END)
+                continue;
+
+            UF::TransmogOutfitSlotData const& os = viewedOutfit->Slots[i];
+            if (!isTransmogDisplayed(static_cast<TransmogOutfitDisplayType>(*os.AppearanceDisplayType)))
+                continue;
+
+            int32 appearanceId = os.ItemModifiedAppearanceID;
+            if (!appearanceId || !sItemModifiedAppearanceStore.LookupEntry(appearanceId))
+                continue;
+
+            ItemModChanges& ch = changesBySlot[equipSlot];
+            if (isSecondary)
+                ch.secondary = appearanceId;
+            else
+            {
+                ch.primary = appearanceId;
+                if (isTransmogDisplayed(static_cast<TransmogOutfitDisplayType>(*os.IllusionDisplayType)) && os.SpellItemEnchantmentID)
+                    ch.illusion = os.SpellItemEnchantmentID;
+            }
+        }
+
+        for (auto& [equipSlot, ch] : changesBySlot)
+        {
+            Item* item = target->GetItemByPos(INVENTORY_SLOT_BAG_0, equipSlot);
+            if (!item)
+                continue;
+
+            struct { ItemModifier mod; int32 val; } mods[] =
+            {
+                { ITEM_MODIFIER_TRANSMOG_APPEARANCE_ALL_SPECS, ch.primary },
+                { ITEM_MODIFIER_TRANSMOG_SECONDARY_APPEARANCE_ALL_SPECS, ch.secondary },
+                { ITEM_MODIFIER_ENCHANT_ILLUSION_ALL_SPECS, ch.illusion }
+            };
+
+            bool changed = false;
+            for (auto& m : mods)
+                if (m.val)
+                {
+                    item->SetModifier(m.mod, m.val);
+                    changed = true;
+                }
+
+            if (changed)
+            {
+                item->SetState(ITEM_CHANGED, target);
+                target->SetVisibleItemSlot(equipSlot, item);
+            }
+        }
+    }
+    else
+    {
+        static constexpr ItemModifier transmogClearMods[] =
+        {
+            ITEM_MODIFIER_TRANSMOG_APPEARANCE_ALL_SPECS,
+            ITEM_MODIFIER_TRANSMOG_APPEARANCE_SPEC_1, ITEM_MODIFIER_TRANSMOG_APPEARANCE_SPEC_2,
+            ITEM_MODIFIER_TRANSMOG_APPEARANCE_SPEC_3, ITEM_MODIFIER_TRANSMOG_APPEARANCE_SPEC_4,
+            ITEM_MODIFIER_TRANSMOG_APPEARANCE_SPEC_5,
+            ITEM_MODIFIER_ENCHANT_ILLUSION_ALL_SPECS,
+            ITEM_MODIFIER_ENCHANT_ILLUSION_SPEC_1, ITEM_MODIFIER_ENCHANT_ILLUSION_SPEC_2,
+            ITEM_MODIFIER_ENCHANT_ILLUSION_SPEC_3, ITEM_MODIFIER_ENCHANT_ILLUSION_SPEC_4,
+            ITEM_MODIFIER_ENCHANT_ILLUSION_SPEC_5,
+            ITEM_MODIFIER_TRANSMOG_SECONDARY_APPEARANCE_ALL_SPECS,
+            ITEM_MODIFIER_TRANSMOG_SECONDARY_APPEARANCE_SPEC_1, ITEM_MODIFIER_TRANSMOG_SECONDARY_APPEARANCE_SPEC_2,
+            ITEM_MODIFIER_TRANSMOG_SECONDARY_APPEARANCE_SPEC_3, ITEM_MODIFIER_TRANSMOG_SECONDARY_APPEARANCE_SPEC_4,
+            ITEM_MODIFIER_TRANSMOG_SECONDARY_APPEARANCE_SPEC_5
+        };
+
+        for (uint8 equipSlot = EQUIPMENT_SLOT_START; equipSlot < EQUIPMENT_SLOT_END; ++equipSlot)
+        {
+            Item* item = target->GetItemByPos(INVENTORY_SLOT_BAG_0, equipSlot);
+            if (!item)
+                continue;
+
+            for (ItemModifier mod : transmogClearMods)
+                item->SetModifier(mod, 0);
+
+            item->SetState(ITEM_CHANGED, target);
+            target->SetVisibleItemSlot(equipSlot, item);
+        }
+    }
+}
+
+//NEW
+
+void Spell::EffectApplyAreaAura()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!_spellAura || !unitTarget)
+        return;
+    ASSERT(unitTarget == _spellAura->GetOwner());
+    _spellAura->_ApplyEffectForTargets(SpellEffIndex(effectInfo->EffectIndex));
+}
+
+void Spell::EffectSurvey()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT)
+        return;
+
+    if (!m_caster)
+        return;
+
+    Player* player = m_caster->ToPlayer();
+    if (!player)
+        return;
+
+    uint32 go_id = 0;
+
+    int32 duration;
+
+    duration = 10000;
+
+    if (!go_id)
+    {
+        TC_LOG_ERROR("LOG_FILTER_SPELLS_AURAS", "Spell::EffectSurvey: no go id for x: {} y: {} z: {} map: {}", m_caster->GetPositionX(), m_caster->GetPositionY(), m_caster->GetPositionZ(), m_caster->GetMapId());
+        return;
+    }
+}
+
+void Spell::EffectCorpseLoot()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!unitTarget->IsCreature())
+        return;
+    if (!m_caster->IsPlayer())
+        return;
+
+    Creature* creature = unitTarget->ToCreature();
+    if (!creature)
+        return;
+
+    if (!creature->m_loot)
+        return;
+
+    m_caster->ToPlayer()->SendLoot(*creature->m_loot);
+    creature->RemoveUnitFlag(UNIT_FLAG_LOOTING);
+}
+
+void Spell::EffectObliterateItem()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = m_caster->ToPlayer();
+    if (!player)
+        return;
+
+    Item* item = m_targets.GetItemTarget();
+    if (!item)
+        return;
+
+    ItemTemplate const* itemTemplate = item->GetTemplate();
+    if (!itemTemplate || !(itemTemplate->HasFlag(ITEM_FLAG3_OBLITERATABLE)))
+        return;
+
+    uint32 currencyId = 0;
+    uint32 itemId = 0;
+    uint32 addCount = 0;
+
+    // Quest replace case
+    switch (itemTemplate->GetId())
+    {
+    case 146975: // For quest 46810, 46946
+    case 146976:
+    case 147417:
+        itemId = 146978;
+        addCount = 1;
+        break;
+    case 136352: // For quest 41778
+        itemId = 136351;
+        addCount = 1;
+        break;
+    }
+
+    if (!currencyId && !itemId)
+        return;
+
+    uint32 count = 1;
+    player->DestroyItemCount(item, count, true);
+
+    if (currencyId)
+        player->ModifyCurrency(currencyId, addCount, CurrencyGainSource::Spell, CurrencyDestroyReason::Spell);
+    else if (itemId)
+    {
+        ItemPosCountVec dest;
+        if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, addCount) == EQUIP_ERR_OK)
+        {
+            if (auto newItem = player->StoreNewItem(dest, itemId, true))
+            {
+                player->SendNewItem(newItem, addCount, true, false, true);
+                player->SendDisplayToast(itemId, DisplayToastType::NewItem, false, addCount, DisplayToastMethod::Loot, 0, newItem);
+            }
+        }
+    }
+}
+
+void Spell::EffectSpecCount()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!unitTarget || !unitTarget->IsPlayer())
+        return;
+}
+
+void Spell::EffectDespawnAreatrigger()
+{
+    Player* player = GetCaster()->ToPlayer();
+    if (!player)
+        return;
+
+    player->RemoveAllAreaObjects();
+}
+
+//! Based on SPELL_EFFECT_ACTIVATE_SCENE3 spell 117790
+void Spell::SendScene()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET || !m_caster->IsPlayer())
+        return;
+
+    Position pos;
+    if (m_targets.HasDst())
+        pos = static_cast<Position>(*m_targets.GetDstPos());
+}
+
+void Spell::EffectLootWithToast()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!unitTarget || !unitTarget->IsPlayer())
+        return;
+
+    unitTarget->ToPlayer()->AutoStoreLoot(m_spellInfo->Id, LootTemplates_Spell, ItemContext::NONE, false, false, true, DisplayToastMethod::PersonalLoot);
+}
+
+void Spell::EffectJoinOrLeavePlayerParty()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!unitTarget || !m_caster || !unitTarget->IsPlayer())
+        return;
+
+    Player* player = unitTarget->ToPlayer();
+
+    Group* group = player->GetGroup();
+    Creature* creature = m_caster->ToCreature();
+    if (!creature)
+        return;
+
+    if (!group)
+    {
+        group = new Group();
+        group->Create(player);
+        group->ConvertToLFG();
+        group->SetDungeonDifficultyID(Difficulty(m_diffMode));
+        sGroupMgr->AddGroup(group);
+    }
+    else if (group->IsMember(creature->GetGUID()))
+        return;
+}
+
+void Spell::EffectModReputation()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!unitTarget || unitTarget->GetTypeId() != TYPEID_PLAYER)
+        return;
+
+    Player* player = unitTarget->ToPlayer();
+
+    int32  repChange = GetEffectValueAsInt();
+
+    uint32 factionId = effectInfo->MiscValue;
+
+    FactionEntry const* factionEntry = sFactionStore.LookupEntry(factionId);
+    if (!factionEntry)
+        return;
+
+    repChange = player->CalculateReputationGain(REPUTATION_SOURCE_SPELL, 0, repChange, factionId);
+
+    player->GetReputationMgr().ModifyReputation(factionEntry, repChange);
+}
+
+void Spell::EffectRemovePhase()
+{
+    bool Visibility = false;
+
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!unitTarget || unitTarget->GetTypeId() != TYPEID_PLAYER)
+        return;
+
+    PhasingHandler::RemovePhase(unitTarget->ToPlayer(), effectInfo->MiscValue, Visibility);
+}
+
+void Spell::EffectIncreaseSkill()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!unitTarget->IsPlayer())
+        return;
+
+    if (effectValue < 0)
+        return;
+
+    uint32 skillid = effectInfo->MiscValue;
+    uint32 limitValue = effectInfo->MiscValueB;
+    uint32 skillValue = unitTarget->ToPlayer()->GetPureSkillValue(skillid);
+    uint32 maxSkillValue = unitTarget->ToPlayer()->GetMaxSkillValue(skillid);
+
+    if (skillValue > maxSkillValue)
+        return;
+
+    if (skillValue > limitValue)
+        return;
+
+    SkillRaceClassInfoEntry const* rcEntry = sDB2Manager.GetSkillRaceClassInfo(skillid, unitTarget->GetRace(), unitTarget->GetClass());
+    if (!rcEntry)
+        return;
+
+    unitTarget->ToPlayer()->SetSkill(skillid, unitTarget->ToPlayer()->GetSkillStep(skillid), skillValue, maxSkillValue);
+}
+
+void Spell::EffectForceEquipItem()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = m_caster->ToPlayer();
+    if (!player)
+        return;
+
+    auto const& item = player->GetItemByEntry(effectInfo->ItemType);
+    if (!item)
+        return;
+
+    return;
+
+    uint16 dest;
+    if (player->CanEquipItem(NULL_SLOT, dest, item, true) == EQUIP_ERR_OK)
+    {
+        player->EquipItem(dest, item, true);
+        player->AutoUnequipOffhandIfNeed();
+    }
+}
+
+void Spell::EffectScrapItem()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    if (!itemTarget)
+        return;
+
+    if (!itemTarget->GetTemplate()->HasFlag(ITEM_FLAG4_SCRAPABLE))
+        return;
+
+    uint32 scrapLootId = itemTarget->GetTemplate()->GetScrappingLootId();
+    if (!scrapLootId)
+        return;
+
+    if (Player* player = GetCaster()->ToPlayer())
+    {
+        player->DestroyItem(itemTarget->GetBagSlot(), itemTarget->GetSlot(), true);
+        player->AutoStoreLoot(scrapLootId, LootTemplates_Scrapping, ItemContext::NONE, false, false, true);
+    }
+}
+
+void Spell::EffectSummonStabledPet()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_LAUNCH)
+        return;
+
+    if (m_caster->GetTypeId() != TYPEID_PLAYER)
+        return;
+
+    Player* player = m_caster->ToPlayer();
+
+    if (!player)
+        return;
+
+    // Don't summon if animal companion already exists
+    if (!player->GetAnimalCompanion().IsEmpty())
+        return;
+
+    Pet* mainPet = player->GetPet();
+    if (!mainPet)
+        return;
+
+    auto stable = player->GetPetStable();
+    if (!stable)
+        return;
+
+    // Animal companion is taken from the first stable slot (slot 5)
+    if (!stable->StabledPets[0].has_value())
+        return;
+
+    PetStable::PetInfo const& stabledPet = stable->StabledPets[0].value();
+
+    // Calculate positions: main pet to the left, animal companion to the right
+    float playerX = player->GetPositionX();
+    float playerY = player->GetPositionY();
+    float playerZ = player->GetPositionZ();
+    float orient = player->GetOrientation();
+    float dist = player->GetCombatReach() + 2.0f;
+
+    // Move main pet to the left side of the player
+    float mainAngle = orient - M_PI / 2.0f;
+    mainPet->NearTeleportTo(
+        playerX + dist * cos(mainAngle),
+        playerY + dist * sin(mainAngle),
+        playerZ,
+        mainPet->GetOrientation(),
+        true);
+
+    // Place animal companion on the right side of the player
+    float acAngle = orient + M_PI / 2.0f;
+    float px = playerX + dist * cos(acAngle);
+    float py = playerY + dist * sin(acAngle);
+    float pz = playerZ;
+
+    // Create the animal companion pet
+    Pet* pet = new Pet(player, SUMMON_PET);
+
+    Map* map = player->GetMap();
+    uint32 pet_number = sObjectMgr->GeneratePetNumber();
+
+    if (!pet->Create(map->GenerateLowGuid<HighGuid::Pet>(), map, stabledPet.CreatureId, pet_number))
+    {
+        TC_LOG_ERROR("misc", "Spell::EffectSummonStabledPet: No such creature entry {}", stabledPet.CreatureId);
+        delete pet;
+        return;
+    }
+
+    pet->Relocate(px, py, pz, player->GetOrientation());
+    if (!pet->IsPositionValid())
+    {
+        // Fallback: place next to player
+        player->GetClosePoint(px, py, pz, player->GetCombatReach());
+        pet->Relocate(px, py, pz, player->GetOrientation());
+    }
+
+    PhasingHandler::InheritPhaseShift(pet, player);
+
+    pet->SetCreatorGUID(player->GetGUID());
+    pet->SetFaction(player->GetFaction());
+    pet->ReplaceAllNpcFlags(UNIT_NPC_FLAG_NONE);
+    pet->ReplaceAllNpcFlags2(UNIT_NPC_FLAG_2_NONE);
+    pet->InitStatsForLevel(player->GetLevel());
+
+    // Set the pet's custom name from the stable
+    pet->SetName(stabledPet.Name);
+
+    player->SetMinion(pet, true, true);
+
+    pet->GetCharmInfo()->SetPetNumber(pet_number, true);
+    pet->SetClass(CLASS_MAGE);
+    pet->SetPetExperience(0);
+    pet->SetPetNextLevelExperience(1000);
+    pet->SetFullHealth();
+    pet->SetFullPower(POWER_MANA);
+    pet->SetPetNameTimestamp(uint32(GameTime::GetGameTime()));
+
+    // Stampeded pet: no abilities - set BEFORE AddToMap to prevent SavePetToDB crash
+    pet->SetStampeded(true);
+    pet->SetAnimalCompanion(true);
+    player->SetAnimalCompanion(pet->GetGUID());
+
+    // Inherit behavior from main pet
+    pet->SetReactState(mainPet->GetReactState());
+
+    // Clear all spells and autospells - stamped pet doesn't use its own abilities
+    std::list<uint32> spellsToRemove;
+    for (auto iter : pet->m_spells)
+        spellsToRemove.push_back(iter.first);
+
+    for (uint32 id : spellsToRemove)
+    {
+        auto iter = pet->m_spells.find(id);
+        pet->m_spells.erase(iter);
+    }
+
+    pet->m_autospells.clear();
+    pet->m_Events.KillAllEvents(true);
+
+    SpellInfo const* spellInfo = GetSpellInfo();
+    pet->SetCreatedBySpell(spellInfo->Id);
+
+    if (int32 duration = player->CalcSpellDuration(spellInfo, nullptr))
+        pet->SetDuration(duration);
+
+    map->AddToMap(pet->ToCreature());
+}
+
+void Spell::EffectGiveHouseLevel()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    Housing* housing = player->GetHousing();
+    if (!housing)
+        return;
+
+    uint32 levelsToAdd = std::max(GetEffectValueAsInt(), 1);
+
+    TC_LOG_DEBUG("spells", "Spell::EffectGiveHouseLevel: Adding {} level(s) to house for player {} (house {}, current level {})",
+        levelsToAdd, player->GetName(), housing->GetHouseGuid().ToString(), housing->GetLevel());
+
+    housing->AddLevel(levelsToAdd);
+}
+
+void Spell::EffectCollectHousingDecor()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    Housing* housing = player->GetHousing();
+    if (!housing)
+        return;
+
+    uint32 decorEntryId = effectInfo->MiscValue;
+    if (!decorEntryId)
+        return;
+
+    HouseDecorData const* decorData = sHousingMgr.GetHouseDecorData(decorEntryId);
+    if (!decorData)
+    {
+        TC_LOG_ERROR("spells", "Spell::EffectCollectHousingDecor: Invalid HouseDecor ID {} from spell {}",
+            decorEntryId, m_spellInfo->Id);
+        return;
+    }
+
+    HousingResult result = housing->AddToCatalog(decorEntryId, DECOR_SOURCE_SPELL,
+        std::to_string(m_spellInfo->Id));
+
+    if (result != HOUSING_RESULT_SUCCESS)
+    {
+        TC_LOG_ERROR("spells", "Spell::EffectCollectHousingDecor: AddToCatalog failed (result={}) for decor {} spell {}",
+            uint32(result), decorEntryId, m_spellInfo->Id);
+        return;
+    }
+
+    // No HousingFirstTimeDecorAcquisition here: the client would later redeem a duplicate from it; the copy ships as a storage instance.
+
+    // If the Account entity's FHousingStorage_C has already been populated (player opened
+    // edit mode), add the new catalog entry directly and send a VALUES_UPDATE so the client's
+    // decor list refreshes without requiring a relog or mode toggle.
+    if (housing->IsStoragePopulated())
+    {
+        Housing::CatalogEntry const* catEntry = nullptr;
+        for (Housing::CatalogEntry const* entry : housing->GetCatalogEntries())
+        {
+            if (entry->DecorEntryId == decorEntryId)
+            {
+                catEntry = entry;
+                break;
+            }
+        }
+        if (catEntry)
+        {
+            // Generate a unique GUID for the new storage entry (same scheme as PopulateCatalogStorageEntries)
+            uint64 catalogGuidBase = player->GetGUID().GetCounter() * 100000;
+            uint32 storageIdx = catEntry->Count > 0 ? catEntry->Count - 1 : 0;
+            uint64 uniqueId = catalogGuidBase + decorEntryId * 100 + storageIdx;
+            ObjectGuid catalogDecorGuid = ObjectGuid::Create<HighGuid::Housing>(
+                /*subType*/ 1,
+                /*arg1*/ sRealmList->GetCurrentRealmId().Realm,
+                /*arg2*/ decorEntryId,
+                uniqueId);
+
+            Battlenet::Account& account = player->GetSession()->GetBattlenetAccount();
+            account.SetHousingDecorStorageEntry(catalogDecorGuid, ObjectGuid::Empty,
+                catEntry->SourceType, catEntry->SourceValue);
+            account.SendUpdateToPlayer(player);
+        }
+    }
+
+    TC_LOG_DEBUG("spells", "Spell::EffectCollectHousingDecor: Player {} learned decor '{}' (ID: {}) from spell {}",
+        player->GetName(), decorData->Name, decorEntryId, m_spellInfo->Id);
+}
+
+void Spell::EffectLearnHouseRoom()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    Housing* housing = player->GetHousing();
+    if (!housing)
+        return;
+
+    uint32 houseRoomId = effectInfo->MiscValue;
+    if (!houseRoomId)
+        return;
+
+    HouseRoomData const* roomData = sHousingMgr.GetHouseRoomData(houseRoomId);
+    if (!roomData)
+    {
+        TC_LOG_ERROR("spells", "Spell::EffectLearnHouseRoom: Invalid HouseRoom ID {} from spell {}",
+            houseRoomId, m_spellInfo->Id);
+        return;
+    }
+
+    TC_LOG_DEBUG("spells", "Spell::EffectLearnHouseRoom: Player {} learned house room '{}' (ID: {})",
+        player->GetName(), roomData->Name, houseRoomId);
+
+    player->LearnHouseRoom(houseRoomId);
+}
+
+void Spell::EffectLearnHouseExteriorComponent()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    Housing* housing = player->GetHousing();
+    if (!housing)
+        return;
+
+    uint32 exteriorComponentId = effectInfo->MiscValue;
+    if (!exteriorComponentId)
+        return;
+
+    TC_LOG_DEBUG("spells", "Spell::EffectLearnHouseExteriorComponent: Player {} learned exterior component ID {} from spell {}",
+        player->GetName(), exteriorComponentId, m_spellInfo->Id);
+
+    // Send collection update to the client
+    WorldPackets::Housing::AccountExteriorFixtureCollectionUpdate collectionUpdate;
+    collectionUpdate.AddSingle(exteriorComponentId);
+    player->SendDirectMessage(collectionUpdate.Write());
+}
+
+void Spell::EffectLearnHouseType()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    uint32 houseExteriorWmoDataId = effectInfo->MiscValue;
+    if (!sHousingMgr.GetHouseExteriorWmoData(houseExteriorWmoDataId))
+    {
+        TC_LOG_ERROR("spells", "Spell::EffectLearnHouseType: Invalid HouseExteriorWmoData ID {} from spell {}",
+            houseExteriorWmoDataId, m_spellInfo->Id);
+        return;
+    }
+
+    TC_LOG_DEBUG("spells", "Spell::EffectLearnHouseType: Player {} learned house type {} from spell {}",
+        player->GetName(), houseExteriorWmoDataId, m_spellInfo->Id);
+
+    player->LearnHouseType(houseExteriorWmoDataId);
+}
+
+void Spell::EffectLearnHouseTheme()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    Housing* housing = player->GetHousing();
+    if (!housing)
+        return;
+
+    uint32 houseThemeId = effectInfo->MiscValue;
+    if (!houseThemeId)
+        return;
+
+    HouseThemeData const* themeData = sHousingMgr.GetHouseThemeData(houseThemeId);
+    if (!themeData)
+    {
+        TC_LOG_ERROR("spells", "Spell::EffectLearnHouseTheme: Invalid HouseTheme ID {} from spell {}",
+            houseThemeId, m_spellInfo->Id);
+        return;
+    }
+
+    TC_LOG_DEBUG("spells", "Spell::EffectLearnHouseTheme: Player {} learned house theme '{}' (ID: {})",
+        player->GetName(), themeData->Name, houseThemeId);
+
+    // Send collection update to the client
+    WorldPackets::Housing::AccountRoomThemeCollectionUpdate collectionUpdate;
+    collectionUpdate.AddSingle(houseThemeId);
+    player->SendDirectMessage(collectionUpdate.Write());
+}
+
+void Spell::EffectLearnHouseRoomComponentTexture()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    Housing* housing = player->GetHousing();
+    if (!housing)
+        return;
+
+    uint32 textureId = effectInfo->MiscValue;
+    if (!textureId)
+        return;
+
+    TC_LOG_DEBUG("spells", "Spell::EffectLearnHouseRoomComponentTexture: Player {} learned room component texture ID {} from spell {}",
+        player->GetName(), textureId, m_spellInfo->Id);
+
+    // Send collection update to the client (texture = material in the collection system)
+    WorldPackets::Housing::AccountRoomMaterialCollectionUpdate collectionUpdate;
+    collectionUpdate.AddSingle(textureId);
+    player->SendDirectMessage(collectionUpdate.Write());
+}
+
+void Spell::EffectSetNeighborhoodInitiative()
+{
+    if (effectHandleMode != SPELL_EFFECT_HANDLE_HIT_TARGET)
+        return;
+
+    Player* player = Object::ToPlayer(unitTarget);
+    if (!player)
+        return;
+
+    Housing* housing = player->GetHousing();
+    if (!housing)
+        return;
+
+    uint32 initiativeId = effectInfo->MiscValue;
+    if (!initiativeId)
+        return;
+
+    NeighborhoodInitiativeData const* initiativeData = sHousingMgr.GetNeighborhoodInitiativeData(initiativeId);
+    if (!initiativeData)
+    {
+        TC_LOG_ERROR("spells", "Spell::EffectSetNeighborhoodInitiative: Invalid NeighborhoodInitiative ID {} from spell {}",
+            initiativeId, m_spellInfo->Id);
+        return;
+    }
+
+    ObjectGuid neighborhoodGuid = housing->GetNeighborhoodGuid();
+    Neighborhood* neighborhood = sNeighborhoodMgr.GetNeighborhood(neighborhoodGuid);
+    if (!neighborhood)
+    {
+        TC_LOG_ERROR("spells", "Spell::EffectSetNeighborhoodInitiative: Player {} has no valid neighborhood (guid: {})",
+            player->GetName(), neighborhoodGuid.ToString());
+        return;
+    }
+
+    // Only the neighborhood owner or managers should be able to set initiatives
+    if (!neighborhood->IsOwner(player->GetGUID()) && !neighborhood->IsManager(player->GetGUID()))
+    {
+        TC_LOG_DEBUG("spells", "Spell::EffectSetNeighborhoodInitiative: Player {} is not owner/manager of neighborhood {}",
+            player->GetName(), neighborhoodGuid.ToString());
+        return;
+    }
+
+    TC_LOG_DEBUG("spells", "Spell::EffectSetNeighborhoodInitiative: Player {} set initiative '{}' (ID: {}) on neighborhood {}",
+        player->GetName(), initiativeData->Name, initiativeId, neighborhoodGuid.ToString());
 }

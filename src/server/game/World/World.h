@@ -31,6 +31,9 @@
 #include "Optional.h"
 #include "SharedDefines.h"
 #include "Timer.h"
+#ifdef ELUNA
+#include "ElunaMgr.h"
+#endif
 #include "UniqueTrackablePtr.h"
 
 #include <atomic>
@@ -40,6 +43,9 @@
 #include <variant>
 #include <vector>
 
+#ifdef ELUNA
+class Eluna;
+#endif
 class Player;
 class WorldPacket;
 class WorldSession;
@@ -141,6 +147,7 @@ enum WorldBoolConfigs : uint32
     CONFIG_BATTLEGROUND_STORE_STATISTICS_ENABLE,
     CONFIG_BG_XP_FOR_KILL,
     CONFIG_ARENA_QUEUE_ANNOUNCER_ENABLE,
+    CONFIG_ARENA_SEASON_IN_PROGRESS,
     CONFIG_ARENA_LOG_EXTENDED_INFO,
     CONFIG_OFFHAND_CHECK_AT_SPELL_UNLEARN,
     CONFIG_VMAP_INDOOR_CHECK,
@@ -199,13 +206,12 @@ enum WorldBoolConfigs : uint32
     CONFIG_BATTLEGROUNDMAP_LOAD_GRIDS,
     CONFIG_ENABLE_AE_LOOT,
     CONFIG_LOAD_LOCALES,
-CONFIG_HOUSING_ENABLE_BUY_HOUSE,
+    CONFIG_HOUSING_ENABLE_BUY_HOUSE,
     CONFIG_HOUSING_ENABLE_DELETE_HOUSE,
     CONFIG_HOUSING_ENABLE_MOVE_HOUSE,
     CONFIG_HOUSING_ENABLE_CREATE_CHARTER_NEIGHBORHOOD,
     CONFIG_HOUSING_ENABLE_CREATE_GUILD_NEIGHBORHOOD,
     CONFIG_HOUSING_TUTORIALS_ENABLED,
-    CONFIG_MYTHIC_PLUS_ENABLED,
     BOOL_CONFIG_VALUE_COUNT
 };
 
@@ -348,6 +354,7 @@ enum WorldIntConfigs : uint32
     CONFIG_ARENA_MAX_RATING_DIFFERENCE,
     CONFIG_ARENA_RATING_DISCARD_TIMER,
     CONFIG_ARENA_RATED_UPDATE_TIMER,
+    CONFIG_ARENA_SEASON_ID,
     CONFIG_ARENA_START_RATING,
     CONFIG_ARENA_START_PERSONAL_RATING,
     CONFIG_ARENA_START_MATCHMAKER_RATING,
@@ -438,6 +445,8 @@ enum WorldIntConfigs : uint32
     CONFIG_VISIBILITY_NOTIFY_PERIOD_INSTANCE,
     CONFIG_VISIBILITY_NOTIFY_PERIOD_BATTLEGROUND,
     CONFIG_VISIBILITY_NOTIFY_PERIOD_ARENA,
+    CONFIG_CLUB_STREAM_HISTORY_MAX_MESSAGES,
+    CONFIG_CLUB_STREAM_HISTORY_MAX_DAYS,
     CONFIG_HOUSING_MAX_HOUSES_PER_ACCOUNT,
     CONFIG_HOUSING_CHARTER_FOUNDING_COST,
     CONFIG_HOUSING_CHARTER_REQUIRED_SIGNATURES,
@@ -667,6 +676,8 @@ class TC_GAME_API World
         void SendGlobalText(char const* text, WorldSession* self);
         void SendGMText(uint32 string_id, ...);
         void SendServerMessage(ServerMessageType messageID, std::string_view stringParam = {}, Player const* player = nullptr);
+        void SendMapMessage(uint32 mapid, WorldPacket const* packet, WorldSession* self = nullptr, Optional<Team> team = { });
+        bool SendAreaIDMessage(uint32 areaID, WorldPacket const* packet, WorldSession* self = nullptr, Optional<Team> team = { });
         void SendGlobalMessage(WorldPacket const* packet, WorldSession* self = nullptr, Optional<Team> team = { });
         void SendGlobalGMMessage(WorldPacket const* packet, WorldSession* self = nullptr, Optional<Team> team = { });
 
@@ -776,6 +787,7 @@ class TC_GAME_API World
         void UpdateAreaDependentAuras();
 
         bool IsBattlePetJournalLockAcquired(ObjectGuid battlenetAccountGuid);
+        bool IsAccountInventoryLockAcquired(ObjectGuid battlenetAccountGuid, WorldSession const* exclude);
 
         uint32 GetCleaningFlags() const { return m_CleaningFlags; }
         void SetCleaningFlags(uint32 flags) { m_CleaningFlags = flags; }
@@ -789,6 +801,10 @@ class TC_GAME_API World
         void TriggerGuidAlert();
         bool IsGuidWarning() { return _guidWarn; }
         bool IsGuidAlert() { return _guidAlert; }
+
+#ifdef ELUNA
+        Eluna* GetEluna() const { return sElunaMgr->Get(_elunaInfo); }
+#endif
 
         // War mode balancing
         void SetForcedWarModeFactionBalanceState(TeamId team, int32 reward = 0);
@@ -918,6 +934,10 @@ class TC_GAME_API World
         uint32 _warnDiff;
         time_t _warnShutdownTime;
 
+#ifdef ELUNA
+        ElunaInfo _elunaInfo;
+#endif
+
         std::vector<GameRule> _gameRules;
 
         // War mode balancing
@@ -927,6 +947,29 @@ class TC_GAME_API World
 };
 
 TC_GAME_API uint32 GetVirtualRealmAddress();
+
+// Snapshot of the realmlist table taken once on first use: the regionwide character list
+// and the auth realm registry need to know the sibling realms of the connect group
+struct TC_GAME_API RealmRegistryEntry
+{
+    uint32 Id;
+    uint32 Address;
+    std::string Name;
+};
+
+TC_GAME_API std::vector<RealmRegistryEntry> const& GetRealmRegistry();
+
+// CharacterSelect.ExtraRealms = "; "-separated list of "<realmId>:<characters schema name>"
+// entries, or "auto" to read the realm -> schema registry from the auth database. Sibling
+// realm data (regionwide character list, warband bank items) is read from those schemas.
+struct TC_GAME_API CrossRealmSchema
+{
+    uint32 VirtualRealmAddress;
+    uint32 HomeRealmId;
+    std::string Schema;
+};
+
+TC_GAME_API std::vector<CrossRealmSchema> const& GetCrossRealmSchemas();
 
 #define sWorld World::instance()
 

@@ -27,6 +27,11 @@ void CollectionItemSetFavorite::Read()
     _worldPacket >> Bits<1>(IsFavorite);
 }
 
+void WorldPackets::Collections::MountClearFanfare::Read()
+{
+    _worldPacket >> spellID;
+}
+
 void AddAccountCosmetic::Read()
 {
     _worldPacket >> ItemGUID;
@@ -43,7 +48,7 @@ ByteBuffer& operator<<(ByteBuffer& data, ItemCollectionItemData const& item)
 {
     data << int32(item.ID);
     data << uint8(item.Type);
-    data << item.DeleteDete;
+    data << int64(item.Unknown1110);
     data << int32(item.Flags);
 
     return data;
@@ -51,7 +56,7 @@ ByteBuffer& operator<<(ByteBuffer& data, ItemCollectionItemData const& item)
 
 WorldPacket const* AccountItemCollectionData::Write()
 {
-    _worldPacket << uint32(Token);
+    _worldPacket << uint32(Unknown1110_1);
     _worldPacket << uint8(Type);
     _worldPacket << Size<uint32>(Items);
 

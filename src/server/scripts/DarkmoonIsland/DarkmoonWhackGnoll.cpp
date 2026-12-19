@@ -360,8 +360,8 @@ class spell_whack_gnoll_whack : public SpellScriptLoader
                 // Todo : On peut rendre le code plus propre en changant la TargetA du spell par 46 et ajouter des conditions, mais perso j'ai la flemme
                 std::list<Creature*> targetList;
                 caster->GetCreatureListWithEntryInGrid(targetList, NPC_GNOLL, 2.0f);
-                caster->GetCreatureListWithEntryInGrid(targetList, NPC_DOLL, 2.0f);
-                caster->GetCreatureListWithEntryInGrid(targetList, NPC_BOSS, 2.0f);
+                caster->GetCreatureListWithEntryInGridAppend(targetList, NPC_DOLL, 2.0f);
+                caster->GetCreatureListWithEntryInGridAppend(targetList, NPC_BOSS, 2.0f);
 
                 targetList.remove_if(PositionCheck(GetCaster()));
 

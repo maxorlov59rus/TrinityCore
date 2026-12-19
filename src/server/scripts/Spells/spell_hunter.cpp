@@ -34,6 +34,20 @@
 #include "SpellScript.h"
 #include "TaskScheduler.h"
 
+#include "AreaTrigger.h"
+#include "AreaTriggerAI.h"
+#include "Cell.h"
+#include "Creature.h"
+#include "DB2Stores.h"
+#include "GridNotifiers.h"
+#include "MotionMaster.h"
+#include "ObjectAccessor.h"
+#include "PetPackets.h"
+#include "PhasingHandler.h"
+#include "Player.h"
+#include "TemporarySummon.h"
+#include "Unit.h"
+
 enum HunterSpells
 {
     SPELL_HUNTER_A_MURDER_OF_CROWS_DAMAGE           = 131900,
@@ -121,7 +135,11 @@ enum HunterSpells
     SPELL_HUNTER_TRAILBLAZER                        = 231390,
     SPELL_HUNTER_WILDERNESS_MEDICINE_TALENT         = 343242,
     SPELL_HUNTER_WILDERNESS_MEDICINE_DISPEL         = 384784,
-    SPELL_ROAR_OF_SACRIFICE_TRIGGERED               = 67481
+    SPELL_ROAR_OF_SACRIFICE_TRIGGERED               = 67481,
+    SPELL_DEATH_CHAKRAM_DAMAGE                      = 375893,
+    SPELL_STAMPEDE_DAMAGE                           = 201594,
+    SPELL_STAMPEDE_SOUND                            = 201591,
+    SPELL_HUNTER_FLARE_EFFECT                       = 28822,
 };
 
 // 131894 - A Murder of Crows
@@ -910,8 +928,12 @@ class spell_hun_lock_and_load : public AuraScript
         return ValidateSpellInfo({ SPELL_HUNTER_LOCK_AND_LOAD });
     }
 
-    static bool CheckProc(AuraScript const&, AuraEffect const* aurEff, ProcEventInfo const& /*eventInfo*/)
+    static bool CheckProc(AuraScript const&, AuraEffect const* aurEff, ProcEventInfo const& eventInfo)
     {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        if (!spellInfo || spellInfo->Id != 75)
+            return false;
+
         return roll_chance(aurEff->GetAmount());
     }
 
@@ -2018,4 +2040,5 @@ void AddSC_hunter_spell_scripts()
     RegisterSpellScript(spell_hun_t29_2p_marksmanship_bonus);
     RegisterSpellScript(spell_hun_wilderness_medicine);
     RegisterSpellScript(spell_hun_windrunner_quiver);
+
 }
