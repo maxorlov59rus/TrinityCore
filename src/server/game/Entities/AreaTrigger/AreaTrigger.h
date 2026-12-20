@@ -76,10 +76,6 @@ enum class AreaTriggerExitReason : uint8
 class TC_GAME_API AreaTrigger final : public WorldObject, public GridObject<AreaTrigger>, public MapObject
 {
     public:
-        static AreaTrigger* CreateStaticAreaTrigger(AreaTriggerCreatePropertiesId areaTriggerCreatePropertiesId, Map* map, Position const& pos, int32 duration = -1, bool addToMap = true);
-        // Plot AT visual setup (SpellForVisuals, PeriodModifier, ExtraScaleCurve) required for the editor-menu decal/placement system.
-        void InitHousingPlotVisuals();
-
         AreaTrigger();
         ~AreaTrigger();
 

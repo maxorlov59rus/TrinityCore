@@ -41,6 +41,7 @@
 
 class BlackMarketEntry;
 class CollectionMgr;
+class WarbandGroupMgr;
 class Creature;
 class InstanceLock;
 class Item;
@@ -1424,6 +1425,7 @@ class TC_GAME_API WorldSession
         BattlePets::BattlePetMgr* GetBattlePetMgr() const { return _battlePetMgr.get(); }
 
         CollectionMgr* GetCollectionMgr() const { return _collectionMgr.get(); }
+        WarbandGroupMgr* GetWarbandGroupMgr() const { return _warbandGroupMgr.get(); }
 
     public:                                                 // opcodes handlers
 
@@ -2464,6 +2466,7 @@ class TC_GAME_API WorldSession
         std::unique_ptr<BattlePets::BattlePetMgr> _battlePetMgr;
 
         std::unique_ptr<CollectionMgr> _collectionMgr;
+        std::unique_ptr<WarbandGroupMgr> _warbandGroupMgr;
 
         ConnectToKey _instanceConnectKey;
         ObjectGuid::LowType _realmTransferCharacterGuid = 0; // character selected before a cross-realm handoff, entered into the world after the session resume

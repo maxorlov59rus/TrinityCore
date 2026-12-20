@@ -335,7 +335,6 @@ TC_GAME_API extern DB2Storage<SpellCategoriesEntry>                 sSpellCatego
 TC_GAME_API extern DB2Storage<SpellCategoryEntry>                   sSpellCategoryStore;
 TC_GAME_API extern DB2Storage<SpellClassOptionsEntry>               sSpellClassOptionsStore;
 TC_GAME_API extern DB2Storage<SpellCooldownsEntry>                  sSpellCooldownsStore;
-TC_GAME_API extern DB2Storage<SpellDiminishEntry>                   sSpellDiminishStore;
 TC_GAME_API extern DB2Storage<SpellDurationEntry>                   sSpellDurationStore;
 TC_GAME_API extern DB2Storage<SpellEntry>                           sSpellStore;
 TC_GAME_API extern DB2Storage<SpellEffectEntry>                     sSpellEffectStore;
@@ -694,48 +693,6 @@ private:
     void InsertNewHotfix(uint32 tableHash, uint32 recordId);
     int32 _maxHotfixId = 0;
 };
-
-TC_GAME_API extern DB2Storage<DataTagXHouseDecorRecordEntry>              sDataTagXHouseDecorRecordStore;
-TC_GAME_API extern DB2Storage<DecorCategoryEntry>                         sDecorCategoryStore;
-TC_GAME_API extern DB2Storage<DecorDyeSlotEntry>                          sDecorDyeSlotStore;
-TC_GAME_API extern DB2Storage<DecorSubcategoryEntry>                      sDecorSubcategoryStore;
-TC_GAME_API extern DB2Storage<DecorXDecorSubcategoryEntry>                sDecorXDecorSubcategoryStore;
-TC_GAME_API extern DB2Storage<HouseDecorEntry>                            sHouseDecorStore;
-TC_GAME_API extern DB2Storage<HouseDecorMaterialEntry>                    sHouseDecorMaterialStore;
-TC_GAME_API extern DB2Storage<HouseExteriorWmoDataEntry>            sHouseExteriorWmoDataStore;
-TC_GAME_API extern DB2Storage<HouseDecorThemeSetEntry>                    sHouseDecorThemeSetStore;
-TC_GAME_API extern DB2Storage<HouseLevelDataEntry>                        sHouseLevelDataStore;
-TC_GAME_API extern DB2Storage<HouseLevelRewardInfoEntry>                  sHouseLevelRewardInfoStore;
-TC_GAME_API extern DB2Storage<HouseRoomEntry>                             sHouseRoomStore;
-TC_GAME_API extern DB2Storage<HouseThemeEntry>                            sHouseThemeStore;
-TC_GAME_API extern DB2Storage<InitiativeCycleEntry>                       sInitiativeCycleStore;
-TC_GAME_API extern DB2Storage<InitiativeCyclePriorityEntry>               sInitiativeCyclePriorityStore;
-TC_GAME_API extern DB2Storage<InitiativeMilestoneEntry>                   sInitiativeMilestoneStore;
-TC_GAME_API extern DB2Storage<InitiativeRewardEntry>                      sInitiativeRewardStore;
-TC_GAME_API extern DB2Storage<InitiativeRewardXMilestoneEntry>            sInitiativeRewardXMilestoneStore;
-TC_GAME_API extern DB2Storage<InitiativeTaskEntry>                        sInitiativeTaskStore;
-TC_GAME_API extern DB2Storage<InitiativeXTaskEntry>                       sInitiativeXTaskStore;
-TC_GAME_API extern DB2Storage<NeighborhoodInitiativeEntry>                sNeighborhoodInitiativeStore;
-TC_GAME_API extern DB2Storage<NeighborhoodMapEntry>                       sNeighborhoodMapStore;
-TC_GAME_API extern DB2Storage<NeighborhoodNameGenEntry>                   sNeighborhoodNameGenStore;
-TC_GAME_API extern DB2Storage<NeighborhoodPlotEntry>                      sNeighborhoodPlotStore;
-
-TC_GAME_API extern DB2Storage<DyeColorEntry>                              sDyeColorStore;
-TC_GAME_API extern DB2Storage<DyeColorCategoryEntry>                      sDyeColorCategoryStore;
-TC_GAME_API extern DB2Storage<ExteriorComponentEntry>                     sExteriorComponentStore;
-TC_GAME_API extern DB2Storage<ExteriorComponentExitPointEntry>            sExteriorComponentExitPointStore;
-TC_GAME_API extern DB2Storage<ExteriorComponentGroupEntry>                sExteriorComponentGroupStore;
-TC_GAME_API extern DB2Storage<ExteriorComponentGroupXHookEntry>           sExteriorComponentGroupXHookStore;
-TC_GAME_API extern DB2Storage<ExteriorComponentHookEntry>                 sExteriorComponentHookStore;
-TC_GAME_API extern DB2Storage<ExteriorComponentTypeEntry>                 sExteriorComponentTypeStore;
-TC_GAME_API extern DB2Storage<ExteriorComponentXGroupEntry>               sExteriorComponentXGroupStore;
-TC_GAME_API extern DB2Storage<HouseEntry>                                 sHouseStore;
-TC_GAME_API extern DB2Storage<RoomComponentEntry>                         sRoomComponentStore;
-TC_GAME_API extern DB2Storage<RoomComponentOptionEntry>                   sRoomComponentOptionStore;
-TC_GAME_API extern DB2Storage<RoomComponentOptionTextureEntry>            sRoomComponentOptionTextureStore;
-TC_GAME_API extern DB2Storage<RoomComponentTextureEntry>                  sRoomComponentTextureStore;
-TC_GAME_API extern DB2Storage<RoomGridLineEntry>                          sRoomGridLineStore;
-TC_GAME_API extern DB2Storage<RoomWmoDataEntry>                           sRoomWmoDataStore;
 
 #define sDB2Manager DB2Manager::Instance()
 

@@ -81,7 +81,6 @@ struct PlayerChoiceResponse;
 struct Position;
 struct QuestObjective;
 struct SceneTemplate;
-struct SpellNonMeleeDamage;
 struct WorldStateTemplate;
 
 namespace Trinity::ChatCommands { struct ChatCommandBuilder; }
@@ -441,7 +440,7 @@ class TC_GAME_API UnitScript : public ScriptObject
         virtual void ModifyMeleeDamage(Unit* target, Unit* attacker, uint32& damage);
 
         // Called when Spell Damage is being Dealt
-        virtual void ModifySpellDamageTaken(SpellNonMeleeDamage* damageInfo);
+        virtual void ModifySpellDamageTaken(Unit* target, Unit* attacker, int32& damage, SpellInfo const* spellInfo);
 };
 
 class TC_GAME_API CreatureScript : public ScriptObject
@@ -726,9 +725,6 @@ class TC_GAME_API PlayerScript : public ScriptObject
         explicit PlayerScript(char const* name) noexcept;
 
     public:
-
-        virtual void OnPlayerHousingDecorAdd(Player* /*player*/, uint32 /*decorEntryId*/) { }
-        virtual void OnPlayerHousingDecorRemove(Player* /*player*/, uint32 /*decorEntryId*/) { }
 
         ~PlayerScript();
 
@@ -1095,7 +1091,6 @@ class TC_GAME_API PlayerChoiceScript : public ScriptObject
 // Manages registration, loading, and execution of scripts.
 class TC_GAME_API ScriptMgr
 {
-
     friend class ScriptObject;
 
     private:
@@ -1114,9 +1109,6 @@ class TC_GAME_API ScriptMgr
         void DecreaseScriptCount() { --_scriptCount; }
 
     public: /* Initialization */
-
-    void OnPlayerHousingDecorAdd(Player* /*player*/, uint32 /*decorEntryId*/) { }
-    void OnPlayerHousingDecorRemove(Player* /*player*/, uint32 /*decorEntryId*/) { }
         static ScriptMgr* instance();
 
         void Initialize();
@@ -1389,7 +1381,7 @@ class TC_GAME_API ScriptMgr
         void OnDamage(Unit* attacker, Unit* victim, uint32& damage);
         void ModifyPeriodicDamageAurasTick(Unit* target, Unit* attacker, uint32& damage);
         void ModifyMeleeDamage(Unit* target, Unit* attacker, uint32& damage);
-        void ModifySpellDamageTaken(SpellNonMeleeDamage* damageInfo);
+        void ModifySpellDamageTaken(Unit* target, Unit* attacker, int32& damage, SpellInfo const* spellInfo);
 
     public: /* AreaTriggerEntityScript */
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -864,72 +864,6 @@ void WorldSession::HandleGetAccountCharacterList(WorldPackets::Character::GetAcc
     }
 
     SendPacket(result.Write());
-}
-
-void WorldSession::HandleSetupWarbandGroups(WorldPackets::Character::SetupWarbandGroups& setupWarbandGroups)
-{
-    TC_LOG_DEBUG("network", "CMSG_SETUP_WARBAND_GROUPS: Received {} warband groups from account {}",
-        setupWarbandGroups.Groups.size(), GetAccountId());
-
-    uint32 accountId = GetAccountId();
-    uint32 realmId = sRealmList->GetCurrentRealmId().Realm;
-    LoginDatabaseTransaction trans = LoginDatabase.BeginTransaction();
-    // the client saves the merged account-wide list, so the previous rows of every realm are replaced
-    LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_DEL_ACCOUNT_WARBAND_GROUPS);
-    stmt->setUInt32(0, accountId);
-    trans->Append(stmt);
-
-    for (auto const& group : setupWarbandGroups.Groups)
-    {
-        if (group.Name.size() > 256) // account_warband_groups.name is varchar(257)
-        {
-            TC_LOG_ERROR("network", "CMSG_SETUP_WARBAND_GROUPS: Account {} sent an overlong group name ({} characters)", accountId, group.Name.size());
-            continue;
-        }
-
-        if (group.WarbandSceneID != 0 && !sWarbandSceneStore.LookupEntry(group.WarbandSceneID))
-        {
-            TC_LOG_ERROR("network", "CMSG_SETUP_WARBAND_GROUPS: Account {} sent group {} with unknown warband scene id {}", accountId, group.GroupID, group.WarbandSceneID);
-            continue;
-        }
-
-        stmt = LoginDatabase.GetPreparedStatement(LOGIN_INS_ACCOUNT_WARBAND_GROUP);
-        stmt->setUInt64(0, group.GroupID);
-        stmt->setUInt32(1, accountId);
-        stmt->setUInt32(2, realmId);
-        stmt->setUInt8(3, group.OrderIndex);
-        stmt->setString(4, std::string(group.Name));
-        stmt->setUInt32(5, group.WarbandSceneID);
-        stmt->setUInt32(6, group.Flags);
-        trans->Append(stmt);
-
-        for (auto const& member : group.Members)
-        {
-            // non-character members carry no guid on the wire, storing them would create
-            // a phantom member pointing at characterGuid 0
-            if (member.Type != 0)
-                continue;
-
-            // forged guids must not end up as warband members
-            if (_legitCharacters.find(member.Guid) == _legitCharacters.end() && !_crossRealmCharacters.count(member.Guid))
-            {
-                TC_LOG_ERROR("network", "CMSG_SETUP_WARBAND_GROUPS: Account {} sent a member ({}) that is not one of its characters", accountId, member.Guid.ToString());
-                continue;
-            }
-
-            stmt = LoginDatabase.GetPreparedStatement(LOGIN_INS_ACCOUNT_WARBAND_GROUP_MEMBER);
-            stmt->setUInt32(0, accountId);
-            // realmId records the member character's home realm, guid realm bits are authoritative
-            stmt->setUInt32(1, member.Guid.GetRealmId());
-            stmt->setUInt64(2, group.GroupID);
-            stmt->setUInt64(3, member.Guid.GetCounter());
-            stmt->setUInt32(4, member.WarbandScenePlacementID);
-            stmt->setUInt32(5, member.Type);
-            trans->Append(stmt);
-        }
-    }
-
-    LoginDatabase.CommitTransaction(trans);
 }
 
 static std::string GetRegionwideMailSenderName(uint32 messageType, ObjectGuid::LowType sender, std::string_view playerName)

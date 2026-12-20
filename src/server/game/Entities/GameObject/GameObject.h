@@ -293,18 +293,6 @@ class TC_GAME_API GameObject : public WorldObject, public GridObject<GameObject>
         void SetGoState(GOState state);
         GOState GetGoStateFor(ObjectGuid const& viewer) const;
         void SetGoStateFor(GOState state, Player const* viewer);
-        void InitHousingDecorData(ObjectGuid decorGuid, ObjectGuid houseGuid,
-            uint8 flags, ObjectGuid attachParent = ObjectGuid::Empty,
-            uint8 sourceType = 0, std::string sourceValue = {});
-        void InitHousingDecorMirroredPosition(Position const& localPos, QuaternionData const& localRot,
-            float localScale, ObjectGuid attachParent, uint8 attachFlags = 3);
-        void UpdateHousingDecorMirroredTransform(Position const& localPos, QuaternionData const& localRot, float localScale);
-
-        ObjectGuid GetHousingDecorAttachParent() const { return m_mirroredPositionData->PositionData->AttachParentGUID; }
-        void SetHousingDecorAttachParent(ObjectGuid attachParent);
-        int32 GetHousingCornerstonePlotIndex() const { return -1; }
-        void InitHousingCornerstoneData(uint64 /*cost*/, int32 /*plotIndex*/) { }
-        UF::UpdateField<UF::MirroredPositionData, int32(WowCS::EntityFragment::FMirroredPositionData_C), 0> m_mirroredPositionData;
         uint32 GetGoArtKit() const { return m_gameObjectData->ArtKit; }
         void SetGoArtKit(uint32 artkit);
         uint8 GetGoAnimProgress() const { return m_gameObjectData->PercentHealth; }
