@@ -8,6 +8,7 @@
  */
 
 #include "Log.h"
+#include "SharedDefines.h"
 #include "ScriptMgr.h"
 
 class AvroraExampleWorldScript : public WorldScript
