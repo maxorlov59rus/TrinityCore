@@ -3085,6 +3085,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void CreateHousing(ObjectGuid neighborhoodGuid, uint8 plotIndex);
         void DeleteHousing(ObjectGuid neighborhoodGuid);
         Housing* GetHousing() const;
+        // Endeavor the character contributes to (Set as Active Endeavor); 0 = derive from GetHousing().
+        uint64 GetActiveEndeavorNeighborhood() const { return _activeEndeavorNeighborhood; }
+        void SetActiveEndeavorNeighborhood(uint64 neighborhoodGuid);
         Housing* GetHousingForNeighborhood(ObjectGuid neighborhoodGuid) const;
         // Houses belong to the account: _housings also holds the other characters' houses.
         Housing* GetHousingByOwner(ObjectGuid ownerGuid) const;
@@ -3401,6 +3404,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void _LoadPlayerData(PreparedQueryResult elementsResult, PreparedQueryResult flagsResult);
         void _LoadHouseRooms();
         void _LoadAccountHousings();
+        void _LoadActiveEndeavor();
         void SetHouseRoomBit(uint32 houseRoomId);
         void _LoadHouseTypes();
         void SetHouseTypeBit(uint32 houseExteriorWmoDataId);
@@ -3697,6 +3701,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
 
         std::unique_ptr<Garrison> _garrison;
         std::vector<std::unique_ptr<Housing>> _housings;
+        uint64 _activeEndeavorNeighborhood = 0;
 
         bool _advancedCombatLoggingEnabled;
 
