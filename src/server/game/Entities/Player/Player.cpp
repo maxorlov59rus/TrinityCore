@@ -4946,6 +4946,9 @@ bool Player::CanJoinConstantChannelInZone(ChatChannelsEntry const* channel, Area
     if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneBased) && zone->GetFlags().HasFlag(AreaFlags::NoChatChannels))
         return false;
 
+    if (channel->GetFlags().HasFlag(ChatChannelFlags::ZoneAttackAlerts) && zone->GetFlags().HasFlag(AreaFlags::NoLocalDefenseChannel))
+        return false;
+
     if (channel->GetFlags().HasFlag(ChatChannelFlags::OnlyInCities) && !zone->GetFlags().HasFlag(AreaFlags::AllowTradeChannel))
         return false;
 
@@ -18467,7 +18470,7 @@ void Player::SendQuestReward(Quest const* quest, Creature const* questGiver, uin
             if (Quest const* rewardQuest = GetNextQuest(questGiver, quest))
                 packet.UseQuestReward = CanTakeQuest(rewardQuest, false);
 
-        if (questGiver->IsQuestGiver())
+        if (questGiver->IsQuestGiver() && !quest->HasFlagEx(QUEST_FLAGS_EX_SUPPRESS_GOSSIP_COMPLETE))
             packet.LaunchQuest = !packet.UseQuestReward && (GetQuestDialogStatus(questGiver) & ~QuestGiverStatusFutureMask) != QuestGiverStatus::None;
     }
 
@@ -27862,10 +27865,14 @@ float Player::GetReputationPriceDiscount(Creature const* creature) const
 
 float Player::GetReputationPriceDiscount(FactionTemplateEntry const* factionTemplate) const
 {
-    if (!factionTemplate || !factionTemplate->Faction)
+    if (!factionTemplate)
         return 1.0f;
 
-    ReputationRank rank = GetReputationRank(factionTemplate->Faction);
+    FactionEntry const* faction = sFactionStore.LookupEntry(factionTemplate->Faction);
+    if (!faction || !GetReputationMgr().CanHaveReputation(faction))
+        return 1.0f;
+
+    ReputationRank rank = sChrRacesStore.AssertEntry(GetRace())->GetFlags().HasFlag(ChrRacesFlag::ExaltedWithAllVendors) ? REP_EXALTED : GetReputationMgr().GetRank(faction);
     if (rank <= REP_NEUTRAL)
         return 1.0f;
 
@@ -28541,7 +28548,7 @@ void Player::UpdateAreaDependentAuras(uint32 newArea)
     for (AuraMap::iterator iter = m_ownedAuras.begin(); iter != m_ownedAuras.end();)
     {
         // use m_zoneUpdateId for speed: UpdateArea called from UpdateZone or instead UpdateZone in both cases m_zoneUpdateId up-to-date
-        if (iter->second->GetSpellInfo()->CheckLocation(GetMapId(), m_zoneUpdateId, newArea, this) != SPELL_CAST_OK)
+        if (iter->second->GetSpellInfo()->CheckLocation(GetMapId(), GetMap()->GetDifficultyID(), m_zoneUpdateId, newArea, this) != SPELL_CAST_OK)
             RemoveOwnedAura(iter, AURA_REMOVE_BY_INTERRUPT);
         else
             ++iter;

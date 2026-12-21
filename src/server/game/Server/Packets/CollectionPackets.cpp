@@ -48,7 +48,7 @@ ByteBuffer& operator<<(ByteBuffer& data, ItemCollectionItemData const& item)
 {
     data << int32(item.ID);
     data << uint8(item.Type);
-    data << int64(item.Unknown1110);
+    data << item.DeleteDate;
     data << int32(item.Flags);
 
     return data;
