@@ -2466,6 +2466,7 @@ class TC_GAME_API WorldSession
         std::unique_ptr<BattlePets::BattlePetMgr> _battlePetMgr;
 
         std::unique_ptr<CollectionMgr> _collectionMgr;
+
         std::unique_ptr<WarbandGroupMgr> _warbandGroupMgr;
 
         ConnectToKey _instanceConnectKey;
