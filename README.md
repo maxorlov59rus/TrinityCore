@@ -152,6 +152,9 @@ Read file [AUTHORS](AUTHORS).
 - [x] 21.12.2026: `kolyanok/publish/stolen-supplies-r24` (`a1c02e2cb3`, `5cacf0b6df`) — портирован `go_exiles_reach_treasure` (сундуки 329918/329919/339770, квесты 56579/56581/58380), SQL `2026_12_21_01_world_exiles_reach_treasures.sql` применён в world и записан в `updates`; `worldserver` собран (`998de26887`)
 - [x] 21.12.2026: `kolyanok/publish/harpy-roost-r24` (`ad2870dfef`, `49fdfada5e`, `c8b62cfcef`, `db5bbbde33`, `ac678296c5`) — портирован Harpy Roost (квесты 55196/55763/55764/55881, rescue/culling/return, SmartAI-речь), `CreatureTextMgr::SendChat` получил `playSound`; SQL `2026_12_21_02_world_exiles_reach_harpy_roost.sql` и `2026_12_21_03_world_exiles_reach_harpy_speech.sql` применены в world и записаны в `updates`; `worldserver` собран (`079aa147b4`, `329fc243d7`)
 
+- [x] 21.12.2026: `itwyceo/TrinityCore-12.1.5` (`master`, `26f900b452`) — в `WorldSession.cpp` `SMSG_TALENTS_INVOLUNTARILY_RESET` при `STATUS_UNHANDLED` логируется в DEBUG вместо ERROR
+- [x] 21.12.2026: `itwyceo/TrinityCore-12.1.5` (`My-TrinityCore-12.1.5`, `4c88f106dd`) — портированы совместимые исправления: `InitTalentForLevel` (сброс талантов только при их наличии), `QUEST_SPECIAL_FLAGS_REPEATABLE_BLUE_ICON`, Gilneas-исключения guard/worgen (map 654), `UpdateInventorySlotCount`, `ServiceBase::LogUnimplementedServerMethod` DEBUG; `worldserver` собран (`exit 0`)
+
 ## План портирования
 - [PORTING_PLAN.md](PORTING_PLAN.md) — план портирования форков, PR и issues TrinityCore (цель — Midnight 12.1.7, правило C++↔SQL); составлен 21.12.2026.
 - [ ] Выполнять очередь аудита форков и PR/issues согласно `PORTING_PLAN.md`.

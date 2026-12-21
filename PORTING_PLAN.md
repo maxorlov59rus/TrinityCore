@@ -27,12 +27,14 @@
 - `KamiliaBlow/RoleplayCore` (`e83b0bcc5b`) — влит в `prs_impl`;
 - `kolyanok/TrinityCore` (ветки `kolyanok/*`, `db_exiles_reach`) — портированы Exiles Reach (коммит `ce6b8df7c6`), исправлены хуки `GameObjectAI::OnQuestObjectiveCredit` / `ModifyUseSpellCast` (`3b70dd741e`); 21.12.2026 портирована ветка `kolyanok/feat/quest-item-usability` (`4eb760b4ff`: обработчик `CMSG_QUERY_QUEST_ITEM_USABILITY`; SQL-условия уже были в `2026_12_09_exilesreach_first_aid_part1.sql`); 21.12.2026 портирована `kolyanok/publish/stolen-supplies-r24` (`998de26887`: `go_exiles_reach_treasure`, SQL `2026_12_21_01_world_exiles_reach_treasures.sql`); 21.12.2026 портирована `kolyanok/publish/harpy-roost-r24` (`079aa147b4`, `329fc243d7`: Harpy Roost, SmartAI-речь, SQL `2026_12_21_02_world_exiles_reach_harpy_roost.sql` и `2026_12_21_03_world_exiles_reach_harpy_speech.sql`); проверить оставшиеся ветки `kolyanok/fix/*`, `kolyanok/review/*` на предмет новых коммитов.
 
+- `itwyceo/TrinityCore-12.1.5` (`master` @ `26f900b452`, `My-TrinityCore-12.1.5` @ `4c88f106dd`) — портированы: `WorldSession.cpp` (DEBUG вместо ERROR для `SMSG_TALENTS_INVOLUNTARILY_RESET`), `Player::InitTalentForLevel` (сброс только при наличии талантов), `QUEST_SPECIAL_FLAGS_REPEATABLE_BLUE_ICON`, Gilneas-исключения 34916/34884 (map 654) в `Creature.cpp`/`Object.cpp`/`Unit.cpp`, `Player::UpdateInventorySlotCount` (сохранение loaded slots и `PLAYER_LOCAL_FLAG_ACCOUNT_SECURED`), `ServiceBase::LogUnimplementedServerMethod` (DEBUG). Не портированы: Eluna (`4c6fa5b6fb`), `CleanupPool`-сортировка сумок (в `HEAD` уже есть upstream-реализация `HandleSortBags`), `.modify bagslots`, `CMSG_NETEASE_SDK_TELEMETRY` (CN-специфичный), `.go`-fallback (уже был в `cs_go.cpp:65`).
+
 Очередь аудита форков (по `fork_report.txt`, коммиты впереди merge-base):
 
 | Приоритет | Форк | AHEAD | Что делать |
 |---|---|---|---|
 | 2 | `aquadeus/TrinityCore` | 63 | Продолжить разбор: PR #32237 (Dealer Xy'exa) уже портирован; вытащить остальные инстансы/механики Midnight и Shadowlands |
-| 2 | `itwyceo/TrinityCore-12.1.5` | 42 | Проверить коммиты 12.1.x (скрипты, БД, опкоды); сверить с 12.1.7 |
+| 2 | `itwyceo/TrinityCore-12.1.5` | 42 | Проверено: совместимые core-правки портированы (`26f900b452`, `4c88f106dd`); остальное — Eluna/кастомные скрипты (см. выше) |
 | 2 | `taylorfrey529-ai/TrinityCore-Rewire` | 32 | Проверить характер изменений (rewire/ядро), взять применимые исправления |
 | 2 | `Oreocide/TrinityCore` | 214 | Просмотреть историю по Midnight (12.x), отобрать скрипты подземелий/рейдов и исправления ядра |
 | 2 | `PSIFAK/TrinityCore_old` | 243 | Проверить, есть ли актуальные для 12.x скрипты/квесты; форк помечен `_old`, брать только проверяемое |
