@@ -1007,6 +1007,30 @@ uint32 GameEventMgr::StartSystem()                           // return the next 
     return delay;
 }
 
+void GameEventMgr::StartArenaSeason()
+{
+    uint8 season = sWorld->getIntConfig(CONFIG_ARENA_SEASON_ID);
+    QueryResult result = WorldDatabase.PQuery("SELECT eventEntry FROM game_event_arena_seasons WHERE season = '{}'", season);
+
+    if (!result)
+    {
+        TC_LOG_ERROR("gameevent", "ArenaSeason ({}) must be an existing Arena Season.", season);
+        return;
+    }
+
+    Field* fields = result->Fetch();
+    uint16 eventId = fields[0].GetUInt8();
+
+    if (eventId >= mGameEvent.size())
+    {
+        TC_LOG_ERROR("gameevent", "EventEntry {} for ArenaSeason ({}) does not exist.", eventId, season);
+        return;
+    }
+
+    StartEvent(eventId, true);
+    TC_LOG_INFO("gameevent", "Arena Season {} started...", season);
+}
+
 void GameEventMgr::LoadSeasonInfo()
 {
     uint32 oldMSTime = getMSTime();

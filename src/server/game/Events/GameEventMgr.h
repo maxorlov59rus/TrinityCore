@@ -138,6 +138,7 @@ class TC_GAME_API GameEventMgr
         bool IsActiveEvent(uint16 event_id) const { return (m_ActiveEvents.contains(event_id)); }
         uint32 StartSystem();
         void Initialize();
+        void StartArenaSeason();
         uint32 GetCurrentSeasonId(GameEventSeasonType type) const { return _seasons[AsUnderlyingType(type)].CurrentSeasonId; }
         uint32 GetPreviousSeasonId(GameEventSeasonType type) const { return _seasons[AsUnderlyingType(type)].PreviousSeasonId; }
         void StartInternalEvent(uint16 event_id);

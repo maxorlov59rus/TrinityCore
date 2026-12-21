@@ -66,17 +66,17 @@ public:
             damage = 0;
     }
 
-    void ModifySpellDamageTaken(SpellNonMeleeDamage* damageInfo) override
+    void ModifySpellDamageTaken(Unit* target, Unit* /*attacker*/, int32& damage, SpellInfo const* spellInfo) override
     {
-        if (!damageInfo || !damageInfo->target || damageInfo->target->GetEntry() != NPC_ICE_BOULDER)
+        if (!target || target->GetEntry() != NPC_ICE_BOULDER)
             return;
 
-        damageInfo->damage = 0;
+        damage = 0;
 
-        if (!damageInfo->Spell || (damageInfo->Spell->Id != SPELL_HAILSTORM && damageInfo->Spell->Id != SPELL_HAILSTORM_NORMAL))
+        if (!spellInfo || (spellInfo->Id != SPELL_HAILSTORM && spellInfo->Id != SPELL_HAILSTORM_NORMAL))
             return;
 
-        if (npc_hoi_ice_boulder* ai = dynamic_cast<npc_hoi_ice_boulder*>(damageInfo->target->GetAI()))
+        if (npc_hoi_ice_boulder* ai = dynamic_cast<npc_hoi_ice_boulder*>(target->GetAI()))
             ai->OnHailstormHit();
     }
 };
