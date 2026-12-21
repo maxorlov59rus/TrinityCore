@@ -110,6 +110,7 @@ Read file [AUTHORS](AUTHORS).
 - [x] 17.12.2026: влит свежий upstream/master (`7016951b76 Core/LFG: Fix ui not opening`: GameRule PremadeGroupFinderStyle/GroupFinderCapabilities/AutoLearnPetSpells) — merge `102bb48bae`, сборка worldserver успешна, запушено в `origin/prs_impl`
 - [x] 19.12.2026: влит upstream/master до `c6b2451dda` (`Core: Updated allowed build to 12.1.7.71586`; также #32137, #32144 ResetChargesUponEndingEncounter, #32148 AreaFlags::NoPlayerSummoning, #32142 ITEM_FLAG2_NO_DURABILITY и др.) — merge `a42a27c422`, конфликты в `Unit.cpp` (взята реализация upstream `ResetCharges`) и `sql/base/auth_database.sql` (объединён список updates) разрешены; worldserver собран и перезапущен
 - [x] В `worldserver.conf.dist` и deployed `worldserver.conf` добавлена документированная опция `ProfanityFilter.ServeURL = ""` (предупреждение о missing name устранено)
+- [x] 20–21.12.2026: влиты `upstream/master` и `roleplay/master` (`e83b0bcc5b`) — merge `2f80056a59`, `50074b963a`, фиксы `fedf0f2a01`, `567ad6ffad`, `75f4433652`, `3b70dd741e`; восстановлены потерянные при merge правки Endeavor/Griftah из `89048e6385` (`8a746c3f26`); `worldserver.exe` успешно собран и слинкован
 
 ## Housing — в работе
 - [x] Карта жилья, зеркала, чертежи, декор, инициативы
@@ -141,9 +142,12 @@ Read file [AUTHORS](AUTHORS).
 - [x] Собрать worldserver и bnetserver с портами #32117/#32214: worldserver собран 19.12.2026 (после merge `a42a27c422`), bnetserver.exe от 17.12.2026 19:59 (позже коммита `1c72edf9a4`)
 - [x] Портирован #32237 (aquadeus, Instances/DeOtherSide: Dealer Xy'exa): `Shadowlands/DeOtherSide/{boss_dealer_xyexa.cpp, de_other_side.h, instance_de_other_side.cpp}`, загрузчик `shadowlands_script_loader.cpp`, SQL `2026_12_19_00_world_dealer_xyexa.sql` (применён в world, записан в updates); worldserver собран и запущен без ошибок
 - [x] Открытые PR master, обновлённые после 17.12.2026: #32146 (`SpellShapeshiftFormFlags::StanceCancelsAtFlightmaster`) и #32147 (`ChrRacesFlag::ExaltedWithAllVendors`) уже реализованы в ветке (`Player.cpp` `ActivateTaxiPathTo` и `GetReputationPriceDiscount`) — повторный порт не требуется
-- [ ] Новых открытых issues master с 16.12.2026 нет
-- [ ] #32218/#32217/#32221/#32223 — проверены, в ветке есть (коммит `ce6b8df7c6`)
-- [ ] Проверить остальные PR: #32218 (TempSummon visible template override), #32217 (mechanical pets), #32221 (Lindie splines), #32223 (A Cry For Help escort)
+- [x] Новых открытых issues master с 16.12.2026 нет
+- [x] #32218 (TempSummon visible template override), #32217 (mechanical pets), #32221 (Lindie splines), #32223 (A Cry For Help escort) — проверены, в ветке есть (коммит `ce6b8df7c6`)
 - [ ] Прогнать старые issues master (более старые, чем 01.12.2026) на актуальность
 - [ ] Принято решeние: GitHub-токена для создания issues/PR в нашем репозитории нет — issues/PR оформляю в виде отметок в этом файле
+
+## План портирования
+- [PORTING_PLAN.md](PORTING_PLAN.md) — план портирования форков, PR и issues TrinityCore (цель — Midnight 12.1.7, правило C++↔SQL); составлен 21.12.2026.
+- [ ] Выполнять очередь аудита форков и PR/issues согласно `PORTING_PLAN.md`.
 
