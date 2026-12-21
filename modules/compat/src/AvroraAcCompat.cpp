@@ -69,4 +69,41 @@ void AvroraAcScriptMgr::OnGameObjectModifyHealth(GameObject* go, Unit* attacker,
     for (AllGameObjectScript* script : _gameObjectScripts)
         script->OnGameObjectModifyHealth(go, attacker, damage, isPvP);
 }
+
+void AvroraAcScriptMgr::Register(GlobalScript* script) { _globalScripts.push_back(script); }
+void AvroraAcScriptMgr::Unregister(GlobalScript* script) { _globalScripts.erase(std::remove(_globalScripts.begin(), _globalScripts.end(), script), _globalScripts.end()); }
+void AvroraAcScriptMgr::Register(PlayerScript* script) { _playerScripts.push_back(script); }
+void AvroraAcScriptMgr::Unregister(PlayerScript* script) { _playerScripts.erase(std::remove(_playerScripts.begin(), _playerScripts.end(), script), _playerScripts.end()); }
+void AvroraAcScriptMgr::Register(UnitScript* script) { _unitScripts.push_back(script); }
+void AvroraAcScriptMgr::Unregister(UnitScript* script) { _unitScripts.erase(std::remove(_unitScripts.begin(), _unitScripts.end(), script), _unitScripts.end()); }
+
+void AvroraAcScriptMgr::OnPlayerEnterCombat(Player* player, Unit* enemy)
+{
+    for (PlayerScript* script : _playerScripts)
+        script->OnPlayerEnterCombat(player, enemy);
+}
+
+void AvroraAcScriptMgr::OnPlayerLeaveCombat(Player* player)
+{
+    for (PlayerScript* script : _playerScripts)
+        script->OnPlayerLeaveCombat(player);
+}
+
+void AvroraAcScriptMgr::OnPlayerBeforeLootMoney(Player* player, uint32& money)
+{
+    for (PlayerScript* script : _playerScripts)
+        script->OnPlayerBeforeLootMoney(player, money);
+}
+
+void AvroraAcScriptMgr::OnAuraApply(Unit* unit, Aura* aura)
+{
+    for (UnitScript* script : _unitScripts)
+        script->OnAuraApply(unit, aura);
+}
+
+void AvroraAcScriptMgr::OnAfterUpdateEncounterState(Map* map, uint32 type, uint32 creditEntry, Unit* source, uint8 difficulty, void const* encounters, uint32 dungeonCompleted, bool updated)
+{
+    for (GlobalScript* script : _globalScripts)
+        script->OnAfterUpdateEncounterState(map, type, creditEntry, source, difficulty, encounters, dungeonCompleted, updated);
+}
 }

@@ -27,6 +27,9 @@ namespace Avrora::Ac
 class AllCreatureScript;
 class AllMapScript;
 class AllGameObjectScript;
+class GlobalScript;
+class PlayerScript;
+class UnitScript;
 
 class AvroraAcScriptMgr
 {
@@ -39,6 +42,12 @@ public:
     void Unregister(AllMapScript* script);
     void Register(AllGameObjectScript* script);
     void Unregister(AllGameObjectScript* script);
+    void Register(GlobalScript* script);
+    void Unregister(GlobalScript* script);
+    void Register(PlayerScript* script);
+    void Unregister(PlayerScript* script);
+    void Register(UnitScript* script);
+    void Unregister(UnitScript* script);
 
     // Core hook dispatch points
     void OnCreatureAddWorld(Creature* creature, bool add);
@@ -49,6 +58,11 @@ public:
     void OnPlayerEnterAll(Map* map, Player* player);
     void OnPlayerLeaveAll(Map* map, Player* player);
     void OnGameObjectModifyHealth(GameObject* go, Unit* attacker, int32& damage, bool isPvP);
+    void OnPlayerEnterCombat(Player* player, Unit* enemy);
+    void OnPlayerLeaveCombat(Player* player);
+    void OnPlayerBeforeLootMoney(Player* player, uint32& money);
+    void OnAuraApply(Unit* unit, Aura* aura);
+    void OnAfterUpdateEncounterState(Map* map, uint32 type, uint32 creditEntry, Unit* source, uint8 difficulty, void const* encounters, uint32 dungeonCompleted, bool updated);
 
 private:
     AvroraAcScriptMgr() = default;
@@ -56,6 +70,9 @@ private:
     std::vector<AllCreatureScript*> _creatureScripts;
     std::vector<AllMapScript*> _mapScripts;
     std::vector<AllGameObjectScript*> _gameObjectScripts;
+    std::vector<GlobalScript*> _globalScripts;
+    std::vector<PlayerScript*> _playerScripts;
+    std::vector<UnitScript*> _unitScripts;
 };
 
 class AllCreatureScript
@@ -115,7 +132,8 @@ public:
 class PlayerScript : public ::PlayerScript
 {
 public:
-    explicit PlayerScript(char const* name) : ::PlayerScript(name) { }
+    explicit PlayerScript(char const* name) : ::PlayerScript(name) { AvroraAcScriptMgr::Instance().Register(this); }
+    ~PlayerScript() override { AvroraAcScriptMgr::Instance().Unregister(this); }
 
     virtual void OnPlayerLogin(Player* /*player*/) { }
     virtual void OnPlayerLevelChanged(Player* /*player*/, uint8 /*oldLevel*/) { }
@@ -133,7 +151,8 @@ public:
 class UnitScript : public ::UnitScript
 {
 public:
-    explicit UnitScript(char const* name) : ::UnitScript(name) { }
+    explicit UnitScript(char const* name) : ::UnitScript(name) { AvroraAcScriptMgr::Instance().Register(this); }
+    ~UnitScript() override { AvroraAcScriptMgr::Instance().Unregister(this); }
 
     virtual void OnAuraApply(Unit* /*unit*/, Aura* /*aura*/) { }
 };
@@ -142,7 +161,8 @@ public:
 class GlobalScript
 {
 public:
-    virtual ~GlobalScript() = default;
+    GlobalScript() { AvroraAcScriptMgr::Instance().Register(this); }
+    virtual ~GlobalScript() { AvroraAcScriptMgr::Instance().Unregister(this); }
     virtual void OnAfterUpdateEncounterState(Map* /*map*/, uint32 /*type*/, uint32 /*creditEntry*/, Unit* /*source*/, uint8 /*difficulty*/, void const* /*encounters*/, uint32 /*dungeonCompleted*/, bool /*updated*/) { }
 };
 }
