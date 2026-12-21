@@ -3428,6 +3428,17 @@ bool Unit::isInBackInMap(Unit const* target, float distance, float arc) const
 
 bool Unit::isInAccessiblePlaceFor(Creature const* c) const
 {
+    // Custom: Gilneas city guard (34916) vs Rampaging Worgen (34884).
+    // The guard has no UNIT_FLAG_CAN_SWIM, so water checks fail when the worgen stands in a canal.
+    // This one pair fights on the streets only, so exempt it from the water checks.
+    if (GetMapId() == 654)
+    {
+        uint32 const selfEntry = GetEntry();
+        uint32 const otherEntry = c->GetEntry();
+        if ((selfEntry == 34916 && otherEntry == 34884) || (selfEntry == 34884 && otherEntry == 34916))
+            return true;
+    }
+
     // Aquatic creatures are not allowed to leave liquids
     if (!IsInWater() && c->IsAquatic())
         return false;
