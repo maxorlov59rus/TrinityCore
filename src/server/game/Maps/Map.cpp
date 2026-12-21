@@ -463,7 +463,7 @@ bool Map::AddPlayerToMap(Player* player, bool initPlayer /*= true*/)
             player->m_clientGUIDs.insert(bnetAccountGuid);
         if (!houseEntityGuid.IsEmpty())
             player->m_clientGUIDs.insert(houseEntityGuid);
-        if (!mirrorEntityGuid.IsEmpty() && GetEntry()->IsNeighborhood())
+        if (!mirrorEntityGuid.IsEmpty() && (GetEntry()->IsNeighborhood() || IsHouseInterior()))
             player->m_clientGUIDs.insert(mirrorEntityGuid);
     }
 

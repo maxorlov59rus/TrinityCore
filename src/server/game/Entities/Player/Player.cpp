@@ -3606,7 +3606,7 @@ void Player::BuildCreateUpdateBlockForPlayer(UpdateData* data, Player* target) c
         if (!target->HaveAtClient(&GetSession()->GetHousingPlayerHouseEntity()) && GetSession()->CanSeeHousingPlayerHouseEntity())
             GetSession()->GetHousingPlayerHouseEntity().BuildCreateUpdateBlockForPlayer(data, target);
         Map const* map = FindMap();
-        if (map && map->GetEntry()->IsNeighborhood() && !target->HaveAtClient(&GetSession()->GetHousingNeighborhoodMirrorEntity()))
+        if (map && (map->GetEntry()->IsNeighborhood() || map->IsHouseInterior()) && !target->HaveAtClient(&GetSession()->GetHousingNeighborhoodMirrorEntity()))
             GetSession()->GetHousingNeighborhoodMirrorEntity().BuildCreateUpdateBlockForPlayer(data, target);
 
         if (GetMap() && (GetMap()->IsHouseInterior() || (GetMap()->GetEntry() && GetMap()->GetEntry()->IsNeighborhood())))
@@ -27026,9 +27026,9 @@ void Player::SendInitialPacketsAfterAddToMap()
 {
     // Mark the session entities created by Map::AddPlayerToMap before UpdateVisibilityForPlayer, or they are created twice.
     m_clientGUIDs.insert(GetSession()->GetBattlenetAccount().GetGUID());
-    m_clientGUIDs.insert(GetSession()->GetHousingPlayerHouseEntity().GetGUID());
-    if (GetMap()->GetEntry()->IsNeighborhood())
-        m_clientGUIDs.insert(GetSession()->GetHousingNeighborhoodMirrorEntity().GetGUID());
+        m_clientGUIDs.insert(GetSession()->GetHousingPlayerHouseEntity().GetGUID());
+        if (GetMap()->GetEntry()->IsNeighborhood() || GetMap()->IsHouseInterior())
+            m_clientGUIDs.insert(GetSession()->GetHousingNeighborhoodMirrorEntity().GetGUID());
 
     UpdateVisibilityForPlayer();
 

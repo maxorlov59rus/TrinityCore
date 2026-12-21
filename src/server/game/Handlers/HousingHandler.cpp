@@ -1300,7 +1300,7 @@ void WorldSession::HandleHousingDecorDeleteFromStorage(WorldPackets::Housing::Ho
 bool WorldSession::CanSeeHousingPlayerHouseEntity() const
 {
     Player* player = GetPlayer();
-    if (!player || !HasHousingPlayerHouseEntity())
+    if (!player || !HasHousingPlayerHouseEntity() || GetHousingPlayerHouseEntity().GetGUID().IsEmpty())
         return false;
 
     if (HousingMap const* housingMap = dynamic_cast<HousingMap const*>(player->FindMap()))
