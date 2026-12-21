@@ -25,7 +25,7 @@
 
 Уже влиты/портированы:
 - `KamiliaBlow/RoleplayCore` (`e83b0bcc5b`) — влит в `prs_impl`;
-- `kolyanok/TrinityCore` (ветки `kolyanok/*`, `db_exiles_reach`) — портированы Exiles Reach (коммит `ce6b8df7c6`), исправлены хуки `GameObjectAI::OnQuestObjectiveCredit` / `ModifyUseSpellCast` (`3b70dd741e`); 21.12.2026 портирована ветка `kolyanok/feat/quest-item-usability` (`4eb760b4ff`: обработчик `CMSG_QUERY_QUEST_ITEM_USABILITY`; SQL-условия уже были в `2026_12_09_exilesreach_first_aid_part1.sql`); 21.12.2026 портирована `kolyanok/publish/stolen-supplies-r24` (`998de26887`: `go_exiles_reach_treasure`, SQL `2026_12_21_01_world_exiles_reach_treasures.sql`); проверить оставшиеся ветки `kolyanok/fix/*`, `kolyanok/review/*` на предмет новых коммитов.
+- `kolyanok/TrinityCore` (ветки `kolyanok/*`, `db_exiles_reach`) — портированы Exiles Reach (коммит `ce6b8df7c6`), исправлены хуки `GameObjectAI::OnQuestObjectiveCredit` / `ModifyUseSpellCast` (`3b70dd741e`); 21.12.2026 портирована ветка `kolyanok/feat/quest-item-usability` (`4eb760b4ff`: обработчик `CMSG_QUERY_QUEST_ITEM_USABILITY`; SQL-условия уже были в `2026_12_09_exilesreach_first_aid_part1.sql`); 21.12.2026 портирована `kolyanok/publish/stolen-supplies-r24` (`998de26887`: `go_exiles_reach_treasure`, SQL `2026_12_21_01_world_exiles_reach_treasures.sql`); 21.12.2026 портирована `kolyanok/publish/harpy-roost-r24` (`079aa147b4`, `329fc243d7`: Harpy Roost, SmartAI-речь, SQL `2026_12_21_02_world_exiles_reach_harpy_roost.sql` и `2026_12_21_03_world_exiles_reach_harpy_speech.sql`); проверить оставшиеся ветки `kolyanok/fix/*`, `kolyanok/review/*` на предмет новых коммитов.
 
 Очередь аудита форков (по `fork_report.txt`, коммиты впереди merge-base):
 
