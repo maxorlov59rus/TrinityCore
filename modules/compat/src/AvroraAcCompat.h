@@ -15,6 +15,7 @@
 
 #include <vector>
 
+class Aura;
 class Creature;
 class GameObject;
 class Map;
@@ -106,6 +107,43 @@ public:
         OnBeforeConfigLoad(reload);
         OnAfterConfigLoad(reload);
     }
+};
+
+// AC PlayerScript: bridges TC PlayerScript hooks to AC-named hooks.
+// Hooks without a TC 12.x counterpart (OnPlayerBeforeLootMoney, OnPlayerEnterCombat,
+// OnPlayerLeaveCombat) are declared here and require core call points.
+class PlayerScript : public ::PlayerScript
+{
+public:
+    explicit PlayerScript(char const* name) : ::PlayerScript(name) { }
+
+    virtual void OnPlayerLogin(Player* /*player*/) { }
+    virtual void OnPlayerLevelChanged(Player* /*player*/, uint8 /*oldLevel*/) { }
+    virtual void OnPlayerGiveXP(Player* /*player*/, uint32& /*amount*/, Unit* /*victim*/, uint8 /*level*/) { }
+    virtual void OnPlayerEnterCombat(Player* /*player*/, Unit* /*enemy*/) { }
+    virtual void OnPlayerLeaveCombat(Player* /*player*/) { }
+    virtual void OnPlayerBeforeLootMoney(Player* /*player*/, uint32& /*money*/) { }
+
+    void OnLogin(Player* player, bool /*firstLogin*/) override { OnPlayerLogin(player); }
+    void OnLevelChanged(Player* player, uint8 oldLevel) override { OnPlayerLevelChanged(player, oldLevel); }
+    void OnGiveXP(Player* player, uint32& amount, Unit* victim) override { OnPlayerGiveXP(player, amount, victim, 0); }
+};
+
+// AC UnitScript: adds AC-only OnAuraApply hook (core call point required in Unit::AddAura)
+class UnitScript : public ::UnitScript
+{
+public:
+    explicit UnitScript(char const* name) : ::UnitScript(name) { }
+
+    virtual void OnAuraApply(Unit* /*unit*/, Aura* /*aura*/) { }
+};
+
+// AC GlobalScript: encounter state hook (core call point required)
+class GlobalScript
+{
+public:
+    virtual ~GlobalScript() = default;
+    virtual void OnAfterUpdateEncounterState(Map* /*map*/, uint32 /*type*/, uint32 /*creditEntry*/, Unit* /*source*/, uint8 /*difficulty*/, void const* /*encounters*/, uint32 /*dungeonCompleted*/, bool /*updated*/) { }
 };
 }
 
