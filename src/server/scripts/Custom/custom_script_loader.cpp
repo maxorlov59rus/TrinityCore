@@ -16,7 +16,7 @@
  */
 
 // This is where scripts' loading functions should be declared:
-
+void AddSC_northshire_brawl();          // Custom/Northshire/npc_blackrock_battle_worg.cpp
 //void AddSC_PrivateWork();
 void AddSC_advanced_flying_spell_scripts();
 //ROLEPLAY FUNC
@@ -42,4 +42,5 @@ void AddCustomScripts()
     AddSC_CustomEffectHandler();
     AddSC_CustomEffectCommands();
     AddSC_npc_perks_program_vendor();
+    AddSC_northshire_brawl();
 }
