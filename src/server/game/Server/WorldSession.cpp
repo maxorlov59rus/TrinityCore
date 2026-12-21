@@ -174,8 +174,8 @@ WorldSession::WorldSession(uint32 id, std::string&& name, uint32 battlenetAccoun
 
     // Housing carrier entities exist for the whole session: Housing::SyncUpdateFields fills the
     // house fragment and every housing handler addresses these objects directly.
-    _housingPlayerHouseEntity = new HousingPlayerHouseEntity(this, ObjectGuid());
-    _housingNeighborhoodMirrorEntity = new HousingNeighborhoodMirrorEntity(this, ObjectGuid());
+    _housingPlayerHouseEntity = std::make_unique<HousingPlayerHouseEntity>(this, ObjectGuid());
+    _housingNeighborhoodMirrorEntity = std::make_unique<HousingNeighborhoodMirrorEntity>(this, ObjectGuid());
 }
 
 /// WorldSession destructor
@@ -201,16 +201,14 @@ WorldSession::~WorldSession()
     {
         if (_housingPlayerHouseEntity->IsInWorld())
             _housingPlayerHouseEntity->RemoveFromWorld();
-        delete _housingPlayerHouseEntity;
-        _housingPlayerHouseEntity = nullptr;
+        _housingPlayerHouseEntity.reset();
     }
 
     if (_housingNeighborhoodMirrorEntity)
     {
         if (_housingNeighborhoodMirrorEntity->IsInWorld())
             _housingNeighborhoodMirrorEntity->RemoveFromWorld();
-        delete _housingNeighborhoodMirrorEntity;
-        _housingNeighborhoodMirrorEntity = nullptr;
+        _housingNeighborhoodMirrorEntity.reset();
     }
 
     ///- empty incoming packet queue

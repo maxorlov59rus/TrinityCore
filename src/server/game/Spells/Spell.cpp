@@ -3006,7 +3006,7 @@ void Spell::TargetInfo::DoDamageAndTriggers(Spell* spell)
         {
             if (Unit* unitCaster = spell->m_caster->ToUnit())
             {
-                unitCaster->AtTargetAttacked(unit, spell->m_spellInfo->HasInitialAggro(MissCondition));
+                unitCaster->AtTargetAttacked(unit, spell->m_spellInfo->HasInitialAggro());
 
                 if (spell->m_spellInfo->HasAttribute(SPELL_ATTR6_TAPS_IMMEDIATELY))
                     if (Creature* targetCreature = unit->ToCreature())
