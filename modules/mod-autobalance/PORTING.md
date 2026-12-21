@@ -40,6 +40,13 @@
 5. Сборка модулем Avrora Module API: `CMakeLists.txt` с `avrora_add_module(autobalance LOADER AddSC_avrora_autobalance SOURCES ...)`.
 6. Проверка на подземелье 12.x (вход соло/группой), фиксация в README AvroraCore.
 
+## Блокер этапа 2 (ABUtils.cpp + хуки): CustomData / DataMap
+
+Исходник AutoBalance хранит состояние на объектах через AC-механизм `CustomData.GetDefault<T>("...")` / `CustomData.Erase("...")` (`creature->CustomData`, `map->CustomData`, …). В TrinityCore 12.x аналога нет: поля `CustomData` у `Object`/`Creature`/`Map` отсутствуют. Перед портом `ABUtils.cpp` и хуков нужно выбрать один из вариантов:
+
+1. **Внешний реестр в модуле** (рекомендуется): `std::unordered_map<ObjectGuid, AutoBalanceCreatureInfo>`, `std::unordered_map<uint32 /*MapId*/, AutoBalanceMapInfo>` с очисткой в `OnCreatureRemoveFromMap`/`OnMapDestroy` — без изменений ядра, но требует аккуратной работы с потоками и временем жизни.
+2. **Добавить `CustomData` в ядро TC** (`Object`, `Map`) — плюс: исходник AC переносится почти как есть; минус: инвазивное изменение ядра, конфликты при sync с upstream.
+
 ## Риски
 
 - Размер модуля ~260 КБ C++ — порт итеративный, не однодневный.
