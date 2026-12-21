@@ -147,6 +147,9 @@ Read file [AUTHORS](AUTHORS).
 - [ ] Прогнать старые issues master (более старые, чем 01.12.2026) на актуальность
 - [ ] Принято решeние: GitHub-токена для создания issues/PR в нашем репозитории нет — issues/PR оформляю в виде отметок в этом файле
 
+## Порты из форков
+- [x] 21.12.2026: `kolyanok/feat/quest-item-usability` (`96b35da8e1`, `2579a12a81`) — портирован `HandleQueryQuestItemUsability` (`CMSG_QUERY_QUEST_ITEM_USABILITY` / `SMSG_QUEST_ITEM_USABILITY_RESPONSE`), SQL `2026_12_21_00_world_quest_item_usability.sql` применён в world и записан в `updates`; `worldserver` собран (`4eb760b4ff`)
+
 ## План портирования
 - [PORTING_PLAN.md](PORTING_PLAN.md) — план портирования форков, PR и issues TrinityCore (цель — Midnight 12.1.7, правило C++↔SQL); составлен 21.12.2026.
 - [ ] Выполнять очередь аудита форков и PR/issues согласно `PORTING_PLAN.md`.
