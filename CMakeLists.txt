@@ -83,6 +83,11 @@ add_subdirectory(dep)
 # add core sources
 add_subdirectory(src)
 
+# Avrora Core modules (Avrora Module API)
+if(EXISTS "${CMAKE_SOURCE_DIR}/modules/CMakeLists.txt")
+  add_subdirectory(modules)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
   list(APPEND CMAKE_MODULE_PATH

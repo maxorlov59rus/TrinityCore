@@ -22,6 +22,10 @@
 
 #include "Define.h"
 
+#ifdef AVRORA_HAS_MODULES
+#  include "AvroraModulesLoader.h"
+#endif
+
 @TRINITY_SCRIPTS_FORWARD_DECL@
 #ifdef TRINITY_IS_DYNAMIC_SCRIPTLOADER
 #  include "revision_data.h"
@@ -49,7 +53,10 @@ TC_SCRIPT_API char const* GetScriptModule()
 /// Exposed in script modules to register all scripts to the ScriptMgr.
 TC_SCRIPT_API void AddScripts()
 {
-@TRINITY_SCRIPTS_INVOKE@}
+@TRINITY_SCRIPTS_INVOKE@#ifdef AVRORA_HAS_MODULES
+    AddAvroraModules();
+#endif
+}
 
 /// Exposed in script modules to get the build directive of the module.
 TC_SCRIPT_API char const* GetBuildDirective()
