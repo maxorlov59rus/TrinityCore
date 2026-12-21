@@ -49,6 +49,10 @@ foreach(AVRORA_MODULE_DIR ${AVRORA_MODULE_DIRS})
   endif()
 endforeach()
 
+if(TARGET game)
+  target_include_directories(game PUBLIC "${AVRORA_MODULES_ROOT}/compat/src")
+endif()
+
 get_property(AVRORA_MODULE_TARGETS GLOBAL PROPERTY AVRORA_MODULE_TARGETS)
 get_property(AVRORA_MODULE_LOADERS GLOBAL PROPERTY AVRORA_MODULE_LOADERS)
 

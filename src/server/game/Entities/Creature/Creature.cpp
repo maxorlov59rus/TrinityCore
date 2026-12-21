@@ -15,49 +15,90 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "AvroraAcCompat.h"
 #include "Creature.h"
+#include "AvroraAcCompat.h"
 #include "BattlegroundMgr.h"
+#include "AvroraAcCompat.h"
 #include "CellImpl.h"
+#include "AvroraAcCompat.h"
 #include "CharmInfo.h"
+#include "AvroraAcCompat.h"
 #include "CombatPackets.h"
+#include "AvroraAcCompat.h"
 #include "Containers.h"
+#include "AvroraAcCompat.h"
 #include "CreatureAI.h"
+#include "AvroraAcCompat.h"
 #include "CreatureAISelector.h"
+#include "AvroraAcCompat.h"
 #include "CreatureGroups.h"
+#include "AvroraAcCompat.h"
 #include "CreatureOutfit.h"
+#include "AvroraAcCompat.h"
 #include "DB2Stores.h"
+#include "AvroraAcCompat.h"
 #include "DatabaseEnv.h"
+#include "AvroraAcCompat.h"
 #include "Formulas.h"
+#include "AvroraAcCompat.h"
 #include "GameEventMgr.h"
+#include "AvroraAcCompat.h"
 #include "GameTime.h"
+#include "AvroraAcCompat.h"
 #include "GridNotifiersImpl.h"
+#include "AvroraAcCompat.h"
 #include "Group.h"
+#include "AvroraAcCompat.h"
 #include "ItemTemplate.h"
+#include "AvroraAcCompat.h"
 #include "Log.h"
+#include "AvroraAcCompat.h"
 #include "Loot.h"
 #include <iostream>
+#include "AvroraAcCompat.h"
 #include "LootMgr.h"
+#include "AvroraAcCompat.h"
 #include "MapManager.h"
+#include "AvroraAcCompat.h"
 #include "MapUtils.h"
+#include "AvroraAcCompat.h"
 #include "MiscPackets.h"
+#include "AvroraAcCompat.h"
 #include "MotionMaster.h"
+#include "AvroraAcCompat.h"
 #include "ObjectAccessor.h"
+#include "AvroraAcCompat.h"
 #include "ObjectMgr.h"
+#include "AvroraAcCompat.h"
 #include "PhasingHandler.h"
+#include "AvroraAcCompat.h"
 #include "Player.h"
+#include "AvroraAcCompat.h"
 #include "PoolMgr.h"
+#include "AvroraAcCompat.h"
 #include "RolePlay.h"
+#include "AvroraAcCompat.h"
 #include "QueryPackets.h"
+#include "AvroraAcCompat.h"
 #include "ScriptedGossip.h"
+#include "AvroraAcCompat.h"
 #include "Spell.h"
+#include "AvroraAcCompat.h"
 #include "SpellAuraEffects.h"
+#include "AvroraAcCompat.h"
 #include "SpellMgr.h"
+#include "AvroraAcCompat.h"
 #include "TemporarySummon.h"
+#include "AvroraAcCompat.h"
 #include "Vehicle.h"
+#include "AvroraAcCompat.h"
 #include "World.h"
 #ifdef ELUNA
+#include "AvroraAcCompat.h"
 #include "LuaEngine.h"
 #endif
+#include "AvroraAcCompat.h"
 #include "ZoneScript.h"
 #include <G3D/g3dmath.h>
 #include <sstream>
@@ -346,6 +387,7 @@ Creature::~Creature() = default;
 
 void Creature::AddToWorld()
 {
+    Avrora::Ac::AvroraAcScriptMgr::Instance().OnCreatureAddWorld(this, true);
     ///- Register the creature for guid lookup
     if (!IsInWorld())
     {
@@ -371,6 +413,7 @@ void Creature::AddToWorld()
 
 void Creature::RemoveFromWorld()
 {
+    Avrora::Ac::AvroraAcScriptMgr::Instance().OnCreatureRemoveWorld(this);
     if (IsInWorld())
     {
 #ifdef ELUNA
