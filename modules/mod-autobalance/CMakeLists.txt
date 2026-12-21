@@ -6,4 +6,5 @@ avrora_add_module(autobalance
   LOADER AddSC_avrora_autobalance
   SOURCES
     src/ABConfig.cpp
+    src/ABDataStore.cpp
     src/AB_loader.cpp)

@@ -42,6 +42,8 @@
 
 ## Блокер этапа 2 (ABUtils.cpp + хуки): CustomData / DataMap
 
+**Решение принято (21.12.2026): вариант 1 — внешний реестр в модуле** (ядро TC не меняем). Реализован `ABDataStore` (`src/ABDataStore.h/.cpp`): потокобезопасные реестры `ObjectGuid -> AutoBalanceCreatureInfo` и `MapId -> AutoBalanceMapInfo` (Get/Erase/Clear). При порте `ABUtils.cpp` и хуков обращения `obj->CustomData.GetDefault<T>(...)` / `Erase(...)` заменяются на `ABDataStore::Instance().GetXInfo(...)` / `EraseXInfo(...)`.
+
 Исходник AutoBalance хранит состояние на объектах через AC-механизм `CustomData.GetDefault<T>("...")` / `CustomData.Erase("...")` (`creature->CustomData`, `map->CustomData`, …). В TrinityCore 12.x аналога нет: поля `CustomData` у `Object`/`Creature`/`Map` отсутствуют. Перед портом `ABUtils.cpp` и хуков нужно выбрать один из вариантов:
 
 1. **Внешний реестр в модуле** (рекомендуется): `std::unordered_map<ObjectGuid, AutoBalanceCreatureInfo>`, `std::unordered_map<uint32 /*MapId*/, AutoBalanceMapInfo>` с очисткой в `OnCreatureRemoveFromMap`/`OnMapDestroy` — без изменений ядра, но требует аккуратной работы с потоками и временем жизни.

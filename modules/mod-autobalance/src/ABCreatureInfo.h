@@ -50,7 +50,7 @@ public:
 
     // creature->IsSummon()                       // Whether or not the creature is a summon
     ObjectGuid  summonerGUID;                     // The creature that summoned this creature (a GUID, not a pointer: the summoner can be freed while the summon lives)
-    Creature*   GetSummoner(WorldObject const* self) const { return summonerGUID ? ObjectAccessor::GetCreature(*self, summonerGUID) : nullptr; }
+    Creature*   GetSummoner(WorldObject const* self) const { return !summonerGUID.IsEmpty() ? ObjectAccessor::GetCreature(*self, summonerGUID) : nullptr; }
     std::string summonerName           = "";      // The name of the creature that summoned this creature
     uint8       summonerLevel          = 0;       // The level of the creature that summoned this creature
     bool        isCloneOfSummoner      = false;   // Whether or not the creature is a clone of its summoner
