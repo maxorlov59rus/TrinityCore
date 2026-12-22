@@ -107,7 +107,8 @@
 - `2026_12_22_11_world_labyrinth_of_kindojan_encounter_models.sql`: модель `142687` для Sha'Kuro `262930`; SQL применён к `world`, запись добавлена в `world.updates`.
 - Все 10 NPC энкаунтеров имеют `creature_template_model`.
 - `2026_12_22_12_world_labyrinth_of_kindojan_content.sql`: 78 недостающих NPC (77 моделей), 97 шаблонов объектов, 16 416 спавнов NPC и 1 565 спавнов объектов на карте 3043; SQL применён к `world`, запись добавлена в `world.updates`.
-- Не реализовано: C++-механики и навыки для новых NPC/объектов, лут-таблицы и квестовый дроп, POI, награды, квесты, реплики, ролики, погода и триггеры.
+- `2026_12_22_13_world_labyrinth_of_kindojan_loot.sql`: лут-таблицы с Wowhead (`modes: 208`, сложность Normal): `creature_loot_template` — 42 NPC, 1 859 строк; `gameobject_loot_template` — 72 контейнера, 5 044 строки (Entry = 7000000 + object entry); у 72 контейнеров `gameobject_template.type = 3`, `Data1 = chestLoot`; SQL применён к `world`, запись добавлена в `world.updates`.
+- Не реализовано: C++-механики и навыки для новых NPC/объектов, `creature_template_spell`/`smart_scripts` по способностям (`spell:abilities`: 329 строк для 81 NPC, из них 294 с `cat -8` и 35 с `cat 0`), квестовый дроп, POI, награды, квесты, реплики, ролики, погода и триггеры.
 
 ## Координаты NPC
 
