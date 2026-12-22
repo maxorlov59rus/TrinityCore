@@ -91,7 +91,9 @@
 - Критерии шагов — `AnyoneTriggerGameEventScenario` (тип 92), game event ID: `106633`, `106672`, `105425`, `106803`.
 - В `instance_labyrinth_of_kindojan.cpp` реализованы: `OnUnitDeath` для Ден'зары (`266742`) → `GameEvents::TriggerForPlayer(106672)`, для Киндо'джана (`266500`) → `GameEvents::TriggerForPlayer(105425)` всем игрокам карты.
 - В `boss_kindojan.cpp` добавлен `boss_kindojan`: `Mojo Eruption` (`1300491`), `Hash'ey Command` (`1298656`), `Whirling Axes` (`1301203`), `Crushing Blow` (`1299117`), интермиссия через 90 сек с лоа-способностями `1300374`, `1304837`, `1304641`, `1299201`. Сборка `worldserver.exe` с ним прошла успешно.
-- Не реализовано: спавны и шаблоны боссов (`Kindo'jan`, `Den'zara` отсутствуют в `world.creature_template` и `hotfixes.creature`), привязка `boss_kindojan` к `creature_template`, полный набор механик/энрейдж, дроп, POI, награды. Нужен достоверный источник данных.
+- В `boss_denzara.cpp` добавлен `boss_denzara`: `Call of Death` (`1292001`), `Ghoulish Globules` (`1292023`), `Storm of Torment` (`1292178`), смерть `1314757`. В `labyrinth_of_kindojan_trash.cpp` добавлены `npc_amani_headhunter` (`1298765`) и `npc_amani_juggernaut` (`1298834`, `1301380`). Скрипты зарегистрированы в `quel_thalas_script_loader.cpp`.
+- `2026_12_22_01_world_labyrinth_of_kindojan_creatures.sql`: шаблоны `266500`, `266742`, `267443`, `267520` (фракция 1890, элита), модели `144865`, `131715`, `144041`, `145090`, `creature_template_difficulty` (ContentTuning 4898, difficulty 0/208) и 37 спавнов на карте 3043: Ден'зара — 5, Аманийский охотник за головами — 24, Аманийский исполин — 8. Координаты XY пересчитаны из Wowhead (`UiMap 2647`, `UiMapAssignment`), Z корректируется в `instance_labyrinth_of_kindojan::OnCreatureCreate` через `Map::GetHeight`. SQL применён к `world`.
+- Не реализовано: спавн Киндо'джана (на Wowhead нет координат), остальные ~90 NPC и 101 объект, лут-таблицы, POI, награды, квесты и полный набор механик/энрейдж. Для остальных данных нужен стабильный доступ к страницам NPC Wowhead.
 
 ## Координаты NPC
 
