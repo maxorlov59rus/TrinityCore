@@ -104,8 +104,9 @@
 - `2026_12_22_08_world_labyrinth_of_kindojan_encounter_models.sql`: модель `94812` для King of Souls `269822`; SQL применён к `world`, запись добавлена в `world.updates`.
 - `2026_12_22_09_world_labyrinth_of_kindojan_encounter_models.sql`: модель `148199` для Cynthra Buttonsmasher `275274`; SQL применён к `world`, запись добавлена в `world.updates`.
 - `2026_12_22_10_world_labyrinth_of_kindojan_encounter_models.sql`: модель `141211` для Sullied Revenant `264203`; SQL применён к `world`, запись добавлена в `world.updates`.
-- Модель 1 NPC энкаунтера (`262930`) пока без `creature_template_model`: displayId не найден.
-- Не реализовано: модель для 1 из 10 NPC энкаунтеров, остальные ~90 NPC и 101 объект, лут-таблицы, POI, награды, квесты и полный набор механик/энрейдж.
+- `2026_12_22_11_world_labyrinth_of_kindojan_encounter_models.sql`: модель `142687` для Sha'Kuro `262930`; SQL применён к `world`, запись добавлена в `world.updates`.
+- Все 10 NPC энкаунтеров имеют `creature_template_model`.
+- Не реализовано: остальные ~90 NPC и 101 объект, лут-таблицы, POI, награды, квесты и полный набор механик/энрейдж.
 
 ## Координаты NPC
 
