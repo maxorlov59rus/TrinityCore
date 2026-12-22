@@ -14,6 +14,9 @@ constexpr uint32 NpcKindojan = 266500;
 constexpr uint32 GameEventDenzaraDefeated = 106672;
 constexpr uint32 GameEventKindojanDefeated = 105425;
 
+constexpr float KindojanSpawnX = 527.639f;
+constexpr float KindojanSpawnY = 893.29f;
+
 void TriggerScenarioEventForPlayers(Map* map, uint32 gameEventId)
 {
     map->DoOnPlayers([gameEventId](Player* player)
@@ -30,7 +33,7 @@ public:
 
     struct instance_labyrinth_of_kindojan_InstanceMapScript : public InstanceScript
     {
-        instance_labyrinth_of_kindojan_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+        instance_labyrinth_of_kindojan_InstanceMapScript(InstanceMap* map) : InstanceScript(map), _kindojanSpawned(false) { }
 
         void OnUnitDeath(Unit* unit) override
         {
@@ -41,6 +44,7 @@ public:
             {
                 case NpcDenzara:
                     TriggerScenarioEventForPlayers(instance, GameEventDenzaraDefeated);
+                    SpawnKindojan(unit);
                     break;
                 case NpcKindojan:
                     TriggerScenarioEventForPlayers(instance, GameEventKindojanDefeated);
@@ -57,6 +61,7 @@ public:
 
             switch (creature->GetEntry())
             {
+                case 266500:
                 case 266742:
                 case 267443:
                 case 267520:
@@ -70,6 +75,22 @@ public:
                     break;
             }
         }
+
+        void SpawnKindojan(Unit* denzara)
+        {
+            if (_kindojanSpawned || !denzara)
+                return;
+
+            float groundZ = instance->GetHeight(denzara->GetPhaseShift(), KindojanSpawnX, KindojanSpawnY, 5000.0f, true, 5000.0f);
+            if (groundZ <= -100000.0f)
+                groundZ = denzara->GetPositionZ();
+
+            if (instance->SummonCreature(NpcKindojan, Position(KindojanSpawnX, KindojanSpawnY, groundZ, denzara->GetOrientation())))
+                _kindojanSpawned = true;
+        }
+
+    private:
+        bool _kindojanSpawned;
     };
 
     InstanceScript* GetInstanceScript(InstanceMap* map) const override
