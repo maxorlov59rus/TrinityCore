@@ -27,6 +27,9 @@ void AddSC_harandar_chapter_1_of_caves_and_cradles();
 void AddSC_boss_kystia_manaheart();
 void AddSC_instance_murder_row();
 
+// Labyrinth of Kindojan
+void AddSC_instance_labyrinth_of_kindojan();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddQuelThalasScripts()
@@ -40,4 +43,7 @@ void AddQuelThalasScripts()
     // Murder Row
     AddSC_boss_kystia_manaheart();
     AddSC_instance_murder_row();
+
+    // Labyrinth of Kindojan
+    AddSC_instance_labyrinth_of_kindojan();
 }

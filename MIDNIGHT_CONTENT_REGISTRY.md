@@ -1,0 +1,105 @@
+# Реестр контента Midnight (12.x)
+
+Цель: собирать и переносить контент Midnight полностью — NPC, спавны, AI/скрипты, SQL/DB2, механики, триггеры, боевые способности, поведение, фазы, ролики/кинематики — и закрывать пункты по одному с проверкой сборки, БД и игры.
+
+Статусы:
+- `[ ]` — не реализовано
+- `[~]` — реализовано частично
+- `[x]` — реализовано и проверено
+
+## Источники
+
+- Wowhead: https://www.wowhead.com/ru/zones/midnight/scenarios
+- Wowhead: https://www.wowhead.com/zones/midnight/scenarios
+- Wowhead: https://www.wowhead.com/ru/zones/instances/scenarios
+- Репозитории 43–51: Belitharian/TrinityCore, ketsmen/TrinityCore, aquadeus/TrinityCore, coreretail6/TrinityCore, yulee1982/TrinityCore, KamiliaBlow/RoleplayCore, thomasjteachey/TrinityCore112, stevebone/StefalWoW, Naddley/TrinityCore
+- TrinityCore/TrinityCore, TrinityCore Wiki, warcraftdb.info
+
+## Сценарии Midnight (Wowhead, 33 записи)
+
+| Статус | ID | Название | Уровень | Тип |
+|---|---|---|---|---|
+| [~] | 16913 | Лабиринт Киндо'джана | 80–90 | Сценарий |
+| [ ] | 16542 | Площадь Паргелия | 80–90 | Сценарий |
+| [ ] | 16987 | Ядоносные глубины | 80–90 | Сценарий |
+| [ ] | 16545 | Общая Беда | 80–90 | Сценарий |
+| [ ] | 16595 | Залив воспоминаний | 80–90 | Сценарий |
+| [ ] | 16642 | Катакомбы тьмы | 80–90 | Сценарий |
+| [ ] | 16594 | Анклав Теней | 80–90 | Сценарий |
+| [ ] | 16981 | Арена Славы | 80–90 | Сценарий |
+| [ ] | 16548 | Грызальня | 80–90 | Сценарий |
+| [ ] | 16980 | Остров Дряздор | 80–90 | Сценарий |
+| [ ] | 16549 | Форпост Темной Стражи | 80–90 | Сценарий |
+| [ ] | 16918 | Вершина Хиджала | — | Сценарий |
+| [ ] | 16592 | Святилище Солнцеубийцы | 80–90 | Сценарий |
+| [ ] | 16927 | Остров Терамор | — | Сценарий |
+| [ ] | 16557 | Сумеречные склепы | 80–90 | Сценарий |
+| [ ] | 16596 | Пик мучений | 80–90 | Сценарий |
+| [ ] | 16796 | Место проведения ритуала | 80–90 | Сценарий |
+| [ ] | 16556 | Атал'Аман | 80–90 | Сценарий |
+| [ ] | 16939 | Место проведения ритуала | 80–90 | Сценарий |
+| [ ] | 16938 | Руины Терамора | — | Сценарий |
+| [ ] | 16770 | Зул'Аман | 80–90 | Сценарий |
+| [ ] | 16989 | Проклятая вещица | — | Сценарий |
+| [ ] | 16311 | Луносвет | 90 | Сценарий |
+| [ ] | 16773 | Луносвет | — | Сценарий |
+| [ ] | 16312 | Леса Вечной Песни | 90 | Сценарий |
+| [ ] | 16917 | Великое море | — | Сценарий |
+| [ ] | 16948 | Луносвет | 1–90 | Сценарий |
+| [ ] | 16949 | Леса Вечной Песни | 80–83 | Сценарий |
+| [ ] | 16947 | Великое море | 80–83 | Сценарий |
+| [ ] | 16686 | Луносвет, охота за объектами | 1–90 | Сценарий |
+| [ ] | 16310 | Остров Кель'Данас | 90 | Сценарий |
+| [ ] | 16748 | Окраины ритуального капища | 90 | Сценарий |
+| [ ] | 16944 | Луносвет | 90 | Сценарий |
+
+## Зоны, подземелья и рейды Midnight
+
+Индексация репозиториев 43–51 (локальные `pullforks`-ветки и удалённые ветки):
+
+| Репозиторий | Ветка/коммит | Найдено Midnight-файлов | Новых относительно HEAD |
+|---|---|---|---|
+| Belitharian/TrinityCore | `6585c6719b` (16.12.2026) | 18 | 0 |
+| KamiliaBlow/RoleplayCore | `e83b0bcc5b` (19.12.2026) | 18 | 0 |
+| Naddley/TrinityCore | `c6b2451dda` (19.12.2026) | 18 | 0 |
+| aquadeus/TrinityCore | `861b2dd9ae` (07.11.2026) | 18 | 0 |
+| stevebone/StefalWoW | `a73ecf85f8` (14.12.2026) | 23 | 5 SQL |
+| thomasjteachey/TrinityCore112 | `e8fb028e4e` (31.03.2026) | 9 | 2 (не Midnight, AzerothCore WotLK) |
+| yulee1982/TrinityCore | `88d3e9a9f2` (17.12.2026) | 18 | 0 |
+| ketsmen/TrinityCore, coreretail6/TrinityCore | удалённый `master` `e9ad13b342` | — | новых Midnight-веток нет |
+
+Новые файлы `stevebone/StefalWoW`:
+- `sql/custom/world/World/EasternKingdoms/EversongWoodsBC/EversongWoodsBC_Main.sql`
+- `sql/custom/world/World/EasternKingdoms/EversongWoodsMid/EversongWoodsMid_Main.sql`
+- `sql/custom/world/World/Midnight/EversongWoods/EversongWoods_ChildrensWeek1.sql`
+- `sql/custom/world/World/Midnight/Midnight_PhaseNames.sql`
+- `sql/custom/world/World/Midnight/Silvermoon/SilvermoonMidnight_Main.sql`
+
+Удалённые ветки с Midnight-тематикой: только `aquadeus/TrinityCore` — `dh_void_ray`, `dh_voidblade`, `dh_voidglare_boon` (способности Demon Hunter, не новые зоны/инстансы).
+
+Вывод: репозитории 43–51 не добавляют новых скриптов зон, подземелий или рейдов Midnight; в текущем `HEAD` уже присутствуют 18 Midnight-файлов (`QuelThalas`: Harandar, Murder Row, Silvermoon City; `Karesh`: EcoDome Aldani). Единственный новый материал — 5 custom SQL из `stevebone/StefalWoW` по Eversong Woods и Silvermoon Midnight; их нужно отдельно сверить перед переносом.
+
+## Текущий фокус
+
+Первый пункт: сценарий `16913` — Лабиринт Киндо'джана (80–90) — частично реализован.
+
+### Лабиринт Киндо'джана (16913 / Map 3043)
+
+- `16913` — это `AreaTable`-зона «Лабиринт Киндо'джана» (`121UlaTekLabyrinth`), карта `3043` (`InstanceType = 5`, `MapDifficulty ID 6219`, `DifficultyID 208`).
+- Зарегистрированы: `instance_template` → `instance_labyrinth_of_kindojan`, `scenarios` → `map 3043 / difficulty 208 / scenario 3444` (A/H).
+- Шаги DB2 (`ScenarioStep`): `3444` — «Сердце Лабиринта» (критерий 232909), «Враг Лабиринта» (232911, Ден'зара), «Душа Лабиринта» (228847, Киндо'джан); также ветки `3678` и `3706`.
+- Критерии шагов — `AnyoneTriggerGameEventScenario` (тип 92), game event ID: `106633`, `106672`, `105425`, `106803`.
+- В `instance_labyrinth_of_kindojan.cpp` реализованы: `OnUnitDeath` для Ден'зары (`266742`) → `GameEvents::TriggerForPlayer(106672)`, для Киндо'джана (`266500`) → `GameEvents::TriggerForPlayer(105425)` всем игрокам карты.
+- Не реализовано: спавны и шаблоны боссов (`Kindo'jan`, `Den'zara` отсутствуют в `world.creature_template` и `hotfixes.creature`), механики/способности, дроп, POI, награды. Нужен достоверный источник данных.
+
+## Координаты NPC
+
+### NPC 158653 — Принц Ренатал
+
+- Статус: `[x]` координаты сверены по UiMap 1525/1700 (`UiMapAssignment` + `DB2Manager::GetUiMapPosition`).
+- Спавн: `creature.guid 1050143`, `map 2222` («Тёмные Земли»), `zone 10413` «Ревендрет», `area 12917` `SinfallInterior` («Грехопад»).
+- Мировые координаты: `x = -1891.5`, `y = 7650.27`, `z = 4193.98`, `spawntimesecs = 120`.
+- Координаты на карте:
+  - UiMap 1525 «Ревендрет»: `X = 31.39%`, `Y = 41.25%`;
+  - UiMap 1700 «Грехопад»: `X = 90.39%`, `Y = 24.52%`.
+- Карта: [Ревендрет (UiMap 1525)](http://127.0.0.1:5000/maps/worldmap.html?id=1525)
