@@ -28,6 +28,7 @@ void AddSC_boss_kystia_manaheart();
 void AddSC_instance_murder_row();
 
 // Labyrinth of Kindojan
+void AddSC_boss_kindojan();
 void AddSC_instance_labyrinth_of_kindojan();
 
 // The name of this function should match:
@@ -45,5 +46,6 @@ void AddQuelThalasScripts()
     AddSC_instance_murder_row();
 
     // Labyrinth of Kindojan
+    AddSC_boss_kindojan();
     AddSC_instance_labyrinth_of_kindojan();
 }

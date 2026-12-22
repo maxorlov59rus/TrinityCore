@@ -90,7 +90,8 @@
 - Шаги DB2 (`ScenarioStep`): `3444` — «Сердце Лабиринта» (критерий 232909), «Враг Лабиринта» (232911, Ден'зара), «Душа Лабиринта» (228847, Киндо'джан); также ветки `3678` и `3706`.
 - Критерии шагов — `AnyoneTriggerGameEventScenario` (тип 92), game event ID: `106633`, `106672`, `105425`, `106803`.
 - В `instance_labyrinth_of_kindojan.cpp` реализованы: `OnUnitDeath` для Ден'зары (`266742`) → `GameEvents::TriggerForPlayer(106672)`, для Киндо'джана (`266500`) → `GameEvents::TriggerForPlayer(105425)` всем игрокам карты.
-- Не реализовано: спавны и шаблоны боссов (`Kindo'jan`, `Den'zara` отсутствуют в `world.creature_template` и `hotfixes.creature`), механики/способности, дроп, POI, награды. Нужен достоверный источник данных.
+- В `boss_kindojan.cpp` добавлен `boss_kindojan`: `Mojo Eruption` (`1300491`), `Hash'ey Command` (`1298656`), `Whirling Axes` (`1301203`), `Crushing Blow` (`1299117`), интермиссия через 90 сек с лоа-способностями `1300374`, `1304837`, `1304641`, `1299201`. Сборка `worldserver.exe` с ним прошла успешно.
+- Не реализовано: спавны и шаблоны боссов (`Kindo'jan`, `Den'zara` отсутствуют в `world.creature_template` и `hotfixes.creature`), привязка `boss_kindojan` к `creature_template`, полный набор механик/энрейдж, дроп, POI, награды. Нужен достоверный источник данных.
 
 ## Координаты NPC
 
