@@ -98,8 +98,9 @@
 - `2026_12_22_02_world_labyrinth_of_kindojan_encounter_templates.sql`: шаблоны 10 NPC энкаунтеров (`264183`, `264203`, `262930`, `273713`, `272655`, `274331`, `274554`, `275050`, `269822`, `275274`), 20 строк `creature_template_difficulty`, модель `131715` для Джун'алы; SQL применён к `world`, запись добавлена в `world.updates`.
 - `2026_12_22_03_world_labyrinth_of_kindojan_encounter_models.sql`: модель `144835` для Drill Driver `273713`; SQL применён к `world`, запись добавлена в `world.updates`.
 - `2026_12_22_04_world_labyrinth_of_kindojan_encounter_models.sql`: модель `146304` для The Undead Trollbunal `272655`; SQL применён к `world`, запись добавлена в `world.updates`.
-- Модели 7 NPC энкаунтеров (`264203`, `262930`, `274331`, `274554`, `275050`, `269822`, `275274`) пока без `creature_template_model`: displayId не найдены.
-- Не реализовано: модели для 7 из 10 NPC энкаунтеров, остальные ~90 NPC и 101 объект, лут-таблицы, POI, награды, квесты и полный набор механик/энрейдж.
+- `2026_12_22_05_world_labyrinth_of_kindojan_encounter_models.sql`: модель `147716` для Grukk `274331`; SQL применён к `world`, запись добавлена в `world.updates`.
+- Модели 6 NPC энкаунтеров (`264203`, `262930`, `274554`, `275050`, `269822`, `275274`) пока без `creature_template_model`: displayId не найдены.
+- Не реализовано: модели для 6 из 10 NPC энкаунтеров, остальные ~90 NPC и 101 объект, лут-таблицы, POI, награды, квесты и полный набор механик/энрейдж.
 
 ## Координаты NPC
 
