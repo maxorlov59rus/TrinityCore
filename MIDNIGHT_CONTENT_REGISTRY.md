@@ -100,8 +100,9 @@
 - `2026_12_22_04_world_labyrinth_of_kindojan_encounter_models.sql`: модель `146304` для The Undead Trollbunal `272655`; SQL применён к `world`, запись добавлена в `world.updates`.
 - `2026_12_22_05_world_labyrinth_of_kindojan_encounter_models.sql`: модель `147716` для Grukk `274331`; SQL применён к `world`, запись добавлена в `world.updates`.
 - `2026_12_22_06_world_labyrinth_of_kindojan_encounter_models.sql`: модель `147769` для Treasure Hunter Taltrois `274554`; SQL применён к `world`, запись добавлена в `world.updates`.
-- Модели 5 NPC энкаунтеров (`264203`, `262930`, `275050`, `269822`, `275274`) пока без `creature_template_model`: displayId не найдены.
-- Не реализовано: модели для 5 из 10 NPC энкаунтеров, остальные ~90 NPC и 101 объект, лут-таблицы, POI, награды, квесты и полный набор механик/энрейдж.
+- `2026_12_22_07_world_labyrinth_of_kindojan_encounter_models.sql`: модель `148039` для Shadowhunter Jo'din `275050`; SQL применён к `world`, запись добавлена в `world.updates`.
+- Модели 4 NPC энкаунтеров (`264203`, `262930`, `269822`, `275274`) пока без `creature_template_model`: displayId не найдены.
+- Не реализовано: модели для 4 из 10 NPC энкаунтеров, остальные ~90 NPC и 101 объект, лут-таблицы, POI, награды, квесты и полный набор механик/энрейдж.
 
 ## Координаты NPC
 
