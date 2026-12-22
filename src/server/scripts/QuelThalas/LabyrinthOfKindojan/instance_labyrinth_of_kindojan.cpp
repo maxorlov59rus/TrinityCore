@@ -14,6 +14,8 @@ constexpr uint32 NpcKindojan = 266500;
 constexpr uint32 GameEventDenzaraDefeated = 106672;
 constexpr uint32 GameEventKindojanDefeated = 105425;
 
+constexpr uint32 LabyrinthEntranceSafeLocId = 100210;
+
 constexpr float KindojanSpawnX = 527.639f;
 constexpr float KindojanSpawnY = 893.29f;
 
@@ -70,6 +72,7 @@ public:
         {
             SetBossNumber(ENCOUNTER_COUNT);
             LoadDungeonEncounterData(labyrinthEncounters);
+            SetEntranceLocation(LabyrinthEntranceSafeLocId);
         }
 
         void OnUnitDeath(Unit* unit) override
