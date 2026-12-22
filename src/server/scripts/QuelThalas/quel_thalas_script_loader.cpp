@@ -31,6 +31,7 @@ void AddSC_instance_murder_row();
 void AddSC_boss_kindojan();
 void AddSC_boss_denzara();
 void AddSC_labyrinth_of_kindojan_trash();
+void AddSC_labyrinth_of_kindojan_content();
 void AddSC_instance_labyrinth_of_kindojan();
 
 // The name of this function should match:
@@ -51,5 +52,6 @@ void AddQuelThalasScripts()
     AddSC_boss_kindojan();
     AddSC_boss_denzara();
     AddSC_labyrinth_of_kindojan_trash();
+    AddSC_labyrinth_of_kindojan_content();
     AddSC_instance_labyrinth_of_kindojan();
 }
