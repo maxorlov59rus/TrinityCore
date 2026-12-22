@@ -1,0 +1,62 @@
+#include "GameEventSender.h"
+#include "InstanceScript.h"
+#include "Map.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "Unit.h"
+
+namespace
+{
+constexpr uint32 NpcDenzara = 266742;
+constexpr uint32 NpcKindojan = 266500;
+
+constexpr uint32 GameEventDenzaraDefeated = 106672;
+constexpr uint32 GameEventKindojanDefeated = 105425;
+
+void TriggerScenarioEventForPlayers(Map* map, uint32 gameEventId)
+{
+    map->DoOnPlayers([gameEventId](Player* player)
+    {
+        GameEvents::TriggerForPlayer(gameEventId, player);
+    });
+}
+}
+
+class instance_labyrinth_of_kindojan : public InstanceMapScript
+{
+public:
+    instance_labyrinth_of_kindojan() : InstanceMapScript("instance_labyrinth_of_kindojan", 3043) { }
+
+    struct instance_labyrinth_of_kindojan_InstanceMapScript : public InstanceScript
+    {
+        instance_labyrinth_of_kindojan_InstanceMapScript(InstanceMap* map) : InstanceScript(map) { }
+
+        void OnUnitDeath(Unit* unit) override
+        {
+            if (!unit)
+                return;
+
+            switch (unit->GetEntry())
+            {
+                case NpcDenzara:
+                    TriggerScenarioEventForPlayers(instance, GameEventDenzaraDefeated);
+                    break;
+                case NpcKindojan:
+                    TriggerScenarioEventForPlayers(instance, GameEventKindojanDefeated);
+                    break;
+                default:
+                    break;
+            }
+        }
+    };
+
+    InstanceScript* GetInstanceScript(InstanceMap* map) const override
+    {
+        return new instance_labyrinth_of_kindojan_InstanceMapScript(map);
+    }
+};
+
+void AddSC_instance_labyrinth_of_kindojan()
+{
+    new instance_labyrinth_of_kindojan();
+}
