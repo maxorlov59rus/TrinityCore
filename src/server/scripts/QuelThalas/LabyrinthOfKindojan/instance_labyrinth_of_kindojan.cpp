@@ -1,3 +1,4 @@
+#include "Creature.h"
 #include "GameEventSender.h"
 #include "InstanceScript.h"
 #include "Map.h"
@@ -44,6 +45,27 @@ public:
                 case NpcKindojan:
                     TriggerScenarioEventForPlayers(instance, GameEventKindojanDefeated);
                     break;
+                default:
+                    break;
+            }
+        }
+
+        void OnCreatureCreate(Creature* creature) override
+        {
+            if (!creature)
+                return;
+
+            switch (creature->GetEntry())
+            {
+                case 266742:
+                case 267443:
+                case 267520:
+                {
+                    float groundZ = instance->GetHeight(creature->GetPhaseShift(), creature->GetPositionX(), creature->GetPositionY(), 5000.0f, true, 5000.0f);
+                    if (groundZ > -100000.0f)
+                        creature->NearTeleportTo(creature->GetPositionX(), creature->GetPositionY(), groundZ, creature->GetOrientation());
+                    break;
+                }
                 default:
                     break;
             }
