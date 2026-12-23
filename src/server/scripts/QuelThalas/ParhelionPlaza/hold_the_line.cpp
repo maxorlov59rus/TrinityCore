@@ -19,6 +19,7 @@ static constexpr uint32 GLADIUS_ENTRY = 246621;
 static constexpr float GLADIUS_X = 0.0f, GLADIUS_Y = 0.0f, GLADIUS_Z = 0.0f, GLADIUS_O = 0.0f;
 static constexpr uint32 HTL_CONTROLLER = 990600;
 static constexpr uint32 GO_VOID_PYLON = 629064;
+static constexpr size_t MARCH_PYLONS_REQUIRED = 3;
 
 namespace
 {
@@ -41,10 +42,13 @@ namespace
 
     bool BarricadesDone(HtlState* st) { return st->restoredBarricades.size() >= BARRICADES_REQUIRED; }
     bool KillsDone(HtlState* st) { return st->kills >= KILL_TARGET; }
+    bool HoldTheLineDone(HtlState* st) { return BarricadesDone(st) && KillsDone(st); }
+    bool MarchDone(HtlState* st) { return st->pylonsDone.size() >= MARCH_PYLONS_REQUIRED; }
 
     void TrySpawnGladius(Player* /*player*/, Map* map, HtlState* st)
     {
-        if (st->gladiusSpawned || !BarricadesDone(st) || !KillsDone(st))
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (st->gladiusSpawned || (!HoldTheLineDone(st) && !MarchDone(st)))
             return;
 
         st->gladiusSpawned = true;
@@ -67,6 +71,25 @@ namespace
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_states.erase(instanceId);
+    }
+}
+
+namespace March
+{
+    inline void OnPylonActivated(GameObject* go, Player* /*player*/)
+    {
+        if (!go)
+            return;
+
+        Map* map = go->GetMap();
+        HtlState* st = GetState(map);
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (!st->pylonsDone.insert(go->GetGUID()).second)
+                return;
+        }
+
+        TrySpawnGladius(nullptr, map, st);
     }
 }
 
@@ -99,13 +122,9 @@ class htl_pylon_ai : public GameObjectAI
 public:
     explicit htl_pylon_ai(GameObject* go) : GameObjectAI(go), _go(go) { }
 
-    bool OnGossipHello(Player* /*player*/) override
+    bool OnGossipHello(Player* player) override
     {
-        HtlState* st = GetState(_go->GetMap());
-        {
-            std::lock_guard<std::mutex> lock(g_mutex);
-            st->pylonsDone.insert(_go->GetGUID());
-        }
+        March::OnPylonActivated(_go, player);
         return true;
     }
 };

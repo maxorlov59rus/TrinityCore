@@ -6,12 +6,13 @@
 #include "SpellMgr.h"
 #include "WorldSession.h"
 #include <unordered_map>
+#include <unordered_set>
 
 namespace DelveRes
 {
     constexpr uint32 SoulstoneStoredSoulSpell = 95750;
     constexpr uint32 DeterminationSpell = 950001;
-    constexpr uint32 CrimsonBlessingSpell = 0; // ID сверять по Spell.db2
+    constexpr uint32 CrimsonBlessingSpell = 1272710;
     constexpr uint8 UnlimitedLives = UINT8_MAX;
 
     struct InstanceState
@@ -19,6 +20,9 @@ namespace DelveRes
         uint32 Tier = 1;
         uint8 Lives = UnlimitedLives;
         bool FinalBossPhase = false;
+        Position Checkpoint;
+        bool HasCheckpoint = false;
+        std::unordered_set<ObjectGuid> UsedCheckpoints;
     };
 
     class Manager
@@ -30,7 +34,7 @@ namespace DelveRes
             return &manager;
         }
 
-        void StartDelve(Map* map, uint32 tier, Player* leader)
+        void StartDelve(Map* map, uint32 tier, Player* leader, bool hasCrimsonBlessing = false)
         {
             if (!map || _instances.find(GetKey(map)) != _instances.end())
                 return;
@@ -40,20 +44,11 @@ namespace DelveRes
             state.Lives = GetBaseLivesForTier(tier);
             state.FinalBossPhase = false;
 
+            if (hasCrimsonBlessing && state.Lives != UnlimitedLives && state.Lives > 0 && CrimsonBlessingSpell)
+                ++state.Lives;
+
             if (leader)
                 NotifyLives(leader, state.Lives);
-        }
-
-        void StartDelve(Map* map, uint32 tier, Player* leader, bool hasCrimsonBlessing)
-        {
-            StartDelve(map, tier, leader);
-
-            if (!hasCrimsonBlessing)
-                return;
-
-            InstanceState* state = FindState(map);
-            if (state && state->Lives != UnlimitedLives && state->Lives > 0 && CrimsonBlessingSpell)
-                ++state->Lives;
         }
 
         void EndDelve(Map* map)
@@ -136,6 +131,39 @@ namespace DelveRes
                 ConsumeLife(player);
                 player->GetSession()->SendNotification("Soulstone: использована жизнь дельвы");
             }
+
+            if (InstanceState* state = FindState(player->GetMap()))
+                if (state->HasCheckpoint)
+                    player->NearTeleportTo(state->Checkpoint.GetPositionX(), state->Checkpoint.GetPositionY(),
+                        state->Checkpoint.GetPositionZ(), state->Checkpoint.GetOrientation());
+        }
+
+        bool SetCheckpoint(Player* player, Position const& pos)
+        {
+            if (!player)
+                return false;
+
+            InstanceState* state = FindState(player->GetMap());
+            if (!state)
+                return false;
+
+            state->Checkpoint = pos;
+            state->HasCheckpoint = true;
+            return true;
+        }
+
+        bool OnCheckpointReached(Player* player, ObjectGuid checkpointGuid)
+        {
+            InstanceState* state = FindState(player ? player->GetMap() : nullptr);
+            if (!state || !player || state->Lives == UnlimitedLives)
+                return false;
+
+            if (!state->UsedCheckpoints.insert(checkpointGuid).second)
+                return false;
+
+            ++state->Lives;
+            NotifyLives(player, state->Lives);
+            return true;
         }
 
     private:
@@ -258,10 +286,25 @@ public:
     }
 };
 
+bool DelveRes_SetCheckpoint(Player* player, float x, float y, float z)
+{
+    if (!player)
+        return false;
+
+    Position pos(x, y, z, player->GetOrientation());
+    return DelveRes::Manager::Instance()->SetCheckpoint(player, pos);
+}
+
+bool DelveRes_OnCheckpointReached(Player* player, ObjectGuid checkpointGuid)
+{
+    return DelveRes::Manager::Instance()->OnCheckpointReached(player, checkpointGuid);
+}
+
 void DelveRes_OnDelveStarted(Player* player, uint32 tier)
 {
     if (player)
-        DelveRes::Manager::Instance()->StartDelve(player->GetMap(), tier, player);
+        DelveRes::Manager::Instance()->StartDelve(player->GetMap(), tier, player,
+            player->HasAura(DelveRes::CrimsonBlessingSpell));
 }
 
 void DelveRes_OnDelveEnded(Player* player)

@@ -37,6 +37,7 @@ void AddSC_instance_labyrinth_of_kindojan();
 // Parhelion Plaza
 void AddSC_instance_parhelion_plaza();
 void AddSC_hold_the_line();
+void AddSC_delve_checkpoint();
 
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
@@ -62,4 +63,5 @@ void AddQuelThalasScripts()
     // Parhelion Plaza
     AddSC_instance_parhelion_plaza();
     AddSC_hold_the_line();
+    AddSC_delve_checkpoint();
 }
