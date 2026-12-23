@@ -737,6 +737,12 @@ class TC_GAME_API PlayerScript : public ScriptObject
         // Called when a player is killed by a creature
         virtual void OnPlayerKilledByCreature(Creature* killer, Player* killed);
 
+        // Called when a player dies (any damage source), before the corpse state is processed
+        virtual void OnPlayerJustDied(Player* player);
+
+        // Called after a player is resurrected
+        virtual void OnPlayerResurrect(Player* player);
+
         // Called when a player's level changes (after the level is applied)
         virtual void OnLevelChanged(Player* player, uint8 oldLevel);
 
@@ -1331,6 +1337,8 @@ class TC_GAME_API ScriptMgr
 		void OnGossipSelectCode(Player* player, uint32 menu_id, uint32 sender, uint32 action, const char* code);
         void OnQuestStatusChange(Player* player, uint32 questId);
         void OnPlayerRepop(Player* player);
+        void OnPlayerJustDied(Player* player);
+        void OnPlayerResurrect(Player* player);
         void OnMovieComplete(Player* player, uint32 movieId);
         void OnPlayerHousingDecorAdd(Player* player, uint32 decorEntryId);
         void OnPlayerHousingDecorRemove(Player* player, uint32 decorEntryId);

@@ -2504,6 +2504,16 @@ void ScriptMgr::OnPlayerRepop(Player* player)
     FOREACH_SCRIPT(PlayerScript)->OnPlayerRepop(player);
 }
 
+void ScriptMgr::OnPlayerJustDied(Player* player)
+{
+    FOREACH_SCRIPT(PlayerScript)->OnPlayerJustDied(player);
+}
+
+void ScriptMgr::OnPlayerResurrect(Player* player)
+{
+    FOREACH_SCRIPT(PlayerScript)->OnPlayerResurrect(player);
+}
+
 void ScriptMgr::OnMovieComplete(Player* player, uint32 movieId)
 {
     FOREACH_SCRIPT(PlayerScript)->OnMovieComplete(player, movieId);
@@ -3450,6 +3460,14 @@ void PlayerScript::OnCreatureKill(Player* /*killer*/, Creature* /*killed*/)
 }
 
 void PlayerScript::OnPlayerKilledByCreature(Creature* /*killer*/, Player* /*killed*/)
+{
+}
+
+void PlayerScript::OnPlayerJustDied(Player* /*player*/)
+{
+}
+
+void PlayerScript::OnPlayerResurrect(Player* /*player*/)
 {
 }
 

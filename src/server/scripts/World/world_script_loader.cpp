@@ -38,6 +38,7 @@ void AddSC_at_housing_plot();
 void AddSC_go_housing_door();
 void AddSC_npc_housing_steward();
 void AddSC_xp_boost();
+void AddSC_delve_resurrection();
 // player
 void AddSC_chat_log();
 void AddSC_duel_reset();
@@ -70,6 +71,7 @@ void AddWorldScripts()
     if (sWorld->getBoolConfig(CONFIG_IP_BASED_ACTION_LOGGING))
         AddSC_action_ip_logger(); // location: scripts\World\action_ip_logger.cpp
     AddSC_duel_reset();
+    AddSC_delve_resurrection();
     if (sWorld->getIntConfig(CONFIG_XP_BOOST_DAYMASK) != 0)
         AddSC_xp_boost();
 }
