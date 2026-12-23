@@ -5,6 +5,7 @@
 #include "GameObjectAI.h"
 #include "Map.h"
 #include "Log.h"
+#include "delve_mode.h"
 #include <array>
 #include <map>
 #include <mutex>
@@ -28,7 +29,6 @@ namespace
         std::set<ObjectGuid> restoredBarricades;
         std::set<ObjectGuid> pylonsDone;
         uint32 kills = 0;
-        bool gladiusSpawned = false;
     };
 
     std::map<uint32, HtlState> g_states;
@@ -48,10 +48,23 @@ namespace
     void TrySpawnGladius(Player* /*player*/, Map* map, HtlState* st)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        if (st->gladiusSpawned || (!HoldTheLineDone(st) && !MarchDone(st)))
+
+        uint8 variant = DelveMode::GetVariant(map);
+        if (variant == DELVE_VARIANT_HOLD_LINE)
+        {
+            if (!HoldTheLineDone(st))
+                return;
+        }
+        else if (variant == DELVE_VARIANT_MARCH)
+        {
+            if (!MarchDone(st))
+                return;
+        }
+        else
             return;
 
-        st->gladiusSpawned = true;
+        if (!DelveMode::CanSpawnBoss(map))
+            return;
 
         if (!GLADIUS_POS_SET)
         {
@@ -63,8 +76,10 @@ namespace
         if (!map->SummonCreature(GLADIUS_ENTRY, pos))
         {
             TC_LOG_WARN("scripts.hold_the_line", "HTL: SummonCreature({}) вернул null (map {})", GLADIUS_ENTRY, map->GetId());
-            st->gladiusSpawned = false;
+            return;
         }
+
+        DelveMode::MarkBossSpawned(map);
     }
 
     void ResetInstance(uint32 instanceId)
@@ -82,6 +97,8 @@ namespace March
             return;
 
         Map* map = go->GetMap();
+        if (DelveMode::GetVariant(map) != DELVE_VARIANT_MARCH)
+            return;
         HtlState* st = GetState(map);
         {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -101,7 +118,7 @@ public:
 
     bool OnGossipHello(Player* /*player*/) override
     {
-        if (GO_BARRICADE == 0)
+        if (GO_BARRICADE == 0 || DelveMode::GetVariant(_go->GetMap()) != DELVE_VARIANT_HOLD_LINE)
             return false;
 
         HtlState* st = GetState(_go->GetMap());
@@ -153,6 +170,9 @@ public:
         if (!killer || !killed || SomEntries.empty())
             return;
 
+        if (DelveMode::GetVariant(killer->GetMap()) != DELVE_VARIANT_HOLD_LINE)
+            return;
+
         bool isSom = false;
         for (uint32 entry : SomEntries)
             if (killed->GetEntry() == entry)
@@ -172,6 +192,18 @@ public:
         TrySpawnGladius(killer, map, st);
     }
 };
+
+void HTL_Reset(Map* map)
+{
+    if (map)
+        ResetInstance(map->GetInstanceId());
+}
+
+void March_Reset(Map* map)
+{
+    if (map)
+        ResetInstance(map->GetInstanceId());
+}
 
 void AddSC_hold_the_line()
 {
