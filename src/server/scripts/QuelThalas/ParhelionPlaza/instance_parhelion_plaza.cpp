@@ -68,9 +68,26 @@ public:
 
             switch (creature->GetEntry())
             {
+                case 248290:
+                case 253344:
+                case 253350:
+                case NpcVindicatorXayann:
+                case 253453:
+                case 253472:
+                case 256299:
+                case 256405:
+                case 259559:
+                case 259561:
+                case 259562:
+                case 259586:
+                case 265977:
+                case 267005:
+                case 267011:
+                case 267044:
+                case 270592:
+                case 270788:
                 case NpcGladiusSlaurna:
                 case NpcReplicatingVenomborne:
-                case NpcVindicatorXayann:
                 {
                     float groundZ = instance->GetHeight(creature->GetPhaseShift(), creature->GetPositionX(), creature->GetPositionY(), 5000.0f, true, 5000.0f);
                     if (groundZ > -100000.0f)
