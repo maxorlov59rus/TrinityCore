@@ -4321,6 +4321,8 @@ void Player::ResurrectPlayer(float restore_percent, bool applySickness)
     // recast lost by death auras of any items held in the inventory
     CastAllObtainSpells();
 
+    sScriptMgr->OnPlayerResurrect(this);
+
     if (!applySickness)
         return;
 
@@ -4357,6 +4359,7 @@ void Player::KillPlayer()
     SetRooted(true);
 
     setDeathState(CORPSE);
+    sScriptMgr->OnPlayerJustDied(this);
     //SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_IN_PVP);
 
     ReplaceAllDynamicFlags(UNIT_DYNFLAG_NONE);
