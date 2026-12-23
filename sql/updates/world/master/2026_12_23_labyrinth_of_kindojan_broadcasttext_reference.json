@@ -1,0 +1,101 @@
+{
+  "metadata": {
+    "project": "TrinityCore2",
+    "content": "Labyrinth of Kindojan (map 3043)",
+    "source": "BroadcastText.db2, build 12.1.7.71586, locale ruRU",
+    "generated_at": "2026-12-23",
+    "notes": [
+      "Файл является справочником и не подключается к игровым скриптам.",
+      "Привязки спикеров и триггеров не подтверждены; записи creature_text/smart_scripts не добавлялись."
+    ]
+  },
+  "lines": {
+    "303772": {
+      "text": "Валира вздыхает.",
+      "status": "confirmed_broadcasttext_pending_speaker_trigger",
+      "sound_kit_0": 0,
+      "sound_kit_1": 0,
+      "emotes_id": 6,
+      "proposed_by_user": {
+        "speaker_entry": 262930,
+        "speaker_name": "Валира",
+        "trigger": "Вступление / пауза между залами"
+      },
+      "actual_entry_name": "Sha'Kuro",
+      "candidate_entries": [248567, 274915],
+      "note": "Entry 262930 в creature_template — Sha'Kuro, а не Валира. Валира/Валира Сангаре: 248567 и 274915. Звук отсутствует (SoundKit 0/0), EmotesID = 6. Нужно подтвердить NPC и событие."
+    },
+    "309236": {
+      "text": "Ты был мне как второй отец, дядя Киндуру...",
+      "status": "confirmed_broadcasttext_pending_speaker_trigger",
+      "sound_kit_0": 0,
+      "sound_kit_1": 337503,
+      "proposed_by_user": {
+        "speaker_entry": 275274,
+        "speaker_name": "Аманийский воин (Посвящённый лоа)",
+        "trigger": "После диалога с Киндуру в Затопленном зале"
+      },
+      "actual_entry_name": "Cynthra Buttonsmasher",
+      "candidate_entries": [],
+      "note": "Entry 275274 в creature_template — Cynthra Buttonsmasher. Звук есть: SoundKitID[1] = 337503. Нужно подтвердить реального NPC и событие."
+    },
+    "304152": {
+      "text": "Халаззи готов с тобой говорить.",
+      "status": "candidate_loa_voice_unconfirmed",
+      "sound_kit_0": 316105,
+      "sound_kit_1": 0,
+      "proposed_by_user": {
+        "speaker_entry": 274331,
+        "speaker_name": "Лик Халаззи",
+        "trigger": "Фаза Халаззи в бою с Киндо'джаном"
+      },
+      "actual_entry_name": "Grukk",
+      "candidate_entries": [268152, 268157],
+      "note": "274331 — Grukk; Тень Халаззи: 268152/268157. Привязка к фазе боя не подтверждена."
+    },
+    "305115": {
+      "text": "Акил'зон тут быстро разберется.",
+      "status": "candidate_loa_voice_unconfirmed",
+      "sound_kit_0": 0,
+      "sound_kit_1": 0,
+      "proposed_by_user": {
+        "speaker_entry": 275050,
+        "speaker_name": "Лик Акил'зон",
+        "trigger": "Фаза Акил'зона в бою с Киндо'джаном"
+      },
+      "actual_entry_name": "Shadowhunter Jo'din",
+      "candidate_entries": [268237],
+      "note": "275050 — Shadowhunter Jo'din; Лик Акил'зон: 268237. Привязка к фазе боя не подтверждена."
+    },
+    "304160": {
+      "text": "Халаззи! Зул'Аман осаждают враги.",
+      "status": "probable_zone_content",
+      "zone": "Zul'Aman",
+      "note": "Храмовые квесты Зул'Амана; в активные скрипты не вставлять до подтверждения."
+    },
+    "305248": {
+      "text": "Мы одолели Налоракка.",
+      "status": "probable_zone_content",
+      "zone": "Zul'Aman",
+      "note": "Цепочка храма Налоракка; в активные скрипты не вставлять до подтверждения."
+    },
+    "305259": {
+      "text": "И если мы с Налоракком понадобимся,",
+      "status": "probable_zone_content",
+      "zone": "Zul'Aman",
+      "note": "Цепочка храма Налоракка; в активные скрипты не вставлять до подтверждения."
+    },
+    "305262": {
+      "text": "Джан'алай... переродилась!",
+      "status": "probable_zone_content",
+      "zone": "Zul'Aman",
+      "note": "Квест «Пробуждение Джан'алай»; в активные скрипты не вставлять до подтверждения."
+    },
+    "305271": {
+      "text": "Прости нас, Джан'алай.",
+      "status": "probable_zone_content",
+      "zone": "Zul'Aman",
+      "note": "Квест «Пробуждение Джан'алай»; в активные скрипты не вставлять до подтверждения."
+    }
+  }
+}
