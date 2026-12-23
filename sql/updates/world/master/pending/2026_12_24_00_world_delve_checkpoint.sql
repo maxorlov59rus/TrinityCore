@@ -1,0 +1,6 @@
+-- Чекпойнт дельвы: привязка ScriptName. Entry снимаются с клиента (?) и подставляются.
+-- Применять только после снятия entry: ScriptName без существующего entry бессмысленен.
+-- UPDATE `gameobject_template` SET `ScriptName` = 'go_delve_checkpoint'
+--   WHERE `entry` = XXXXX;   -- камень чекпойнта
+-- UPDATE `gameobject_template` SET `ScriptName` = 'go_explorers_supplies'
+--   WHERE `entry` = XXXXX;   -- Explorer's Supplies
