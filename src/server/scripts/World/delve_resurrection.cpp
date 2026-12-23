@@ -1,5 +1,6 @@
 #include "DB2Stores.h"
 #include "GameObjectAI.h"
+#include "Group.h"
 #include "Map.h"
 #include "Player.h"
 #include "ScriptMgr.h"
@@ -300,11 +301,33 @@ bool DelveRes_OnCheckpointReached(Player* player, ObjectGuid checkpointGuid)
     return DelveRes::Manager::Instance()->OnCheckpointReached(player, checkpointGuid);
 }
 
+bool HasCrimsonBlessing(Player* player)
+{
+    if (!player)
+        return false;
+
+    if (player->HasAura(DelveRes::CrimsonBlessingSpell))
+        return true;
+
+    if (Group* group = player->GetGroup())
+    {
+        for (GroupReference const& itr : group->GetMembers())
+        {
+            if (Player* member = itr.GetSource())
+            {
+                if (member->HasAura(DelveRes::CrimsonBlessingSpell))
+                    return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void DelveRes_OnDelveStarted(Player* player, uint32 tier)
 {
     if (player)
-        DelveRes::Manager::Instance()->StartDelve(player->GetMap(), tier, player,
-            player->HasAura(DelveRes::CrimsonBlessingSpell));
+        DelveRes::Manager::Instance()->StartDelve(player->GetMap(), tier, player, HasCrimsonBlessing(player));
 }
 
 void DelveRes_OnDelveEnded(Player* player)
