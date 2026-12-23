@@ -34,6 +34,9 @@ void AddSC_labyrinth_of_kindojan_trash();
 void AddSC_labyrinth_of_kindojan_content();
 void AddSC_instance_labyrinth_of_kindojan();
 
+// Parhelion Plaza
+void AddSC_instance_parhelion_plaza();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddQuelThalasScripts()
@@ -54,4 +57,7 @@ void AddQuelThalasScripts()
     AddSC_labyrinth_of_kindojan_trash();
     AddSC_labyrinth_of_kindojan_content();
     AddSC_instance_labyrinth_of_kindojan();
+
+    // Parhelion Plaza
+    AddSC_instance_parhelion_plaza();
 }
