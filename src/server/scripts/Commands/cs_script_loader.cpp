@@ -35,7 +35,6 @@ void AddSC_gm_commandscript();
 void AddSC_go_commandscript();
 void AddSC_housing_commandscript();
 void AddSC_gobject_commandscript();
-void AddSC_housing_commandscript();
 void AddSC_group_commandscript();
 void AddSC_guild_commandscript();
 void AddSC_honor_commandscript();
@@ -86,7 +85,6 @@ void AddCommandsScripts()
 AddSC_go_commandscript();
     AddSC_housing_commandscript();
     AddSC_gobject_commandscript();
-    AddSC_housing_commandscript();
     AddSC_group_commandscript();
     AddSC_guild_commandscript();
     AddSC_honor_commandscript();

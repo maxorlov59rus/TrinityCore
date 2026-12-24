@@ -868,7 +868,6 @@ void AddSC_evoker_spell_scripts()
     RegisterSpellScript(spell_evo_fire_breath);
     RegisterSpellScript(spell_evo_fire_breath_damage);
     RegisterSpellScript(spell_evo_glide);
-    RegisterSpellScript(spell_evo_landslide);
     RegisterAreaTriggerAI(at_evo_landslide);
     RegisterSpellScript(spell_evo_living_flame);
     RegisterSpellScript(spell_evo_panacea);

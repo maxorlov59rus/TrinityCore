@@ -34,9 +34,6 @@ void AddSC_npc_housing_steward();
 void AddSC_achievement_scripts();
 void AddSC_action_ip_logger();
 void AddSC_scene_scripts();
-void AddSC_at_housing_plot();
-void AddSC_go_housing_door();
-void AddSC_npc_housing_steward();
 void AddSC_xp_boost();
 void AddSC_delve_resurrection();
 // player
@@ -62,9 +59,6 @@ void AddWorldScripts()
     AddSC_achievement_scripts();
     AddSC_chat_log(); // location: scripts\World\chat_log.cpp
     AddSC_scene_scripts();
-    AddSC_at_housing_plot();
-    AddSC_go_housing_door();
-    AddSC_npc_housing_steward();
 
     // FIXME: This should be moved in a script validation hook.
     // To avoid duplicate code, we check once /*ONLY*/ if logging is permitted or not.

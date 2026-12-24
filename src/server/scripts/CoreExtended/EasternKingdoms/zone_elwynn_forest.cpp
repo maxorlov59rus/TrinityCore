@@ -576,9 +576,8 @@ struct npc_custom_hogger_minion : public ScriptedAI
 
 void AddSC_zone_elwyn_forest()
 {
-    // Northshire zone
-    RegisterCreatureAI(npc_stormwind_infantry);
-    RegisterCreatureAI(npc_brother_paxton);
+    // Northshire zone scripts are registered in Custom/Northshire/npc_blackrock_battle_worg.cpp
+    // via AddSC_northshire_brawl(); keeping them here as well causes duplicate script names.
 	
 	// Hogger
 	RegisterCreatureAI(npc_custom_hogger);

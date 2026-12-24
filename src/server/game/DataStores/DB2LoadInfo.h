@@ -2489,6 +2489,29 @@ struct DyeColorCategoryLoadInfo
     static constexpr DB2LoadInfo Instance{ Fields, 2, &DyeColorCategoryMeta::Instance, HOTFIX_SEL_DYE_COLOR_CATEGORY };
 };
 
+struct DelvesSeasonLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[2] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true,  .Type = FT_INT, .Name = "FactionID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 2, &DelvesSeasonMeta::Instance, HOTFIX_SEL_DELVES_SEASON };
+};
+
+struct DelvesSeasonXSpellLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[3] =
+    {
+        { .IsSigned = false, .Type = FT_INT, .Name = "ID" },
+        { .IsSigned = true,  .Type = FT_INT, .Name = "SpellID" },
+        { .IsSigned = false, .Type = FT_INT, .Name = "DelvesSeasonID" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 3, &DelvesSeasonXSpellMeta::Instance, HOTFIX_SEL_DELVES_SEASON_X_SPELL };
+};
+
 struct DestructibleModelDataLoadInfo
 {
     static constexpr DB2FieldMeta Fields[23] =
@@ -5642,6 +5665,32 @@ struct PhaseXPhaseGroupLoadInfo
     };
 
     static constexpr DB2LoadInfo Instance{ Fields, 3, &PhaseXPhaseGroupMeta::Instance, HOTFIX_SEL_PHASE_X_PHASE_GROUP };
+};
+
+struct PlayerCompanionInfoLoadInfo
+{
+    static constexpr DB2FieldMeta Fields[17] =
+    {
+        { .IsSigned = false, .Type = FT_STRING, .Name = "UnlockDescription" },
+        { .IsSigned = false, .Type = FT_STRING, .Name = "Field_12_1_0_68209_001" },
+        { .IsSigned = false, .Type = FT_INT,    .Name = "ID" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "DelvesSeasonID" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "TraitTreeID" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "TraitNodeID_DPS" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "TraitNodeID_Heal" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "TraitSubTreeID_DPS" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "TraitSubTreeID_Heal" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "TraitSubTreeID_Tank" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "FactionID" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "CreatureDisplayInfoID" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "UiModelSceneID" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "PlayerDataElementCharacterID" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "Field_12_0_0_64499_012" },
+        { .IsSigned = true,  .Type = FT_INT,    .Name = "FlavorNodeID" },
+        { .IsSigned = false, .Type = FT_INT,    .Name = "Field_12_0_1_64889_014" },
+    };
+
+    static constexpr DB2LoadInfo Instance{ Fields, 17, &PlayerCompanionInfoMeta::Instance, HOTFIX_SEL_PLAYER_COMPANION_INFO };
 };
 
 struct PlayerConditionLoadInfo

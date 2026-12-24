@@ -2193,9 +2193,7 @@ void AddSC_warlock_spell_scripts()
     RegisterSpellScript(spell_warl_demonbolt);
     RegisterSpellScript(spell_warl_demonic_circle_summon);
     RegisterSpellScript(spell_warl_demonic_circle_teleport);
-    RegisterSpellScript(spell_warl_demonic_gateway);
     RegisterSpellScript(spell_warl_demonic_gateway_travel);
-    RegisterCreatureAI(npc_warl_demonic_gateway);
     RegisterSpellScript(spell_warl_devour_magic);
     RegisterSpellScript(spell_warl_doom);
     RegisterSpellScript(spell_warl_drain_soul);

@@ -920,7 +920,6 @@ void AddSC_monk_spell_scripts()
     RegisterSpellScript(spell_monk_roll_aura);
     RegisterSpellScript(spell_monk_save_them_all);
     RegisterAreaTriggerAI(at_monk_song_of_chi_ji);
-    RegisterSpellScript(spell_monk_soothing_mist);
     RegisterSpellScript(spell_monk_soothing_mist_visual);
     RegisterSpellScript(spell_monk_stagger);
     RegisterSpellScript(spell_monk_stagger_damage_aura);

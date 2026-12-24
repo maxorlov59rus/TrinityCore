@@ -2047,6 +2047,19 @@ struct DyeColorCategoryEntry
     uint32 ID;
 };
 
+struct DelvesSeasonEntry
+{
+    uint32 ID;
+    int32 FactionID;
+};
+
+struct DelvesSeasonXSpellEntry
+{
+    uint32 ID;
+    int32 SpellID;
+    uint32 DelvesSeasonID;
+};
+
 struct DestructibleModelDataEntry
 {
     uint32 ID;
@@ -4076,6 +4089,27 @@ struct PhaseXPhaseGroupEntry
     uint32 ID;
     uint16 PhaseID;
     uint32 PhaseGroupID;
+};
+
+struct PlayerCompanionInfoEntry
+{
+    LocalizedString UnlockDescription;
+    LocalizedString Field_12_1_0_68209_001;
+    uint32 ID;
+    int32 DelvesSeasonID;
+    int32 TraitTreeID;
+    int32 TraitNodeID_DPS;
+    int32 TraitNodeID_Heal;
+    int32 TraitSubTreeID_DPS;
+    int32 TraitSubTreeID_Heal;
+    int32 TraitSubTreeID_Tank;
+    int32 FactionID;
+    int32 CreatureDisplayInfoID;
+    int32 UiModelSceneID;
+    int32 PlayerDataElementCharacterID;
+    int32 Field_12_0_0_64499_012;
+    int32 FlavorNodeID;
+    uint32 Field_12_0_1_64889_014;
 };
 
 struct PlayerConditionEntry

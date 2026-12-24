@@ -111,6 +111,8 @@ TC_GAME_API extern DB2Storage<CurrencyTypesEntry>                   sCurrencyTyp
 TC_GAME_API extern DB2Storage<CreatureDisplayInfoOptionEntry>       sCreatureDisplayInfoOptionStore;
 TC_GAME_API extern DB2Storage<CurveEntry>                           sCurveStore;
 TC_GAME_API extern DB2Storage<DataTagXHouseDecorRecordEntry>        sDataTagXHouseDecorRecordStore;
+TC_GAME_API extern DB2Storage<DelvesSeasonEntry>                    sDelvesSeasonStore;
+TC_GAME_API extern DB2Storage<DelvesSeasonXSpellEntry>              sDelvesSeasonXSpellStore;
 TC_GAME_API extern DB2Storage<DecorCategoryEntry>                   sDecorCategoryStore;
 TC_GAME_API extern DB2Storage<DecorDyeSlotEntry>                    sDecorDyeSlotStore;
 TC_GAME_API extern DB2Storage<DyeColorEntry>                        sDyeColorStore;
@@ -282,6 +284,7 @@ TC_GAME_API extern DB2Storage<PerksVendorItemUIGroupEntry>          sPerksVendor
 TC_GAME_API extern DB2Storage<PerksVendorItemUIInfoEntry>           sPerksVendorItemUIInfoStore;
 TC_GAME_API extern DB2Storage<PerksVendorItemXIntervalEntry>        sPerksVendorItemXIntervalStore;
 TC_GAME_API extern DB2Storage<PhaseEntry>                           sPhaseStore;
+TC_GAME_API extern DB2Storage<PlayerCompanionInfoEntry>             sPlayerCompanionInfoStore;
 TC_GAME_API extern DB2Storage<PlayerConditionEntry>                 sPlayerConditionStore;
 TC_GAME_API extern DB2Storage<PlayerDataElementAccountEntry>        sPlayerDataElementAccountStore;
 TC_GAME_API extern DB2Storage<PlayerDataElementCharacterEntry>      sPlayerDataElementCharacterStore;

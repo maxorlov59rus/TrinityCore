@@ -71,6 +71,5 @@ public:
 
 void AddSC_exiles_reach_totems()
 {
-    RegisterGameObjectAI(go_harpy_totem_once_per_attempt);
     new quest_alliance_totem_tracking();
 }
