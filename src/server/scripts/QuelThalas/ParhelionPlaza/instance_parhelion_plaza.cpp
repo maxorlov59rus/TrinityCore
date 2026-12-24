@@ -1,4 +1,5 @@
 ﻿#include "Creature.h"
+#include "delve_mode.h"
 #include "InstanceScript.h"
 #include "Map.h"
 #include "Player.h"
@@ -12,7 +13,23 @@ namespace
 constexpr uint32 NpcGladiusSlaurna = 246621;
 constexpr uint32 NpcReplicatingVenomborne = 270824;
 constexpr uint32 NpcVindicatorXayann = 253452;
+constexpr uint32 GoSturdyChest1 = 618275;
+constexpr uint32 GoSturdyChest2 = 618113;
+constexpr uint32 GoSturdyChest3 = 618287;
+constexpr uint8 DelveVariantBombingRun = 4; // reserved Bombing Run branch; core DelveMode enum currently uses old 1/2/3 IDs
 
+inline int32 RevivesForTier(uint32 tier)
+{
+    if (tier <= 3) return -1;
+    if (tier <= 8) return 5;
+    if (tier == 9) return 4;
+    return 3;
+}
+
+inline uint32 NemesisSquadsForTier(uint32 tier)
+{
+    return tier < 4 ? 0u : std::min<uint32>(tier - 3, 4u);
+}
 enum ParhelionPlazaEncounters : uint32
 {
     DATA_GLADIUS_SLAURNA = 0,
@@ -40,7 +57,15 @@ public:
 
     struct instance_parhelion_plaza_InstanceMapScript : public InstanceScript
     {
-        instance_parhelion_plaza_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
+        instance_parhelion_plaza_InstanceMapScript(InstanceMap* map)
+            : InstanceScript(map),
+              _delveTier(*this, "delveTier", 0u),
+              _delveRevivesLeft(*this, "delveRevivesLeft", -1),
+              _delveNoRevivesLeft(*this, "delveNoRevivesLeft", 0u),
+              _delveCheckpointActive(*this, "delveCheckpointActive", 0u),
+              _delveBeaconUsed(*this, "delveBeaconUsed", 0u),
+              _delveNemesisKilled(*this, "delveNemesisKilled", 0u),
+              _delveRunCompleted(*this, "delveRunCompleted", 0u)
         {
             SetBossNumber(PARHELION_PLAZA_ENCOUNTER_COUNT);
             LoadDungeonEncounterData(parhelionPlazaEncounters);
@@ -55,9 +80,11 @@ public:
             {
                 case NpcGladiusSlaurna:
                     SetBossState(DATA_GLADIUS_SLAURNA, DONE);
+                    CompleteRun(true);
                     break;
                 case NpcReplicatingVenomborne:
                     SetBossState(DATA_REPLICATING_VENOMBORNE, DONE);
+                    CompleteRun(true);
                     break;
                 default:
                     break;
@@ -101,6 +128,103 @@ public:
                     break;
             }
         }
+        // --- Delve framework state (merged from instance framework) ----------
+        uint8 GetDelveVariant() const { return DelveMode_GetVariant(instance); }
+        uint32 GetDelveTier() const { return _delveTier; }
+        int32 GetRevivesLeft() const { return _delveRevivesLeft; }
+        bool IsCheckpointActive() const { return _delveCheckpointActive != 0; }
+        bool HasNoRevivesLeft() const { return _delveNoRevivesLeft != 0; }
+        bool IsBeaconUsed() const { return _delveBeaconUsed != 0; }
+        uint32 GetNemesisSquadsTotal() const { return NemesisSquadsForTier(_delveTier); }
+        uint32 GetNemesisKilled() const { return _delveNemesisKilled; }
+
+        void SetDelveTier(uint32 tier)
+        {
+            _delveTier = tier;
+            _delveRevivesLeft = RevivesForTier(tier);
+            _delveNoRevivesLeft = 0;
+            _delveRunCompleted = 0;
+        }
+
+        bool ConsumeRevive()
+        {
+            if (_delveRevivesLeft < 0)
+                return true;
+            if (_delveRevivesLeft == 0)
+            {
+                _delveNoRevivesLeft = 1; // DB-DECISION: Bountiful chest rule pending; state recorded for death branch
+                return false;
+            }
+            _delveRevivesLeft = int32(_delveRevivesLeft) - 1;
+            return true;
+        }
+
+        void OnRestorationStoneActivated()
+        {
+            _delveCheckpointActive = 1;
+            if (_delveTier >= 4 && _delveRevivesLeft >= 0)
+                _delveRevivesLeft = int32(_delveRevivesLeft) + 1;
+            _delveNoRevivesLeft = 0;
+        }
+
+        bool OnBeaconOfHope()
+        {
+            if (_delveCheckpointActive == 0 || _delveBeaconUsed != 0)
+                return false;
+            _delveBeaconUsed = 1;
+            return true;
+        }
+
+        void OnNemesisSquadSlain()
+        {
+            _delveNemesisKilled = uint32(_delveNemesisKilled) + 1;
+        }
+
+        void CompleteRun(bool success)
+        {
+            if (_delveTier == 0 || _delveRunCompleted != 0)
+                return;
+            _delveRunCompleted = 1;
+            if (!success)
+                return;
+            SpawnChestForVariant();
+        }
+
+    private:
+        void SpawnChestForVariant()
+        {
+            uint32 entries[2] = { 0, 0 };
+            uint32 count = 0;
+            switch (uint8 variant = GetDelveVariant())
+            {
+                case DelveVariantBombingRun:
+                    // Bombing Run: Chest 1 (618275) + Chest 2 (618113) — CLIENT-SESSION: coordinates
+                    entries[count++] = GoSturdyChest1;
+                    entries[count++] = GoSturdyChest2;
+                    break;
+                case DELVE_VARIANT_HOLD_LINE:
+                    entries[count++] = GoSturdyChest1;
+                    break;
+                case DELVE_VARIANT_MARCH:
+                    entries[count++] = GoSturdyChest3;
+                    break;
+                default:
+                    return;
+            }
+
+            // CLIENT-SESSION: coordinates for 618275/618113/618287 are not confirmed in code yet;
+            // do not spawn at (0,0,0). Actual SummonGameObject calls are intentionally deferred.
+            for (uint32 i = 0; i < count; ++i)
+                (void)entries[i];
+        }
+
+        PersistentInstanceScriptValue<uint32> _delveTier;
+        PersistentInstanceScriptValue<int32>  _delveRevivesLeft;
+        PersistentInstanceScriptValue<uint32> _delveNoRevivesLeft;
+        PersistentInstanceScriptValue<uint32> _delveCheckpointActive;
+        PersistentInstanceScriptValue<uint32> _delveBeaconUsed;
+        PersistentInstanceScriptValue<uint32> _delveNemesisKilled;
+        PersistentInstanceScriptValue<uint32> _delveRunCompleted;
     };
 
     InstanceScript* GetInstanceScript(InstanceMap* map) const override
@@ -109,6 +233,50 @@ public:
     }
 };
 
+// Parhelion delve bridges used by World/delve_resurrection.cpp.
+namespace
+{
+    instance_parhelion_plaza::instance_parhelion_plaza_InstanceMapScript* GetDelveScript(Map* map)
+    {
+        if (!map)
+            return nullptr;
+        InstanceMap* instanceMap = map->ToInstanceMap();
+        return instanceMap ? dynamic_cast<instance_parhelion_plaza::instance_parhelion_plaza_InstanceMapScript*>(instanceMap->GetInstanceScript()) : nullptr;
+    }
+}
+
+void ParhelionDelve_SetTier(Map* map, uint32 tier)
+{
+    if (auto* script = GetDelveScript(map))
+        script->SetDelveTier(tier);
+}
+
+bool ParhelionDelve_IsActive(Map* map)
+{
+    auto* script = GetDelveScript(map);
+    return script && script->GetDelveTier() > 0;
+}
+
+int32 ParhelionDelve_ConsumeRevive(Map* map)
+{
+    auto* script = GetDelveScript(map);
+    if (!script)
+        return -1;
+    script->ConsumeRevive();
+    return script->GetRevivesLeft();
+}
+
+void ParhelionDelve_OnRestorationStoneActivated(Map* map)
+{
+    if (auto* script = GetDelveScript(map))
+        script->OnRestorationStoneActivated();
+}
+
+bool ParhelionDelve_OnBeaconOfHope(Map* map)
+{
+    auto* script = GetDelveScript(map);
+    return script && script->OnBeaconOfHope();
+}
 namespace
 {
 constexpr uint32 QuestLightsArsenal = 86848;

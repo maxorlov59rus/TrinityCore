@@ -17,6 +17,12 @@
 
 using namespace Trinity::ChatCommands;
 
+// Parhelion Plaza delve instance bridges (instance_parhelion_plaza.cpp)
+void ParhelionDelve_SetTier(Map* map, uint32 tier);
+bool ParhelionDelve_IsActive(Map* map);
+int32 ParhelionDelve_ConsumeRevive(Map* map);
+void ParhelionDelve_OnRestorationStoneActivated(Map* map);
+bool ParhelionDelve_OnBeaconOfHope(Map* map);
 namespace
 {
     constexpr int32 DelveVariantChoiceId = 86849;
@@ -78,6 +84,20 @@ namespace DelveRes
 
             if (InstanceState* state = FindState(map))
                 state->FinalBossPhase = active;
+        }
+
+        void SetLives(Map* map, int32 lives)
+        {
+            InstanceState* state = FindState(map);
+            if (!state)
+                return;
+
+            if (lives < 0)
+                state->Lives = UnlimitedLives;
+            else if (lives > 254)
+                state->Lives = 254;
+            else
+                state->Lives = uint8(lives);
         }
 
         uint8 GetLives(Player const* player) const
@@ -261,6 +281,16 @@ public:
     void OnPlayerJustDied(Player* player) override
     {
         DelveRes::Manager::Instance()->OnJustDied(player);
+        if (!player)
+            return;
+
+        Map* map = player->GetMap();
+        if (!ParhelionDelve_IsActive(map))
+            return;
+
+        int32 const remaining = ParhelionDelve_ConsumeRevive(map);
+        if (remaining >= 0)
+            DelveRes::Manager::Instance()->SetLives(map, remaining);
     }
 
     void OnPlayerResurrect(Player* player) override
@@ -306,7 +336,10 @@ bool DelveRes_SetCheckpoint(Player* player, float x, float y, float z)
         return false;
 
     Position pos(x, y, z, player->GetOrientation());
-    return DelveRes::Manager::Instance()->SetCheckpoint(player, pos);
+    bool const ok = DelveRes::Manager::Instance()->SetCheckpoint(player, pos);
+    if (ok)
+        ParhelionDelve_OnRestorationStoneActivated(player->GetMap());
+    return ok;
 }
 
 bool DelveRes_OnCheckpointReached(Player* player, ObjectGuid checkpointGuid)
@@ -344,6 +377,7 @@ void DelveRes_OnDelveStarted(Player* player, uint32 tier)
 
     Map* map = player->GetMap();
     DelveRes::Manager::Instance()->StartDelve(map, tier, player, HasCrimsonBlessing(player));
+    ParhelionDelve_SetTier(map, tier);
 
     if (!map || DelveMode_GetVariant(map) != DELVE_VARIANT_NONE)
         return;
