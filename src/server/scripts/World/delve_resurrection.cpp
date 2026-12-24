@@ -1,13 +1,26 @@
+#include "Chat.h"
+#include "ChatCommand.h"
 #include "DB2Stores.h"
 #include "GameObjectAI.h"
 #include "Group.h"
 #include "Map.h"
+#include "ObjectAccessor.h"
 #include "Player.h"
+#include "PlayerChoice.h"
+#include "RBAC.h"
 #include "ScriptMgr.h"
 #include "SpellMgr.h"
 #include "WorldSession.h"
+#include "delve_mode.h"
 #include <unordered_map>
 #include <unordered_set>
+
+using namespace Trinity::ChatCommands;
+
+namespace
+{
+    constexpr int32 DelveVariantChoiceId = 86849;
+}
 
 namespace DelveRes
 {
@@ -326,8 +339,27 @@ bool HasCrimsonBlessing(Player* player)
 
 void DelveRes_OnDelveStarted(Player* player, uint32 tier)
 {
-    if (player)
-        DelveRes::Manager::Instance()->StartDelve(player->GetMap(), tier, player, HasCrimsonBlessing(player));
+    if (!player)
+        return;
+
+    Map* map = player->GetMap();
+    DelveRes::Manager::Instance()->StartDelve(map, tier, player, HasCrimsonBlessing(player));
+
+    if (!map || DelveMode_GetVariant(map) != DELVE_VARIANT_NONE)
+        return;
+
+    Player* leader = player;
+    if (Group* group = player->GetGroup())
+    {
+        if (group->GetLeaderGUID() != player->GetGUID())
+        {
+            leader = ObjectAccessor::FindPlayer(group->GetLeaderGUID());
+            if (!leader)
+                return;
+        }
+    }
+
+    leader->SendPlayerChoice(leader->GetGUID(), DelveVariantChoiceId);
 }
 
 void DelveRes_OnDelveEnded(Player* player)
@@ -346,8 +378,96 @@ bool DelveRes_ShouldBlockResurrect(Player* player)
     return DelveRes::Manager::Instance()->ShouldBlockResurrect(player);
 }
 
+class playerchoice_delve_variant : public PlayerChoiceScript
+{
+public:
+    playerchoice_delve_variant() : PlayerChoiceScript("playerchoice_delve_variant") { }
+
+    void OnResponse(WorldObject* /*object*/, Player* player, PlayerChoice const* choice, PlayerChoiceResponse const* response, uint16 /*clientIdentifier*/) override
+    {
+        if (!player || !choice || !response || choice->ChoiceId != DelveVariantChoiceId)
+            return;
+
+        if (Group* group = player->GetGroup())
+            if (group->GetLeaderGUID() != player->GetGUID())
+                return;
+
+        Map* map = player->GetMap();
+        if (!map)
+            return;
+
+        if (!DelveMode_SetVariant(map, static_cast<uint8>(response->ResponseId)))
+        {
+            ChatHandler(player->GetSession()).SendSysMessage("Этот вариант пока недоступен.");
+            return;
+        }
+
+        HTL_Reset(map);
+        March_Reset(map);
+        ChatHandler(player->GetSession()).SendSysMessage("Вариант испытания выбран.");
+    }
+};
+
+class delve_commandscript : public CommandScript
+{
+public:
+    delve_commandscript() : CommandScript("delve_commandscript") { }
+
+    std::span<ChatCommandBuilder const> GetCommands() const override
+    {
+        static ChatCommandTable delveCommandTable =
+        {
+            { "start",   HandleDelveStartCommand,   rbac::RBAC_PERM_COMMAND_QUEST_ADD, Console::No },
+            { "variant", HandleDelveVariantCommand, rbac::RBAC_PERM_COMMAND_QUEST_ADD, Console::No },
+        };
+        static ChatCommandTable commandTable =
+        {
+            { "delve", delveCommandTable },
+        };
+        return commandTable;
+    }
+
+    static bool HandleDelveStartCommand(ChatHandler* handler, uint32 tier)
+    {
+        Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+        if (!player)
+            return false;
+
+        if (tier < 1 || tier > 11)
+        {
+            handler->SendSysMessage("Тир дельвы: 1..11.");
+            return false;
+        }
+
+        DelveRes_OnDelveStarted(player, tier);
+        handler->PSendSysMessage("Дельва запущена (тир %u).", tier);
+        return true;
+    }
+
+    static bool HandleDelveVariantCommand(ChatHandler* handler, uint32 variant)
+    {
+        Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+        if (!player)
+            return false;
+
+        Map* map = player->GetMap();
+        if (!map || !DelveMode_SetVariant(map, static_cast<uint8>(variant)))
+        {
+            handler->SendSysMessage("Недопустимый вариант (1 = Держать строй, 2 = Марш).");
+            return false;
+        }
+
+        HTL_Reset(map);
+        March_Reset(map);
+        handler->SendSysMessage("Вариант установлен.");
+        return true;
+    }
+};
+
 void AddSC_delve_resurrection()
 {
     new DelveResPlayerScript();
     new go_bountiful_coffer();
+    new playerchoice_delve_variant();
+    new delve_commandscript();
 }

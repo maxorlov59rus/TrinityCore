@@ -13,13 +13,11 @@ enum DelveVariant : uint8
     DELVE_VARIANT_BRIGADE = 3
 };
 
-namespace DelveMode
-{
-    uint8 GetVariant(Map* map);
-    void SetVariant(Map* map, uint8 variant);
-    bool CanSpawnBoss(Map* map);
-    void MarkBossSpawned(Map* map);
-}
+bool DelveMode_SetVariant(Map* map, uint8 variant);
+uint8 DelveMode_GetVariant(Map* map);
+bool DelveMode_CanSpawnBoss(Map* map);
+void DelveMode_RollbackBossSpawn(Map* map);
+void DelveMode_Reset(Map* map);
 
 void HTL_Reset(Map* map);
 void March_Reset(Map* map);

@@ -12,46 +12,7 @@
 #include <string>
 #include <unordered_map>
 
-static std::unordered_map<uint32, uint8> s_variantByInstance;
-static std::unordered_map<uint32, bool> s_bossSpawnedByInstance;
 static std::unordered_map<ObjectGuid, uint8> s_pendingVariant;
-
-namespace DelveMode
-{
-    uint8 GetVariant(Map* map)
-    {
-        if (!map)
-            return DELVE_VARIANT_NONE;
-
-        auto it = s_variantByInstance.find(map->GetInstanceId());
-        return it != s_variantByInstance.end() ? it->second : uint8(DELVE_VARIANT_NONE);
-    }
-
-    void SetVariant(Map* map, uint8 variant)
-    {
-        if (!map)
-            return;
-
-        uint32 id = map->GetInstanceId();
-        s_variantByInstance[id] = variant;
-        s_bossSpawnedByInstance[id] = false;
-    }
-
-    bool CanSpawnBoss(Map* map)
-    {
-        if (!map || GetVariant(map) == DELVE_VARIANT_NONE)
-            return false;
-
-        auto it = s_bossSpawnedByInstance.find(map->GetInstanceId());
-        return it == s_bossSpawnedByInstance.end() || !it->second;
-    }
-
-    void MarkBossSpawned(Map* map)
-    {
-        if (map)
-            s_bossSpawnedByInstance[map->GetInstanceId()] = true;
-    }
-}
 
 extern void DelveRes_OnDelveStarted(Player* player, uint32 tier);
 
@@ -125,7 +86,7 @@ public:
             s_pendingVariant.erase(pit);
 
             Map* map = player->GetMap();
-            DelveMode::SetVariant(map, variant);
+            DelveMode_SetVariant(map, variant);
             HTL_Reset(map);
             March_Reset(map);
 
