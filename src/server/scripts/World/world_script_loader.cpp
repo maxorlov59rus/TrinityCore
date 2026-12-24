@@ -36,6 +36,7 @@ void AddSC_action_ip_logger();
 void AddSC_scene_scripts();
 void AddSC_xp_boost();
 void AddSC_delve_resurrection();
+void AddSC_delve_mode();
 // player
 void AddSC_chat_log();
 void AddSC_duel_reset();
@@ -66,6 +67,7 @@ void AddWorldScripts()
         AddSC_action_ip_logger(); // location: scripts\World\action_ip_logger.cpp
     AddSC_duel_reset();
     AddSC_delve_resurrection();
+    AddSC_delve_mode();
     if (sWorld->getIntConfig(CONFIG_XP_BOOST_DAYMASK) != 0)
         AddSC_xp_boost();
 }

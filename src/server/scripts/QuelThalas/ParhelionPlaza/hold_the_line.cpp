@@ -49,7 +49,7 @@ namespace
     {
         std::lock_guard<std::mutex> lock(g_mutex);
 
-        uint8 variant = DelveMode::GetVariant(map);
+        uint8 variant = DelveMode_GetVariant(map);
         if (variant == DELVE_VARIANT_HOLD_LINE)
         {
             if (!HoldTheLineDone(st))
@@ -63,11 +63,12 @@ namespace
         else
             return;
 
-        if (!DelveMode::CanSpawnBoss(map))
+        if (!DelveMode_CanSpawnBoss(map))
             return;
 
         if (!GLADIUS_POS_SET)
         {
+            DelveMode_RollbackBossSpawn(map);
             TC_LOG_WARN("scripts.hold_the_line", "HTL: условия выполнены, но GLADIUS_POS не задан — спавн пропущен (map {})", map->GetId());
             return;
         }
@@ -79,7 +80,6 @@ namespace
             return;
         }
 
-        DelveMode::MarkBossSpawned(map);
     }
 
     void ResetInstance(uint32 instanceId)
@@ -97,7 +97,7 @@ namespace March
             return;
 
         Map* map = go->GetMap();
-        if (DelveMode::GetVariant(map) != DELVE_VARIANT_MARCH)
+        if (DelveMode_GetVariant(map) != DELVE_VARIANT_MARCH)
             return;
         HtlState* st = GetState(map);
         {
@@ -118,7 +118,7 @@ public:
 
     bool OnGossipHello(Player* /*player*/) override
     {
-        if (GO_BARRICADE == 0 || DelveMode::GetVariant(_go->GetMap()) != DELVE_VARIANT_HOLD_LINE)
+        if (GO_BARRICADE == 0 || DelveMode_GetVariant(_go->GetMap()) != DELVE_VARIANT_HOLD_LINE)
             return false;
 
         HtlState* st = GetState(_go->GetMap());
@@ -170,7 +170,7 @@ public:
         if (!killer || !killed || SomEntries.empty())
             return;
 
-        if (DelveMode::GetVariant(killer->GetMap()) != DELVE_VARIANT_HOLD_LINE)
+        if (DelveMode_GetVariant(killer->GetMap()) != DELVE_VARIANT_HOLD_LINE)
             return;
 
         bool isSom = false;
