@@ -37,6 +37,9 @@ void AddSC_instance_labyrinth_of_kindojan();
 // Parhelion Plaza
 void AddSC_instance_parhelion_plaza();
 void AddSC_hold_the_line();
+void AddSC_boss_gladius_slaurna();
+void AddSC_parhelion_plaza_spells();
+void AddSC_boss_replicating_venomborne();
 void AddSC_delve_checkpoint();
 void AddSC_delve_entrance();
 
@@ -64,6 +67,9 @@ void AddQuelThalasScripts()
     // Parhelion Plaza
     AddSC_instance_parhelion_plaza();
     AddSC_hold_the_line();
+    AddSC_boss_gladius_slaurna();
+    AddSC_parhelion_plaza_spells();
+    AddSC_boss_replicating_venomborne();
     AddSC_delve_checkpoint();
     AddSC_delve_entrance();
 }
