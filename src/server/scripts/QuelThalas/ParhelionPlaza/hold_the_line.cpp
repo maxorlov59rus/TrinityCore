@@ -13,7 +13,7 @@
 
 static constexpr uint32 GO_BARRICADE = 0;
 static constexpr uint8 BARRICADES_REQUIRED = 8;
-static std::array<uint32, 0> SomEntries = {};
+static constexpr std::array<uint32, 3> SomEntries = { 245936, 245937, 245952 };
 static constexpr uint32 KILL_TARGET = 30;
 static constexpr bool GLADIUS_POS_SET = false;
 static constexpr uint32 GLADIUS_ENTRY = 246621;
