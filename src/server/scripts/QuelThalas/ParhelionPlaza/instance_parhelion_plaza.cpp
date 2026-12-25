@@ -1,4 +1,5 @@
 ﻿#include "Creature.h"
+#include "GameObject.h"
 #include "delve_mode.h"
 #include "InstanceScript.h"
 #include "Map.h"
@@ -10,6 +11,10 @@
 
 namespace
 {
+constexpr uint32 ParhelionEntranceSafeLocId = 100211;
+constexpr float ParhelionEntranceX = 10930.000f;
+constexpr float ParhelionEntranceY = -4155.000f;
+constexpr float ParhelionEntranceZ = 53.899f;
 constexpr uint32 NpcGladiusSlaurna = 246621;
 constexpr uint32 NpcReplicatingVenomborne = 270824;
 constexpr uint32 NpcVindicatorXayann = 253452;
@@ -68,6 +73,7 @@ public:
               _delveRunCompleted(*this, "delveRunCompleted", 0u)
         {
             SetBossNumber(PARHELION_PLAZA_ENCOUNTER_COUNT);
+            SetEntranceLocation(ParhelionEntranceSafeLocId);
             LoadDungeonEncounterData(parhelionPlazaEncounters);
         }
 
@@ -96,38 +102,38 @@ public:
             if (!creature)
                 return;
 
-            switch (creature->GetEntry())
-            {
-                case 248290:
-                case 253344:
-                case 253350:
-                case NpcVindicatorXayann:
-                case 253453:
-                case 253472:
-                case 256299:
-                case 256405:
-                case 259559:
-                case 259561:
-                case 259562:
-                case 259586:
-                case 265977:
-                case 267005:
-                case 267011:
-                case 267044:
-                case 270592:
-                case 270788:
-                case NpcGladiusSlaurna:
-                case NpcReplicatingVenomborne:
-                {
-                    float groundZ = instance->GetHeight(creature->GetPhaseShift(), creature->GetPositionX(), creature->GetPositionY(), 5000.0f, true, 5000.0f);
-                    if (groundZ > -100000.0f)
-                        creature->NearTeleportTo(creature->GetPositionX(), creature->GetPositionY(), groundZ, creature->GetOrientation());
-                    break;
-                }
-                default:
-                    break;
-            }
+            float const groundZ = instance->GetHeight(creature->GetPhaseShift(), creature->GetPositionX(), creature->GetPositionY(), 5000.0f, true, 5000.0f);
+            if (groundZ > -100000.0f)
+                creature->NearTeleportTo(creature->GetPositionX(), creature->GetPositionY(), groundZ, creature->GetOrientation());
         }
+
+        void OnGameObjectCreate(GameObject* go) override
+        {
+            if (!go)
+                return;
+
+            float const groundZ = instance->GetHeight(go->GetPhaseShift(), go->GetPositionX(), go->GetPositionY(), 5000.0f, true, 5000.0f);
+            if (groundZ > -100000.0f)
+                go->Relocate(go->GetPositionX(), go->GetPositionY(), groundZ, go->GetOrientation());
+        }
+
+        void OnPlayerEnter(Player* player) override
+        {
+            if (!player)
+                return;
+
+            float x = player->GetPositionX();
+            float y = player->GetPositionY();
+            float groundZ = instance->GetHeight(player->GetPhaseShift(), x, y, 5000.0f, true, 5000.0f);
+            if (groundZ <= -100000.0f)
+            {
+                x = ParhelionEntranceX;
+                y = ParhelionEntranceY;
+                groundZ = ParhelionEntranceZ;
+            }
+            player->NearTeleportTo(x, y, groundZ, player->GetOrientation());
+        }
+
         // --- Delve framework state (merged from instance framework) ----------
         uint8 GetDelveVariant() const { return DelveMode_GetVariant(instance); }
         uint32 GetDelveTier() const { return _delveTier; }
