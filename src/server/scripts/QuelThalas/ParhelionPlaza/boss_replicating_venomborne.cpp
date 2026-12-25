@@ -1,4 +1,4 @@
-﻿/*
+/*
  boss_replicating_venomborne.cpp — Replicating Venomborne (270824)
  Map 2953, variant 4 "Caustic Crush" (see MIDNIGHT_CONTENT_REGISTRY.md).
 
@@ -141,7 +141,8 @@ public:
                                 uint64(float(me->GetMaxHealth()) * HEAL_PCT_PER_ADD) * living;
                             me->ModifyHealth(int64(healAmount));
                         }
-                        SummonAdds();
+                        // Serpentogenesis heals nearby Lesser Venombornes and summons new ones.
+                        me->CastSpell(me, SPELL_SERPENTOGENESIS, false);
                         events.Repeat(TIMER_SERPENTO_MIN, TIMER_SERPENTO_MAX);
                         break;
                     }

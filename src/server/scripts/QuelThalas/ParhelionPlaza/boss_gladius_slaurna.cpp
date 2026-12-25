@@ -1,4 +1,4 @@
-﻿// Parhelion Plaza — Gladius Slaurna (delve boss)
+// Parhelion Plaza — Gladius Slaurna (delve boss)
 // Skeleton based on research; SpellId placeholders are filled after client session / 12.1 DBC dump.
 
 #include "CellImpl.h"
@@ -6,6 +6,7 @@
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "Map.h"
+#include "ObjectAccessor.h"
 #include "Player.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
@@ -21,24 +22,31 @@ namespace
     constexpr uint32 NPC_SACRIFICIAL_VOIDCALLER = 252330;
     constexpr uint32 NPC_VALEERA_SANGUINAR      = 249057;
 
-    // Confirmed on Wowhead/DB2 12.1.7: Voidcaller Void Bolt and Devouring Nova.
+    // Confirmed on Wowhead/DB2 12.1.7:
+    //   1251883 Void Bolt (2s cast, interruptible)
+    //   1254856 Devouring Nova (5s cast, 100m, absorbs nearby demons)
+    //   1254457 Voidscar Raze (40m instant dummy/server script)
+    //   1254456 Voidscar Raze copy beam (charge/area trigger)
+    //   1254455 Voidscar Raze hit (3s stun + periodic trigger)
     constexpr uint32 SPELL_VOID_BOLT       = 1251883;
-    constexpr uint32 SPELL_VOIDSCAR_RAZE   = 0;
-    constexpr uint32 SPELL_RAZE_COPY_BEAM  = 0;
+    constexpr uint32 SPELL_VOIDSCAR_RAZE   = 1254457;
+    constexpr uint32 SPELL_RAZE_COPY_BEAM  = 1254456;
+    constexpr uint32 SPELL_RAZE_HIT        = 1254455;
     constexpr uint32 SPELL_DEVOURING_NOVA  = 1254856;
-    constexpr uint32 SPELL_NOVA_KNOCKBACK  = 0;
-    constexpr uint32 SPELL_ABSORB_ADD_BUFF = 0;
+    constexpr uint32 SPELL_NOVA_KNOCKBACK  = 0; // knockback is in Devouring Nova
+    constexpr uint32 SPELL_ABSORB_ADD_BUFF = 0; // buff is in Devouring Nova
 
     // Timings are guidelines; calibrate during smoke test.
-    constexpr Milliseconds TIMER_FIRST_SUMMON  = 8s;
+    constexpr Milliseconds TIMER_FIRST_SUMMON  = 2s;
     constexpr Milliseconds TIMER_SUMMON_REPEAT = 30s;
     constexpr Milliseconds TIMER_FIRST_RAZE    = 6s;
     constexpr Milliseconds TIMER_RAZE_REPEAT   = 14s;
+    constexpr Milliseconds TIMER_RAZE_COPY     = 2s;
     constexpr Milliseconds TIMER_FIRST_NOVA    = 20s;
     constexpr Milliseconds TIMER_NOVA_REPEAT   = 45s;
-    constexpr Milliseconds TIMER_NOVA_FINISH   = 4s;
+    constexpr Milliseconds TIMER_NOVA_FINISH   = 5s;
 
-    constexpr float RAZE_BEAM_RANGE      = 60.0f;
+    constexpr float RAZE_BEAM_RANGE      = 40.0f;
     constexpr float RAZE_ABSORB_RADIUS   = 3.0f; // CLIENT-SESSION: уточнить по клиенту
     constexpr float NOVA_ADD_SEARCH_RANGE = 100.0f;
 
@@ -77,6 +85,7 @@ enum GladiusEvents
 {
     EVENT_SUMMON_VOIDCALLERS = 1,
     EVENT_VOIDSCAR_RAZE,
+    EVENT_RAZE_COPY,
     EVENT_DEVOURING_NOVA,
     EVENT_NOVA_FINISH,
 };
@@ -94,6 +103,7 @@ struct boss_gladius_slaurna : public ScriptedAI
         _seenAlivePlayers.clear();
         _summonStage = 0;
         _playerDied = false;
+        _razeTargetGuid.Clear();
         me->RemoveAllAuras();
         me->SetReactState(REACT_DEFENSIVE);
     }
@@ -103,6 +113,7 @@ struct boss_gladius_slaurna : public ScriptedAI
         _seenAlivePlayers.clear();
         _summonStage = 0;
         _playerDied = false;
+        _razeTargetGuid.Clear();
         _events.ScheduleEvent(EVENT_VOIDSCAR_RAZE, TIMER_FIRST_RAZE);
         _events.ScheduleEvent(EVENT_SUMMON_VOIDCALLERS, TIMER_FIRST_SUMMON);
         _events.ScheduleEvent(EVENT_DEVOURING_NOVA, TIMER_FIRST_NOVA);
@@ -116,6 +127,7 @@ struct boss_gladius_slaurna : public ScriptedAI
         _seenAlivePlayers.clear();
         _summonStage = 0;
         _playerDied = false;
+        _razeTargetGuid.Clear();
     }
 
     void DoSummonVoidcallers()
@@ -127,7 +139,8 @@ struct boss_gladius_slaurna : public ScriptedAI
             {  0.0f, -6.0f },
         };
 
-        uint32 const count = _playerDied ? 3u : std::min<uint32>(++_summonStage, 3u);
+        // Retail: three Sacrificial Voidcallers at the start and on every wave.
+        uint32 const count = 3u;
         for (uint32 i = 0; i < count; ++i)
         {
             auto const& off = summonOffsets[i];
@@ -179,6 +192,38 @@ struct boss_gladius_slaurna : public ScriptedAI
         }
 
         return farthest;
+    }
+
+    void ApplyRazeBeamCopy(Unit* target)
+    {
+        if (!target || !target->IsAlive())
+            return;
+
+        // The copy travels along the marked line and hits/knocks back everything in it.
+        auto hitUnit = [this, target](Unit* unit)
+        {
+            if (!unit || !unit->IsAlive() || unit == me)
+                return;
+            if (DistanceToSegment(unit, me, target) > RAZE_ABSORB_RADIUS)
+                return;
+
+            me->CastSpell(unit, SPELL_RAZE_HIT, true);
+            unit->KnockbackFrom(me->GetPosition(), 18.0f, 8.0f);
+        };
+
+        for (MapReference const& ref : me->GetMap()->GetPlayers())
+        {
+            if (Player* player = ref.GetSource())
+                hitUnit(player);
+        }
+
+        if (Creature* valeera = me->FindNearestCreature(NPC_VALEERA_SANGUINAR, RAZE_BEAM_RANGE, true))
+            hitUnit(valeera);
+
+        if (SPELL_RAZE_COPY_BEAM)
+            me->CastSpell(target, SPELL_RAZE_COPY_BEAM, true);
+
+        AbsorbAddsOnPath(target);
     }
 
     void AbsorbAddsOnPath(Unit* target)
@@ -274,13 +319,18 @@ struct boss_gladius_slaurna : public ScriptedAI
                     {
                         if (Unit* target = GetFarthestCompanionTarget(RAZE_BEAM_RANGE))
                         {
+                            _razeTargetGuid = target->GetGUID();
                             DoCast(target, SPELL_VOIDSCAR_RAZE);
-                            AbsorbAddsOnPath(target);
-                            if (SPELL_RAZE_COPY_BEAM)
-                                DoCast(target, SPELL_RAZE_COPY_BEAM);
+                            _events.ScheduleEvent(EVENT_RAZE_COPY, TIMER_RAZE_COPY);
                         }
                     }
                     _events.ScheduleEvent(EVENT_VOIDSCAR_RAZE, TIMER_RAZE_REPEAT);
+                    break;
+
+                case EVENT_RAZE_COPY:
+                    if (Unit* target = ObjectAccessor::GetUnit(*me, _razeTargetGuid))
+                        ApplyRazeBeamCopy(target);
+                    _razeTargetGuid.Clear();
                     break;
 
                 case EVENT_DEVOURING_NOVA:
@@ -311,9 +361,58 @@ private:
     uint32 _summonStage = 0;
     bool _playerDied = false;
     uint32 _damageStack;
+    ObjectGuid _razeTargetGuid;
+};
+
+enum VoidcallerEvents
+{
+    EVENT_VOIDCALLER_VOID_BOLT = 1,
+};
+
+struct npc_sacrificial_voidcaller : public ScriptedAI
+{
+    explicit npc_sacrificial_voidcaller(Creature* creature) : ScriptedAI(creature) { }
+
+    void Reset() override
+    {
+        _events.Reset();
+        _events.ScheduleEvent(EVENT_VOIDCALLER_VOID_BOLT, 2s);
+    }
+
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        _events.Reset();
+        _events.ScheduleEvent(EVENT_VOIDCALLER_VOID_BOLT, 2s);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        _events.Update(diff);
+
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
+        while (uint32 eventId = _events.ExecuteEvent())
+        {
+            if (eventId == EVENT_VOIDCALLER_VOID_BOLT)
+            {
+                DoCastVictim(SPELL_VOID_BOLT);
+                _events.Repeat(3500ms);
+            }
+        }
+
+        me->DoMeleeAttackIfReady();
+    }
+
+private:
+    EventMap _events;
 };
 
 void AddSC_boss_gladius_slaurna()
 {
     RegisterCreatureAI(boss_gladius_slaurna);
+    RegisterCreatureAI(npc_sacrificial_voidcaller);
 }
