@@ -21,11 +21,11 @@ namespace
     constexpr uint32 NPC_SACRIFICIAL_VOIDCALLER = 252330;
     constexpr uint32 NPC_VALEERA_SANGUINAR      = 249057;
 
-    // Placeholders: fill from client session / spell DBC dump.
-    constexpr uint32 SPELL_VOID_BOLT       = 0;
+    // Confirmed on Wowhead/DB2 12.1.7: Voidcaller Void Bolt and Devouring Nova.
+    constexpr uint32 SPELL_VOID_BOLT       = 1251883;
     constexpr uint32 SPELL_VOIDSCAR_RAZE   = 0;
     constexpr uint32 SPELL_RAZE_COPY_BEAM  = 0;
-    constexpr uint32 SPELL_DEVOURING_NOVA  = 0;
+    constexpr uint32 SPELL_DEVOURING_NOVA  = 1254856;
     constexpr uint32 SPELL_NOVA_KNOCKBACK  = 0;
     constexpr uint32 SPELL_ABSORB_ADD_BUFF = 0;
 
