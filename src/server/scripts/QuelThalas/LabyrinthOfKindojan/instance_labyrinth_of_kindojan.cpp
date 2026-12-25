@@ -1,8 +1,10 @@
 #include "Creature.h"
 #include "GameEventSender.h"
+#include "GameObject.h"
 #include "InstanceScript.h"
 #include "Map.h"
 #include "Player.h"
+#include "QuestDef.h"
 #include "ScriptMgr.h"
 #include "Unit.h"
 
@@ -15,6 +17,14 @@ constexpr uint32 GameEventDenzaraDefeated = 106672;
 constexpr uint32 GameEventKindojanDefeated = 105425;
 
 constexpr uint32 LabyrinthEntranceSafeLocId = 100210;
+constexpr float LabyrinthEntranceX = 790.900f;
+constexpr float LabyrinthEntranceY = 1024.200f;
+constexpr float LabyrinthEntranceZ = 790.565f;
+
+constexpr uint32 QuestUnspokenDangers = 98832;
+constexpr uint32 CreditEnterLabyrinth = 274919;
+constexpr uint32 CreditSoulJarScenario = 276206;
+constexpr uint32 CreditSoulJarBossScenario = 276207;
 
 constexpr float KindojanSpawnX = 527.639f;
 constexpr float KindojanSpawnY = 893.29f;
@@ -59,6 +69,15 @@ void TriggerScenarioEventForPlayers(Map* map, uint32 gameEventId)
         GameEvents::TriggerForPlayer(gameEventId, player);
     });
 }
+
+void CreditForPlayers(Map* map, uint32 credit)
+{
+    map->DoOnPlayers([credit](Player* player)
+    {
+        if (player)
+            player->KilledMonsterCredit(credit);
+    });
+}
 }
 
 class instance_labyrinth_of_kindojan : public InstanceMapScript
@@ -73,6 +92,26 @@ public:
             SetBossNumber(ENCOUNTER_COUNT);
             LoadDungeonEncounterData(labyrinthEncounters);
             SetEntranceLocation(LabyrinthEntranceSafeLocId);
+        }
+
+        void OnPlayerEnter(Player* player) override
+        {
+            if (!player)
+                return;
+
+            float x = player->GetPositionX();
+            float y = player->GetPositionY();
+            float groundZ = instance->GetHeight(player->GetPhaseShift(), x, y, 5000.0f, true, 5000.0f);
+            if (groundZ <= -100000.0f)
+            {
+                x = LabyrinthEntranceX;
+                y = LabyrinthEntranceY;
+                groundZ = LabyrinthEntranceZ;
+            }
+            player->NearTeleportTo(x, y, groundZ, player->GetOrientation());
+
+            if (player->GetQuestStatus(QuestUnspokenDangers) == QUEST_STATUS_INCOMPLETE)
+                player->KilledMonsterCredit(CreditEnterLabyrinth);
         }
 
         void OnUnitDeath(Unit* unit) override
@@ -94,6 +133,7 @@ public:
                 case NpcDenzara:
                     SetBossState(DATA_DENZARA, DONE);
                     TriggerScenarioEventForPlayers(instance, GameEventDenzaraDefeated);
+                    CreditForPlayers(instance, CreditSoulJarScenario);
                     SpawnKindojan(unit);
                     break;
                 case 273713:
@@ -120,6 +160,7 @@ public:
                 case NpcKindojan:
                     SetBossState(DATA_KINDOJAN, DONE);
                     TriggerScenarioEventForPlayers(instance, GameEventKindojanDefeated);
+                    CreditForPlayers(instance, CreditSoulJarBossScenario);
                     break;
                 default:
                     break;
@@ -131,21 +172,19 @@ public:
             if (!creature)
                 return;
 
-            switch (creature->GetEntry())
-            {
-                case 266500:
-                case 266742:
-                case 267443:
-                case 267520:
-                {
-                    float groundZ = instance->GetHeight(creature->GetPhaseShift(), creature->GetPositionX(), creature->GetPositionY(), 5000.0f, true, 5000.0f);
-                    if (groundZ > -100000.0f)
-                        creature->NearTeleportTo(creature->GetPositionX(), creature->GetPositionY(), groundZ, creature->GetOrientation());
-                    break;
-                }
-                default:
-                    break;
-            }
+            float const groundZ = instance->GetHeight(creature->GetPhaseShift(), creature->GetPositionX(), creature->GetPositionY(), 5000.0f, true, 5000.0f);
+            if (groundZ > -100000.0f)
+                creature->NearTeleportTo(creature->GetPositionX(), creature->GetPositionY(), groundZ, creature->GetOrientation());
+        }
+
+        void OnGameObjectCreate(GameObject* go) override
+        {
+            if (!go)
+                return;
+
+            float const groundZ = instance->GetHeight(go->GetPhaseShift(), go->GetPositionX(), go->GetPositionY(), 5000.0f, true, 5000.0f);
+            if (groundZ > -100000.0f)
+                go->Relocate(go->GetPositionX(), go->GetPositionY(), groundZ, go->GetOrientation());
         }
 
         void SpawnKindojan(Unit* denzara)

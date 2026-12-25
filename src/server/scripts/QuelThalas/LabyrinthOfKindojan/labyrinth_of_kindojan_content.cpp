@@ -4,6 +4,7 @@
 #include "QuestDef.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
+#include "ScriptedGossip.h"
 
 namespace
 {
@@ -31,11 +32,29 @@ public:
                 return false;
 
             if (std::find(_creditedPlayers.begin(), _creditedPlayers.end(), player->GetGUID()) == _creditedPlayers.end())
+                AddGossipItemFor(player, GossipOptionNpc::None, "Забрать статуэтку лоа", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+
+            SendGossipMenuFor(player, me->GetEntry(), me->GetGUID());
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
+        {
+            if (!player)
+                return false;
+
+            uint32 const action = player->PlayerTalkClass->GetGossipOptionAction(gossipListId);
+            ClearGossipMenuFor(player);
+
+            if (action == GOSSIP_ACTION_INFO_DEF + 1 &&
+                player->GetQuestStatus(QuestVoicesInStone) == QUEST_STATUS_INCOMPLETE &&
+                std::find(_creditedPlayers.begin(), _creditedPlayers.end(), player->GetGUID()) == _creditedPlayers.end())
             {
                 _creditedPlayers.push_back(player->GetGUID());
                 player->KilledMonsterCredit(NpcLoaFigurineCredit);
             }
 
+            CloseGossipMenuFor(player);
             return true;
         }
 

@@ -2,11 +2,17 @@
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
 
+#include <cstdlib>
+
 enum DenzaraSpells : uint32
 {
     SPELL_CALL_OF_DEATH = 1292001,
     SPELL_GHOULISH_GLOBULES = 1292023,
+    SPELL_GHOULISH_GLOBULE_VISUAL = 1292020,
     SPELL_STORM_OF_TORMENT = 1292178,
+    SPELL_STORM_VARIANT_A = 1292128,
+    SPELL_STORM_VARIANT_B = 1292130,
+    SPELL_STORM_VARIANT_C = 1292146,
     SPELL_DENZARA_DEATH = 1314757
 };
 
@@ -14,6 +20,7 @@ enum DenzaraEvents : uint32
 {
     EVENT_CALL_OF_DEATH = 1,
     EVENT_GHOULISH_GLOBULES,
+    EVENT_GLOBULE_VISUAL,
     EVENT_STORM_OF_TORMENT
 };
 
@@ -35,6 +42,7 @@ public:
         {
             events.ScheduleEvent(EVENT_CALL_OF_DEATH, 6000ms);
             events.ScheduleEvent(EVENT_GHOULISH_GLOBULES, 9000ms);
+            events.ScheduleEvent(EVENT_GLOBULE_VISUAL, 12000ms);
             events.ScheduleEvent(EVENT_STORM_OF_TORMENT, 18000ms);
         }
 
@@ -65,11 +73,27 @@ public:
                         DoCastVictim(SPELL_GHOULISH_GLOBULES);
                         events.Repeat(18000ms);
                         break;
+                    case EVENT_GLOBULE_VISUAL:
+                        DoCastSelf(SPELL_GHOULISH_GLOBULE_VISUAL);
+                        events.Repeat(24000ms);
+                        break;
                     case EVENT_STORM_OF_TORMENT:
+                    {
                         if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
-                            DoCast(target, SPELL_STORM_OF_TORMENT);
+                        {
+                            uint32 spell = SPELL_STORM_OF_TORMENT;
+                            switch (std::rand() % 4)
+                            {
+                                case 1: spell = SPELL_STORM_VARIANT_A; break;
+                                case 2: spell = SPELL_STORM_VARIANT_B; break;
+                                case 3: spell = SPELL_STORM_VARIANT_C; break;
+                                default: break;
+                            }
+                            DoCast(target, spell);
+                        }
                         events.Repeat(26000ms);
                         break;
+                    }
                     default:
                         break;
                 }
