@@ -470,7 +470,7 @@ public:
         if (tier < 1 || tier > 11)
         {
             handler->SendSysMessage("Тир дельвы: 1..11.");
-            return false;
+            return true;
         }
 
         DelveRes_OnDelveStarted(player, tier);
@@ -488,7 +488,7 @@ public:
         if (!map || !DelveMode_SetVariant(map, static_cast<uint8>(variant)))
         {
             handler->SendSysMessage("Недопустимый вариант (1 = Держать строй, 2 = Марш).");
-            return false;
+            return true;
         }
 
         HTL_Reset(map);
