@@ -1,4 +1,4 @@
-﻿#include "Creature.h"
+#include "Creature.h"
 #include "GameObject.h"
 #include "delve_mode.h"
 #include "InstanceScript.h"
@@ -22,6 +22,9 @@ constexpr uint32 GoSturdyChest1 = 618275;
 constexpr uint32 GoSturdyChest2 = 618113;
 constexpr uint32 GoSturdyChest3 = 618287;
 constexpr uint8 DelveVariantBombingRun = 4; // reserved Bombing Run branch; core DelveMode enum currently uses old 1/2/3 IDs
+constexpr int32 ParhelionVariantWorldState = 26345;
+constexpr uint32 GameEventParhelionVariant = 91886;
+constexpr uint32 ParhelionDiscoveryQuests[] = { 94015, 94019, 94033 };
 
 inline int32 RevivesForTier(uint32 tier)
 {
@@ -86,11 +89,11 @@ public:
             {
                 case NpcGladiusSlaurna:
                     SetBossState(DATA_GLADIUS_SLAURNA, DONE);
-                    CompleteRun(true);
+                    CompleteRun(true, GladiusVariantWorldState());
                     break;
                 case NpcReplicatingVenomborne:
                     SetBossState(DATA_REPLICATING_VENOMBORNE, DONE);
-                    CompleteRun(true);
+                    CompleteRun(true, 4); // Caustic Crush
                     break;
                 default:
                     break;
@@ -186,13 +189,39 @@ public:
             _delveNemesisKilled = uint32(_delveNemesisKilled) + 1;
         }
 
-        void CompleteRun(bool success)
+        int32 GladiusVariantWorldState() const
+        {
+            switch (GetDelveVariant())
+            {
+                case DELVE_VARIANT_HOLD_LINE: return 1;
+                case DELVE_VARIANT_MARCH:     return 2;
+                case DELVE_VARIANT_BRIGADE:   return 3;
+                case DelveVariantBombingRun:  return 3;
+                default:                      return 0;
+            }
+        }
+
+        void CompleteRun(bool success, int32 variantWorldState = 0)
         {
             if (_delveTier == 0 || _delveRunCompleted != 0)
                 return;
             _delveRunCompleted = 1;
             if (!success)
                 return;
+
+            if (variantWorldState)
+                instance->SetWorldStateValue(ParhelionVariantWorldState, variantWorldState, false);
+
+            instance->DoOnPlayers([](Player* player)
+            {
+                if (!player)
+                    return;
+
+                player->UpdateCriteria(CriteriaType::PlayerTriggerGameEvent, GameEventParhelionVariant);
+                for (uint32 questId : ParhelionDiscoveryQuests)
+                    player->UpdateCriteria(CriteriaType::CompleteQuest, questId);
+            });
+
             SpawnChestForVariant();
         }
 
@@ -353,9 +382,64 @@ public:
     }
 };
 
+class achievement_parhelion_complete_run : public AchievementCriteriaScript
+{
+public:
+    achievement_parhelion_complete_run() : AchievementCriteriaScript("achievement_parhelion_complete_run") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->ModifierTreeSatisfied(424254);
+    }
+};
+
+class achievement_parhelion_hold_the_line : public AchievementCriteriaScript
+{
+public:
+    achievement_parhelion_hold_the_line() : AchievementCriteriaScript("achievement_parhelion_hold_the_line") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->ModifierTreeSatisfied(424899);
+    }
+};
+
+class achievement_parhelion_march : public AchievementCriteriaScript
+{
+public:
+    achievement_parhelion_march() : AchievementCriteriaScript("achievement_parhelion_march") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->ModifierTreeSatisfied(424929);
+    }
+};
+
+class achievement_parhelion_bombing_run : public AchievementCriteriaScript
+{
+public:
+    achievement_parhelion_bombing_run() : AchievementCriteriaScript("achievement_parhelion_bombing_run") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->ModifierTreeSatisfied(424959);
+    }
+};
+
+class achievement_parhelion_caustic_crush : public AchievementCriteriaScript
+{
+public:
+    achievement_parhelion_caustic_crush() : AchievementCriteriaScript("achievement_parhelion_caustic_crush") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->ModifierTreeSatisfied(455098);
+    }
+};
+
 void AddSC_instance_parhelion_plaza()
 {
     new instance_parhelion_plaza();
     new playerchoice_lights_arsenal();
     new quest_lights_arsenal();
+    new achievement_parhelion_complete_run();
+    new achievement_parhelion_hold_the_line();
+    new achievement_parhelion_march();
+    new achievement_parhelion_bombing_run();
+    new achievement_parhelion_caustic_crush();
 }

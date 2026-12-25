@@ -78,6 +78,38 @@ void CreditForPlayers(Map* map, uint32 credit)
             player->KilledMonsterCredit(credit);
     });
 }
+
+constexpr uint32 LabyrinthDiscoveryQuests[] = { 97131, 98602, 98603, 98604, 98605, 98606, 98607, 98608, 98609, 98610, 98611, 98612, 98613, 98614, 98615, 98616, 98617, 98618, 98619, 98620, 98621, 98622, 98623, 98624, 98625, 98626, 98627, 98628, 98629, 98630, 98631, 98632, 98633, 98634, 98635, 98636, 98637, 98638, 98639, 98640, 98641, 98648, 98649, 98650 };
+
+void CastCriteriaSpellForPlayers(Map* map, uint32 spellId)
+{
+    map->DoOnPlayers([spellId](Player* player)
+    {
+        if (player)
+            player->CastSpell(player, spellId, true);
+    });
+}
+
+void TriggerCriteriaEventForPlayers(Map* map, uint32 eventId)
+{
+    map->DoOnPlayers([eventId](Player* player)
+    {
+        if (player)
+            player->UpdateCriteria(CriteriaType::AnyoneTriggerGameEventScenario, eventId);
+    });
+}
+
+void CompleteLabyrinthDiscoveryQuests(Map* map)
+{
+    map->DoOnPlayers([](Player* player)
+    {
+        if (!player)
+            return;
+
+        for (uint32 questId : LabyrinthDiscoveryQuests)
+            player->UpdateCriteria(CriteriaType::CompleteQuest, questId);
+    });
+}
 }
 
 class instance_labyrinth_of_kindojan : public InstanceMapScript
@@ -157,10 +189,25 @@ public:
                 case 275274:
                     SetBossState(DATA_CYNTHRA_BUTTONSMASHER, DONE);
                     break;
+                case 271605:
+                    CastCriteriaSpellForPlayers(instance, 1308804); // Fire Mask familiar
+                    break;
+                case 271711:
+                    CastCriteriaSpellForPlayers(instance, 1308968); // Thunder Mask familiar
+                    break;
+                case 271714:
+                    CastCriteriaSpellForPlayers(instance, 1309122); // Ice Mask familiar
+                    break;
                 case NpcKindojan:
                     SetBossState(DATA_KINDOJAN, DONE);
                     TriggerScenarioEventForPlayers(instance, GameEventKindojanDefeated);
                     CreditForPlayers(instance, CreditSoulJarBossScenario);
+                    TriggerCriteriaEventForPlayers(instance, 106965);
+                    TriggerCriteriaEventForPlayers(instance, 107923);
+                    CastCriteriaSpellForPlayers(instance, 1314979);
+                    CastCriteriaSpellForPlayers(instance, 1314984);
+                    CastCriteriaSpellForPlayers(instance, 1315026);
+                    CompleteLabyrinthDiscoveryQuests(instance);
                     break;
                 default:
                     break;
@@ -210,7 +257,40 @@ public:
     }
 };
 
+class achievement_labyrinth_solo_kindojan : public AchievementCriteriaScript
+{
+public:
+    achievement_labyrinth_solo_kindojan() : AchievementCriteriaScript("achievement_labyrinth_solo_kindojan") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->ModifierTreeSatisfied(462093);
+    }
+};
+
+class achievement_labyrinth_kindojan_events : public AchievementCriteriaScript
+{
+public:
+    achievement_labyrinth_kindojan_events() : AchievementCriteriaScript("achievement_labyrinth_kindojan_events") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->ModifierTreeSatisfied(464528);
+    }
+};
+
+class achievement_labyrinth_lock_and_key : public AchievementCriteriaScript
+{
+public:
+    achievement_labyrinth_lock_and_key() : AchievementCriteriaScript("achievement_labyrinth_lock_and_key") { }
+    bool OnCheck(Player* source, Unit* /*target*/) override
+    {
+        return source && source->GetMapId() == 3043;
+    }
+};
+
 void AddSC_instance_labyrinth_of_kindojan()
 {
     new instance_labyrinth_of_kindojan();
+    new achievement_labyrinth_solo_kindojan();
+    new achievement_labyrinth_kindojan_events();
+    new achievement_labyrinth_lock_and_key();
 }
