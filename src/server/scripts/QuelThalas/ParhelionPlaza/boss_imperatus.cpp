@@ -2,6 +2,7 @@
 #include "Map.h"
 #include "Player.h"
 #include "QuestDef.h"
+#include "SceneMgr.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
 
@@ -9,6 +10,7 @@ namespace
 {
 constexpr uint32 NpcImperatus = 244088;
 constexpr uint32 QuestLightsLastStand = 86852;
+constexpr uint32 ScenePackageTheSunwell = 4582;
 
 // Confirmed on Warcraft Wiki (warcraft.wiki.gg/wiki/Imperatus):
 // Null Seekers, Umbral Beam, Void Overflow.
@@ -52,7 +54,10 @@ public:
                 map->DoOnPlayers([](Player* player)
                 {
                     if (player && player->GetQuestStatus(QuestLightsLastStand) == QUEST_STATUS_INCOMPLETE)
+                    {
                         player->KilledMonsterCredit(NpcImperatus);
+                        player->GetSceneMgr().PlaySceneByPackageId(ScenePackageTheSunwell, SceneFlag::PlayerNonInteractablePhased, nullptr);
+                    }
                 });
             }
         }
