@@ -1,10 +1,14 @@
 #include "GameObject.h"
 #include "GameObjectAI.h"
+#include "Map.h"
 #include "Player.h"
 #include "QuestDef.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
 #include "ScriptedGossip.h"
+
+#include <algorithm>
+#include <vector>
 
 namespace
 {
@@ -68,6 +72,186 @@ public:
     }
 };
 
+class go_labyrinth_of_kindojan_hexmask : public GameObjectScript
+{
+public:
+    go_labyrinth_of_kindojan_hexmask() : GameObjectScript("go_labyrinth_of_kindojan_hexmask") { }
+
+    struct go_labyrinth_of_kindojan_hexmaskAI : public GameObjectAI
+    {
+        explicit go_labyrinth_of_kindojan_hexmaskAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            if (!player)
+                return false;
+
+            if (std::find(_collected.begin(), _collected.end(), player->GetGUID()) == _collected.end())
+                AddGossipItemFor(player, GossipOptionNpc::None, "Взять маску сглаза", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+
+            SendGossipMenuFor(player, me->GetEntry(), me->GetGUID());
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
+        {
+            if (!player)
+                return false;
+
+            uint32 const action = player->PlayerTalkClass->GetGossipOptionAction(gossipListId);
+            ClearGossipMenuFor(player);
+            if (action == GOSSIP_ACTION_INFO_DEF + 1 &&
+                std::find(_collected.begin(), _collected.end(), player->GetGUID()) == _collected.end())
+            {
+                uint32 const spellId = MaskSpell(me->GetGUID(), me->GetEntry());
+                _collected.push_back(player->GetGUID());
+                player->CastSpell(player, spellId, true);
+            }
+
+            CloseGossipMenuFor(player);
+            return true;
+        }
+
+    private:
+        static uint32 MaskSpell(ObjectGuid const& guid, uint32 entry)
+        {
+            uint32 const index = (guid.GetCounter() + entry) % 3;
+            if (index == 0)
+                return 1308804; // Fiery Hexmask
+            if (index == 1)
+                return 1309122; // Frozen Hexmask
+            return 1308968;     // Thundering Hexmask
+        }
+
+        std::vector<ObjectGuid> _collected;
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_labyrinth_of_kindojan_hexmaskAI(go);
+    }
+};
+
+class go_labyrinth_of_kindojan_lore_object : public GameObjectScript
+{
+public:
+    go_labyrinth_of_kindojan_lore_object() : GameObjectScript("go_labyrinth_of_kindojan_lore_object") { }
+
+    struct go_labyrinth_of_kindojan_lore_objectAI : public GameObjectAI
+    {
+        explicit go_labyrinth_of_kindojan_lore_objectAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            if (!player)
+                return false;
+
+            AddGossipItemFor(player, GossipOptionNpc::None, "Осмотреть", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+            SendGossipMenuFor(player, me->GetEntry(), me->GetGUID());
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
+        {
+            if (!player)
+                return false;
+
+            ClearGossipMenuFor(player);
+            CloseGossipMenuFor(player);
+            return true;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_labyrinth_of_kindojan_lore_objectAI(go);
+    }
+};
+
+class go_labyrinth_of_kindojan_locked_door : public GameObjectScript
+{
+public:
+    go_labyrinth_of_kindojan_locked_door() : GameObjectScript("go_labyrinth_of_kindojan_locked_door") { }
+
+    struct go_labyrinth_of_kindojan_locked_doorAI : public GameObjectAI
+    {
+        explicit go_labyrinth_of_kindojan_locked_doorAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            if (!player)
+                return false;
+            if (me->GetGoState() == GO_STATE_ACTIVE)
+                return false;
+
+            if (player->HasItemCount(282402, 1, true))
+                AddGossipItemFor(player, GossipOptionNpc::None, "Отпереть древним аманийским ключом", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+            else
+                AddGossipItemFor(player, GossipOptionNpc::None, "Дверь заперта. Нужен Древний аманийский ключ.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+
+            SendGossipMenuFor(player, me->GetEntry(), me->GetGUID());
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
+        {
+            if (!player)
+                return false;
+
+            uint32 const action = player->PlayerTalkClass->GetGossipOptionAction(gossipListId);
+            ClearGossipMenuFor(player);
+            if (action == GOSSIP_ACTION_INFO_DEF + 1 && me->GetGoState() != GO_STATE_ACTIVE &&
+                player->HasItemCount(282402, 1, true))
+            {
+                player->DestroyItemCount(282402, 1, true);
+                me->SetGoState(GO_STATE_ACTIVE);
+                Map* map = me->GetMap();
+                if (map)
+                    map->DoOnPlayers([](Player* p)
+                    {
+                        if (p)
+                            p->UpdateCriteria(CriteriaType::AnyoneTriggerGameEventScenario, 107923);
+                    });
+            }
+            CloseGossipMenuFor(player);
+            return true;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override
+    {
+        return new go_labyrinth_of_kindojan_locked_doorAI(go);
+    }
+};
+
+class npc_labyrinth_of_kindojan_keykeeper : public CreatureScript
+{
+public:
+    npc_labyrinth_of_kindojan_keykeeper() : CreatureScript("npc_labyrinth_of_kindojan_keykeeper") { }
+
+    struct npc_labyrinth_of_kindojan_keykeeperAI : public ScriptedAI
+    {
+        explicit npc_labyrinth_of_kindojan_keykeeperAI(Creature* creature) : ScriptedAI(creature) { }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            if (Map* map = me->GetMap())
+            {
+                map->DoOnPlayers([](Player* player)
+                {
+                    if (player)
+                        player->AddItem(282402, 1);
+                });
+            }
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_labyrinth_of_kindojan_keykeeperAI(creature);
+    }
+};
+
 class npc_labyrinth_of_kindojan_grasping_vine : public CreatureScript
 {
 public:
@@ -97,5 +281,9 @@ public:
 void AddSC_labyrinth_of_kindojan_content()
 {
     new go_labyrinth_of_kindojan_loa_figurine();
+    new go_labyrinth_of_kindojan_hexmask();
+    new go_labyrinth_of_kindojan_lore_object();
+    new go_labyrinth_of_kindojan_locked_door();
+    new npc_labyrinth_of_kindojan_keykeeper();
     new npc_labyrinth_of_kindojan_grasping_vine();
 }

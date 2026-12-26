@@ -203,7 +203,6 @@ public:
                     TriggerScenarioEventForPlayers(instance, GameEventKindojanDefeated);
                     CreditForPlayers(instance, CreditSoulJarBossScenario);
                     TriggerCriteriaEventForPlayers(instance, 106965);
-                    TriggerCriteriaEventForPlayers(instance, 107923);
                     CastCriteriaSpellForPlayers(instance, 1314979);
                     CastCriteriaSpellForPlayers(instance, 1314984);
                     CastCriteriaSpellForPlayers(instance, 1315026);

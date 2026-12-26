@@ -3,6 +3,7 @@
 #include "Creature.h"
 #include "GameObject.h"
 #include "GameObjectAI.h"
+#include "ScriptedGossip.h"
 #include "Map.h"
 #include "Log.h"
 #include "delve_mode.h"
@@ -11,13 +12,13 @@
 #include <mutex>
 #include <set>
 
-static constexpr uint32 GO_BARRICADE = 0;
+static constexpr uint32 GO_BARRICADE = 326149;
 static constexpr uint8 BARRICADES_REQUIRED = 8;
 static constexpr std::array<uint32, 3> SomEntries = { 245936, 245937, 245952 };
 static constexpr uint32 KILL_TARGET = 30;
-static constexpr bool GLADIUS_POS_SET = false;
+static constexpr bool GLADIUS_POS_SET = true;
 static constexpr uint32 GLADIUS_ENTRY = 246621;
-static constexpr float GLADIUS_X = 0.0f, GLADIUS_Y = 0.0f, GLADIUS_Z = 0.0f, GLADIUS_O = 0.0f;
+static constexpr float GLADIUS_X = 11007.2f, GLADIUS_Y = -4253.22f, GLADIUS_Z = 123.792f, GLADIUS_O = 0.0f;
 static constexpr uint32 HTL_CONTROLLER = 990600;
 static constexpr uint32 GO_VOID_PYLON = 629064;
 static constexpr size_t MARCH_PYLONS_REQUIRED = 3;
@@ -160,6 +161,41 @@ public:
     GameObjectAI* GetAI(GameObject* go) const override { return new htl_pylon_ai(go); }
 };
 
+class go_parhelion_arcane_device : public GameObjectScript
+{
+public:
+    go_parhelion_arcane_device() : GameObjectScript("go_parhelion_arcane_device") { }
+
+    struct go_parhelion_arcane_deviceAI : public GameObjectAI
+    {
+        explicit go_parhelion_arcane_deviceAI(GameObject* go) : GameObjectAI(go) { }
+
+        bool OnGossipHello(Player* player) override
+        {
+            if (!player)
+                return false;
+
+            AddGossipItemFor(player, GossipOptionNpc::None, "Использовать импровизированное чародейское устройство", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+            SendGossipMenuFor(player, me->GetEntry(), me->GetGUID());
+            return true;
+        }
+
+        bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
+        {
+            if (!player)
+                return false;
+
+            uint32 const action = player->PlayerTalkClass->GetGossipOptionAction(gossipListId);
+            ClearGossipMenuFor(player);
+            (void)action;
+            CloseGossipMenuFor(player);
+            return true;
+        }
+    };
+
+    GameObjectAI* GetAI(GameObject* go) const override { return new go_parhelion_arcane_deviceAI(go); }
+};
+
 class htl_kill_tracker : public PlayerScript
 {
 public:
@@ -209,5 +245,6 @@ void AddSC_hold_the_line()
 {
     new htl_barricade();
     new htl_void_pylon();
+    new go_parhelion_arcane_device();
     new htl_kill_tracker();
 }
