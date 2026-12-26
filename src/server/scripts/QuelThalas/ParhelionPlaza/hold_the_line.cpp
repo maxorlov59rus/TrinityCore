@@ -187,7 +187,8 @@ public:
 
             uint32 const action = player->PlayerTalkClass->GetGossipOptionAction(gossipListId);
             ClearGossipMenuFor(player);
-            (void)action;
+            if (action == GOSSIP_ACTION_INFO_DEF + 1 && DelveMode_GetVariant(me->GetMap()) == 4)
+                player->CastSpell(player, 1245134, true); // Bombing Run device ability (Wowhead zone comment)
             CloseGossipMenuFor(player);
             return true;
         }
