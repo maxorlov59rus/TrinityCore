@@ -9,12 +9,19 @@ namespace
 {
 constexpr uint32 NpcImperatus = 244088;
 constexpr uint32 QuestLightsLastStand = 86852;
-constexpr uint32 SummonEntries[] = { 241615, 241617, 244047 };
+
+// Confirmed on Warcraft Wiki (warcraft.wiki.gg/wiki/Imperatus):
+// Null Seekers, Umbral Beam, Void Overflow.
+constexpr uint32 SPELL_NULL_SEEKERS  = 1269990;
+constexpr uint32 SPELL_UMBRAL_BEAM   = 1269936;
+constexpr uint32 SPELL_VOID_OVERFLOW = 1270084;
 }
 
 enum ImperatusEvents : uint32
 {
-    EVENT_SUMMON_ADDS = 1
+    EVENT_NULL_SEEKERS = 1,
+    EVENT_UMBRAL_BEAM,
+    EVENT_VOID_OVERFLOW
 };
 
 class boss_imperatus : public CreatureScript
@@ -24,17 +31,18 @@ public:
 
     struct boss_imperatusAI : public ScriptedAI
     {
-        explicit boss_imperatusAI(Creature* creature) : ScriptedAI(creature), _enraged(false) { }
+        explicit boss_imperatusAI(Creature* creature) : ScriptedAI(creature) { }
 
         void Reset() override
         {
-            _enraged = false;
             events.Reset();
         }
 
         void JustEngagedWith(Unit* /*who*/) override
         {
-            events.ScheduleEvent(EVENT_SUMMON_ADDS, 12000ms);
+            events.ScheduleEvent(EVENT_NULL_SEEKERS, 8000ms);
+            events.ScheduleEvent(EVENT_UMBRAL_BEAM, 12000ms);
+            events.ScheduleEvent(EVENT_VOID_OVERFLOW, 16000ms);
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -56,38 +64,36 @@ public:
 
             events.Update(diff);
 
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                return;
+
             while (uint32 eventId = events.ExecuteEvent())
             {
-                if (eventId == EVENT_SUMMON_ADDS)
+                switch (eventId)
                 {
-                    SummonAdds();
-                    events.Repeat(18000ms);
+                    case EVENT_NULL_SEEKERS:
+                        DoCastSelf(SPELL_NULL_SEEKERS);
+                        events.Repeat(16000ms);
+                        break;
+                    case EVENT_UMBRAL_BEAM:
+                        DoCastVictim(SPELL_UMBRAL_BEAM);
+                        events.Repeat(22000ms);
+                        break;
+                    case EVENT_VOID_OVERFLOW:
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
+                            DoCast(target, SPELL_VOID_OVERFLOW);
+                        events.Repeat(26000ms);
+                        break;
+                    default:
+                        break;
                 }
-            }
-
-            if (!_enraged && me->GetHealthPct() < 30.0f)
-            {
-                _enraged = true;
-                SummonAdds();
-                events.RescheduleEvent(EVENT_SUMMON_ADDS, 10000ms);
             }
 
             me->DoMeleeAttackIfReady();
         }
 
     private:
-        void SummonAdds()
-        {
-            for (uint32 i = 0; i < 3; ++i)
-            {
-                float dx = (i == 1 ? 3.0f : (i == 2 ? -3.0f : 0.0f));
-                float dy = (i == 0 ? 3.0f : -2.0f);
-                me->SummonCreature(SummonEntries[i], Position(me->GetPositionX() + dx, me->GetPositionY() + dy, me->GetPositionZ(), me->GetOrientation()));
-            }
-        }
-
         EventMap events;
-        bool _enraged;
     };
 
     CreatureAI* GetAI(Creature* creature) const override
