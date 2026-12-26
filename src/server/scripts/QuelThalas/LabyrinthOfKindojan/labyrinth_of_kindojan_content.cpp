@@ -1,3 +1,4 @@
+#include "Chat.h"
 #include "GameObject.h"
 #include "GameObjectAI.h"
 #include "Map.h"
@@ -132,6 +133,40 @@ public:
     }
 };
 
+namespace
+{
+struct LabyrinthLoreInfo
+{
+    uint32 Entry;
+    char const* Option;
+    char const* Text;
+    uint32 SpellId;
+    uint32 ItemId;
+    uint32 CurrencyId;
+    uint32 CurrencyAmount;
+};
+
+static constexpr LabyrinthLoreInfo LabyrinthLoreObjects[] =
+{
+    { 649464, "Прочитать надпись", "На каменной табличке высечены строки о лоа, что когда-то хранили эти залы. Буквы стёрты временем, но слова всё ещё отзываются тихим гудением в камне.", 0, 0, 2803, 25 },
+    { 649467, "Прочитать надпись", "На каменной табличке высечены строки о лоа, что когда-то хранили эти залы. Буквы стёрты временем, но слова всё ещё отзываются тихим гудением в камне.", 0, 0, 2803, 25 },
+    { 649468, "Прочитать надпись", "На каменной табличке высечены строки о лоа, что когда-то хранили эти залы. Буквы стёрты временем, но слова всё ещё отзываются тихим гудением в камне.", 0, 0, 2803, 25 },
+    { 649469, "Прочитать надпись", "На каменной табличке высечены строки о лоа, что когда-то хранили эти залы. Буквы стёрты временем, но слова всё ещё отзываются тихим гудением в камне.", 0, 0, 2803, 25 },
+    { 667550, "Осмотреть статую", "Статуя древнего лоа покрыта тёмным налётом. В трещинах камня тлеет слабый свет — память о том, кому она была посвящена.", 0, 0, 2803, 50 },
+    { 693668, "Собрать осколки", "Осколки скрижали разбросаны по полу. На уцелевших фрагментах видны обрывки древнего ритуала, которыми аманийцы когда-то сковывали духов.", 0, 0, 2803, 25 },
+    { 693664, "Осмотреть череп", "На черепе вырезан узор из переплетённых линий. При прикосновении он едва заметно теплеет — древняя защита всё ещё хранит его.", 0, 0, 2803, 25 },
+    { 693666, "Коснуться пламени", "Пламя не обжигает и не даёт тени. В его глубине мерцают образы далёких залов Лабиринта.", 0, 0, 2803, 25 },
+};
+
+LabyrinthLoreInfo const* GetLabyrinthLoreInfo(uint32 entry)
+{
+    for (LabyrinthLoreInfo const& info : LabyrinthLoreObjects)
+        if (info.Entry == entry)
+            return &info;
+    return nullptr;
+}
+}
+
 class go_labyrinth_of_kindojan_lore_object : public GameObjectScript
 {
 public:
@@ -146,7 +181,11 @@ public:
             if (!player)
                 return false;
 
-            AddGossipItemFor(player, GossipOptionNpc::None, "Осмотреть", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+            LabyrinthLoreInfo const* info = GetLabyrinthLoreInfo(me->GetEntry());
+            if (!info)
+                return false;
+
+            AddGossipItemFor(player, GossipOptionNpc::None, info->Option, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
             SendGossipMenuFor(player, me->GetEntry(), me->GetGUID());
             return true;
         }
@@ -156,10 +195,35 @@ public:
             if (!player)
                 return false;
 
+            uint32 const action = player->PlayerTalkClass->GetGossipOptionAction(gossipListId);
             ClearGossipMenuFor(player);
+
+            if (action == GOSSIP_ACTION_INFO_DEF + 1)
+            {
+                if (LabyrinthLoreInfo const* info = GetLabyrinthLoreInfo(me->GetEntry()))
+                {
+                    bool firstVisit = std::find(_inspected.begin(), _inspected.end(), player->GetGUID()) == _inspected.end();
+                    if (firstVisit)
+                    {
+                        _inspected.push_back(player->GetGUID());
+                        if (info->SpellId)
+                            player->CastSpell(player, info->SpellId, true);
+                        if (info->ItemId)
+                            player->AddItem(info->ItemId, 1);
+                        if (info->CurrencyId && info->CurrencyAmount)
+                            player->ModifyCurrency(info->CurrencyId, int32(info->CurrencyAmount), CurrencyGainSource::Script);
+                    }
+
+                    ChatHandler(player->GetSession()).PSendSysMessage("%s", info->Text);
+                }
+            }
+
             CloseGossipMenuFor(player);
             return true;
         }
+
+    private:
+        std::vector<ObjectGuid> _inspected;
     };
 
     GameObjectAI* GetAI(GameObject* go) const override
