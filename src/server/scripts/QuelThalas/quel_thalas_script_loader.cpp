@@ -43,6 +43,7 @@ void AddSC_hold_the_line();
 void AddSC_boss_gladius_slaurna();
 void AddSC_parhelion_plaza_spells();
 void AddSC_boss_replicating_venomborne();
+void AddSC_boss_imperatus();
 void AddSC_delve_checkpoint();
 void AddSC_delve_entrance();
 
@@ -76,6 +77,7 @@ void AddQuelThalasScripts()
     AddSC_boss_gladius_slaurna();
     AddSC_parhelion_plaza_spells();
     AddSC_boss_replicating_venomborne();
+    AddSC_boss_imperatus();
     AddSC_delve_checkpoint();
     AddSC_delve_entrance();
 }
