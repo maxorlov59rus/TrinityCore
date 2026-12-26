@@ -228,29 +228,35 @@ public:
     private:
         void SpawnChestForVariant()
         {
-            uint32 entries[2] = { 0, 0 };
+            struct ChestSpawn { uint32 Entry; float X; float Y; float Z; };
+            ChestSpawn entries[2] = { { 0, 0.0f, 0.0f, 0.0f }, { 0, 0.0f, 0.0f, 0.0f } };
             uint32 count = 0;
-            switch (uint8 variant = GetDelveVariant())
+            switch (GetDelveVariant())
             {
                 case DelveVariantBombingRun:
-                    // Bombing Run: Chest 1 (618275) + Chest 2 (618113) — CLIENT-SESSION: coordinates
-                    entries[count++] = GoSturdyChest1;
-                    entries[count++] = GoSturdyChest2;
+                    entries[count++] = { GoSturdyChest1, 11020.3f, -4502.82f, 372.785f };
+                    entries[count++] = { GoSturdyChest2, 11062.8f, -4426.02f, 156.619f };
                     break;
                 case DELVE_VARIANT_HOLD_LINE:
-                    entries[count++] = GoSturdyChest1;
+                    entries[count++] = { GoSturdyChest1, 11020.3f, -4502.82f, 372.785f };
                     break;
                 case DELVE_VARIANT_MARCH:
-                    entries[count++] = GoSturdyChest3;
+                    entries[count++] = { GoSturdyChest3, 11166.5f, -4317.72f, 58.07f };
                     break;
                 default:
                     return;
             }
 
-            // CLIENT-SESSION: coordinates for 618275/618113/618287 are not confirmed in code yet;
-            // do not spawn at (0,0,0). Actual SummonGameObject calls are intentionally deferred.
+            if (!instance->HavePlayers())
+                return;
+
+            Player* summoner = instance->GetPlayers().begin()->GetSource();
+            if (!summoner)
+                return;
+
             for (uint32 i = 0; i < count; ++i)
-                (void)entries[i];
+                if (entries[i].Entry)
+                    summoner->SummonGameObject(entries[i].Entry, entries[i].X, entries[i].Y, entries[i].Z, 0.0f, QuaternionData(), Seconds(86400));
         }
 
         PersistentInstanceScriptValue<uint32> _delveTier;
