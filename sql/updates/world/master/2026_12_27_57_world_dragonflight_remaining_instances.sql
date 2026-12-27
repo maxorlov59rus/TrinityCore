@@ -43,7 +43,7 @@ UPDATE `creature_template` SET `ScriptName` = 'boss_iridikron' WHERE `entry` = 2
 UPDATE `creature_template` SET `ScriptName` = 'boss_murozond' WHERE `entry` = 54432;
 
 -- Vault of the Incarnates (map 2522)
-INSERT INTO `instance_template` (`map`, `parent`, `script`) VALUES (2522, 0, 'instance_vault_of_the_incarnates') ON DUPLICATE KEY UPDATE `script` = VALUES(`script`);
+INSERT INTO `instance_template` (`map`, `parent`, `script`) VALUES (2570, 0, 'instance_vault_of_the_incarnates') ON DUPLICATE KEY UPDATE `script` = VALUES(`script`);
 UPDATE `creature_template` SET `ScriptName` = 'boss_eranog' WHERE `entry` = 184972;
 UPDATE `creature_template` SET `ScriptName` = 'boss_terros' WHERE `entry` = 190496;
 UPDATE `creature_template` SET `ScriptName` = 'boss_primal_council' WHERE `entry` = 184982;
@@ -63,3 +63,8 @@ UPDATE `creature_template` SET `ScriptName` = 'boss_nymue' WHERE `entry` = 20617
 UPDATE `creature_template` SET `ScriptName` = 'boss_smolderon' WHERE `entry` = 200927;
 UPDATE `creature_template` SET `ScriptName` = 'boss_tindral_sageswift' WHERE `entry` = 209090;
 UPDATE `creature_template` SET `ScriptName` = 'boss_fyrakk' WHERE `entry` = 200846;
+
+-- Lost Dwarves encounter (Uldaman: Legacy of Tyr)
+UPDATE `creature_template` SET `ScriptName` = 'boss_the_lost_dwarves' WHERE `entry` IN (184580, 184581, 184582);
+-- Council of Dreams encounter (Amirdrassil, the Dream's Hope)
+UPDATE `creature_template` SET `ScriptName` = 'boss_council_of_dreams' WHERE `entry` IN (208363, 208365, 208367);
