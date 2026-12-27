@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -30,7 +30,9 @@ enum RLPDataTypes
     // Encounters
     DATA_MELIDRUSSA_CHILLWORN          = 0,
     DATA_KOKIA_BLAZEHOOF               = 1,
-    DATA_KYRAKKA_AND_ERKHART_STORMVEIN = 2
+    DATA_KYRAKKA_AND_ERKHART_STORMVEIN = 2,
+
+    DATA_DEFIER_DRAGHAR                = 3
 };
 
 enum RLPCreatureIds
@@ -38,12 +40,17 @@ enum RLPCreatureIds
     // Bosses
     BOSS_MELIDRUSSA_CHILLWORN   = 188252,
     BOSS_KOKIA_BLAZEHOOF        = 189232,
-    BOSS_KYRAKKA                = 190484
+    BOSS_KYRAKKA                = 190484,
+
+    // NPCs
+    NPC_DEFIER_DRAGHAR          = 187897,
+    NPC_BLAZEBOUND_FIRESTORM    = 189886,
 };
 
 enum RLPGameObjectIds
 {
-    GO_FIRE_WALL                = 377194
+    GO_FIRE_WALL                = 377194,
+    GO_RUBY_DOOR                = 377022
 };
 
 template <class AI, class T>

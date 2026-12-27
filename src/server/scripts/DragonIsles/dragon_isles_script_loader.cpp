@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -17,6 +17,7 @@
 
 // This is where scripts' loading functions should be declared:
 void AddSC_zone_the_forbidden_reach();
+void AddDragonIslesExpandedScripts();
 
 // Ruby Life Pools
 void AddSC_instance_ruby_life_pools();
@@ -79,4 +80,5 @@ AddSC_zone_the_forbidden_reach();
     AddSC_instance_aberrus_the_shadowed_crucible();
     AddSC_aberrus_the_shadowed_crucible();
     AddSC_boss_kazzara_the_hellforged();
+    AddDragonIslesExpandedScripts();
 }

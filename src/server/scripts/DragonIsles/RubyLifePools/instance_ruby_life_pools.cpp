@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -24,11 +24,13 @@ static constexpr ObjectData creatureData[] =
     { BOSS_MELIDRUSSA_CHILLWORN,    DATA_MELIDRUSSA_CHILLWORN          },
     { BOSS_KOKIA_BLAZEHOOF,         DATA_KOKIA_BLAZEHOOF               },
     { BOSS_KYRAKKA,                 DATA_KYRAKKA_AND_ERKHART_STORMVEIN },
+    { NPC_DEFIER_DRAGHAR,           DATA_DEFIER_DRAGHAR                },
 };
 
 static constexpr DoorData doorData[] =
 {
-    { GO_FIRE_WALL,    DATA_KOKIA_BLAZEHOOF,  EncounterDoorBehavior::OpenWhenDone },
+    { GO_FIRE_WALL,    DATA_KOKIA_BLAZEHOOF,       EncounterDoorBehavior::OpenWhenDone },
+    { GO_RUBY_DOOR,    DATA_MELIDRUSSA_CHILLWORN,  EncounterDoorBehavior::OpenWhenDone },
 };
 
 static constexpr DungeonEncounterData encounters[] =
