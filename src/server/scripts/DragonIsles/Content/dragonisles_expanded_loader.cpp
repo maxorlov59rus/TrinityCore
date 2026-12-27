@@ -27,6 +27,20 @@ void AddSC_boss_treemouth();
 void AddSC_Boss_Gutshoot();
 void AddSC_boss_decatriarch_wratheye();
 
+void AddSC_instance_neltharus();
+
+void AddSC_instance_algethar_academy();
+
+void AddSC_instance_nokhud_offensive();
+
+void AddSC_instance_dawn_of_the_infinite();
+
+void AddSC_instance_vault_of_the_incarnates();
+
+void AddSC_instance_amirdrassil_the_dreams_hope();
+
+void AddSC_uldaman_remaining_bosses();
+
 void AddDragonIslesExpandedScripts()
 {
     AddSC_zone_thaldraszus();
@@ -38,4 +52,11 @@ void AddDragonIslesExpandedScripts()
     AddSC_boss_treemouth();
     AddSC_Boss_Gutshoot();
     AddSC_boss_decatriarch_wratheye();
+    AddSC_uldaman_remaining_bosses();
+    AddSC_instance_amirdrassil_the_dreams_hope();
+    AddSC_instance_vault_of_the_incarnates();
+    AddSC_instance_dawn_of_the_infinite();
+    AddSC_instance_nokhud_offensive();
+    AddSC_instance_algethar_academy();
+    AddSC_instance_neltharus();
 }
