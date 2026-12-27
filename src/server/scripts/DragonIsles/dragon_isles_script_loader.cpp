@@ -29,6 +29,16 @@ void AddSC_boss_leymor();
 void AddSC_boss_telash_greywing();
 
 // Aberrus the Shadowed Crucible
+void AddSC_boss_umbrelskul();
+void AddSC_boss_azureblade();
+void AddSC_boss_scalecommander_sarkareth();
+void AddSC_boss_echo_of_neltharion();
+void AddSC_boss_magmorax();
+void AddSC_boss_zskarn_the_vigilant_steward();
+void AddSC_boss_rashok_the_elder();
+void AddSC_boss_assault_of_the_zaqali();
+void AddSC_boss_the_forgotten_experiments();
+void AddSC_boss_the_amalgamation_chamber();
 void AddSC_instance_aberrus_the_shadowed_crucible();
 void AddSC_aberrus_the_shadowed_crucible();
 void AddSC_boss_kazzara_the_hellforged();
@@ -77,8 +87,28 @@ AddSC_zone_the_forbidden_reach();
     AddSC_boss_telash_greywing();
 
     // Aberrus the Shadowed Crucible
+void AddSC_boss_umbrelskul();
+void AddSC_boss_azureblade();
+void AddSC_boss_scalecommander_sarkareth();
+void AddSC_boss_echo_of_neltharion();
+void AddSC_boss_magmorax();
+void AddSC_boss_zskarn_the_vigilant_steward();
+void AddSC_boss_rashok_the_elder();
+void AddSC_boss_assault_of_the_zaqali();
+void AddSC_boss_the_forgotten_experiments();
+void AddSC_boss_the_amalgamation_chamber();
     AddSC_instance_aberrus_the_shadowed_crucible();
     AddSC_aberrus_the_shadowed_crucible();
     AddSC_boss_kazzara_the_hellforged();
+    AddSC_boss_umbrelskul();
+    AddSC_boss_azureblade();
+    AddSC_boss_scalecommander_sarkareth();
+    AddSC_boss_echo_of_neltharion();
+    AddSC_boss_magmorax();
+    AddSC_boss_zskarn_the_vigilant_steward();
+    AddSC_boss_rashok_the_elder();
+    AddSC_boss_assault_of_the_zaqali();
+    AddSC_boss_the_forgotten_experiments();
+    AddSC_boss_the_amalgamation_chamber();
     AddDragonIslesExpandedScripts();
 }

@@ -17,6 +17,7 @@ enum AMIData : uint32
     DATA_SMOLDERON = 5,
     DATA_TINDRAL_SAGESWIFT = 6,
     DATA_FYRAKK = 7,
+    DATA_COUNCIL_OF_DREAMS = 8,
 };
 
 enum AMICreatures : uint32
@@ -29,6 +30,9 @@ enum AMICreatures : uint32
     BOSS_SMOLDERON = 200927,
     BOSS_TINDRAL_SAGESWIFT = 209090,
     BOSS_FYRAKK = 200846,
+    BOSS_URCTOS = 208363,
+    BOSS_AERWYNN = 208365,
+    BOSS_PIP = 208367,
 };
 
 enum AMISpells : uint32
@@ -44,9 +48,13 @@ enum AMISpells : uint32
     SPELL_BURNING_GROUND = 377542,
     SPELL_BLAZING_SEED = 423598,
     SPELL_DARKFLAME_STORM = 412288,
+    SPELL_COUNCIL_ARCANE_FISSURE = 388537,
+    SPELL_COUNCIL_TECTONIC_STOMP = 385916,
+    SPELL_COUNCIL_FRIGHTFUL_ROAR = 386063,
+    SPELL_COUNCIL_BLAZING_SPEAR = 401119
 };
 
-static uint32 const AMIEncounterCount = 8;
+static uint32 const AMIEncounterCount = 9;
 
 ObjectData const amirdrassil_the_dreams_hope_creatureData[] =
 {
@@ -306,6 +314,55 @@ struct boss_fyrakk : public BossAI
     }
 };
 
+
+// 208363 Urctos, 208365 Aerwynn, 208367 Pip - Council of Dreams
+struct boss_council_of_dreams : public BossAI
+{
+    boss_council_of_dreams(Creature* creature) : BossAI(creature, DATA_COUNCIL_OF_DREAMS) { }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        BossAI::JustEngagedWith(who);
+        events.ScheduleEvent(1, 6s);
+        events.ScheduleEvent(2, 13s);
+    }
+
+    void ExecuteEvent(uint32 eventId) override
+    {
+        switch (eventId)
+        {
+            case 1:
+                if (me->GetEntry() == BOSS_URCTOS)
+                    DF_CAST_TANK(SPELL_COUNCIL_TECTONIC_STOMP);
+                else if (me->GetEntry() == BOSS_AERWYNN)
+                    DF_CAST_TANK(SPELL_COUNCIL_ARCANE_FISSURE);
+                else
+                    DF_CAST_TANK(SPELL_COUNCIL_BLAZING_SPEAR);
+                events.ScheduleEvent(1, 9s, 14s);
+                break;
+            case 2:
+                DF_CAST_SELF(SPELL_COUNCIL_FRIGHTFUL_ROAR);
+                events.ScheduleEvent(2, 15s, 21s);
+                break;
+            default:
+                break;
+        }
+    }
+
+    void JustDied(Unit* killer) override
+    {
+        bool otherAlive = false;
+        if (me->GetEntry() != BOSS_URCTOS && me->FindNearestCreature(BOSS_URCTOS, 500.0f, true))
+            otherAlive = true;
+        if (me->GetEntry() != BOSS_AERWYNN && me->FindNearestCreature(BOSS_AERWYNN, 500.0f, true))
+            otherAlive = true;
+        if (me->GetEntry() != BOSS_PIP && me->FindNearestCreature(BOSS_PIP, 500.0f, true))
+            otherAlive = true;
+        if (!otherAlive)
+            BossAI::JustDied(killer);
+    }
+};
+
 class instance_amirdrassil_the_dreams_hope : public InstanceMapScript
 {
 public:
@@ -338,4 +395,5 @@ void AddSC_instance_amirdrassil_the_dreams_hope()
     RegisterCreatureAI(boss_smolderon);
     RegisterCreatureAI(boss_tindral_sageswift);
     RegisterCreatureAI(boss_fyrakk);
+    RegisterCreatureAI(boss_council_of_dreams);
 }
