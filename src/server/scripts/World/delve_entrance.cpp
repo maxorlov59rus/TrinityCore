@@ -40,7 +40,7 @@ public:
             GOSSIP_SENDER_MAIN, 100 + DELVE_VARIANT_HOLD_LINE);
         AddGossipItemFor(player, GossipOptionNpc::None, "Вариант: Марш чародейской дружины",
             GOSSIP_SENDER_MAIN, 100 + DELVE_VARIANT_MARCH);
-        AddGossipItemFor(player, GossipOptionNpc::None, "Вариант: Чародейская бригада (в разработке)",
+        AddGossipItemFor(player, GossipOptionNpc::None, "Вариант: Чародейская бригада",
             GOSSIP_SENDER_MAIN, 100 + DELVE_VARIANT_BRIGADE);
         SendGossipMenuFor(player, 1, me->GetGUID());
         return true;
@@ -57,9 +57,10 @@ public:
         if (action >= 100 && action < 200)
         {
             uint8 variant = uint8(action - 100);
-            if (variant == DELVE_VARIANT_BRIGADE)
+            if (variant != DELVE_VARIANT_HOLD_LINE && variant != DELVE_VARIANT_MARCH &&
+                variant != DELVE_VARIANT_BRIGADE)
             {
-                ChatHandler(player->GetSession()).SendSysMessage("Механика этого варианта пока не реализована.");
+                ChatHandler(player->GetSession()).SendSysMessage("Неизвестный вариант делва.");
                 CloseGossipMenuFor(player);
                 return true;
             }

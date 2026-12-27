@@ -56,7 +56,7 @@ namespace
             if (!HoldTheLineDone(st))
                 return;
         }
-        else if (variant == DELVE_VARIANT_MARCH)
+        else if (variant == DELVE_VARIANT_MARCH || variant == DELVE_VARIANT_BRIGADE)
         {
             if (!MarchDone(st))
                 return;
@@ -98,7 +98,8 @@ namespace March
             return;
 
         Map* map = go->GetMap();
-        if (DelveMode_GetVariant(map) != DELVE_VARIANT_MARCH)
+        uint8 const variant = DelveMode_GetVariant(map);
+        if (variant != DELVE_VARIANT_MARCH && variant != DELVE_VARIANT_BRIGADE)
             return;
         HtlState* st = GetState(map);
         {

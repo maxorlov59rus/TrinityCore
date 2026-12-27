@@ -15,7 +15,8 @@ namespace
 
         bool SetVariant(uint32 instanceId, uint8 variant)
         {
-            if (variant != DELVE_VARIANT_HOLD_LINE && variant != DELVE_VARIANT_MARCH)
+            if (variant != DELVE_VARIANT_HOLD_LINE && variant != DELVE_VARIANT_MARCH &&
+                variant != DELVE_VARIANT_BRIGADE)
                 return false;
 
             State& st = s_state[instanceId];

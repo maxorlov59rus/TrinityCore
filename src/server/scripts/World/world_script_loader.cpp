@@ -39,11 +39,19 @@ void AddSC_duel_reset();
 
 void AddSC_full_content_World();
 
+void AddDarkmoonIslandScripts();
+
+void AddSC_npc_housing_steward();
+
+void AddSC_npc_unquestionably_griftah();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddWorldScripts()
 {
-        AddSC_full_content_World();
+AddSC_npc_unquestionably_griftah();
+AddSC_npc_housing_steward();
+AddSC_full_content_World();
 AddSC_areatrigger_scripts();
     AddSC_conversation_scripts();
     AddSC_emerald_dragons();

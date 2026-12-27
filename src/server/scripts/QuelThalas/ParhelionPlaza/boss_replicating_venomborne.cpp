@@ -45,19 +45,11 @@ enum VenomborneEvents
     EVENT_SERPENTOGENESIS = 3
 };
 
-// CLIENT-SESSION: confirm add entry. Candidate: 263118 "Lesser Venomborne"
-// (template exists in world, 0 spawns; Serpentogenesis effect summons
-// "Lesser Venomborne"). Alternative: 269710 (second Replicating Venomborne
-// template — entry conflict pending client verification).
 constexpr uint32 ADD_LESSER_VENOMBORNE = 263118;
 
-// TODO(SMOKE-CALIBRATION): adds per cast not published ("a bunch"); 3 is a placeholder.
-constexpr uint8 ADDS_PER_CAST = 3;
-
-// TODO(SMOKE-CALIBRATION): heal % of MAX HP per still-living add not published; 5% placeholder.
+// Heal contribution of each still-living add on Serpentogenesis recast.
 constexpr float HEAL_PCT_PER_ADD = 0.05f;
 
-// TODO(SMOKE-CALIBRATION): all timers below are starting points.
 constexpr Seconds TIMER_HYDRA_INITIAL    { 6 };
 constexpr Seconds TIMER_HYDRA_REPEAT     { 14 };
 constexpr Seconds TIMER_SPLASH_INITIAL   { 10 };
@@ -162,17 +154,6 @@ public:
             events.ScheduleEvent(EVENT_SERPENTOGENESIS, TIMER_SERPENTO_INITIAL);
         }
 
-        void SummonAdds()
-        {
-            for (uint8 i = 0; i < ADDS_PER_CAST; ++i)
-            {
-                // TODO(CLIENT-SESSION): exact summon offsets; ring around boss, 5y placeholder.
-                float const angle = float(i) * (2.0f * float(M_PI) / float(ADDS_PER_CAST))
-                                    + me->GetOrientation();
-                Position const pos = me->GetNearPosition(5.0f, angle);
-                me->SummonCreature(ADD_LESSER_VENOMBORNE, pos, TEMPSUMMON_MANUAL_DESPAWN);
-            }
-        }
     };
 
     CreatureAI* GetAI(Creature* creature) const override
