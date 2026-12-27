@@ -5,7 +5,7 @@ DELETE FROM `creature` WHERE `map` = 2927;
 
 SET @g := (SELECT MAX(`guid`) FROM `creature`);
 
-INSERT INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `VerifiedBuild`) VALUES
+INSERT IGNORE INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `VerifiedBuild`) VALUES
 (@g + 1, 244655, 2927, -1085.0, -3554.0, 50.0, 0.0, 300, 71586),
 (@g + 2, 244656, 2927, -1086.0, -3550.0, 50.0, 0.0, 300, 71586),
 (@g + 3, 244672, 2927, -1015.0, -3570.0, 57.0, 0.0, 300, 71586),
@@ -21,7 +21,7 @@ INSERT INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `positi
 
 DELETE FROM `creature_queststarter` WHERE `id` IN (244655, 244656) AND `quest` IN
 (90882, 90883, 90885, 90886, 90887, 90888, 90893, 90895, 90896, 90897, 90898, 90911);
-INSERT INTO `creature_queststarter` (`id`, `quest`, `VerifiedBuild`) VALUES
+INSERT IGNORE INTO `creature_queststarter` (`id`, `quest`, `VerifiedBuild`) VALUES
 (244655, 90882, 71586), (244656, 90882, 71586),
 (244655, 90883, 71586), (244656, 90883, 71586),
 (244655, 90885, 71586), (244656, 90885, 71586),
@@ -37,7 +37,7 @@ INSERT INTO `creature_queststarter` (`id`, `quest`, `VerifiedBuild`) VALUES
 
 DELETE FROM `creature_questender` WHERE `id` IN (244655, 244656) AND `quest` IN
 (90882, 90883, 90885, 90886, 90887, 90888, 90893, 90895, 90896, 90897, 90898, 90911);
-INSERT INTO `creature_questender` (`id`, `quest`, `VerifiedBuild`) VALUES
+INSERT IGNORE INTO `creature_questender` (`id`, `quest`, `VerifiedBuild`) VALUES
 (244655, 90882, 71586), (244656, 90882, 71586),
 (244655, 90883, 71586), (244656, 90883, 71586),
 (244655, 90885, 71586), (244656, 90885, 71586),

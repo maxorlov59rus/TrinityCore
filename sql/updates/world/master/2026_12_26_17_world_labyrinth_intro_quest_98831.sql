@@ -21,20 +21,20 @@ UPDATE `tmp_quest_98831` SET
     `VerifiedBuild` = 71586;
 
 DELETE FROM `quest_template` WHERE `ID` = 98831;
-INSERT INTO `quest_template` SELECT * FROM `tmp_quest_98831`;
+INSERT IGNORE INTO `quest_template` SELECT * FROM `tmp_quest_98831`;
 DROP TEMPORARY TABLE `tmp_quest_98831`;
 
 DELETE FROM `quest_objectives` WHERE `QuestID` = 98831;
 SET @obj := (SELECT COALESCE(MAX(`ID`), 0) + 1 FROM `quest_objectives`);
-INSERT INTO `quest_objectives`
+INSERT IGNORE INTO `quest_objectives`
 (`ID`, `QuestID`, `Type`, `Order`, `StorageIndex`, `ObjectID`, `Amount`, `ConditionalAmount`, `Flags`, `Flags2`, `ProgressBarWeight`, `ParentObjectiveID`, `Visible`, `Description`, `VerifiedBuild`)
 VALUES
 (@obj, 98831, 3, 0, 0, 274915, 1, 0, 0, 0, 0, 0, 1, 'Valira Sanguinar met', 71586);
 
 DELETE FROM `quest_template_addon` WHERE `ID` IN (98831, 98832);
-INSERT INTO `quest_template_addon` (`ID`, `PrevQuestID`, `NextQuestID`, `ExclusiveGroup`) VALUES
+INSERT IGNORE INTO `quest_template_addon` (`ID`, `PrevQuestID`, `NextQuestID`, `ExclusiveGroup`) VALUES
 (98831, 0,     98832, 0),
 (98832, 98831, 0,     0);
 
 DELETE FROM `creature_questender` WHERE `quest` = 98831;
-INSERT INTO `creature_questender` (`id`, `quest`, `VerifiedBuild`) VALUES (274915, 98831, 71586);
+INSERT IGNORE INTO `creature_questender` (`id`, `quest`, `VerifiedBuild`) VALUES (274915, 98831, 71586);

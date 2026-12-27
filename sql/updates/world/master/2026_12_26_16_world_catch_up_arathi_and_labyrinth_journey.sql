@@ -6,7 +6,7 @@
 DELETE FROM `quest_template_addon` WHERE `ID` IN
 (90882, 90883, 90885, 90886, 90887, 90888, 90893, 90895, 90896, 90897, 90898, 90911);
 
-INSERT INTO `quest_template_addon` (`ID`, `PrevQuestID`, `NextQuestID`, `ExclusiveGroup`) VALUES
+INSERT IGNORE INTO `quest_template_addon` (`ID`, `PrevQuestID`, `NextQuestID`, `ExclusiveGroup`) VALUES
 (90882, 0,     0, 0),
 (90883, 90882, 0, 0),
 (90885, 90883, 0, 0),
@@ -23,7 +23,7 @@ INSERT INTO `quest_template_addon` (`ID`, `PrevQuestID`, `NextQuestID`, `Exclusi
 DELETE FROM `creature_queststarter` WHERE `quest` IN
 (86636, 90882, 90883, 90885, 90886, 90887, 90888, 90893, 90895, 90896, 90897, 90898, 90911);
 
-INSERT INTO `creature_queststarter` (`id`, `quest`, `VerifiedBuild`) VALUES
+INSERT IGNORE INTO `creature_queststarter` (`id`, `quest`, `VerifiedBuild`) VALUES
 -- Вокзал/лагерь догоняющих в Нагорье Арати: Джайна и Тралл (разные фазы сценария)
 (244655, 90882, 69497),
 (244656, 90882, 69497),
