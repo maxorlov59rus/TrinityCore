@@ -88,6 +88,15 @@ namespace AlliedRaces
             CloseGossipMenuFor(player);
             return true;
         }
+
+        void MoveInLineOfSight(Unit* who) override
+        {
+            if (Player* player = who->ToPlayer())
+            {
+                if (player->GetQuestStatus(42487) == QUEST_STATUS_INCOMPLETE && me->IsWithinDistInMap(player, 12.0f))
+                    player->KilledMonsterCredit(97140);
+            }
+        }
     };
 }
 

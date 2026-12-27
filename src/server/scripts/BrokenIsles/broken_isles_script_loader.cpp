@@ -19,6 +19,7 @@
 
 void AddSC_zone_dalaran_broken_isle();
 void AddSC_zone_mardum();
+void AddSC_suramar();
 
 // Maw of Souls
 void AddSC_boss_ymiron_the_fallen_king();
@@ -189,4 +190,5 @@ AddSC_zone_dalaran_broken_isle();
     // Orderhalls
     AddSC_orderhall_warrior();
     AddSC_orderhall_rogue();
+    AddSC_suramar();
 }

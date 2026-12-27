@@ -38,6 +38,10 @@ void AddSC_labyrinth_of_kindojan_npcs();
 void AddSC_npc_zuljarra_den();
 void AddSC_instance_labyrinth_of_kindojan();
 
+// Maisara Caverns
+void AddSC_maisara_caverns();
+void AddSC_boss_murojin_and_nekraxx();
+
 // Parhelion Plaza
 void AddSC_instance_parhelion_plaza();
 void AddSC_hold_the_line();
@@ -85,4 +89,8 @@ void AddQuelThalasScripts()
     AddSC_boss_imperatus();
     AddSC_delve_checkpoint();
     AddSC_delve_entrance();
+
+    // Maisara Caverns
+    AddSC_boss_murojin_and_nekraxx();
+    AddSC_maisara_caverns();
 }

@@ -122,9 +122,9 @@ enum DemonHunterSpells
     SPELL_DH_FEL_FLAME_FORTIFICATION_TALENT        = 389705,
     SPELL_DH_FEL_FLAME_FORTIFICATION_MOD_DAMAGE    = 393009,
     SPELL_DH_FEL_RUSH                              = 195072,
-    SPELL_DH_FEL_RUSH_DMG                          = 192611,
-    SPELL_DH_FEL_RUSH_GROUND                       = 197922,
-    SPELL_DH_FEL_RUSH_WATER_AIR                    = 197923,
+    SPELL_DH_FEL_RUSH_DAMAGE                       = 192611,
+    SPELL_DH_FEL_RUSH_WATER_GROUND                 = 197922,
+    SPELL_DH_FEL_RUSH_AIR                          = 197923,
     SPELL_DH_FELBLADE                              = 232893,
     SPELL_DH_FELBLADE_CHARGE                       = 213241,
     SPELL_DH_FELBLADE_COOLDOWN_RESET_PROC_HAVOC    = 236167,
@@ -1405,6 +1405,26 @@ class spell_dh_eradicate : public SpellScript
     }
 };
 
+// 1225827/1279200 - Eradicate damage
+class spell_dh_eradicate_damage : public SpellScript
+{
+    PrepareSpellScript(spell_dh_eradicate_damage);
+
+    void FilterTargets(std::list<WorldObject*>& targets) const
+    {
+        Unit* caster = GetCaster();
+        targets.remove_if([caster](WorldObject* target)
+        {
+            return !caster->IsWithinDist(target, 25.0f) || !caster->HasInArc(float(M_PI) / 2.0f, target);
+        });
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_dh_eradicate_damage::FilterTargets, EFFECT_0, TARGET_UNIT_RECT_CASTER_TO_DEST_ENEMY);
+    }
+};
+
 // 1238488 - Moment of Craving (attached to 473728 - Void Ray)
 class spell_dh_eradicate_enabler : public AuraScript
 {
@@ -1599,12 +1619,131 @@ class spell_dh_fel_flame_fortification : public AuraScript
     }
 };
 
+// 206966 - Fel Lance (Honor Talent)
+class spell_dh_fel_lance : public SpellScript
+{
+    PrepareSpellScript(spell_dh_fel_lance);
+
+    bool Validate(SpellInfo const* spellInfo) override
+    {
+        return ValidateSpellEffect({ { spellInfo->Id, EFFECT_0 } })
+            && spellInfo->GetEffect(EFFECT_0).IsEffect(SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+
+    void HandleDamage(SpellEffIndex /*effIndex*/)
+    {
+        if (Unit* target = GetHitUnit())
+            SetHitDamage(target->CountPctFromMaxHealth(GetEffectInfo(EFFECT_0).CalcValue(GetCaster())));
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(spell_dh_fel_lance::HandleDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
+// 195072 - Fel Rush
+class spell_dh_fel_rush : public SpellScript
+{
+    static SpellEffectInfo const* GetRushSpeedEffect(SpellInfo const* rushSpellInfo)
+    {
+        auto itr = std::ranges::find_if(rushSpellInfo->GetEffects(), [](SpellEffectInfo const& spellEffectInfo)
+        {
+            return spellEffectInfo.IsAura(SPELL_AURA_SET_SPEED);
+        });
+        return itr != rushSpellInfo->GetEffects().end() ? &*itr : nullptr;
+    }
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_DH_FEL_RUSH_WATER_GROUND, SPELL_DH_FEL_RUSH_AIR, SPELL_DH_FEL_RUSH_DAMAGE, SPELL_DH_VENGEFUL_RETREAT_TRIGGER, SPELL_DH_GLIDE, SPELL_DH_RAIN_FROM_ABOVE })
+            && GetRushSpeedEffect(sSpellMgr->AssertSpellInfo(SPELL_DH_FEL_RUSH_WATER_GROUND, DIFFICULTY_NONE))
+            && GetRushSpeedEffect(sSpellMgr->AssertSpellInfo(SPELL_DH_FEL_RUSH_AIR, DIFFICULTY_NONE));
+    }
+
+    SpellCastResult CheckCast() const
+    {
+        if (GetCaster()->HasUnitState(UNIT_STATE_ROOT))
+            return SPELL_FAILED_ROOTED;
+        return SPELL_CAST_OK;
+    }
+
+    static bool IsAirRush(Unit const* caster)
+    {
+        return caster->IsFalling() && !caster->IsInWater();
+    }
+
+    void Rush(uint32 rushSpell) const
+    {
+        Unit* caster = GetCaster();
+        SpellInfo const* rushSpellInfo = sSpellMgr->AssertSpellInfo(rushSpell, GetCastDifficulty());
+        float rushDistance = float(GetRushSpeedEffect(rushSpellInfo)->CalcValue(caster)) * rushSpellInfo->GetMaxDuration() / float(IN_MILLISECONDS);
+
+        CastSpellExtraArgs castArgs = CastSpellExtraArgsInit{
+            .TriggerFlags = TRIGGERED_IGNORE_CAST_IN_PROGRESS | TRIGGERED_DONT_REPORT_CAST_ERROR,
+            .TriggeringSpell = GetSpell()
+        };
+        caster->CastSpell(caster->GetPositionWithOffset({ rushDistance, 0.0f, 0.0f, 0.0f }), SPELL_DH_FEL_RUSH_DAMAGE, castArgs);
+        caster->GetSpellHistory()->StartCooldown(sSpellMgr->AssertSpellInfo(SPELL_DH_VENGEFUL_RETREAT_TRIGGER, GetCastDifficulty()), 0, nullptr, false, 1s);
+        caster->GetSpellHistory()->StartCooldown(sSpellMgr->AssertSpellInfo(SPELL_DH_GLIDE, GetCastDifficulty()), 0, nullptr, false, 250ms);
+        caster->GetSpellHistory()->StartCooldown(sSpellMgr->AssertSpellInfo(SPELL_DH_RAIN_FROM_ABOVE, GetCastDifficulty()), 0, nullptr, false, 250ms);
+        caster->CastSpell(caster, rushSpell, castArgs);
+    }
+
+    void HandleWaterGroundRush(SpellEffIndex /*effIndex*/) const
+    {
+        if (!IsAirRush(GetCaster()))
+            Rush(SPELL_DH_FEL_RUSH_WATER_GROUND);
+    }
+
+    void HandleAirRush(SpellEffIndex /*effIndex*/) const
+    {
+        if (IsAirRush(GetCaster()))
+            Rush(SPELL_DH_FEL_RUSH_AIR);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_dh_fel_rush::CheckCast);
+        OnEffectHitTarget += SpellEffectFn(spell_dh_fel_rush::HandleWaterGroundRush, EFFECT_0, SPELL_EFFECT_DUMMY);
+        OnEffectHitTarget += SpellEffectFn(spell_dh_fel_rush::HandleAirRush, EFFECT_1, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 197923 - Fel Rush
+class spell_dh_fel_rush_air : public AuraScript
+{
+    bool Validate(SpellInfo const* spellInfo) override
+    {
+        return ValidateSpellEffect({ { spellInfo->Id, EFFECT_9 } })
+            && spellInfo->GetEffect(EFFECT_5).IsAura(SPELL_AURA_DISABLE_GRAVITY)
+            && spellInfo->GetEffect(EFFECT_9).IsAura(SPELL_AURA_SET_SPEED);
+    }
+
+    void PreventGravityRestore(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        PreventDefaultAction();
+    }
+
+    void RestoreGravity(AuraEffect const* /*aurEff*/, AuraEffectHandleModes mode) const
+    {
+        GetEffect(EFFECT_5)->HandleAuraDisableGravity(GetTargetApplication(), mode, false);
+    }
+
+    void Register() override
+    {
+        // restore gravity after speed, otherwise caster starts falling with rush speed
+        OnEffectRemove += AuraEffectRemoveFn(spell_dh_fel_rush_air::PreventGravityRestore, EFFECT_5, SPELL_AURA_DISABLE_GRAVITY, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_dh_fel_rush_air::RestoreGravity, EFFECT_9, SPELL_AURA_SET_SPEED, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
 // 232893 - Felblade
 class spell_dh_felblade : public SpellScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DH_FELBLADE_CHARGE });
+        return ValidateSpellInfo({ SPELL_DH_FELBLADE_CHARGE, SPELL_DH_FELBLADE_DAMAGE });
     }
 
     void HandleCharge(SpellEffIndex /*effIndex*/) const
@@ -3446,6 +3585,7 @@ void AddSC_demon_hunter_spell_scripts()
     RegisterSpellScript(spell_dh_enduring_torment);
     RegisterSpellScript(spell_dh_enduring_torment_buff);
     RegisterSpellScript(spell_dh_eradicate);
+    RegisterSpellScript(spell_dh_eradicate_damage);
     RegisterSpellScript(spell_dh_eradicate_enabler);
     RegisterSpellScript(spell_dh_essence_break);
     RegisterSpellScript(spell_dh_eye_beam);
@@ -3453,6 +3593,9 @@ void AddSC_demon_hunter_spell_scripts()
     RegisterSpellScript(spell_dh_feast_of_souls_devourer);
     RegisterSpellScript(spell_dh_fel_devastation);
     RegisterSpellScript(spell_dh_fel_flame_fortification);
+    RegisterSpellScript(spell_dh_fel_lance);
+    RegisterSpellScript(spell_dh_fel_rush);
+    RegisterSpellScript(spell_dh_fel_rush_air);
     RegisterSpellScript(spell_dh_felblade);
     RegisterSpellScript(spell_dh_felblade_charge);
     RegisterSpellScript(spell_dh_felblade_cooldown_reset_proc);
