@@ -54,7 +54,7 @@ void AddSC_full_content_QuelThalas();
 // void Add${NameOfDirectory}Scripts()
 void AddQuelThalasScripts()
 {
-        AddSC_full_content_QuelThalas();
+            AddSC_full_content_QuelThalas();
 // Silvermoon
     AddSC_silvermoon_city_midnight();
 

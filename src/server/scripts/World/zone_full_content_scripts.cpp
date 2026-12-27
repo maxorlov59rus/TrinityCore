@@ -1,63 +1,69 @@
 /*
- * Full content Midnight — C++ реализации скриптов контента кампаний/классов/Midnight.
- * Регион: World. Сгенерировано build_all_content_midnight.py 2026_12_27.
- * Репозиторий TrinityCore2 не изменялся.
+ * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "CreatureAI.h"
-#include "CreatureAIImpl.h"
-#include "GameObjectAI.h"
+#include "Creature.h"
+#include "Player.h"
+#include "QuestDef.h"
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
+#include "ScriptedGossip.h"
 
-namespace Scripts::World::FullContent
+namespace Scripts::World::MidnightContent
 {
-struct npc_canon_maxima : public ScriptedAI
+enum MidnightContentQuests : uint32
 {
-    explicit npc_canon_maxima(Creature* creature) : ScriptedAI(creature) { }
+    QuestBornToBeWilder = 70851
 };
 
-struct npc_dance_battle_simon_sezdans : public ScriptedAI
+enum Credits : uint32
 {
-    explicit npc_dance_battle_simon_sezdans(Creature* creature) : ScriptedAI(creature) { }
+    CreditChatWithHaniko = 196292
 };
 
-struct npc_housing_house_upgrade : public ScriptedAI
-{
-    explicit npc_housing_house_upgrade(Creature* creature) : ScriptedAI(creature) { }
-};
-
-struct npc_housing_steward : public ScriptedAI
-{
-    explicit npc_housing_steward(Creature* creature) : ScriptedAI(creature) { }
-};
-
+// 196264 - Haniko, Expert Pet Trainer (Midnight quest 70851)
 struct npc_midnight_haniko : public ScriptedAI
 {
     explicit npc_midnight_haniko(Creature* creature) : ScriptedAI(creature) { }
-};
 
-struct npc_unquestionably_griftah : public ScriptedAI
-{
-    explicit npc_unquestionably_griftah(Creature* creature) : ScriptedAI(creature) { }
-};
+    bool OnGossipHello(Player* player) override
+    {
+        if (player->GetQuestStatus(QuestBornToBeWilder) == QUEST_STATUS_INCOMPLETE)
+            AddGossipItemFor(player, GossipOptionNpc::None, "Let's talk about Lubbins.", GOSSIP_SENDER_MAIN, 1);
 
-struct npc_ziggie_sparks : public ScriptedAI
-{
-    explicit npc_ziggie_sparks(Creature* creature) : ScriptedAI(creature) { }
-};
+        SendGossipMenuFor(player, player->GetGossipTextId(me), me->GetGUID());
+        return true;
+    }
 
+    bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 gossipListId) override
+    {
+        if (GetGossipActionFor(player, gossipListId) == 1)
+        {
+            if (player->GetQuestStatus(QuestBornToBeWilder) == QUEST_STATUS_INCOMPLETE)
+                player->KilledMonsterCredit(CreditChatWithHaniko);
+            CloseGossipMenuFor(player);
+        }
+        return true;
+    }
+};
 }
 
 void AddSC_full_content_World()
 {
-    using namespace Scripts::World::FullContent;
+    using namespace Scripts::World::MidnightContent;
 
-    RegisterCreatureAI(npc_canon_maxima);
-    RegisterCreatureAI(npc_dance_battle_simon_sezdans);
-    RegisterCreatureAI(npc_housing_house_upgrade);
-    RegisterCreatureAI(npc_housing_steward);
     RegisterCreatureAI(npc_midnight_haniko);
-    RegisterCreatureAI(npc_unquestionably_griftah);
-    RegisterCreatureAI(npc_ziggie_sparks);
 }
