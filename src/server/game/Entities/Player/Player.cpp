@@ -16,6 +16,7 @@
  */
 
 #include "Player.h"
+#include "Config.h"
 #include "AreaTrigger.h"
 #include "Account.h"
 #include "AccountMgr.h"
@@ -419,10 +420,14 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
         return false;
     }
 
-    PlayerInfo::CreatePosition const& position = createInfo->UseNPE && info->createPositionNPE ? *info->createPositionNPE : info->createPosition;
+    bool useNpePosition = createInfo->UseNPE && info->createPositionNPE;
+    if (!useNpePosition && info->createPositionNPE && sConfigMgr->GetBoolDefault("AlliedRaces.ForceNpeStart", false))
+        useNpePosition = true;
+
+    PlayerInfo::CreatePosition const& position = useNpePosition ? *info->createPositionNPE : info->createPosition;
 
     m_createTime = GameTime::GetGameTime();
-    m_createMode = createInfo->UseNPE && info->createPositionNPE ? PlayerCreateMode::NPE : PlayerCreateMode::Normal;
+    m_createMode = useNpePosition ? PlayerCreateMode::NPE : PlayerCreateMode::Normal;
 
     Relocate(position.Loc);
 
@@ -4689,11 +4694,13 @@ void Player::RepopAtGraveyard()
     // note: this can be called also when the player is alive
     // for example from WorldSession::HandleMovementOpcodes
 
-    AreaTableEntry const* zone = sAreaTableStore.LookupEntry(GetAreaId());
+    bool noGhostOnRelease = false;
+    for (AreaTableEntry const* area = sAreaTableStore.LookupEntry(GetAreaId()); area && !noGhostOnRelease; area = sAreaTableStore.LookupEntry(area->ParentAreaID))
+        noGhostOnRelease = area->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease);
 
     bool shouldResurrect = false;
     // Such zones are considered unreachable as a ghost and the player must be automatically revived
-    if ((!IsAlive() && zone && zone->GetFlags().HasFlag(AreaFlags::NoGhostOnRelease)) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
+    if ((!IsAlive() && noGhostOnRelease) || GetMap()->IsNonRaidDungeon() || GetMap()->IsRaid() || GetTransport() || GetPositionZ() < GetMap()->GetMinHeight(GetPhaseShift(), GetPositionX(), GetPositionY()))
     {
         shouldResurrect = true;
         SpawnCorpseBones();
@@ -6374,8 +6381,24 @@ void Player::UpdateZoneAndAreaId()
 
 void Player::UpdateIndoorsOutdoorsAuras()
 {
-    if (sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
-        RemoveAurasWithAttribute(IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS);
+    if (!sWorld->getBoolConfig(CONFIG_VMAP_INDOOR_CHECK))
+        return;
+
+    SpellAttr0 const flags = IsOutdoors() ? SPELL_ATTR0_ONLY_INDOORS : SPELL_ATTR0_ONLY_OUTDOORS;
+    RemoveAppliedAuras([this, flags](AuraApplication const* aurApp)
+    {
+        Aura const* aura = aurApp->GetBase();
+        if (!aura->GetSpellInfo()->HasAttribute(flags))
+            return false;
+
+        // A ride aura cast by a passenger (a mount vendor) has to survive this check.
+        // Stripping it ejects them. The mount aura itself is self-cast and still drops.
+        if (Unit* caster = aura->GetCaster())
+            if (caster->GetVehicleBase() == this)
+                return false;
+
+        return true;
+    });
 }
 
 void Player::UpdateTavernRestingState()

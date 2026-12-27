@@ -44,11 +44,14 @@ void AddSC_instance_eye_of_azshara();
 void AddSC_orderhall_warrior();
 void AddSC_orderhall_rogue();
 
+void AddSC_full_content_BrokenIsles();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddBrokenIslesScripts()
 {
-    AddSC_zone_dalaran_broken_isle();
+        AddSC_full_content_BrokenIsles();
+AddSC_zone_dalaran_broken_isle();
     AddSC_zone_mardum();
 
     // Maw of Souls

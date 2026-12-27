@@ -25,11 +25,14 @@ void AddSC_instance_sanctum_of_domination();
 void AddSC_boss_anduin_wrynn();
 void AddSC_instance_sepulcher_of_the_first_ones();
 
+void AddSC_full_content_Shadowlands();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddShadowlandsScripts()
 {
-    AddSC_covenant_spell_scripts();
+        AddSC_full_content_Shadowlands();
+AddSC_covenant_spell_scripts();
     AddSC_torghast_spell_scripts();
 
     // Sanctum of Domination

@@ -30,6 +30,11 @@ void AdventureJournalUpdateSuggestions::Read()
     _worldPacket >> Bits<1>(OnLevelUp);
 }
 
+void EncounterJournalStartArathiRPE::Read()
+{
+    // Пустой клиентский пакет кнопки «Начало» в разделе «Обучение».
+}
+
 ByteBuffer& operator<<(ByteBuffer& data, AdventureJournalEntry const& adventureJournalEntry)
 {
     data << int32(adventureJournalEntry.AdventureJournalID);

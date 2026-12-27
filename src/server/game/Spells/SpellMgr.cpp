@@ -3391,6 +3391,15 @@ void SpellMgr::LoadSpellInfoCorrections()
 {
     uint32 oldMSTime = getMSTime();
 
+    // Exile's Reach: Jaina's camp aura fires at a fixed point over Darkmaul Citadel.
+    ApplySpellFix({ 1239043 }, [](SpellInfo* spellInfo)
+    {
+        ApplySpellEffectFix(spellInfo, EFFECT_0, [](SpellEffectInfo* spellEffectInfo)
+        {
+            spellEffectInfo->TargetA = SpellImplicitTargetInfo(TARGET_DEST_DB);
+        });
+    });
+
     // Some spells have no amplitude set
     {
         ApplySpellFix({

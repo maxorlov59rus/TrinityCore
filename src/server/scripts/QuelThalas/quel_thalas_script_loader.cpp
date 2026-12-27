@@ -22,6 +22,7 @@ void AddSC_silvermoon_city_midnight();
 
 // Harandar
 void AddSC_harandar_chapter_1_of_caves_and_cradles();
+void AddSC_harandar_gossip();
 
 // Murder Row
 void AddSC_boss_kystia_manaheart();
@@ -47,15 +48,19 @@ void AddSC_boss_imperatus();
 void AddSC_delve_checkpoint();
 void AddSC_delve_entrance();
 
+void AddSC_full_content_QuelThalas();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddQuelThalasScripts()
 {
-    // Silvermoon
+        AddSC_full_content_QuelThalas();
+// Silvermoon
     AddSC_silvermoon_city_midnight();
 
     // Harandar
     AddSC_harandar_chapter_1_of_caves_and_cradles();
+    AddSC_harandar_gossip();
 
     // Murder Row
     AddSC_boss_kystia_manaheart();

@@ -4403,3 +4403,43 @@ Load.Locales = 1
 
 #
 ###################################################################################################
+
+
+###################################################################################################
+# ALLIED RACES
+#
+#    AlliedRaces.CustomStartPositions
+#        Description: Use custom shared start positions for allied races.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#    AlliedRaces.CustomStartRaces
+#        Description: Comma-separated race ids affected by custom start positions.
+#    AlliedRaces.IntroQuests
+#        Description: Auto-complete allied race intro quest chains on first login.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#    AlliedRaces.AutoRewardQuests
+#        Description: Grant quest rewards when auto-completing quests.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#    AlliedRaces.AutoCompleteQuests
+#        Description: Auto-complete quests from AlliedRaces.AutoCompleteQuestIds on accept.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#    AlliedRaces.AutoCompleteQuestIds
+#        Description: Comma-separated quest ids for auto-completion.
+#    AlliedRaces.ForceNpeStart
+#        Description: Use NPE start position on character creation when available.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+
+AlliedRaces.CustomStartPositions = 0
+AlliedRaces.CustomStartRaces = "27,28,35,36,29,30,31,34,37,84,85,86,91"
+AlliedRaces.IntroQuests = 0
+AlliedRaces.AutoRewardQuests = 0
+AlliedRaces.AutoCompleteQuests = 0
+AlliedRaces.AutoCompleteQuestIds = ""
+AlliedRaces.ForceNpeStart = 0
+
+#
+###################################################################################################

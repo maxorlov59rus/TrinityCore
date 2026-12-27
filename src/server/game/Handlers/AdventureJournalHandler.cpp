@@ -22,6 +22,72 @@
 #include "ObjectMgr.h"
 #include "Player.h"
 
+namespace
+{
+// Campaigns of the "Catch-Up Quest Chain" / «Цепочка заданий для догоняющих» mode.
+// Their quests are normally started from the Adventure Guide instead of a quest giver.
+constexpr uint32 CatchUpCampaignIds[] = { 315 /* Осада нагорья Арати */, 318 /* Кампания для догоняющих: The War Within */ };
+
+bool TryOpenCatchUpQuestFromAdventureJournal(Player* player, int32 adventureJournalId)
+{
+    uint32 id = adventureJournalId >= 0 ? uint32(adventureJournalId) : uint32(-adventureJournalId);
+    if (!id)
+        return false;
+
+    // Some client builds pass the campaign id directly when the player clicks the catch-up campaign.
+    bool isCatchUpCampaign = false;
+    for (uint32 campaignId : CatchUpCampaignIds)
+        if (campaignId == id)
+            isCatchUpCampaign = true;
+
+    if (isCatchUpCampaign)
+    {
+        for (CampaignXQuestLineEntry const* campaignQuestLine : sCampaignXQuestLineStore)
+        {
+            if (campaignQuestLine->CampaignID != id)
+                continue;
+
+            QuestLineXQuestEntry const* firstQuestLineQuest = nullptr;
+            for (QuestLineXQuestEntry const* questLineQuest : sQuestLineXQuestStore)
+            {
+                if (questLineQuest->QuestLineID != campaignQuestLine->QuestLineID)
+                    continue;
+
+                if (!firstQuestLineQuest || questLineQuest->OrderIndex < firstQuestLineQuest->OrderIndex)
+                    firstQuestLineQuest = questLineQuest;
+            }
+
+            if (!firstQuestLineQuest)
+                continue;
+
+            if (Quest const* quest = sObjectMgr->GetQuestTemplate(firstQuestLineQuest->QuestID))
+            {
+                if (player->CanTakeQuest(quest, true))
+                {
+                    player->PlayerTalkClass->SendQuestGiverQuestDetails(quest, player->GetGUID(), true, false);
+                    return true;
+                }
+            }
+        }
+    }
+
+    // Fallback for clients that pass the first quest id of the Arathi catch-up chain (90882-90911).
+    if (id >= 90882 && id <= 90911)
+    {
+        if (Quest const* quest = sObjectMgr->GetQuestTemplate(id))
+        {
+            if (player->CanTakeQuest(quest, true))
+            {
+                player->PlayerTalkClass->SendQuestGiverQuestDetails(quest, player->GetGUID(), true, false);
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+}
+
 void WorldSession::HandleAdventureJournalOpenQuest(WorldPackets::AdventureJournal::AdventureJournalOpenQuest& openQuest)
 {
     if (ChrClassUIDisplayEntry const* uiDisplay = sDB2Manager.GetUiDisplayForClass(Classes(_player->GetClass())))
@@ -30,7 +96,10 @@ void WorldSession::HandleAdventureJournalOpenQuest(WorldPackets::AdventureJourna
 
     AdventureJournalEntry const* adventureJournal = sAdventureJournalStore.LookupEntry(openQuest.AdventureJournalID);
     if (!adventureJournal)
+    {
+        TryOpenCatchUpQuestFromAdventureJournal(_player, openQuest.AdventureJournalID);
         return;
+    }
 
     if (!_player->MeetPlayerCondition(adventureJournal->PlayerConditionID))
         return;
@@ -64,4 +133,14 @@ void WorldSession::HandleAdventureJournalUpdateSuggestions(WorldPackets::Adventu
     }
 
     SendPacket(response.Write());
+}
+
+void WorldSession::HandleEncounterJournalStartArathiRPE(WorldPackets::AdventureJournal::EncounterJournalStartArathiRPE& /*packet*/)
+{
+    if (!_player)
+        return;
+
+    // Кнопка «Начало» в разделе «Обучение» Путеводителя: запуск режима догоняющих
+    // «Осада нагорья Арати» и телепорт в стартовую точку квеста 90882.
+    _player->TeleportTo(2927, -1085.0f, -3554.0f, 50.0f, 0.0f);
 }

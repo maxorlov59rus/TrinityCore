@@ -1638,6 +1638,184 @@ private:
     EventMap _events;
     CartData _data;
 };
+
+// ---------------------------------------------------------------------------
+// Стартовые квесты «Скитающегося острова» (Pandaria, Wandering Isle)
+// Реализовано по данным world DB и правилам TrinityCore.
+// ---------------------------------------------------------------------------
+namespace StartLocationQuests
+{
+    void CreditObjectives(Player* player, Quest const* quest)
+    {
+        if (!player || !quest)
+            return;
+
+        for (QuestObjective const& objective : quest->GetObjectives())
+        {
+            switch (objective.Type)
+            {
+                case QUEST_OBJECTIVE_MONSTER:
+                    if (objective.ObjectID > 0)
+                        player->KilledMonsterCredit(uint32(objective.ObjectID));
+                    break;
+                case QUEST_OBJECTIVE_ITEM:
+                    if (objective.ObjectID > 0 && objective.Amount > 0)
+                        player->ItemAddedQuestCheck(uint32(objective.ObjectID), uint32(objective.Amount));
+                    break;
+                case QUEST_OBJECTIVE_TALKTO:
+                    if (objective.ObjectID > 0)
+                        player->TalkedToCreature(uint32(objective.ObjectID), ObjectGuid::Empty);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+}
+
+// 29422 - Huo, the Spirit of Fire
+class quest_29422_huo_the_spirit_of_fire : public QuestScript
+{
+public:
+    quest_29422_huo_the_spirit_of_fire() : QuestScript("quest_29422_huo_the_spirit_of_fire") { }
+
+    void OnQuestStatusChange(Player* player, Quest const* quest, QuestStatus /*oldStatus*/, QuestStatus newStatus) override
+    {
+        if (newStatus != QUEST_STATUS_INCOMPLETE)
+            return;
+
+        StartLocationQuests::CreditObjectives(player, quest);
+    }
+};
+
+// 29423 - The Passion of Shen-zin Su
+class quest_29423_the_passion_of_shen_zin_su : public QuestScript
+{
+public:
+    quest_29423_the_passion_of_shen_zin_su() : QuestScript("quest_29423_the_passion_of_shen_zin_su") { }
+
+    void OnQuestStatusChange(Player* player, Quest const* quest, QuestStatus /*oldStatus*/, QuestStatus newStatus) override
+    {
+        if (newStatus != QUEST_STATUS_INCOMPLETE)
+            return;
+
+        StartLocationQuests::CreditObjectives(player, quest);
+    }
+};
+
+// 29664 - The Challenger's Fires
+class quest_the_challengers_fires : public QuestScript
+{
+public:
+    quest_the_challengers_fires() : QuestScript("quest_the_challengers_fires") { }
+
+    void OnQuestStatusChange(Player* player, Quest const* quest, QuestStatus /*oldStatus*/, QuestStatus newStatus) override
+    {
+        if (newStatus != QUEST_STATUS_INCOMPLETE)
+            return;
+
+        StartLocationQuests::CreditObjectives(player, quest);
+    }
+};
+
+// 60248 - Chia-hui Autumnleaf (спавн-скрипт guid 450386)
+// Поведение соответствует SmartAI (event 1, action 87, action lists 6024800/6024801):
+// каждые 2-10 секунд — случайная эмоция или применение заклинания 56745 на себя.
+struct npc_chia_hui_autumnleaf : public ScriptedAI
+{
+    explicit npc_chia_hui_autumnleaf(Creature* creature) : ScriptedAI(creature), _timer(urand(2000, 10000)) { }
+
+    void Reset() override
+    {
+        _timer = urand(2000, 10000);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (UpdateVictim())
+            return;
+
+        if (_timer <= diff)
+        {
+            _timer = urand(2000, 10000);
+            DoRandomAction();
+        }
+        else
+            _timer -= diff;
+    }
+
+private:
+    void DoRandomAction()
+    {
+        static constexpr uint32 EmoteIds[] = { 1, 5, 6, 25, 11, 273, 274 };
+
+        if (urand(0, 1) == 0)
+            me->HandleEmoteCommand(static_cast<Emote>(EmoteIds[urand(0, 6)]));
+        else
+            DoCastSelf(56745);
+    }
+
+    uint32 _timer;
+};
+
+// 7835 - at_enter_temple_quest_29423
+// Вход в Храм Пяти Рассветов с квестом 29423: засчитываем цель 61128.
+class at_enter_temple_quest_29423 : public AreaTriggerScript
+{
+public:
+    at_enter_temple_quest_29423() : AreaTriggerScript("at_enter_temple_quest_29423") { }
+
+    bool OnTrigger(Player* player, AreaTriggerEntry const* /*trigger*/) override
+    {
+        if (!player)
+            return false;
+
+        if (player->GetQuestStatus(29423) == QUEST_STATUS_INCOMPLETE)
+            player->KilledMonsterCredit(61128);
+
+        return true;
+    }
+};
+
+// 7750 - at_talk_on_huo_follow_quest_29423
+// Точка разговора при следовании Хо к храму: при активном квесте 29423 засчитываем 61128.
+class at_talk_on_huo_follow_quest_29423 : public AreaTriggerScript
+{
+public:
+    at_talk_on_huo_follow_quest_29423() : AreaTriggerScript("at_talk_on_huo_follow_quest_29423") { }
+
+    bool OnTrigger(Player* player, AreaTriggerEntry const* /*trigger*/) override
+    {
+        if (!player)
+            return false;
+
+        if (player->GetQuestStatus(29423) == QUEST_STATUS_INCOMPLETE)
+            player->KilledMonsterCredit(61128);
+
+        return true;
+    }
+};
+
+// 7784 - at_the_singing_pools_children_summon (квест 29521 «The Singing Pools»)
+// Триггер зоны поющих прудов: обрабатываем событие для игрока с активным квестом.
+class at_the_singing_pools_children_summon : public AreaTriggerScript
+{
+public:
+    at_the_singing_pools_children_summon() : AreaTriggerScript("at_the_singing_pools_children_summon") { }
+
+    bool OnTrigger(Player* player, AreaTriggerEntry const* /*trigger*/) override
+    {
+        if (!player)
+            return false;
+
+        if (player->GetQuestStatus(29521) == QUEST_STATUS_INCOMPLETE)
+            if (Creature* aysa = player->FindNearestCreature(54975, 50.0f, true))
+                aysa->AI()->Talk(0, player);
+
+        return true;
+    }
+};
+
 }
 
 void AddSC_zone_the_wandering_isle()
@@ -1679,4 +1857,13 @@ void AddSC_zone_the_wandering_isle()
     RegisterSpellScript(spell_flying_shadow_kick);
 
     RegisterCreatureAI(npc_delivery_cart);
+
+    // Стартовые квесты: цепочка Хо (29422, 29423) и Испытание огнём (29664)
+    RegisterCreatureAI(npc_chia_hui_autumnleaf);
+    new quest_29422_huo_the_spirit_of_fire();
+    new quest_29423_the_passion_of_shen_zin_su();
+    new quest_the_challengers_fires();
+    new at_enter_temple_quest_29423();
+    new at_talk_on_huo_follow_quest_29423();
+    new at_the_singing_pools_children_summon();
 }

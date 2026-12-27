@@ -37,11 +37,14 @@ void AddSC_delve_mode();
 void AddSC_chat_log();
 void AddSC_duel_reset();
 
+void AddSC_full_content_World();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddWorldScripts()
 {
-    AddSC_areatrigger_scripts();
+        AddSC_full_content_World();
+AddSC_areatrigger_scripts();
     AddSC_conversation_scripts();
     AddSC_emerald_dragons();
     AddSC_go_scripts();

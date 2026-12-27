@@ -1,10 +1,12 @@
 #include "Creature.h"
+#include "DB2Stores.h"
 #include "GameEventSender.h"
 #include "GameObject.h"
 #include "InstanceScript.h"
 #include "Map.h"
 #include "Player.h"
 #include "QuestDef.h"
+#include "ReputationMgr.h"
 #include "ScriptMgr.h"
 #include "Unit.h"
 
@@ -20,6 +22,11 @@ constexpr uint32 LabyrinthEntranceSafeLocId = 100210;
 constexpr float LabyrinthEntranceX = 790.900f;
 constexpr float LabyrinthEntranceY = 1024.200f;
 constexpr float LabyrinthEntranceZ = 790.565f;
+
+// Journey ("Путешествия") — Лабиринт Киндо'джана
+constexpr uint32 FactionLabyrinthOfKindojan = 2836;
+constexpr int32 LabyrinthJourneyReputationChamber = 100;
+constexpr int32 LabyrinthJourneyReputationKindojan = 500; // подтверждено гайдом: 500 очков за победу над Киндо'джаном
 
 constexpr uint32 QuestUnspokenDangers = 98832;
 constexpr uint32 CreditEnterLabyrinth = 274919;
@@ -76,6 +83,22 @@ void CreditForPlayers(Map* map, uint32 credit)
     {
         if (player)
             player->KilledMonsterCredit(credit);
+    });
+}
+
+void AwardLabyrinthJourneyReputation(Map* map, int32 amount)
+{
+    if (!amount)
+        return;
+
+    FactionEntry const* faction = sFactionStore.LookupEntry(FactionLabyrinthOfKindojan);
+    if (!faction)
+        return;
+
+    map->DoOnPlayers([faction, amount](Player* player)
+    {
+        if (player)
+            player->GetReputationMgr().ModifyReputation(faction, amount);
     });
 }
 
@@ -155,39 +178,50 @@ public:
             {
                 case 264183:
                     SetBossState(DATA_JUNALA, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 264203:
                     SetBossState(DATA_SULLIED_REVENANT, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 262930:
                     SetBossState(DATA_SHAKURO, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case NpcDenzara:
                     SetBossState(DATA_DENZARA, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     TriggerScenarioEventForPlayers(instance, GameEventDenzaraDefeated);
                     CreditForPlayers(instance, CreditSoulJarScenario);
                     SpawnKindojan(unit);
                     break;
                 case 273713:
                     SetBossState(DATA_DRILL_SERGEANT, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 272655:
                     SetBossState(DATA_UNDEAD_TROLLBUNAL, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 274331:
                     SetBossState(DATA_GRUKK, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 274554:
                     SetBossState(DATA_TREASURE_HUNTER_TALTROIS, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 275050:
                     SetBossState(DATA_SHADOWHUNTER_JODIN, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 269822:
                     SetBossState(DATA_KING_OF_SOULS, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 275274:
                     SetBossState(DATA_CYNTHRA_BUTTONSMASHER, DONE);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationChamber);
                     break;
                 case 271605:
                     CastCriteriaSpellForPlayers(instance, 1308804); // Fire Mask familiar
@@ -202,6 +236,7 @@ public:
                     SetBossState(DATA_KINDOJAN, DONE);
                     TriggerScenarioEventForPlayers(instance, GameEventKindojanDefeated);
                     CreditForPlayers(instance, CreditSoulJarBossScenario);
+                    AwardLabyrinthJourneyReputation(instance, LabyrinthJourneyReputationKindojan);
                     TriggerCriteriaEventForPlayers(instance, 106965);
                     CastCriteriaSpellForPlayers(instance, 1314979);
                     CastCriteriaSpellForPlayers(instance, 1314984);

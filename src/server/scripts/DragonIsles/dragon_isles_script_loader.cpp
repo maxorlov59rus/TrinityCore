@@ -32,11 +32,14 @@ void AddSC_instance_aberrus_the_shadowed_crucible();
 void AddSC_aberrus_the_shadowed_crucible();
 void AddSC_boss_kazzara_the_hellforged();
 
+void AddSC_full_content_DragonIsles();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddDragonIslesScripts()
 {
-    AddSC_zone_the_forbidden_reach();
+        AddSC_full_content_DragonIsles();
+AddSC_zone_the_forbidden_reach();
 
     // Ruby Life Pools
     AddSC_instance_ruby_life_pools();
