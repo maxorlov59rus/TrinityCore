@@ -17,10 +17,14 @@
 
 // This is where scripts' loading functions should be declared:
 void AddSC_midnight_missing_spells();
+void AddSC_suramar_khadgar_chain();
+void AddSC_nightborne_intro_quests();
 
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddCustomScripts()
 {
     AddSC_midnight_missing_spells();
+    AddSC_suramar_khadgar_chain();
+    AddSC_nightborne_intro_quests();
 }
