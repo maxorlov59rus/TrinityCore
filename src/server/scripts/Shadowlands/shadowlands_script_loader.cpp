@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -30,8 +30,13 @@ void AddSC_zone_the_maw();
 
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
+void AddShadowlandsContentScripts();
+void AddShadowlandsExpandedScripts();
+
 void AddShadowlandsScripts()
 {
+    AddShadowlandsContentScripts();
+    AddShadowlandsExpandedScripts();
             AddSC_zone_the_maw();
 AddSC_covenant_spell_scripts();
     AddSC_torghast_spell_scripts();
