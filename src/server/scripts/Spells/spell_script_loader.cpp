@@ -37,6 +37,7 @@ void AddSC_spell_wracking_pain();
 void AddSC_spell_cleansing_pain();
 void AddSC_spell_wrathion_incineration_targets();
 
+void AddSC_pet_spell_scripts();
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddSpellsScripts()
@@ -61,4 +62,5 @@ void AddSpellsScripts()
     AddSC_spell_wrathion_incineration_targets();
     AddSC_spell_cleansing_pain();
     AddSC_spell_wracking_pain();
+    AddSC_pet_spell_scripts();
 }

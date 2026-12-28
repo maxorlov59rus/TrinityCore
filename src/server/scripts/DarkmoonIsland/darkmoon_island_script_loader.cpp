@@ -29,6 +29,7 @@ void AddSC_DarkmoonBlightBoard();
 void AddSC_darkmoon_roller_coaster();
 
 
+void AddSC_darkmoon_mount_race();
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddDarkmoonIslandScripts()
@@ -44,4 +45,5 @@ void AddDarkmoonIslandScripts()
     AddSC_darkmoon_dance_battle();
     AddSC_DarkmoonBlightBoard();
     AddSC_darkmoon_roller_coaster();
+    AddSC_darkmoon_mount_race();
 }
