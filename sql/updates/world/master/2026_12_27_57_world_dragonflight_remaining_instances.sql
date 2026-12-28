@@ -43,7 +43,7 @@ UPDATE `creature_template` SET `ScriptName` = 'boss_iridikron' WHERE `entry` = 2
 UPDATE `creature_template` SET `ScriptName` = 'boss_murozond' WHERE `entry` = 54432;
 
 -- Vault of the Incarnates (map 2522)
-INSERT INTO `instance_template` (`map`, `parent`, `script`) VALUES (2570, 0, 'instance_vault_of_the_incarnates') ON DUPLICATE KEY UPDATE `script` = VALUES(`script`);
+INSERT INTO `instance_template` (`map`, `parent`, `script`) VALUES (2522, 0, 'instance_vault_of_the_incarnates') ON DUPLICATE KEY UPDATE `script` = VALUES(`script`);
 UPDATE `creature_template` SET `ScriptName` = 'boss_eranog' WHERE `entry` = 184972;
 UPDATE `creature_template` SET `ScriptName` = 'boss_terros' WHERE `entry` = 190496;
 UPDATE `creature_template` SET `ScriptName` = 'boss_primal_council' WHERE `entry` = 184982;

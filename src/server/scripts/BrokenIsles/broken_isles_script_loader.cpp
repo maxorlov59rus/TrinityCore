@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -122,6 +122,18 @@ void AddSC_boss_ana_mouz();
 
 void AddSC_boss_withered_jim();
 
+void AddSC_instance_vault_of_the_wardens();
+void AddSC_instance_the_arcway();
+void AddSC_instance_violet_hold_legion();
+void AddSC_instance_court_of_stars();
+void AddSC_instance_cathedral_of_eternal_night();
+
+void AddSC_boss_trial_of_valor_remaining();
+
+void AddSC_boss_maw_of_souls_remaining();
+
+void AddSC_boss_black_rook_hold_remaining();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddBrokenIslesScripts()
@@ -191,4 +203,12 @@ AddSC_zone_dalaran_broken_isle();
     AddSC_orderhall_warrior();
     AddSC_orderhall_rogue();
     AddSC_suramar();
+    AddSC_instance_vault_of_the_wardens();
+    AddSC_instance_the_arcway();
+    AddSC_instance_violet_hold_legion();
+    AddSC_instance_court_of_stars();
+    AddSC_instance_cathedral_of_eternal_night();
+    AddSC_boss_trial_of_valor_remaining();
+    AddSC_boss_maw_of_souls_remaining();
+    AddSC_boss_black_rook_hold_remaining();
 }

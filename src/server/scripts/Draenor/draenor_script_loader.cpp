@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -25,6 +25,8 @@ void AddSC_garrison_generic();
 void AddSC_instance_auchindoun();
 void AddSC_auchindoun();
 
+void AddSC_instance_iron_docks();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddDraenorScripts()
@@ -37,4 +39,5 @@ void AddDraenorScripts()
     // Auchindoun
     AddSC_instance_auchindoun();
     AddSC_auchindoun();
+    AddSC_instance_iron_docks();
 }

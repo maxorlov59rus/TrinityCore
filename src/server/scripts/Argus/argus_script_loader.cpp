@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -19,10 +19,13 @@
 void AddSC_boss_garothi_worldbreaker();
 void AddSC_instance_antorus_the_burning_throne();
 
+void AddSC_instance_seat_of_the_triumvirate();
+
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
 void AddArgusScripts()
 {
     AddSC_boss_garothi_worldbreaker();              // Antorus the Burning Throne
     AddSC_instance_antorus_the_burning_throne();
+    AddSC_instance_seat_of_the_triumvirate();
 }

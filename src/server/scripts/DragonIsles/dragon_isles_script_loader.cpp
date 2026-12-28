@@ -27,6 +27,7 @@ void AddSC_ruby_life_pools();
 void AddSC_instance_azure_vault();
 void AddSC_boss_leymor();
 void AddSC_boss_telash_greywing();
+void AddSC_azure_vault_adds();
 
 // Aberrus the Shadowed Crucible
 void AddSC_boss_umbrelskul();
@@ -85,6 +86,7 @@ AddSC_zone_the_forbidden_reach();
     AddSC_instance_azure_vault();
     AddSC_boss_leymor();
     AddSC_boss_telash_greywing();
+    AddSC_azure_vault_adds();
 
     // Aberrus the Shadowed Crucible
 void AddSC_boss_umbrelskul();

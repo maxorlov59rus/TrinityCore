@@ -220,6 +220,7 @@ void AddSC_worldboss_julak_doom();
 // Uldaman: Legacy of Tyr
 void AddSC_instance_uldaman_legacy_of_tyr();
 void AddSC_boss_sentinel_talondras();
+void AddSC_uldaman_remaining_bosses();
 
 // Vashjir
 void AddSC_vashjir();
@@ -435,6 +436,7 @@ void AddEasternKingdomsScripts()
     // Uldaman: Legacy of Tyr
     AddSC_instance_uldaman_legacy_of_tyr();
     AddSC_boss_sentinel_talondras();
+    AddSC_uldaman_remaining_bosses();
 
     // Vashjir
     AddSC_vashjir();
