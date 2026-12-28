@@ -18,6 +18,7 @@
 #include "WorldSession.h"
 #include "Battleground.h"
 #include "DB2Stores.h"
+#include "Log.h"
 #include "Player.h"
 #include "SpellHistory.h"
 #include "TraitMgr.h"
@@ -128,8 +129,20 @@ void WorldSession::HandleTraitsCommitConfig(WorldPackets::Traits::TraitsCommitCo
     }
 
     TraitMgr::LearnResult validationResult = TraitMgr::ValidateConfig(newConfigState, _player, true);
+    if (validationResult == TraitMgr::LearnResult::UnspentTalentPoints)
+    {
+        // The client already enforces spending available points before applying a build;
+        // never block saving solely because server-side currency accounting disagrees.
+        TraitMgr::LearnResult relaxedResult = TraitMgr::ValidateConfig(newConfigState, _player, false);
+        if (relaxedResult == TraitMgr::LearnResult::Ok)
+        {
+            TC_LOG_INFO("spells.traits", "TraitsCommitConfig: {} config {} accepted with unspent talent points", _player->GetName(), configId);
+            validationResult = relaxedResult;
+        }
+    }
     if (validationResult != TraitMgr::LearnResult::Ok)
     {
+        TC_LOG_ERROR("spells.traits", "TraitsCommitConfig: {} config {} rejected, result {}", _player->GetName(), configId, AsUnderlyingType(validationResult));
         SendPacket(WorldPackets::Traits::TraitConfigCommitFailed(configId, 0, AsUnderlyingType(validationResult)).Write());
         return;
     }
@@ -138,7 +151,7 @@ void WorldSession::HandleTraitsCommitConfig(WorldPackets::Traits::TraitsCommitCo
 
     if (traitsCommitConfig.SavedLocalIdentifier)
         newConfigState.LocalIdentifier = traitsCommitConfig.SavedLocalIdentifier;
-    else if (UF::TraitConfig const* savedConfig = _player->GetTraitConfig(traitsCommitConfig.SavedLocalIdentifier))
+    else if (UF::TraitConfig const* savedConfig = _player->GetTraitConfig(traitsCommitConfig.SavedConfigID))
         newConfigState.LocalIdentifier = savedConfig->LocalIdentifier;
 
     _player->UpdateTraitConfig(std::move(newConfigState), traitsCommitConfig.SavedConfigID, needsCastTime);
