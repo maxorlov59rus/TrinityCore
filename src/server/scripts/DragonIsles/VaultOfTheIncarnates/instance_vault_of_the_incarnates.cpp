@@ -306,7 +306,7 @@ struct boss_raszageth : public BossAI
 class instance_vault_of_the_incarnates : public InstanceMapScript
 {
 public:
-    instance_vault_of_the_incarnates() : InstanceMapScript("instance_vault_of_the_incarnates", 2570) { }
+    instance_vault_of_the_incarnates() : InstanceMapScript("instance_vault_of_the_incarnates", 2522) { }
 
     struct instance_vault_of_the_incarnates_InstanceMapScript : public InstanceScript
     {

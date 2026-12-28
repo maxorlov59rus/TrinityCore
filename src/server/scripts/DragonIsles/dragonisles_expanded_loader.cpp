@@ -39,8 +39,6 @@ void AddSC_instance_vault_of_the_incarnates();
 
 void AddSC_instance_amirdrassil_the_dreams_hope();
 
-void AddSC_uldaman_remaining_bosses();
-
 void AddDragonIslesExpandedScripts()
 {
     AddSC_zone_thaldraszus();
@@ -52,7 +50,6 @@ void AddDragonIslesExpandedScripts()
     AddSC_boss_treemouth();
     AddSC_Boss_Gutshoot();
     AddSC_boss_decatriarch_wratheye();
-    AddSC_uldaman_remaining_bosses();
     AddSC_instance_amirdrassil_the_dreams_hope();
     AddSC_instance_vault_of_the_incarnates();
     AddSC_instance_dawn_of_the_infinite();
