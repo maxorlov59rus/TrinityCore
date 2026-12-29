@@ -52,6 +52,10 @@ void AddSC_boss_imperatus();
 void AddSC_delve_checkpoint();
 void AddSC_delve_entrance();
 
+// The Dreamrift
+void AddSC_instance_the_dreamrift();
+void AddSC_boss_chimaerus();
+
 void AddSC_full_content_QuelThalas();
 
 // The name of this function should match:
@@ -93,4 +97,8 @@ void AddQuelThalasScripts()
     // Maisara Caverns
     AddSC_boss_murojin_and_nekraxx();
     AddSC_maisara_caverns();
+
+    // The Dreamrift
+    AddSC_instance_the_dreamrift();
+    AddSC_boss_chimaerus();
 }
